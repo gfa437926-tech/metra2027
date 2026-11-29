@@ -15,12 +15,15 @@
 
 ## Current repository evidence and gaps
 
-- Flutter stores the Supabase session using flutter_secure_storage; this protects the session credential using platform secure storage. It does **not** prove that all local observation drafts, notifications, or catalogue records are encrypted at rest.
+- Flutter stores the Supabase session and, in the current implementation, local observation drafts, local notifications, and local catalogue payloads through the existing `flutter_secure_storage` dependency. On Android its documented default is RSA-OAEP key wrapping plus AES-GCM payload encryption; on Apple platforms it uses Keychain. The app enables the plugin's Android migration backup option and the CI-generated Android manifest disables Android app backup.
+- The local-store migration reads old SharedPreferences payloads only when no protected value exists, writes them to secure storage, verifies exact read-back, and only then removes the old plaintext key. A failed write or verification throws; stores do not intentionally fall back to plaintext.
+- This is application-level protected storage, not a claim that all application data or all exports are encrypted. Catalogue JSON export remains readable unless separately protected before sharing.
+- The package documents its WebCrypto implementation as experimental and requires HTTPS. Therefore the Web build is **not yet approved for sensitive production persistence** until browser integration tests, a strict CSP/HSTS deployment, XSS review, and penetration testing are complete.
 - The mobile client sends a Supabase user access token to the API and does not embed the service-role key.
 - API URLs are required to use HTTPS by Flutter configuration. The repository does not control the TLS policy at the production reverse proxy/load balancer.
 - API JWT validation checks issuer, audience, lifetime, and signing key. Production must use an asymmetric Supabase signing key published through JWKS; legacy HS256 is explicitly not a supported production configuration.
 - Supabase database-at-rest encryption, backup encryption, KMS ownership, key rotation, and regional hosting controls must be confirmed against the actual deployed Supabase/NITC environment. Repository code cannot prove these provider-side controls.
-- The current Flutter local stores include application data stored outside the encrypted session store. **Do not classify local-data-at-rest encryption as complete** until the payload stores are migrated to authenticated encryption with per-install keys held in platform secure storage, nonce uniqueness, key-loss behavior, migration tests, and backup/export handling.
+- Local drafts, notifications, and catalogue records now use the existing platform secure-storage implementation. **Do not classify the whole product's data-at-rest security as complete**: web storage is experimental, exports remain plaintext, platform/device integration tests and key-loss recovery exercises are still required, and server database/backups remain provider responsibilities.
 - Do not add home-grown cryptographic algorithms, custom cipher modes, static keys, or a hard-coded encryption key. Use maintained platform cryptographic libraries and have the design reviewed before migration.
 
 ## Production acceptance gates
@@ -28,7 +31,7 @@
 1. Hosting edge demonstrates TLS 1.3 (or approved TLS 1.2 compatibility), secure headers, HSTS, and no public HTTP downgrade.
 2. Supabase Auth uses asymmetric signing with a verified JWKS endpoint and a rehearsed key-rotation process.
 3. KMS/HSM-backed key custody, rotation, access policy, and recovery are documented and tested.
-4. Sensitive local payloads are encrypted at rest and migration/restore tests pass.
+4. Sensitive Android/iOS local payloads are protected by platform secure storage; verify on real devices, test key-loss recovery, and protect exported files. Web sensitive persistence remains blocked pending WebCrypto/XSS validation.
 5. Database and backups are confirmed encrypted at rest by the actual provider/hosting contract.
 6. Independent penetration test and dependency/code scanning have no unresolved critical/high findings; exceptions are formally accepted.
 7. Incident response, audit retention, backup restoration, and credential revocation are exercised.
