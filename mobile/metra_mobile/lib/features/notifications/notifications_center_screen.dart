@@ -100,18 +100,21 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                 children: [
                   SwitchListTile(
                     title: const Text('تنبيهات الرصد'),
+                    subtitle: const Text('تفضيل محلي للجلسة؛ لا يفعّل إشعارات الدفع'),
                     value: prefs.observationAlerts,
                     onChanged: (v) => NotificationPreferencesStore.instance
                         .setObservationAlerts(v),
                   ),
                   SwitchListTile(
                     title: const Text('تنبيهات المراجعة'),
+                    subtitle: const Text('تفضيل محلي للجلسة؛ لا يفعّل إشعارات الدفع'),
                     value: prefs.reviewAlerts,
                     onChanged: (v) => NotificationPreferencesStore.instance
                         .setReviewAlerts(v),
                   ),
                   SwitchListTile(
                     title: const Text('تنبيهات الأعطال'),
+                    subtitle: const Text('تفضيل محلي للجلسة؛ لا يفعّل إشعارات الدفع'),
                     value: prefs.faultAlerts,
                     onChanged: (v) =>
                         NotificationPreferencesStore.instance.setFaultAlerts(v),
