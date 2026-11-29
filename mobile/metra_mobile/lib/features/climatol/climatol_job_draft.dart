@@ -37,6 +37,8 @@ class ClimatolJobDraft {
     ClimatolFrequency? frequency,
     int? startYear,
     int? endYear,
+    bool clearStartYear = false,
+    bool clearEndYear = false,
     List<String>? referenceStationIds,
     String? notes,
   }) {
@@ -44,8 +46,8 @@ class ClimatolJobDraft {
       stationId: stationId,
       variableCodes: variableCodes ?? this.variableCodes,
       frequency: frequency ?? this.frequency,
-      startYear: startYear ?? this.startYear,
-      endYear: endYear ?? this.endYear,
+      startYear: clearStartYear ? null : (startYear ?? this.startYear),
+      endYear: clearEndYear ? null : (endYear ?? this.endYear),
       referenceStationIds: referenceStationIds ?? this.referenceStationIds,
       notes: notes ?? this.notes,
     );
