@@ -29,29 +29,53 @@ class _PlatformSecureBackend implements MetraLocalSecureBackend {
   final FlutterSecureStorage _storage;
 
   @override
-  Future<String?> read(String key) =>
-      _storage.read(key: key, iOptions: const IOSOptions(
-        accessibility: KeychainAccessibility.unlocked_this_device,
-        synchronizable: false,
-      ));
-
-  @override
-  Future<void> write(String key, String value) =>
-      _storage.write(
-        key: key,
-        value: value,
-        iOptions: const IOSOptions(
-          accessibility: KeychainAccessibility.unlocked_this_device,
-          synchronizable: false,
-        ),
+  Future<String?> read(String key) {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'Sensitive browser persistence is disabled until WebCrypto hosting controls are approved.',
       );
-
-  @override
-  Future<void> delete(String key) =>
-      _storage.delete(key: key, iOptions: const IOSOptions(
+    }
+    return _storage.read(
+      key: key,
+      iOptions: const IOSOptions(
         accessibility: KeychainAccessibility.unlocked_this_device,
         synchronizable: false,
-      ));
+      ),
+    );
+  }
+
+  @override
+  Future<void> write(String key, String value) {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'Sensitive browser persistence is disabled until WebCrypto hosting controls are approved.',
+      );
+    }
+    return _storage.write(
+      key: key,
+      value: value,
+      iOptions: const IOSOptions(
+        accessibility: KeychainAccessibility.unlocked_this_device,
+        synchronizable: false,
+      ),
+    );
+  }
+
+  @override
+  Future<void> delete(String key) {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'Sensitive browser persistence is disabled until WebCrypto hosting controls are approved.',
+      );
+    }
+    return _storage.delete(
+      key: key,
+      iOptions: const IOSOptions(
+        accessibility: KeychainAccessibility.unlocked_this_device,
+        synchronizable: false,
+      ),
+    );
+  }
 }
 
 /// Test-only adapter that preserves the existing SharedPreferences test
