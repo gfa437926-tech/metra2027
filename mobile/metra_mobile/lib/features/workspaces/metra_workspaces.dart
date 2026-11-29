@@ -86,34 +86,142 @@ class RecordsAiWorkspaceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Material(
-        color: Colors.transparent,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'الأرشيف والذكاء الاصطناعي',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF061B4A),
+      child: DefaultTabController(
+        length: 3,
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'الأرشيف والذكاء الاصطناعي',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF061B4A),
+                        ),
                   ),
-            ),
-            const SizedBox(height: 12),
-            const _ServiceNotice(
-              title: 'خدمات غير متصلة',
-              message:
-                  'لا توجد خدمة تخزين/رفع ملفات معتمدة في API الحالي. لا يتم رفع الصور أو حفظها محلياً كبديل للخادم.',
-            ),
-          ],
+                ),
+              ),
+              const TabBar(
+                labelColor: Color(0xFF061B4A),
+                tabs: [
+                  Tab(text: 'أرشيف'),
+                  Tab(text: 'ذكاء اصطناعي'),
+                  Tab(text: 'مقارنة'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _ArchiveTab(stationId: stationId),
+                    _AiTab(stationId: stationId),
+                    _ComparisonTab(stationId: stationId),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+class _ArchiveTab extends StatefulWidget {
+  const _ArchiveTab({required this.stationId});
+  final String stationId;
+  @override
+  State<_ArchiveTab> createState() => _ArchiveTabState();
+}
+
+class _ArchiveTabState extends State<_ArchiveTab> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const _ServiceNotice(
+          title: 'الأرشيف غير متصل',
+          message:
+              'لا توجد خدمة تخزين/رفع ملفات معتمدة في API الحالي. لا يتم رفع الصور أو حفظها محلياً.',
+        ),
+        const SizedBox(height: 12),
+        Text('المحطة: ${widget.stationId}'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _query,
+          decoration: const InputDecoration(
+            labelText: 'بحث محلي في الواجهة فقط',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _query.text.trim().isEmpty
+              ? 'لا توجد نتائج — خدمة الأرشفة غير متصلة ولن تُخترع سجلات محلية'
+              : 'لا مطابقة محلية — لا مصدر بيانات',
+          style: const TextStyle(color: Color(0xFF64748B), height: 1.4),
+        ),
+      ],
+    );
+  }
+}
+
+class _AiTab extends StatelessWidget {
+  const _AiTab({required this.stationId});
+  final String stationId;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const _ServiceNotice(
+          title: 'الذكاء الاصطناعي غير مفعّل',
+          message:
+              'لا يوجد نموذج أو مسار API معتمد. لن تُعرض نتائج مستنتجة كأنها حقيقية.',
+        ),
+        const SizedBox(height: 12),
+        Text('المحطة: $stationId'),
+      ],
+    );
+  }
+}
+
+class _ComparisonTab extends StatelessWidget {
+  const _ComparisonTab({required this.stationId});
+  final String stationId;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const _ServiceNotice(
+          title: 'المقارنة غير متاحة',
+          message: 'تتطلب سلاسل وأرشيف معتمدين من الخادم.',
+        ),
+        const SizedBox(height: 12),
+        Text('المحطة: $stationId'),
+      ],
+    );
+  }
+}
+
 class OperationsWorkspaceScreen extends StatelessWidget {
   const OperationsWorkspaceScreen({super.key, required this.stationId});
-
   final String stationId;
 
   @override
@@ -148,9 +256,7 @@ class OperationsWorkspaceScreen extends StatelessWidget {
 
 class ReportsWorkspaceScreen extends StatefulWidget {
   const ReportsWorkspaceScreen({super.key, required this.stationId});
-
   final String stationId;
-
   @override
   State<ReportsWorkspaceScreen> createState() => _ReportsWorkspaceScreenState();
 }
