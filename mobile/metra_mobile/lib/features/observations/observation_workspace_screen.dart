@@ -186,9 +186,14 @@ class _ObservationWorkspaceScreenState
     }
 
     if (tabs.isEmpty) {
-      final message = accessContext?.isResolved == true
-          ? MetraPermissionDeniedMessages.observations
-          : MetraPermissionDeniedMessages.contextUnavailable;
+      final String message;
+      if (accessContext?.isResolved != true) {
+        message = MetraPermissionDeniedMessages.contextUnavailable;
+      } else if (accessContext?.hasKnownActiveAccount != true) {
+        message = MetraPermissionDeniedMessages.accountNotActive;
+      } else {
+        message = MetraPermissionDeniedMessages.observations;
+      }
       return Directionality(
         textDirection: TextDirection.rtl,
         child: Center(
@@ -216,8 +221,6 @@ class _ObservationWorkspaceScreenState
     );
     final hasDrafts = draftTypes.isNotEmpty;
 
-    // Key resets controller when station or permitted tab set changes so length
-    // never mismatches an old TabController (fail-safe across station switch).
     return DefaultTabController(
       key: ValueKey<String>(
         'obs-ws-$stationId-${tabs.length}-$_canEnter-$_canReview',
@@ -265,7 +268,7 @@ class _ObservationWorkspaceScreenState
                       Expanded(
                         child: Text(
                           'مسودات محلية لهذه المحطة: ${draftTypes.length} '
-                          '(${draftTypes.take(4).join('، ')}'
+                          '(${draftTypes.take(4).join('، ')'
                           '${draftTypes.length > 4 ? '…' : ''})',
                           style: const TextStyle(
                             color: Color(0xFF7C5E10),
