@@ -1,66 +1,99 @@
-# METRA 2027 — Final Closure Report (Functional, Contract-Scoped)
+# METRA 2027 — Delivery and Closure Status (Contract-Scoped)
 
-**Generated:** 2026-11-26  
+**Review date:** 2026-11-30  
 **Branch:** `fix/flutter-quality-gates-2026-11-23`  
-**HEAD (this report):** see tracker / git log  
-**Scope:** Flutter app `mobile/metra_mobile/` + existing API client contracts  
-**Not claimed:** full production release with green CI proof in this environment
+**Current documentation HEAD:** `50b7997008a67d7e2c8d9d380e572949aa2d6ffd`  
+**Latest code-validation SHA:** `f0bab320bc0e63fa3c7ac17b59eb6788e27587f8`  
+**Scope:** Flutter app `mobile/metra_mobile/`, existing .NET API contracts, Angular client and repository quality/security controls.
+
+> This report supersedes the 2026-11-26 closure snapshot. The current documentation-only commits after `f0bab32` update delivery/security records; Client CI is path-filtered and was not re-run for documentation-only changes.
 
 ---
 
-## 1. What is closed
+## 1. Implemented within existing contracts
 
-### Flutter UI (closed)
-All present screens are wired, gated, or explicitly offline:
-- Auth / configuration / home / stations / forecast directory
-- Observation workspace (hourly, daily, phenomenon) with server validate/submit
-- Review queue with confirm + optimistic update
-- Station administration (users, registration, review, audit)
-- Settings, account, registration request/status
-- Local catalog (7 forms), local records, drafts, local notifications
-- Legacy quarantine + recovery UI with explicit claim
-- CLIMATOL / AI / OCR / server reports: disabled with honest notices
+### Flutter client
+- Authentication/session flows and account/settings screens.
+- Server-derived access context with fail-closed behavior; `unknown` account state does not grant operational access.
+- Station directory and baseline station map.
+- Hourly, daily and phenomenon observation flows using existing API paths.
+- Review/approve/return flows using existing authorization checks.
+- Station administration, registration request/status and audit screens.
+- Seven local catalogue forms and local records/drafts; these are not represented as server-persisted.
+- CLIMATOL job-builder UI with an explicit offline state; execution remains disabled pending an approved job API and isolated worker integration.
+- Reports, operations and AI archive surfaces remain explicit disabled/shell states where live service contracts do not exist.
 
-### Local data
-- SharedPreferences persistence for catalog, drafts, notifications
-- Account-scoped writes; unassigned legacy quarantined (fail-closed)
-- No silent claim; recovery requires confirmation
-- Station isolation for drafts and catalog lists
+### Local data and security
+- Sensitive native local storage uses platform-backed secure storage through `flutter_secure_storage` (Android Keystore / iOS Keychain integration).
+- Legacy plaintext migration is designed to verify secure readback before deleting old plaintext.
+- Sensitive web session persistence remains disabled; this is not a claim of a complete browser-side encrypted storage implementation.
+- No custom cryptographic algorithms or embedded static encryption keys.
+- Global ASP.NET Core fixed-window rate limiting: 120 requests per minute per authenticated subject, otherwise per IP; excess requests receive HTTP 429. This is an application-instance limit, not a distributed WAF quota.
+- CodeQL workflow and dependency update automation are present.
 
-### Server boundaries respected
-- No schema / RLS / RPC / migration changes
-- No invented endpoints or DTOs
-- No M1–M4 execution
-- No force push / PR merge from this environment
-
----
-
-## 2. Quality gates in this environment
-
-| Gate | Result |
-|------|--------|
-| flutter analyze | **NOT RUN** — Flutter SDK unavailable / prior OOM on 1.2 GiB |
-| flutter test | **NOT RUN** — same |
-| flutter build | **NOT RUN** — same |
-| Client CI | **NOT RUN** — no push credentials (`could not read Username`) |
-| Pure Dart isolation checks | **PASS** (quarantine / account filter regressions) |
-
-CI is configured in `.github/workflows/client-ci.yml` (analyze + test + web release) and will run after a normal push.
+### Server and governance boundaries
+- Existing .NET endpoints and authorization contracts are used; no invented live endpoint is claimed.
+- No schema / RLS / RPC / migration changes were made in this continuation.
+- The legacy database remains outside the implementation scope.
+- No merge to `main` was performed.
 
 ---
 
-## 3. Remaining for production release
+## 2. Verified quality gates
 
-1. **Operator:** `git push origin fix/flutter-quality-gates-2026-11-23` (no force) from authenticated environment  
-2. **Confirm** Client CI green (Flutter + .NET jobs)  
-3. **Optional:** M1–M4 packages if server-side catalog persistence is required  
-4. **Out of scope until contracts exist:** CLIMATOL engine, AI/OCR, push notifications, server archive/reports  
+### Latest code-validation SHA: `f0bab32`
+
+| Gate | Evidence / result |
+|---|---|
+| Flutter dependency resolution with lockfile enforcement | Passed |
+| `flutter analyze` | Passed |
+| `flutter test` | Passed |
+| Flutter Web release build | Passed |
+| .NET API build and tests | Passed |
+| Angular build | Passed |
+| CodeQL (C#, JavaScript/TypeScript, GitHub Actions) | Passed |
+| Android release APK build | In progress at last recorded check |
+| iOS unsigned release build | In progress at last recorded check |
+
+Evidence:
+- Client CI: https://github.com/gfa437926-tech/metra2027/actions/runs/46316381424
+- CodeQL: https://github.com/gfa437926-tech/metra2027/actions/runs/46316381425
+
+The Flutter test step passed after commit `f0bab32` restored the CLIMATOL offline banner title. Do not interpret that step-level success as a completed green Client CI run: the Android APK and iOS unsigned build were still running at the last poll.
+
+The current branch HEAD `50b7997` contains documentation-only updates after the validated code SHA. The Client CI workflow watches application/backend paths, so these documentation-only changes do not by themselves trigger the Client CI workflow. CodeQL was queued for the latest documentation HEAD.
 
 ---
 
-## 4. Application readiness statement
+## 3. Remaining implementation and deployment work
 
-**METRA 2027 mobile client is functionally complete within approved API contracts and local-only catalogue policy.**  
+| Area | Remaining work / blocker |
+|---|---|
+| Account activation state | API currently returns `unknown`; authoritative source and approved contract are needed. Keep fail-closed behavior. |
+| CLIMATOL live execution | Approve job API, worker isolation, variable/unit mapping, artifact storage and review lifecycle. No live job endpoint is implemented. |
+| Reports / operations / AI archive | Define and approve service contracts and data sources before claiming live functionality. |
+| Forecast feeds | Configure and verify an authoritative provider and ingestion contract. |
+| National GIS / heatmaps | Requires authoritative station/geospatial/time-series data and a service layer; baseline station map is not a national GIS platform. |
+| Local catalogue persistence | Seven forms remain local-only until server contracts are approved. |
+| Notifications | Local preferences/items only; no verified server push delivery. |
+| Production security | Verify hosting TLS, identity provider, KMS/HSM, key rotation, backups, monitoring and secrets custody. |
+| Release packages | CI builds are unsigned validation outputs; production signing and device/store validation remain required. |
+| Independent assurance | Full penetration test and independent security review have not been performed. |
 
-It is **not** declared production-certified until CI gates pass on GitHub after push.
+---
+
+## 4. Approval boundaries
+
+The following require explicit owner approval before implementation:
+1. Any database schema, RLS, RPC or migration change.
+2. A new `accountState` source or endpoint contract.
+3. CLIMATOL job API and persistence/export contract.
+4. Changes to create-versus-submit authorization semantics.
+5. New data-provider contracts for forecasts, reports or GIS.
+
+---
+
+## 5. Readiness statement
+
+METRA 2027 has a substantial implemented client/API baseline and verified passing Flutter analysis/tests, .NET tests, Angular build and CodeQL on the stated validation SHA. It is **not** a complete national operational platform, not production-certified, and not independently penetration-tested. No 100% completion claim is made.
 
