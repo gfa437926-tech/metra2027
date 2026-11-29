@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('draft queries and cleanup remain isolated across accounts', () async {
