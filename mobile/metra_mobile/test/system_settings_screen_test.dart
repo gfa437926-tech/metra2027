@@ -30,6 +30,7 @@ void main() {
       expect(find.textContaining('اتصال واجهة البرمجة'), findsOneWidget);
       expect(find.textContaining('مصادقة Supabase'), findsOneWidget);
       expect(find.textContaining('حماية الجلسة'), findsOneWidget);
+      expect(find.textContaining('التخزين الآمن للجهاز'), findsOneWidget);
 
       // ListView builds children lazily; scroll to the sign-out action first.
       await tester.drag(find.byType(ListView), const Offset(0, -1000));
