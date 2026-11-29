@@ -48,6 +48,24 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
+    public async Task Global_ip_rate_limit_returns_429_after_120_requests_per_minute()
+    {
+        using var limitedFactory = _factory.WithWebHostBuilder(_ => { });
+        using var client = limitedFactory.CreateClient();
+        HttpStatusCode lastStatus = HttpStatusCode.OK;
+
+        for (var i = 0; i < 121; i++)
+        {
+            using var response = await client.GetAsync("/api/v1/health");
+            lastStatus = response.StatusCode;
+            if (i < 120)
+                Assert.Equal(HttpStatusCode.OK, lastStatus);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, lastStatus);
+    }
+
+    [Fact]
     public async Task Health_endpoint_is_anonymous()
     {
         using var response = await _client.GetAsync("/api/v1/health");
