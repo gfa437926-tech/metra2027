@@ -26,9 +26,9 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     super.initState();
     NotificationPreferencesStore.instance.addListener(_onChanged);
     LocalNotificationStore.instance.addListener(_onChanged);
-    // Never block the first frame on storage; empty local list is correct
-    // until ensureLoaded finishes and notifies listeners.
-    _loading = false;
+    // Show a short loading state until local store finishes the first read.
+    // An empty list after load is a real empty state, not a failure.
+    _loading = true;
     _bootstrap();
   }
 
@@ -78,79 +78,36 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'وضع عدم الاتصال بالخدمة: القائمة محلية على هذا الجهاز فقط ولا يوجد مصدر إشعارات خادمي متصل.',
-              style: TextStyle(color: Color(0xFF64748B), height: 1.4),
+              'مصدر محلي على الجهاز فقط. لا يوجد بث خادمي أو إشعارات دفع حتى يوجد عقد معتمد.',
+              style: TextStyle(height: 1.45, color: Color(0xFF475569)),
             ),
-            const SizedBox(height: 12),
-            Card(
-              elevation: 0,
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    title: const Text('تنبيهات الرصد'),
-                    value: prefs.observationAlerts,
-                    onChanged: (v) => NotificationPreferencesStore.instance
-                        .setObservationAlerts(v),
-                  ),
-                  SwitchListTile(
-                    title: const Text('تنبيهات المراجعة'),
-                    value: prefs.reviewAlerts,
-                    onChanged: (v) => NotificationPreferencesStore.instance
-                        .setReviewAlerts(v),
-                  ),
-                  SwitchListTile(
-                    title: const Text('تنبيهات الأعطال'),
-                    value: prefs.faultAlerts,
-                    onChanged: (v) =>
-                        NotificationPreferencesStore.instance.setFaultAlerts(v),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
-                ChoiceChip(
-                  label: const Text('الكل'),
+                FilterChip(
+                  label: Text('الكل${items.isEmpty ? '' : ''}'),
                   selected: _filter == 'all',
                   onSelected: (_) => _setFilter('all'),
                 ),
-                ChoiceChip(
-                  label: Text(unread == 0 ? 'غير مقروء' : 'غير مقروء ($unread)'),
+                FilterChip(
+                  label: Text('غير مقروء ($unread)'),
                   selected: _filter == 'unread',
                   onSelected: (_) => _setFilter('unread'),
                 ),
-                ChoiceChip(
+                FilterChip(
                   label: const Text('مقروء'),
                   selected: _filter == 'read',
                   onSelected: (_) => _setFilter('read'),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: unread == 0
-                      ? null
-                      : () => LocalNotificationStore.instance.markAllRead(),
-                  child: const Text('تعليم الكل كمقروء'),
-                ),
-                TextButton(
-                  onPressed: items.isEmpty
-                      ? null
-                      : () => LocalNotificationStore.instance.clearAll(),
-                  child: const Text('مسح القائمة المحلية'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             if (_loading)
               MetraAsyncStatePanel.loading(message: 'جاري تحميل الإشعارات المحلية…')
             else if (items.isEmpty)
               MetraAsyncStatePanel.empty(
-                icon: Icons.notifications_none,
                 title: 'لا توجد إشعارات',
                 subtitle: _filter == 'unread'
                     ? 'لا يوجد غير مقروء. ستظهر إشعارات عند حفظ سجلات كتالوج محلية.'
@@ -159,35 +116,47 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                         : 'لا يوجد مصدر خادمي. الأحداث المحلية فقط تُعرض هنا.',
               )
             else
-              ...items.map(
-                (item) => Card(
-                  elevation: 0,
-                  color: item.read
-                      ? Colors.white
-                      : const Color(0xFFF0F7FF),
+              ...items.map((item) {
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     leading: Icon(
-                      item.read
-                          ? Icons.mark_email_read_outlined
-                          : Icons.mark_email_unread_outlined,
-                      color: MetraColors.navy,
+                      item.isRead ? Icons.mark_email_read_outlined : Icons.mark_email_unread_outlined,
+                      color: item.isRead ? const Color(0xFF64748B) : MetraColors.navy,
                     ),
-                    title: Text(
-                      item.titleAr,
-                      style: TextStyle(
-                        fontWeight:
-                            item.read ? FontWeight.w500 : FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${item.bodyAr}\n${item.createdAt.toLocal()}',
-                    ),
-                    isThreeLine: true,
-                    onTap: () =>
-                        LocalNotificationStore.instance.markRead(item.id),
+                    title: Text(item.titleAr),
+                    subtitle: Text(item.bodyAr),
+                    trailing: item.isRead
+                        ? null
+                        : IconButton(
+                            tooltip: 'تعيين كمقروء',
+                            onPressed: () => LocalNotificationStore.instance.markRead(item.id),
+                            icon: const Icon(Icons.done),
+                          ),
+                    onTap: () => LocalNotificationStore.instance.markRead(item.id),
                   ),
-                ),
-              ),
+                );
+              }),
+            const SizedBox(height: 16),
+            Text(
+              'تفضيلات العرض المحلية (لا تفعّل دفعاً)',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: MetraColors.navy,
+                  ),
+            ),
+            SwitchListTile(
+              title: const Text('إشعارات الأرصاد المحلية'),
+              value: prefs.observationsEnabled,
+              onChanged: (v) => NotificationPreferencesStore.instance
+                  .update(prefs.copyWith(observationsEnabled: v)),
+            ),
+            SwitchListTile(
+              title: const Text('إشعارات الأعطال المحلية'),
+              value: prefs.faultsEnabled,
+              onChanged: (v) => NotificationPreferencesStore.instance
+                  .update(prefs.copyWith(faultsEnabled: v)),
+            ),
           ],
         ),
       ),
