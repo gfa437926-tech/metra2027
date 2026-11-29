@@ -5,7 +5,7 @@ Evidence-based. **Implemented** only when code or config in repo proves it.
 | Control | Status | Evidence / gap |
 |---------|--------|----------------|
 | HTTPS for API URLs | Partial | Client validates URL scheme in places; host must enforce TLS |
-| Cryptography / encryption at rest | Partial / production blocker | Secure session storage is present; local operational payload encryption and provider/KMS/backup controls are not verified. See CRYPTOGRAPHIC-BASELINE.md |
+| Cryptography / encryption at rest | Partial / production blocker | Drafts, notifications, and local catalogue payloads now use the existing platform secure-storage backend; Android uses documented RSA-OAEP + AES-GCM defaults and iOS uses Keychain. WebCrypto is experimental, exports remain plaintext, device/key-loss tests and provider KMS/backup evidence remain outstanding. See CRYPTOGRAPHIC-BASELINE.md |
 | Secrets outside Git | Required policy | Service role key via configuration, not client binary |
 | No service-role key on mobile | Implemented intent | Flutter uses user JWT + publishable Supabase key only |
 | DB not public | Host responsibility | API uses server-side PostgREST with service role; DB must stay private |
