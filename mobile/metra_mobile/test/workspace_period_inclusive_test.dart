@@ -20,6 +20,39 @@ void main() {
       expect(workspacePeriodIsReady(start, todayDay), isFalse);
     });
 
+
+    test('counts a same-day range as one calendar day regardless of time', () {
+      final start = DateTime(
+        todayDay.year,
+        todayDay.month,
+        todayDay.day,
+        8,
+      );
+      final end = DateTime(
+        todayDay.year,
+        todayDay.month,
+        todayDay.day,
+        18,
+      );
+      expect(workspacePeriodError(start, end), isNull);
+      expect(workspacePeriodDayCount(start, end), 1);
+      expect(workspacePeriodIsReady(start, end), isTrue);
+    });
+
+    test('rejects an inverted range', () {
+      final yesterday = todayDay.subtract(const Duration(days: 1));
+      expect(workspacePeriodError(todayDay, yesterday), isNotNull);
+      expect(workspacePeriodDayCount(todayDay, yesterday), isNull);
+      expect(workspacePeriodIsReady(todayDay, yesterday), isFalse);
+    });
+
+    test('rejects an end date after today', () {
+      final tomorrow = todayDay.add(const Duration(days: 1));
+      expect(workspacePeriodError(todayDay, tomorrow), isNotNull);
+      expect(workspacePeriodDayCount(todayDay, tomorrow), isNull);
+      expect(workspacePeriodIsReady(todayDay, tomorrow), isFalse);
+    });
+
     test('incomplete range is not ready but is not an error', () {
       expect(workspacePeriodError(todayDay, null), isNull);
       expect(workspacePeriodDayCount(todayDay, null), isNull);
