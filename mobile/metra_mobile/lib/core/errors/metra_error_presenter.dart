@@ -31,9 +31,15 @@ class MetraErrorPresenter {
     if (error.userMessage != null && error.userMessage!.trim().isNotEmpty) {
       return error.userMessage!.trim();
     }
-    // Prefer specialized code messages when not the generic request_failed bucket.
+    // Prefer specialized code messages only when the switch has a concrete mapping
+    // (not the generic fallback). Unknown server codes still use status-based text.
     if (error.code != 'request_failed' && error.code.isNotEmpty) {
-      return error.displayMessage;
+      final specialized = error.displayMessage;
+      const genericFallback =
+          'تعذر إتمام العملية. أعد المحاولة أو تواصل مع الدعم.';
+      if (specialized != genericFallback) {
+        return specialized;
+      }
     }
 
     return switch (error.statusCode) {
@@ -64,7 +70,11 @@ class MetraErrorPresenter {
 
   /// Review decisions (approve / return).
   static String reviewDecisionMessage(MetraApiException error) {
-    if (error.statusCode == 401) {
+    final code = error.code.toLowerCase();
+    if (code == 'observation_decision_rejected' || error.statusCode == 409) {
+      return 'تمت معالجة النشرة مسبقاً أو تغيرت حالتها';
+    }
+    if (error.statusCode == 401 || code == 'authentication_required') {
       return 'انتهت الجلسة. سجّل الدخول مجدداً ثم أعد المحاولة.';
     }
     if (error.statusCode == 403) {
@@ -73,8 +83,11 @@ class MetraErrorPresenter {
     if (error.statusCode == 404) {
       return 'النشرة غير موجودة أو لم تعد متاحة.';
     }
-    if (error.statusCode == 409) {
-      return 'تمت معالجة النشرة مسبقاً أو تغيرت حالتها';
+    if (code == 'decision_note_required') {
+      return 'يجب إدخال سبب الإرجاع للتصحيح.';
+    }
+    if (code == 'decision_note_too_long' || code == 'invalid_decision_note') {
+      return 'نص الملاحظة غير صالح أو أطول من الحد المسموح.';
     }
     return forApiException(error);
   }
@@ -133,5 +146,4 @@ class MetraErrorPresenter {
       _ => forApiException(error),
     };
   }
-
 }
