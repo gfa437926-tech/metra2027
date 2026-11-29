@@ -70,10 +70,11 @@ class ObservationDraftStore extends ChangeNotifier {
         key: _prefsKey,
         legacyPreferencesKey: _prefsKey,
       );
-      raw ??= await _secureStore.read(
-        key: _prefsKey,
+      final legacyRaw = await _secureStore.read(
+        key: '$_prefsKey.legacy.v1',
         legacyPreferencesKey: _legacyPrefsKey,
       );
+      raw ??= legacyRaw;
       if (raw != null && raw.isNotEmpty) {
         try {
           final decoded = jsonDecode(raw);
