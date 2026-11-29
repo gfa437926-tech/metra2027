@@ -136,6 +136,8 @@ class LocalCatalogRecordStore extends ChangeNotifier {
       }
     } catch (_) {
       _diskTrusted = false;
+      lastPersistError =
+          'تعذر فتح التخزين المحلي الآمن. لم يتم تحميل سجلات الكتالوج.';
     } finally {
       _lastSkippedCorrupt = skipped;
       _loaded = true;
