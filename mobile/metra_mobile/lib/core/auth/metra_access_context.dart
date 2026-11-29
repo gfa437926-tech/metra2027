@@ -141,6 +141,18 @@ class MetraAccessContext {
     return false;
   }
 
+  bool canReviewAuthorityAccess(String authorityId) =>
+      hasAuthorityPermission(authorityId, 'authority.access.review') ||
+      hasAuthorityPermission(authorityId, 'authority.access.revoke');
+
+  bool get canAccessAnyAuthorityAccess {
+    if (!isResolved || !hasKnownActiveAccount) return false;
+    for (final authorityId in authorityPermissions.keys) {
+      if (canReviewAuthorityAccess(authorityId)) return true;
+    }
+    return false;
+  }
+
   /// Destination visibility from permission codes + known-active account.
   ///
   /// - Always for signed-in users: home, stations, settings
@@ -165,6 +177,8 @@ class MetraAccessContext {
         return canAccessAnyObservationWorkspace;
       case MetraDestinationId.admin:
         return canAccessAnyStationAdministration;
+      case MetraDestinationId.authorities:
+        return canAccessAnyAuthorityAccess;
     }
   }
 }
@@ -179,6 +193,7 @@ enum MetraDestinationId {
   operations,
   reports,
   admin,
+  authorities,
   settings,
 }
 
@@ -207,4 +222,7 @@ class MetraPermissionDeniedMessages {
 
   static const accountNotActive =
       'حسابك غير نشط أو حالته غير معروفة. لا تُمنح صلاحيات تشغيلية حتى يصبح الحساب نشطاً على الخادم.';
+
+  static const authorities =
+      'لا تملك صلاحية مراجعة وصول السلطات. تُفرض الصلاحيات من الخادم.';
 }
