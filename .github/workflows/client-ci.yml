@@ -79,6 +79,28 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+  ios:
+    name: Flutter iOS build (unsigned validation)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - name: Generate iOS platform runner
+        run: flutter create --platforms=ios .
+      - name: Build unsigned iOS application
+        run: flutter build ios --release --no-codesign
+
   backend:
     name: .NET API build and tests
     runs-on: ubuntu-latest
