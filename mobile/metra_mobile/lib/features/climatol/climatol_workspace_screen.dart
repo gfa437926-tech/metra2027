@@ -193,6 +193,11 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
           style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), height: 1.35),
         ),
         const SizedBox(height: 10),
+        const Text(
+          'رمز العنصر المناخي',
+          style: TextStyle(fontWeight: FontWeight.w600, color: _navy),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
