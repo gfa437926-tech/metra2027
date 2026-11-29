@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
 import '../../core/catalog_integration/catalog_observation_repository.dart';
+import '../../core/catalog_integration/catalog_submission_state.dart';
 import '../../core/catalog_integration/local_catalog_observation_repository.dart';
 import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../../core/drafts/observation_draft_store.dart';
@@ -10,7 +12,7 @@ import '../../core/notifications/local_notification_store.dart';
 import '../../core/widgets/metra_observation_form.dart';
 import 'local_catalog_records_screen.dart';
 
-/// Interactive catalogue form for forms without an approved persistence API.
+/// Catalogue form that is explicitly local-only.
 ///
 /// Validates locally through [CatalogObservationRepository] and never claims
 /// to save or submit to the server. Session drafts are station-scoped only.
@@ -100,13 +102,14 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
       if (resetForm) _formGeneration++;
       return;
     }
-    _draft = ObservationDraftStore.instance.get(
+    final draft = ObservationDraftStore.instance.get(
       widget.stationId!,
       _draftFormType!,
     );
-    if (resetForm) {
-      _formGeneration++;
-    }
+    setState(() {
+      _draft = draft;
+      if (resetForm) _formGeneration++;
+    });
   }
 
   void _persistDraft(Map<String, Object?> values) {
@@ -116,13 +119,10 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
       formType: _draftFormType!,
       values: values,
     );
-    if (!mounted) return;
-    setState(() {
-      _draft = ObservationDraftStore.instance.get(
-        widget.stationId!,
-        _draftFormType!,
-      );
-    });
+    _draft = ObservationDraftStore.instance.get(
+      widget.stationId!,
+      _draftFormType!,
+    );
   }
 
   Future<void> _discardDraft() async {
@@ -197,47 +197,42 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
             widget.stationId!,
             _draftFormType!,
           );
-          if (mounted) {
-            setState(() {
-              _draft = null;
-              _formGeneration++;
-            });
-          }
+        }
+        if (mounted) {
+          setState(() {
+            _draft = null;
+            _formGeneration++;
+          });
         }
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              '${result.messageAr} حُفظ السجل محلياً فقط.',
-            ),
-            action: SnackBarAction(
-              label: 'السجلات',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => LocalCatalogRecordsScreen(
-                      stationId: widget.stationId!,
-                      formType: widget.formType!.code,
-                      titleAr: widget.title,
-                    ),
-                  ),
-                );
-              },
+              result.messageAr.isNotEmpty
+                  ? result.messageAr
+                  : 'حُفظ السجل محلياً فقط. لا إرسال إلى خادم METRA.',
             ),
           ),
         );
         return;
       }
 
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(result.messageAr)));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            result.messageAr.isNotEmpty
+                ? result.messageAr
+                : 'تعذر التحقق المحلي من القيم.',
+          ),
+        ),
+      );
       return;
     }
 
+    // No form type / station: validation-only path (still not server).
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+      const SnackBar(
         content: Text(
-          'اكتمل التحقق المحلي لـ«${widget.title}» (${widget.fields.length} حقلاً). '
-          'الإرسال إلى الخادم غير متاح لعدم وجود عقد API معتمد.',
+          'تحقق محلي من الحقول فقط. لا يوجد حفظ خادمي لهذا النموذج.',
         ),
       ),
     );
@@ -248,6 +243,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Material(
             color: const Color(0xFFFFF7E8),
@@ -263,7 +259,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'تحقق محلي فقط — لا حفظ على الخادم',
+                          'حفظ على الجهاز فقط — لا اتصال بخادم METRA',
                           style: TextStyle(
                             color: Color(0xFF9A6700),
                             fontWeight: FontWeight.bold,
@@ -293,7 +289,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               key: ValueKey('catalog-form-$_formGeneration'),
               title: widget.title,
               fields: widget.fields,
-              submitLabel: 'تحقق محلياً',
+              submitLabel: 'حفظ محلي (بدون خادم)',
               initialValues: _draft?.values ??
                   widget.initialRecordValues ??
                   const {},
