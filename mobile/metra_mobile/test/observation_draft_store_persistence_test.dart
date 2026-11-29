@@ -20,7 +20,7 @@ void main() {
       }),
     });
 
-    final store = ObservationDraftStore.instance;
+    final store = ObservationDraftStore.forTesting();
     store.save(
       stationId: 'station-new',
       formType: 'daily',
