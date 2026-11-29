@@ -16,7 +16,7 @@ class LocalCatalogLoadReport {
   final int skippedCorrupt;
 }
 
-/// On-device catalogue records (session + SharedPreferences).
+/// On-device catalogue records (session + platform secure storage).
 ///
 /// Never syncs to the server. Labels remain "local only".
 class LocalCatalogRecordStore extends ChangeNotifier {
