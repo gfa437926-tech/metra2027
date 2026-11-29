@@ -63,6 +63,11 @@ class _ObservationWorkspaceScreenState
       widget.accessContext?.isResolved == true &&
       widget.accessContext!.canReviewObservations(widget.stationId);
 
+  /// Matches live HTTP gate (observation.create) on POST submit.
+  bool get _canSubmit =>
+      widget.accessContext?.isResolved == true &&
+      widget.accessContext!.canSubmitObservations(widget.stationId);
+
   String _tabLabel(String base, String formType) {
     final has = ObservationDraftStore.instance.hasDraft(
       widget.stationId,
@@ -223,7 +228,7 @@ class _ObservationWorkspaceScreenState
 
     return DefaultTabController(
       key: ValueKey<String>(
-        'obs-ws-$stationId-${tabs.length}-$_canEnter-$_canReview',
+        'obs-ws-$stationId-${tabs.length}-$_canEnter-$_canReview-$_canSubmit',
       ),
       length: tabs.length,
       child: Directionality(
@@ -284,6 +289,35 @@ class _ObservationWorkspaceScreenState
                           );
                         },
                         child: const Text('مسح الكل'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_canEnter && !_canSubmit)
+              Material(
+                color: const Color(0xFFFEF2F2),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.gpp_maybe_outlined, color: Color(0xFFB91C1C)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'صلاحية الإرسال إلى الخادم غير ممنوحة لهذه المحطة '
+                          '(يلزم observation.create). يمكنك العمل على المسودات المحلية؛ '
+                          'سيُرفض أي إرسال من الخادم.',
+                          style: const TextStyle(
+                            color: Color(0xFF7F1D1D),
+                            height: 1.4,
+                            fontSize: 12.5,
+                          ),
+                        ),
                       ),
                     ],
                   ),
