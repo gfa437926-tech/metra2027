@@ -16,20 +16,42 @@ abstract interface class MetraLocalSecureBackend {
 class _PlatformSecureBackend implements MetraLocalSecureBackend {
   _PlatformSecureBackend()
       : _storage = const FlutterSecureStorage(
-          aOptions: AndroidOptions(migrateWithBackup: true, resetOnError: false),
+          aOptions: AndroidOptions(
+            migrateWithBackup: true,
+            resetOnError: false,
+          ),
+          iOptions: IOSOptions(
+            accessibility: KeychainAccessibility.unlocked_this_device,
+            synchronizable: false,
+          ),
         );
 
   final FlutterSecureStorage _storage;
 
   @override
-  Future<String?> read(String key) => _storage.read(key: key);
+  Future<String?> read(String key) =>
+      _storage.read(key: key, iOptions: const IOSOptions(
+        accessibility: KeychainAccessibility.unlocked_this_device,
+        synchronizable: false,
+      ));
 
   @override
   Future<void> write(String key, String value) =>
-      _storage.write(key: key, value: value);
+      _storage.write(
+        key: key,
+        value: value,
+        iOptions: const IOSOptions(
+          accessibility: KeychainAccessibility.unlocked_this_device,
+          synchronizable: false,
+        ),
+      );
 
   @override
-  Future<void> delete(String key) => _storage.delete(key: key);
+  Future<void> delete(String key) =>
+      _storage.delete(key: key, iOptions: const IOSOptions(
+        accessibility: KeychainAccessibility.unlocked_this_device,
+        synchronizable: false,
+      ));
 }
 
 /// Test-only adapter that preserves the existing SharedPreferences test
