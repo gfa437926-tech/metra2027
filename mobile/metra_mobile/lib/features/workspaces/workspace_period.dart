@@ -6,6 +6,9 @@ library workspace_period;
 /// surface honest Arabic messages when a range cannot be used for analysis
 /// or reports even in offline/local mode.
 
+/// Calendar-only arithmetic is normalized to UTC to avoid daylight-saving
+/// transitions changing an inclusive day count by one hour/day.
+///
 /// Returns an Arabic error when the selected period is invalid.
 ///
 /// A missing bound is not an error: the user has not finished the range.
@@ -13,13 +16,13 @@ library workspace_period;
 /// so local tooling never pretends to run unbounded historical jobs.
 String? workspacePeriodError(DateTime? start, DateTime? end) {
   if (start == null || end == null) return null;
-  final startDay = DateTime(start.year, start.month, start.day);
-  final endDay = DateTime(end.year, end.month, end.day);
+  final startDay = DateTime.utc(start.year, start.month, start.day);
+  final endDay = DateTime.utc(end.year, end.month, end.day);
   if (endDay.isBefore(startDay)) {
     return 'نهاية الفترة أسبق من بدايتها. صحّح التاريخين. لن يُشغَّل أي تحليل أو تقرير.';
   }
   final today = DateTime.now();
-  final todayDay = DateTime(today.year, today.month, today.day);
+  final todayDay = DateTime.utc(today.year, today.month, today.day);
   if (endDay.isAfter(todayDay)) {
     return 'نهاية الفترة في المستقبل. اختر يوماً حتى اليوم الحالي فقط.';
   }
@@ -35,8 +38,8 @@ String? workspacePeriodError(DateTime? start, DateTime? end) {
 int? workspacePeriodDayCount(DateTime? start, DateTime? end) {
   if (start == null || end == null) return null;
   if (workspacePeriodError(start, end) != null) return null;
-  final startDay = DateTime(start.year, start.month, start.day);
-  final endDay = DateTime(end.year, end.month, end.day);
+  final startDay = DateTime.utc(start.year, start.month, start.day);
+  final endDay = DateTime.utc(end.year, end.month, end.day);
   return endDay.difference(startDay).inDays + 1;
 }
 
