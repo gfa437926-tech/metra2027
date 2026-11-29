@@ -40,7 +40,8 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             "SupabaseStationUserDirectoryService",
             "SupabaseStationAuditService",
             "SupabaseStationAssignmentService",
-            "SupabaseAuthorityAccessService"
+            "SupabaseAuthorityAccessService",
+            "SupabaseAccessContextService"
         };
 
         foreach (var name in names)
