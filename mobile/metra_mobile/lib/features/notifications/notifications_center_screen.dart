@@ -82,61 +82,71 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
               style: TextStyle(height: 1.45, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilterChip(
-                  label: Text('الكل${items.isEmpty ? '' : ''}'),
-                  selected: _filter == 'all',
-                  onSelected: (_) => _setFilter('all'),
-                ),
-                FilterChip(
-                  label: Text('غير مقروء ($unread)'),
-                  selected: _filter == 'unread',
-                  onSelected: (_) => _setFilter('unread'),
-                ),
-                FilterChip(
-                  label: const Text('مقروء'),
-                  selected: _filter == 'read',
-                  onSelected: (_) => _setFilter('read'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             if (_loading)
-              MetraAsyncStatePanel.loading(message: 'جاري تحميل الإشعارات المحلية…')
-            else if (items.isEmpty)
-              MetraAsyncStatePanel.empty(
-                title: 'لا توجد إشعارات',
-                subtitle: _filter == 'unread'
-                    ? 'لا يوجد غير مقروء. ستظهر إشعارات عند حفظ سجلات كتالوج محلية.'
-                    : _filter == 'read'
-                        ? 'لا يوجد مقروء. الأحداث المحلية فقط تُعرض هنا.'
-                        : 'لا يوجد مصدر خادمي. الأحداث المحلية فقط تُعرض هنا.',
+              MetraAsyncStatePanel.loading(
+                message: 'جاري تحميل الإشعارات المحلية…',
               )
-            else
-              ...items.map((item) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Icon(
-                      item.isRead ? Icons.mark_email_read_outlined : Icons.mark_email_unread_outlined,
-                      color: item.isRead ? const Color(0xFF64748B) : MetraColors.navy,
-                    ),
-                    title: Text(item.titleAr),
-                    subtitle: Text(item.bodyAr),
-                    trailing: item.isRead
-                        ? null
-                        : IconButton(
-                            tooltip: 'تعيين كمقروء',
-                            onPressed: () => LocalNotificationStore.instance.markRead(item.id),
-                            icon: const Icon(Icons.done),
-                          ),
-                    onTap: () => LocalNotificationStore.instance.markRead(item.id),
+            else ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilterChip(
+                    label: const Text('الكل'),
+                    selected: _filter == 'all',
+                    onSelected: (_) => _setFilter('all'),
                   ),
-                );
-              }),
+                  FilterChip(
+                    label: Text('غير مقروء ($unread)'),
+                    selected: _filter == 'unread',
+                    onSelected: (_) => _setFilter('unread'),
+                  ),
+                  FilterChip(
+                    label: const Text('مقروء'),
+                    selected: _filter == 'read',
+                    onSelected: (_) => _setFilter('read'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                MetraAsyncStatePanel.empty(
+                  title: 'لا توجد إشعارات',
+                  subtitle: _filter == 'unread'
+                      ? 'لا يوجد غير مقروء. ستظهر إشعارات عند حفظ سجلات كتالوج محلية.'
+                      : _filter == 'read'
+                          ? 'لا يوجد مقروء. الأحداث المحلية فقط تُعرض هنا.'
+                          : 'لا يوجد مصدر خادمي. الأحداث المحلية فقط تُعرض هنا.',
+                )
+              else
+                ...items.map((item) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: Icon(
+                        item.isRead
+                            ? Icons.mark_email_read_outlined
+                            : Icons.mark_email_unread_outlined,
+                        color: item.isRead
+                            ? const Color(0xFF64748B)
+                            : MetraColors.navy,
+                      ),
+                      title: Text(item.titleAr),
+                      subtitle: Text(item.bodyAr),
+                      trailing: item.isRead
+                          ? null
+                          : IconButton(
+                              tooltip: 'تعيين كمقروء',
+                              onPressed: () =>
+                                  LocalNotificationStore.instance.markRead(item.id),
+                              icon: const Icon(Icons.done),
+                            ),
+                      onTap: () =>
+                          LocalNotificationStore.instance.markRead(item.id),
+                    ),
+                  );
+                }),
+            ],
             const SizedBox(height: 16),
             Text(
               'تفضيلات العرض المحلية (لا تفعّل دفعاً)',
