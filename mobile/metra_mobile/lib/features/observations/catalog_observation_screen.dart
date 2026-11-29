@@ -77,7 +77,20 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
   @override
   void initState() {
     super.initState();
+    ObservationDraftStore.instance.addListener(_onLocalStorageChanged);
+    LocalCatalogRecordStore.instance.addListener(_onLocalStorageChanged);
     _loadDraft();
+  }
+
+  @override
+  void dispose() {
+    ObservationDraftStore.instance.removeListener(_onLocalStorageChanged);
+    LocalCatalogRecordStore.instance.removeListener(_onLocalStorageChanged);
+    super.dispose();
+  }
+
+  void _onLocalStorageChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -281,6 +294,19 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               ),
             ),
           ),
+          if (ObservationDraftStore.instance.lastPersistError != null ||
+              LocalCatalogRecordStore.instance.lastPersistError != null)
+            Material(
+              color: const Color(0xFFFFF1F0),
+              child: ListTile(
+                leading: const Icon(Icons.lock_outline, color: Color(0xFFB42318)),
+                title: Text(
+                  ObservationDraftStore.instance.lastPersistError ??
+                      LocalCatalogRecordStore.instance.lastPersistError!,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ),
           Expanded(
             child: MetraObservationForm(
               key: ValueKey('catalog-form-$_formGeneration'),
