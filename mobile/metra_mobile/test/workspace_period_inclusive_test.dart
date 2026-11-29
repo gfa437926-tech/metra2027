@@ -1,0 +1,29 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/features/workspaces/workspace_period.dart';
+
+void main() {
+  final today = DateTime.now();
+  final todayDay = DateTime(today.year, today.month, today.day);
+
+  group('workspace period inclusive day limit', () {
+    test('accepts exactly 1825 inclusive calendar days', () {
+      final start = todayDay.subtract(const Duration(days: 1824));
+      expect(workspacePeriodError(start, todayDay), isNull);
+      expect(workspacePeriodDayCount(start, todayDay), 1825);
+      expect(workspacePeriodIsReady(start, todayDay), isTrue);
+    });
+
+    test('rejects 1826 inclusive calendar days', () {
+      final start = todayDay.subtract(const Duration(days: 1825));
+      expect(workspacePeriodError(start, todayDay), isNotNull);
+      expect(workspacePeriodDayCount(start, todayDay), isNull);
+      expect(workspacePeriodIsReady(start, todayDay), isFalse);
+    });
+
+    test('incomplete range is not ready but is not an error', () {
+      expect(workspacePeriodError(todayDay, null), isNull);
+      expect(workspacePeriodDayCount(todayDay, null), isNull);
+      expect(workspacePeriodIsReady(todayDay, null), isFalse);
+    });
+  });
+}
