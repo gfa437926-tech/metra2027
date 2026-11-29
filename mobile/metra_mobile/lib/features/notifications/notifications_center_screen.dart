@@ -82,6 +82,17 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
               'مصدر محلي على الجهاز فقط. لا يوجد بث خادمي أو إشعارات دفع حتى يوجد عقد معتمد.',
               style: TextStyle(height: 1.45, color: Color(0xFF475569)),
             ),
+            if (LocalNotificationStore.instance.lastPersistError != null)
+              Card(
+                color: const Color(0xFFFFF1F0),
+                child: ListTile(
+                  leading: const Icon(Icons.lock_outline, color: Color(0xFFB42318)),
+                  title: Text(
+                    LocalNotificationStore.instance.lastPersistError!,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             Card(
               elevation: 0,
