@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/security/metra_local_secure_store.dart';
 
 import 'local_catalog_record.dart';
 
@@ -20,10 +20,14 @@ class LocalCatalogLoadReport {
 ///
 /// Never syncs to the server. Labels remain "local only".
 class LocalCatalogRecordStore extends ChangeNotifier {
-  LocalCatalogRecordStore._();
+  LocalCatalogRecordStore._()
+      : _secureStore = MetraLocalSecureStore.instance;
 
   @visibleForTesting
-  LocalCatalogRecordStore.forTesting();
+  LocalCatalogRecordStore.forTesting({MetraLocalSecureStore? secureStore})
+      : _secureStore = secureStore ?? MetraLocalSecureStore.forTesting();
+
+  final MetraLocalSecureStore _secureStore;
 
   static final LocalCatalogRecordStore instance = LocalCatalogRecordStore._();
 
@@ -74,8 +78,10 @@ class LocalCatalogRecordStore extends ChangeNotifier {
     _loading = true;
     var skipped = 0;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _secureStore.read(
+        key: _prefsKey,
+        legacyPreferencesKey: _prefsKey,
+      );
       if (raw != null && raw.isNotEmpty) {
         Object? decoded;
         var payloadTrusted = true;
@@ -148,15 +154,14 @@ class LocalCatalogRecordStore extends ChangeNotifier {
       await ensureLoaded();
       if (!_diskTrusted || generation != _writeGeneration) return;
       try {
-        final prefs = await SharedPreferences.getInstance();
         final payload =
             _byId.values.map((r) => r.toJson()).toList(growable: false);
         if (generation != _writeGeneration) return;
-        await prefs.setString(_prefsKey, jsonEncode(payload));
+        await _secureStore.write(key: _prefsKey, value: jsonEncode(payload));
         if (generation != _writeGeneration) return;
-        await prefs.setString(
-          _prefsMetaKey,
-          jsonEncode({
+        await _secureStore.write(
+          key: _prefsMetaKey,
+          value: jsonEncode({
             'schemaVersion': LocalCatalogRecord.currentSchemaVersion,
             'count': payload.length,
             'writtenAt': DateTime.now().toUtc().toIso8601String(),
