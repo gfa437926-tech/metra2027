@@ -68,6 +68,18 @@ The app requires both valid Supabase settings and a deployed HTTPS API origin be
 
 The app deliberately shows explicit unavailable/connection states instead of sample temperatures, invented station coordinates, or fake operational records. Do not bypass authorization by inserting a fixed station ID or token.
 
+## Local data protection
+
+Observation drafts, local notifications, and local catalogue payloads are stored through the existing `flutter_secure_storage` dependency rather than plaintext SharedPreferences. The plugin is already part of the application's locked dependency set; this change adds no new cryptography package.
+
+- Android: the plugin's documented default uses RSA-OAEP key wrapping and AES-GCM for stored values. Android app backup is disabled in the CI-generated manifest to avoid restoring encrypted values without their Keystore key.
+- iOS: values are stored through Apple Keychain.
+- Legacy migration: old plaintext values are moved to protected storage and removed only after exact read-back verification. Migration failures are surfaced and do not silently switch back to plaintext.
+- Web: the plugin's WebCrypto backend is documented as experimental and requires HTTPS. Do not use Web local persistence for sensitive production data until CSP/HSTS, browser integration, XSS review, and penetration testing are completed.
+- Catalogue `exportJson` output is still plaintext. Treat exported files as sensitive and do not distribute them until a separate protected-export workflow is implemented.
+
+This is not a zero-dependency application: Flutter and existing UI, networking, authentication, mapping, and secure-storage packages remain dependencies. They are resolved at build time and packaged into the app; no crypto code is fetched dynamically at runtime. Removing every third-party dependency would require replacing those product capabilities and is not a safe shortcut.
+
 ## Independence and security
 - No Node.js or Angular CLI is required.
 - No .NET SDK is required to run the mobile shell.
