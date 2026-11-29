@@ -16,7 +16,7 @@ Evidence-based. **Implemented** only when code or config in repo proves it.
 | Audit logging | Partial | Station audit endpoints exist; coverage not claimed complete |
 | Backup / restore | Host / NITC | See hosting requirements doc |
 | Error monitoring | Host | Not fully specified in app repo |
-| Rate limiting | Implemented baseline | ASP.NET Core global per-client-IP fixed window: 120 requests/minute, no queue; production gateway/WAF limits and per-route abuse controls still required |
+| Rate limiting | Implemented baseline | ASP.NET Core global fixed window: 120 requests/minute per authenticated subject (anonymous fallback by remote IP), no queue; production gateway/WAF limits and per-route abuse controls still required |
 | Env separation | Documented | Dev/Test/Staging/Prod required for NITC |
 
 Never treat UI button hiding as authorization.
