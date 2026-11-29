@@ -34,6 +34,7 @@ class LocalNotificationStore extends ChangeNotifier {
   int _writeGeneration = 0;
   bool _diskTrusted = true;
   String? _activeAccountKey;
+  String? lastPersistError;
 
   bool get isLoaded => _loaded;
   bool get isLoading => _loading;
@@ -111,10 +112,14 @@ class LocalNotificationStore extends ChangeNotifier {
           _items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         } catch (_) {
           _diskTrusted = false;
+          lastPersistError =
+              'تعذر قراءة الإشعارات المحفوظة بأمان. لم يتم استبدال البيانات.';
         }
       }
     } catch (_) {
       _diskTrusted = false;
+      lastPersistError =
+          'تعذر فتح التخزين المحلي الآمن. لم يتم تحميل الإشعارات المحفوظة.';
     } finally {
       _loaded = true;
       _loading = false;
@@ -170,6 +175,9 @@ class LocalNotificationStore extends ChangeNotifier {
         _diskTrusted = true;
       } catch (_) {
         // Keep the in-memory feed available; never claim disk persistence.
+        lastPersistError =
+            'تعذر حفظ الإشعارات في التخزين المحلي الآمن.';
+        notifyListeners();
       }
     });
     _persistTail = write.catchError((_) {});
