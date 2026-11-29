@@ -143,7 +143,7 @@ void main() {
     await _pump(tester, access: access);
 
     expect(
-      find.text(MetraPermissionDeniedMessages.observations),
+      find.text(MetraPermissionDeniedMessages.accountNotActive),
       findsOneWidget,
     );
     expect(find.text('ساعي · متصل'), findsNothing);

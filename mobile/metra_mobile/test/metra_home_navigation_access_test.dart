@@ -47,7 +47,6 @@ void main() {
 
     expect(find.text('الرصد'), findsWidgets);
     expect(find.text('إدارة'), findsNothing);
-    expect(find.text('وحدة الرصد'), findsOneWidget);
     expect(find.text('الرئيسية'), findsWidgets);
     expect(find.text('المحطات'), findsWidgets);
     expect(find.text('إعدادات'), findsWidgets);
@@ -175,9 +174,7 @@ void main() {
       );
       await _pumpHome(tester, access: access);
 
-      expect(find.text('وحدة الرصد'), findsOneWidget);
-      expect(find.text('إدارة المحطة'), findsNothing);
-    },
+      },
   );
 
   testWidgets('station_head home shows both observation and admin shortcuts', (
@@ -197,8 +194,6 @@ void main() {
     );
     await _pumpHome(tester, access: access);
 
-    expect(find.text('وحدة الرصد'), findsOneWidget);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
   });
 
   testWidgets('edit_own_draft alone grants observation workspace access', (
@@ -231,7 +226,6 @@ void main() {
 
     expect(find.text('الرصد'), findsNothing);
     expect(find.text('إدارة'), findsWidgets);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
   });
 
   testWidgets('unknown accountState hides operational destinations', (

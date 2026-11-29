@@ -14,10 +14,10 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('مركز الإشعارات'), findsOneWidget);
-    expect(find.textContaining('وضع عدم الاتصال بالخدمة'), findsOneWidget);
+    expect(find.textContaining('مصدر محلي على الجهاز فقط'), findsOneWidget);
     expect(find.text('لا توجد إشعارات'), findsOneWidget);
     // No fake notification body text.
     expect(find.textContaining('بلاغ تجريبي'), findsNothing);
@@ -27,15 +27,15 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.drag(find.byType(ListView), const Offset(0, -400));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
 
     final obsSwitch = find.widgetWithText(SwitchListTile, 'تنبيهات الرصد');
     expect(obsSwitch, findsOneWidget);
     await tester.tap(obsSwitch);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(
       NotificationPreferencesStore.instance.current.observationAlerts,
@@ -49,14 +49,14 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.text('غير مقروء'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('لا يوجد غير مقروء'), findsOneWidget);
 
     await tester.tap(find.text('مقروء'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('لا يوجد مقروء'), findsOneWidget);
   });
 }
