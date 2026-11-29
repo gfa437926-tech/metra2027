@@ -112,6 +112,14 @@ class MetraAccessContext {
       hasStationPermission(stationId, 'observation.submit') ||
       hasStationPermission(stationId, 'observation.edit_own_draft');
 
+  /// Server HTTP submit currently gates on `observation.create`
+  /// (`RequireStationPermission` on POST .../observations).
+  /// Domain policy also defines a distinct `observation.submit` code for
+  /// owner-scoped submit of an existing draft; until the HTTP path requires
+  /// it, the mobile submit control must match the live endpoint gate.
+  bool canSubmitObservations(String stationId) =>
+      hasStationPermission(stationId, 'observation.create');
+
   bool canReviewObservations(String stationId) =>
       hasStationPermission(stationId, 'observation.review') ||
       hasStationPermission(stationId, 'observation.approve') ||
