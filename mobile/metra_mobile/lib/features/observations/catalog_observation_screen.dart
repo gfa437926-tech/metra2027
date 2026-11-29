@@ -53,6 +53,7 @@ class CatalogObservationScreen extends StatefulWidget {
 
 class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
   ObservationDraft? _draft;
+  Map<String, String> _fieldErrors = const {};
   int _formGeneration = 0;
 
   int get _requiredCount => widget.fields.where((f) => f.required).length;
@@ -166,13 +167,9 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         values: values,
       );
       if (!context.mounted) return;
-      // Explicit guard: repository must never claim server persistence.
       assert(!result.claimsServerPersistence);
 
-      // Persist on-device for any successful local validation path.
-      // awaitingApiContract still means "no server write" — records stay local-only.
       if (result.isSuccess) {
-        // Pending save must not land on a different account after switch.
         if (LocalCatalogRecordStore.instance.activeAccountKey !=
             accountAtStart) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -201,7 +198,6 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               : 'observation',
           sourceKey: record.id,
         );
-        // Clear draft after successful local save to avoid re-submit confusion.
         if (_canDraft) {
           ObservationDraftStore.instance.clear(
             widget.stationId!,
@@ -211,6 +207,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         if (mounted) {
           setState(() {
             _draft = null;
+            _fieldErrors = const {};
             _formGeneration++;
           });
         }
@@ -226,6 +223,12 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         return;
       }
 
+      if (mounted) {
+        setState(() {
+          _fieldErrors = Map<String, String>.from(result.validationErrors);
+          _formGeneration++;
+        });
+      }
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           content: Text(
@@ -238,7 +241,6 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
       return;
     }
 
-    // No form type / station: validation-only path (still not server).
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(
         content: Text(
@@ -316,7 +318,15 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               initialValues: _draft?.values ??
                   widget.initialRecordValues ??
                   const {},
-              onValuesChanged: _canDraft ? _persistDraft : null,
+              fieldErrors: _fieldErrors,
+              onValuesChanged: (values) {
+                if (_fieldErrors.isNotEmpty) {
+                  setState(() => _fieldErrors = const {});
+                }
+                if (_canDraft) {
+                  _persistDraft(values);
+                }
+              },
               draftBanner: _draftBanner(),
               secondaryActionLabel: _draft != null && !_draft!.isEmpty
                   ? ObservationDraftUi.discardActionLabel
