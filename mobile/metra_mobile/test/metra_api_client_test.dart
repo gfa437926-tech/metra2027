@@ -662,28 +662,35 @@ void main() {
     client.close();
   });
 
-  test('requires HTTPS API origin', () {
-    expect(
-      () => MetraApiClient(
-        baseUrl: 'http://api.example.test',
-        accessTokenProvider: () async => 'token',
-      ),
-      throwsA(isA<ArgumentError>()),
+  test('rejects insecure API origin before making a request', () async {
+    final client = MetraApiClient(
+      baseUrl: 'http://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async => http.Response('{}', 200)),
     );
+    expect(client.isConfigured, isFalse);
+    await expectLater(
+      client.getReviewQueue(stationId),
+      throwsA(isA<MetraApiException>().having((error) => error.code, 'code', 'api_not_configured')),
+    );
+    client.close();
   });
 
-  test('bounds queue limit', () async {
-    late http.Request captured;
+  test('rejects queue limits outside the server contract', () async {
+    var requests = 0;
     final client = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'token',
-      client: MockClient((request) async {
-        captured = request;
+      client: MockClient((_) async {
+        requests++;
         return http.Response('[]', 200);
       }),
     );
-    await client.getReviewQueue(stationId, limit: 9999);
-    expect(int.parse(captured.url.queryParameters['limit']!), lessThanOrEqualTo(200));
+    await expectLater(
+      client.getReviewQueue(stationId, limit: 9999),
+      throwsA(isA<MetraApiException>().having((error) => error.code, 'code', 'invalid_limit')),
+    );
+    expect(requests, 0);
     client.close();
   });
 
