@@ -192,7 +192,6 @@ class _MetraHomeState extends State<MetraHome> {
       (MetraDestinationId.home, () => _HomeDashboard(
         access: accessForNav,
         userEmail: widget.userEmail,
-        selectedStationId: _selectedStationId,
         selectedStationLabel: _selectedStationLabel,
         onOpen: _openDestination,
         onRefresh: _loadAccessContext,
@@ -250,7 +249,6 @@ class _HomeDashboard extends StatelessWidget {
   const _HomeDashboard({
     required this.access,
     required this.userEmail,
-    required this.selectedStationId,
     required this.selectedStationLabel,
     required this.onOpen,
     required this.onRefresh,
@@ -258,7 +256,6 @@ class _HomeDashboard extends StatelessWidget {
 
   final MetraAccessContext access;
   final String? userEmail;
-  final String? selectedStationId;
   final String? selectedStationLabel;
   final ValueChanged<MetraDestinationId> onOpen;
   final VoidCallback onRefresh;
