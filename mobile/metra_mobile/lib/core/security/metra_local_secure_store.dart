@@ -115,7 +115,6 @@ class MetraLocalSecureStore {
     _instance = MetraLocalSecureStore._(_SharedPreferencesTestBackend());
   }
 
-  @visibleForTesting
   factory MetraLocalSecureStore.forTesting({
     MetraLocalSecureBackend? backend,
   }) =>
