@@ -20,7 +20,6 @@ void main() {
       expect(workspacePeriodIsReady(start, todayDay), isFalse);
     });
 
-
     test('counts a same-day range as one calendar day regardless of time', () {
       final start = DateTime(
         todayDay.year,
@@ -51,6 +50,15 @@ void main() {
       expect(workspacePeriodError(todayDay, tomorrow), isNotNull);
       expect(workspacePeriodDayCount(todayDay, tomorrow), isNull);
       expect(workspacePeriodIsReady(todayDay, tomorrow), isFalse);
+    });
+
+    test('calendar day count ignores wall-clock offset across range endpoints', () {
+      // Unequal local clock times on consecutive calendar days still count as
+      // two pure calendar days under UTC-normalized arithmetic.
+      final pastStart = DateTime(2024, 3, 10, 22, 0);
+      final pastEnd = DateTime(2024, 3, 11, 3, 0);
+      expect(workspacePeriodError(pastStart, pastEnd), isNull);
+      expect(workspacePeriodDayCount(pastStart, pastEnd), 2);
     });
 
     test('incomplete range is not ready but is not an error', () {
