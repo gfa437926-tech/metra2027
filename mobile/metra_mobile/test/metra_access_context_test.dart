@@ -52,7 +52,7 @@ void main() {
 
     final stationHead = MetraAccessContext.resolved(
       userId: 'user-head',
-      account: 'active',
+      accountState: 'active',
       stationPermissions: {
         'station-a': {
           'observation.review',
