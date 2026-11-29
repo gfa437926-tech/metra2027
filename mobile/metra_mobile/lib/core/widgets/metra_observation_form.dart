@@ -87,6 +87,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   final Map<String, String?> _choices = {};
   final Map<String, bool> _booleans = {};
   bool _saving = false;
+  bool _attemptedSubmit = false;
 
   static final RegExp _dateYmd = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static final RegExp _timeHm = RegExp(r'^\d{2}:\d{2}$');
@@ -231,7 +232,13 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   }
 
   Future<void> _submit() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving) return;
+    if (!_attemptedSubmit) {
+      setState(() => _attemptedSubmit = true);
+    }
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
     final values = <String, Object?>{};
     for (final field in widget.fields) {
       values[field.id] = _typedValue(field);
@@ -308,8 +315,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     return TextFormField(
       controller: _controllers[field.id],
       keyboardType:
-          field.kind == MetraFieldKind.integer ||
-              field.kind == MetraFieldKind.decimal
+          field.kind == MetraFieldKind.integer
+          ? const TextInputType.numberWithOptions(decimal: false, signed: true)
+          : field.kind == MetraFieldKind.decimal
           ? const TextInputType.numberWithOptions(decimal: true, signed: true)
           : field.kind == MetraFieldKind.multiline
           ? TextInputType.multiline
@@ -340,6 +348,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   Widget _formBody() {
     return Form(
       key: _formKey,
+      autovalidateMode: _attemptedSubmit
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
       // Submit stays outside the scrollable body so long catalogues do not
       // leave the action off-stage / unbuilt.
       child: Column(
