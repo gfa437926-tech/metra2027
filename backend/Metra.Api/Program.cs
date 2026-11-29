@@ -12,7 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Deployment must provide Supabase:Url (for example via the SUPABASE__URL environment variable).
 var supabaseUrl = builder.Configuration["Supabase:Url"] ?? string.Empty;
 var authority = builder.Configuration["Authentication:Authority"]
-    ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
+    ?? (string.IsNullOrWhiteSpace(supabaseUrl)
+        ? "https://supabase-not-configured.invalid/auth/v1"
+        : $"{supabaseUrl.TrimEnd('/')}/auth/v1");
 var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
 
 builder.Services.AddProblemDetails();
