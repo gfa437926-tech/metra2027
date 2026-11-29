@@ -8,8 +8,9 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var supabaseUrl = builder.Configuration["Supabase:Url"]
-    ?? "https://tbdnklyxjvbrilvnwgmq.supabase.co";
+// Never silently bind production services to a repository-embedded Supabase project.
+// Deployment must provide Supabase:Url (for example via the SUPABASE__URL environment variable).
+var supabaseUrl = builder.Configuration["Supabase:Url"] ?? string.Empty;
 var authority = builder.Configuration["Authentication:Authority"]
     ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
 var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
