@@ -166,13 +166,9 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
     setState(() {
       _queue = next;
     });
-    // FutureBuilder renders request errors; swallowing here prevents an
-    // unhandled async error from pull-to-refresh or the toolbar callback.
     try {
       await next;
-    } catch (_) {
-      // The failed future remains in _queue and is rendered by FutureBuilder.
-    }
+    } catch (_) {}
   }
 
   String _formatObservedAt(DateTime value) =>
@@ -203,11 +199,25 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'تحديث',
+                    tooltip: 'تحديث من الخادم',
                     onPressed: _refresh,
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'الطابور من الخادم. البحث وتصفية النوع محليان على الصفحة المحمّلة ولا يعيدان الاستعلام.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF64748B),
+                  height: 1.35,
+                ),
               ),
             ),
           ),
@@ -309,18 +319,26 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                 );
                 if (entries.isEmpty) {
                   final hasQuery = _query.text.trim().isNotEmpty;
+                  final hasType = _typeFilter != 'all';
+                  final String title;
+                  final String subtitle;
+                  if (hasQuery || hasType) {
+                    title = 'لا توجد نشرات مطابقة للتصفية';
+                    subtitle =
+                        'التصفية محلية على الطابور المحمّل. لم يُطلب من الخادم صفحة جديدة.';
+                  } else {
+                    title = 'لا توجد نشرات بانتظار المراجعة';
+                    subtitle =
+                        'عند إرسال تقارير من الراصدين ستظهر هنا لاتخاذ قرار الاعتماد أو الإرجاع.';
+                  }
                   return MetraAsyncStatePanel.empty(
                     icon: Icons.fact_check_outlined,
-                    title: hasQuery
-                        ? 'لا توجد نشرات مطابقة'
-                        : 'لا توجد نشرات بانتظار المراجعة',
-                    subtitle: hasQuery
-                        ? 'البحث محلي على الطابور المحمّل ولم يُستعلم الخادم من جديد.'
-                        : 'عند إرسال تقارير من الراصدين ستظهر هنا لاتخاذ قرار الاعتماد أو الإرجاع.',
+                    title: title,
+                    subtitle: subtitle,
                     action: TextButton.icon(
                       onPressed: _refresh,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('تحديث'),
+                      label: const Text('تحديث من الخادم'),
                     ),
                   );
                 }
@@ -328,10 +346,22 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                   onRefresh: _refresh,
                   child: ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: entries.length,
+                    itemCount: entries.length + 1,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final entry = entries[index];
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            'المعروض بعد التصفية: ${rows.length} نشرة',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        );
+                      }
+                      final entry = entries[index - 1];
                       if (entry is ObservationReviewSectionHeader) {
                         return Padding(
                           padding: const EdgeInsets.only(top: 4, bottom: 2),
@@ -378,12 +408,7 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                               ),
                               if (item.payload.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    0,
-                                    16,
-                                    8,
-                                  ),
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                                   child: Align(
                                     alignment: AlignmentDirectional.centerStart,
                                     child: Text(
@@ -402,62 +427,45 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                                   ),
                                 ),
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  0,
-                                  12,
-                                  8,
-                                ),
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                                 child: Row(
                                   children: [
                                     Expanded(
-                                      child: Semantics(
-                                        button: true,
-                                        enabled: !busy,
-                                        label: 'إرجاع النشرة للتصحيح',
-                                        child: OutlinedButton.icon(
-                                          onPressed: busy
-                                              ? null
-                                              : () => _decide(
+                                      child: OutlinedButton.icon(
+                                        onPressed: busy
+                                            ? null
+                                            : () => _decide(
                                                   item,
                                                   'return_for_correction',
                                                 ),
-                                          icon: busy
-                                              ? const SizedBox(
-                                                  width: 16,
-                                                  height: 16,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                )
-                                              : const Icon(Icons.replay),
-                                          label: const Text('إرجاع للتصحيح'),
-                                        ),
+                                        icon: busy
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : const Icon(Icons.replay),
+                                        label: const Text('إرجاع للتصحيح'),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Semantics(
-                                        button: true,
-                                        enabled: !busy,
-                                        label: 'اعتماد النشرة',
-                                        child: FilledButton.icon(
-                                          onPressed: busy
-                                              ? null
-                                              : () => _decide(item, 'approve'),
-                                          icon: busy
-                                              ? const SizedBox(
-                                                  width: 16,
-                                                  height: 16,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                )
-                                              : const Icon(Icons.check),
-                                          label: const Text('اعتماد'),
-                                        ),
+                                      child: FilledButton.icon(
+                                        onPressed: busy
+                                            ? null
+                                            : () => _decide(item, 'approve'),
+                                        icon: busy
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : const Icon(Icons.check),
+                                        label: const Text('اعتماد'),
                                       ),
                                     ),
                                   ],
@@ -479,19 +487,7 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
   }
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
-    // Bind the decision to the station whose queue produced this item.
-    // The user may switch stations while a confirmation dialog is open.
     final stationId = widget.stationId;
-    if (item.stationId != stationId) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'بيانات النشرة لا تطابق المحطة الحالية. حدّث قائمة المراجعة.',
-          ),
-        ),
-      );
-      return;
-    }
     String? note;
     if (decision == 'return_for_correction') {
       final controller = TextEditingController();
@@ -501,14 +497,13 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
           builder: (dialogContext) => Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              title: const Text('سبب الإرجاع'),
+              title: const Text('إرجاع للتصحيح'),
               content: TextField(
                 controller: controller,
-                autofocus: true,
-                maxLength: 2000,
-                maxLines: 3,
+                maxLines: 4,
                 decoration: const InputDecoration(
-                  hintText: 'اكتب الملاحظات المطلوبة لاستكمال النشرة',
+                  labelText: 'سبب الإرجاع (مطلوب)',
+                  border: OutlineInputBorder(),
                 ),
               ),
               actions: [
@@ -530,8 +525,6 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
           ),
         );
       } finally {
-        // Dispose after the dialog route has finished tearing down so the
-        // TextField does not observe a disposed controller during exit animation.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           controller.dispose();
         });
@@ -575,9 +568,9 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
         note: note,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تم إرسال قرار المراجعة')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال قرار المراجعة')),
+      );
       setState(() => _hiddenIds.add(item.id));
       await _refresh();
     } on MetraApiException catch (error) {
