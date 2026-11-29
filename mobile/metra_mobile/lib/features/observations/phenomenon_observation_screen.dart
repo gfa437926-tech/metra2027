@@ -32,6 +32,7 @@ class _PhenomenonObservationScreenState
   );
   bool _submitting = false;
   ObservationDraft? _draft;
+  Map<String, String> _fieldErrors = const {};
   int _formGeneration = 0;
 
   @override
@@ -53,6 +54,7 @@ class _PhenomenonObservationScreenState
   void _loadDraftForStation({bool resetForm = false}) {
     _draft = ObservationDraftStore.instance.get(widget.stationId, _formType);
     if (resetForm) {
+      _fieldErrors = const {};
       _formGeneration++;
     }
   }
@@ -116,6 +118,13 @@ class _PhenomenonObservationScreenState
       if (outcome.clearedDraft) {
         setState(() {
           _draft = null;
+          _fieldErrors = const {};
+          _formGeneration++;
+        });
+      } else {
+        setState(() {
+          _fieldErrors = Map<String, String>.from(outcome.fieldErrors);
+          _draft = ObservationDraftStore.instance.get(stationId, _formType);
           _formGeneration++;
         });
       }
@@ -137,8 +146,14 @@ class _PhenomenonObservationScreenState
       title: 'بلاغ ظاهرة جوية',
       fields: PhenomenonFieldCatalog.fields,
       initialValues: _draft?.values ?? const {},
+      fieldErrors: _fieldErrors,
       onSubmit: _submit,
-      onValuesChanged: _persistDraft,
+      onValuesChanged: (values) {
+        if (_fieldErrors.isNotEmpty) {
+          setState(() => _fieldErrors = const {});
+        }
+        _persistDraft(values);
+      },
       draftBanner: _draftBanner(),
       secondaryActionLabel: _draft != null && !_draft!.isEmpty
           ? ObservationDraftUi.discardActionLabel
