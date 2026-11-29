@@ -295,4 +295,24 @@ void main() {
     expect(find.text('إرسال الاختبار'), findsOneWidget);
     expect(submitCount, 1);
   });
+
+  testWidgets('host fieldErrors surface under the matching field after submit attempt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MetraObservationForm(
+          title: 'أخطاء المضيف',
+          fields: fields,
+          fieldErrors: const {
+            'air_temperature': 'قيمة مرفوضة من التحقق المحلي',
+          },
+          onSubmit: (_) async {},
+        ),
+      ),
+    );
+    await tester.tap(find.text('حفظ وإرسال'));
+    await tester.pumpAndSettle();
+    expect(find.text('قيمة مرفوضة من التحقق المحلي'), findsOneWidget);
+  });
 }
