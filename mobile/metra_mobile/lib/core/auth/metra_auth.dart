@@ -1,15 +1,17 @@
-import 'package:flutter/foundation.dart';
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
-import '../theme/metra_theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../api/metra_api_client.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../api_config.dart';
 import '../../features/home/metra_home.dart';
+import '../api/metra_api_client.dart';
 import '../catalog_integration/local_catalog_record_store.dart';
 import '../drafts/observation_draft_store.dart';
 import '../notifications/local_notification_store.dart';
+import '../theme/metra_theme.dart';
 
 const metraSupabaseUrl = String.fromEnvironment('METRA_SUPABASE_URL');
 const metraSupabasePublishableKey = String.fromEnvironment('METRA_SUPABASE_PUBLISHABLE_KEY');
