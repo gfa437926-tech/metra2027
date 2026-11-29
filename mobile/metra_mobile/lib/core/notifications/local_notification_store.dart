@@ -2,16 +2,20 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/metra_local_secure_store.dart';
 
 import 'local_notification_item.dart';
 
 /// Local notification feed — never invents server push traffic.
 class LocalNotificationStore extends ChangeNotifier {
-  LocalNotificationStore._();
+  LocalNotificationStore._()
+      : _secureStore = MetraLocalSecureStore.instance;
 
   @visibleForTesting
-  LocalNotificationStore.forTesting();
+  LocalNotificationStore.forTesting({MetraLocalSecureStore? secureStore})
+      : _secureStore = secureStore ?? MetraLocalSecureStore.forTesting();
+
+  final MetraLocalSecureStore _secureStore;
 
   static final LocalNotificationStore instance = LocalNotificationStore._();
 
@@ -54,8 +58,10 @@ class LocalNotificationStore extends ChangeNotifier {
   Future<void> _loadFromDisk() async {
     _loading = true;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _secureStore.read(
+        key: _prefsKey,
+        legacyPreferencesKey: _prefsKey,
+      );
       if (raw != null && raw.isNotEmpty) {
         try {
           final decoded = jsonDecode(raw);
@@ -156,10 +162,9 @@ class LocalNotificationStore extends ChangeNotifier {
       await ensureLoaded();
       if (!_diskTrusted || generation != _writeGeneration) return;
       try {
-        final prefs = await SharedPreferences.getInstance();
         final payload = _items.map((e) => e.toJson()).toList(growable: false);
         if (generation != _writeGeneration) return;
-        await prefs.setString(_prefsKey, jsonEncode(payload));
+        await _secureStore.write(key: _prefsKey, value: jsonEncode(payload));
         if (generation != _writeGeneration) return;
         _dirtyIds.clear();
         _diskTrusted = true;
