@@ -554,6 +554,17 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
       if (confirmed != true) return;
     }
 
+    if (item.stationId != stationId) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('بيانات النشرة لا تطابق المحطة الحالية. حدّث قائمة المراجعة.'),
+          ),
+        );
+      }
+      return;
+    }
+
     if (!mounted ||
         stationId != widget.stationId ||
         _processingIds.contains(item.id)) {

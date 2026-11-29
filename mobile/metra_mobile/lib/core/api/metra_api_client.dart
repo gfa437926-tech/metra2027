@@ -218,7 +218,7 @@ class MetraApiClient {
   }
 
   Future<List<ObservationQueueItem>> getReviewQueue(String stationId, {int limit = 50}) async {
-    _requirePathIdentifier(stationId, 'invalid_station_id');
+    _requireGuid(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
     final response = await _send('GET', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations?limit=$limit');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
