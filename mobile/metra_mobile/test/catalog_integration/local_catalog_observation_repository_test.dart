@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/catalog_integration/catalog_form_type.dart';
 import 'package:metra_mobile/core/catalog_integration/catalog_submission_state.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_observation_repository.dart';
@@ -6,6 +7,7 @@ import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 
 void main() {
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
   late ObservationDraftStore drafts;
   late LocalCatalogObservationRepository repo;
 
