@@ -1,7 +1,7 @@
 # METRA 2027 — Master progress (honest)
 
 **Branch:** `fix/flutter-quality-gates-2026-11-23`  
-**Updated:** 2026-11-29  
+**Updated:** 2026-11-29 (CI evidence refreshed)  
 **Source of truth:** the current branch HEAD on GitHub; do not pin a historical SHA in this rolling report.
 
 | Domain | Status | Notes |
@@ -11,8 +11,8 @@
 | .NET API | Partial / high | Existing endpoints; no invented contracts this cycle |
 | accountState | **Blocked** | Server returns unknown; client fail-closed |
 | Local catalogue → server | Blocked | Needs approved API contracts |
-| Testing | GitHub Actions | Flutter analysis failed on `80a197c`; fixes committed afterward; verify the newest run before marking green |
-| CI | Active | `client-ci.yml` runs Flutter analyze, tests, Web build, and Android APK build; latest SHA must pass all jobs |
+| Testing | **PASS** | GitHub Actions run `46307787844`: Flutter analyze + 332 tests passed |
+| CI | **PASS** | Run `46307787844` on `d7b76d1e27ee41cabdb6be195e1e25d17658a530`: Flutter analyze, 332 tests, Web release, generated Android runner, APK release, .NET build/tests, Angular build; artifacts uploaded |
 | NITC hosting | Docs only | Awaits formal access |
 
 ## Delivery stance
@@ -31,4 +31,4 @@ Do **not** treat as national production go-live until BLOCKER-1 and hosting are 
 - Extended Client CI to build both Flutter Web and an unconfigured Android release APK after analyze and tests. The APK is a build-validation artifact, not a production-configured release.
 - These changes do not alter database schema, RPCs, server authorization, or the blocked account-state behavior.
 
-**Verification rule:** do not mark Flutter green until the latest run on the current branch tip completes analyze, tests, Web build, and APK build successfully.
+**Verification evidence (2026-11-29):** GitHub Actions run `46307787844` completed all three jobs successfully on `d7b76d1e27ee41cabdb6be195e1e25d17658a530`. Flutter job completed analyze, 332 tests, Web release, generated Android runner, APK release, and artifact upload. Artifact `metra-ci-web-and-unsigned-android-apk-and-lockfile` is available until 2026-12-13. This evidence applies to the recorded SHA; a docs-only follow-up does not change the tested application source.
