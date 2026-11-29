@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../api_config.dart';
@@ -245,8 +246,9 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     leading: Icon(Icons.security_outlined),
                     title: Text('حماية الجلسة'),
                     subtitle: Text(
-                      'تُخزَّن الجلسة في التخزين الآمن للجهاز. '
-                      'لا تُخزن مفاتيح الخدمة السرية داخل تطبيق Flutter.',
+                      kIsWeb
+                          ? 'جلسة الويب في الذاكرة فقط ولا تُحفظ محلياً بعد إغلاق الصفحة. لا تُخزن مفاتيح الخدمة السرية داخل تطبيق Flutter.'
+                          : 'تُخزَّن الجلسة في التخزين الآمن للجهاز. لا تُخزن مفاتيح الخدمة السرية داخل تطبيق Flutter.',
                     ),
                   ),
                 ],
