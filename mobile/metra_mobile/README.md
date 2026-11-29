@@ -77,7 +77,7 @@ Observation drafts, local notifications, and local catalogue payloads are stored
 - iOS: values are stored through Apple Keychain with `unlocked_this_device` accessibility and iCloud synchronization disabled.
 - Legacy migration: old plaintext values are moved to protected storage and removed only after exact read-back verification. Migration failures are surfaced and do not silently switch back to plaintext.
 - Web: the plugin's WebCrypto backend is documented as experimental and requires HTTPS. Do not use Web local persistence for sensitive production data until CSP/HSTS, browser integration, XSS review, and penetration testing are completed.
-- Catalogue `exportJson` output is still plaintext. Treat exported files as sensitive and do not distribute them until a separate protected-export workflow is implemented.
+- Catalogue `exportJson` remains a plaintext serialization API for controlled internal use; its UI export action is disabled until a protected, password-based export workflow is implemented. Do not distribute plaintext exports.
 
 This is not a zero-dependency application: Flutter and existing UI, networking, authentication, mapping, and secure-storage packages remain dependencies. They are resolved at build time and packaged into the app; no crypto code is fetched dynamically at runtime. Removing every third-party dependency would require replacing those product capabilities and is not a safe shortcut.
 
