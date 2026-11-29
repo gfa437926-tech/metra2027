@@ -154,38 +154,6 @@ class _LocalCatalogRecordsScreenState extends State<LocalCatalogRecordsScreen> {
     );
   }
 
-  Future<void> _showExport() async {
-    final json = LocalCatalogRecordStore.instance.exportJson(
-      stationId: widget.stationId,
-      formType: widget.formType,
-      includeArchived: _includeArchived,
-    );
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تصدير محلي (JSON)'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: SelectableText(
-                json,
-                style: const TextStyle(fontSize: 12, height: 1.35),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
@@ -196,9 +164,9 @@ class _LocalCatalogRecordsScreenState extends State<LocalCatalogRecordsScreen> {
           title: Text('سجلات محلية — ${widget.titleAr}'),
           actions: [
             IconButton(
-              tooltip: 'تصدير JSON محلي',
-              onPressed: rows.isEmpty ? null : _showExport,
-              icon: const Icon(Icons.ios_share_outlined),
+              tooltip: 'التصدير متوقف مؤقتاً حتى توفير صيغة مشفّرة',
+              onPressed: null,
+              icon: const Icon(Icons.lock_outline),
             ),
           ],
         ),
@@ -217,6 +185,16 @@ class _LocalCatalogRecordsScreenState extends State<LocalCatalogRecordsScreen> {
                 ),
                 subtitle: Text(
                   'لا تُرسل إلى الخادم. لن تظهر لراصدين آخرين أو على أجهزة أخرى.',
+                ),
+              ),
+            ),
+            Material(
+              color: const Color(0xFFFFF1F0),
+              child: const ListTile(
+                leading: Icon(Icons.lock_outline, color: Color(0xFFB42318)),
+                title: Text('تصدير الملفات متوقف مؤقتاً'),
+                subtitle: Text(
+                  'صيغة JSON الحالية غير مشفّرة؛ أوقفنا التصدير من الواجهة حتى توفير تصدير محمي بكلمة مرور.',
                 ),
               ),
             ),
