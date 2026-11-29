@@ -176,4 +176,39 @@ void main() {
     );
   });
 
+
+  test('legacy v1 draft payload is migrated even when a v2 payload exists', () async {
+    final v2Draft = ObservationDraft(
+      stationId: 'station-current',
+      formType: 'daily',
+      values: const {'rainfall': 4},
+      savedAt: DateTime.utc(2026, 11, 27),
+    );
+    final v1Draft = ObservationDraft(
+      stationId: 'station-legacy',
+      formType: 'hourly',
+      values: const {'temperature': 11},
+      savedAt: DateTime.utc(2026, 11, 26),
+    );
+    SharedPreferences.setMockInitialValues({
+      'metra2027.observation_drafts.v2': jsonEncode({
+        'station-current::daily': v2Draft.toJson(),
+      }),
+      'metra2027.observation_drafts.v1': jsonEncode({
+        'station-legacy::hourly': v1Draft.toJson(),
+      }),
+    });
+
+    final store = ObservationDraftStore.forTesting();
+    await store.ensureLoaded();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('metra2027.observation_drafts.v1'), isNull);
+    expect(
+      prefs.getString('metra2027.observation_drafts.v2.legacy.v1'),
+      isNotNull,
+    );
+    expect(store.get('station-current', 'daily')?.values['rainfall'], 4);
+  });
+
 }
