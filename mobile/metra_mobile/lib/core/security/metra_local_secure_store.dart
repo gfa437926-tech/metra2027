@@ -16,7 +16,7 @@ abstract interface class MetraLocalSecureBackend {
 class _PlatformSecureBackend implements MetraLocalSecureBackend {
   _PlatformSecureBackend()
       : _storage = const FlutterSecureStorage(
-          aOptions: AndroidOptions(migrateWithBackup: true),
+          aOptions: AndroidOptions(migrateWithBackup: true, resetOnError: false),
         );
 
   final FlutterSecureStorage _storage;
