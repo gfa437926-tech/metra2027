@@ -69,15 +69,15 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text(encoding="utf-8")
-          if re.search(r'android:allowBackup="[^"]*"', content):
+          if 'android:allowBackup="' in content:
+              import re
               content = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', content, count=1)
           else:
-              content, count = re.subn(r'<application\\b', '<application android:allowBackup="false"', content, count=1)
-              if count != 1:
+              if "<application" not in content:
                   raise SystemExit("Could not locate Android application manifest element")
+              content = content.replace("<application", '<application android:allowBackup="false"', 1)
           manifest.write_text(content, encoding="utf-8")
           if 'android:allowBackup="false"' not in content:
               raise SystemExit("Android backup protection was not applied")
