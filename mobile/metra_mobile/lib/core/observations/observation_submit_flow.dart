@@ -10,6 +10,7 @@ class ObservationSubmitOutcome {
     required this.succeeded,
     required this.messageAr,
     this.clearedDraft = false,
+    this.fieldErrors = const {},
   });
 
   factory ObservationSubmitOutcome.success(String messageAr) =>
@@ -19,12 +20,22 @@ class ObservationSubmitOutcome {
         clearedDraft: true,
       );
 
-  factory ObservationSubmitOutcome.failure(String messageAr) =>
-      ObservationSubmitOutcome._(succeeded: false, messageAr: messageAr);
+  factory ObservationSubmitOutcome.failure(
+    String messageAr, {
+    Map<String, String> fieldErrors = const {},
+  }) =>
+      ObservationSubmitOutcome._(
+        succeeded: false,
+        messageAr: messageAr,
+        fieldErrors: fieldErrors,
+      );
 
   final bool succeeded;
   final String messageAr;
   final bool clearedDraft;
+
+  /// Server validation issues keyed by field id (may be empty for transport errors).
+  final Map<String, String> fieldErrors;
 }
 
 /// Shared validate → submit → draft-clear flow for hourly/daily/phenomenon.
@@ -33,7 +44,7 @@ class ObservationSubmitOutcome {
 /// call so a late response never mutates a switched station.
 class ObservationSubmitFlow {
   ObservationSubmitFlow({required this.api, ObservationDraftStore? draftStore})
-    : _drafts = draftStore ?? ObservationDraftStore.instance;
+      : _drafts = draftStore ?? ObservationDraftStore.instance;
 
   final MetraApiClient api;
   final ObservationDraftStore _drafts;
@@ -48,6 +59,29 @@ class ObservationSubmitFlow {
     _pendingObservedAt = null;
   }
 
+  /// Persist values before network so a crash/offline mid-flight does not lose input.
+  void _retainDraft(
+    String stationId,
+    String formType,
+    Map<String, Object?> values,
+  ) {
+    _drafts.save(
+      stationId: stationId,
+      formType: formType,
+      values: values,
+    );
+  }
+
+  Map<String, String> _fieldErrorMap(List<MetraValidationIssue> issues) {
+    final out = <String, String>{};
+    for (final issue in issues) {
+      final key = issue.field.trim();
+      if (key.isEmpty) continue;
+      out.putIfAbsent(key, () => issue.message);
+    }
+    return out;
+  }
+
   Future<ObservationSubmitOutcome> validateAndSubmit({
     required String formType,
     required String stationId,
@@ -56,19 +90,24 @@ class ObservationSubmitFlow {
     required String validationFallbackAr,
     bool Function()? stillCurrent,
   }) async {
+    _retainDraft(stationId, formType, values);
+
     try {
       final validation = await api.validateObservation(
         observationType: formType,
         values: values,
       );
       if (!validation.isValid) {
+        final fieldErrors = _fieldErrorMap(validation.issues);
         final message = validation.issues.isEmpty
             ? validationFallbackAr
             : validation.issues.first.message;
-        return ObservationSubmitOutcome.failure(message);
+        return ObservationSubmitOutcome.failure(
+          message,
+          fieldErrors: fieldErrors,
+        );
       }
 
-      // Drop late validation success if the operator switched station/form.
       if (stillCurrent != null && !stillCurrent()) {
         return ObservationSubmitOutcome.failure(
           'تم إلغاء الإرسال لأن سياق المحطة أو النموذج تغيّر.',
