@@ -55,6 +55,7 @@ class MetraObservationForm extends StatefulWidget {
     this.secondaryActionLabel,
     this.onSecondaryAction,
     this.embedded = false,
+    this.fieldErrors = const {},
   });
 
   final String title;
@@ -76,6 +77,9 @@ class MetraObservationForm extends StatefulWidget {
   /// When true (workspace tabs), skip nested [Scaffold]/[AppBar] and render
   /// an in-body title so the parent shell remains the only chrome.
   final bool embedded;
+
+  /// Optional host-side field messages (local catalogue domain rules).
+  final Map<String, String> fieldErrors;
 
   @override
   State<MetraObservationForm> createState() => _MetraObservationFormState();
@@ -170,6 +174,10 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   }
 
   String? _validate(MetraObservationField field, String? raw) {
+    final external = widget.fieldErrors[field.id];
+    if (external != null && external.trim().isNotEmpty) {
+      return external.trim();
+    }
     final value = (raw ?? '').trim();
     if (value.isEmpty) return field.required ? 'هذا الحقل مطلوب' : null;
 
@@ -203,7 +211,6 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
 
     if (field.kind == MetraFieldKind.datetime) {
-      // Accept ISO-like local stamps; server paths normalize to UTC separately.
       final parsed = DateTime.tryParse(value);
       if (parsed == null) {
         return 'أدخل تاريخاً ووقتاً صالحين';
@@ -351,8 +358,6 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       autovalidateMode: _attemptedSubmit
           ? AutovalidateMode.onUserInteraction
           : AutovalidateMode.disabled,
-      // Submit stays outside the scrollable body so long catalogues do not
-      // leave the action off-stage / unbuilt.
       child: Column(
         children: [
           if (widget.embedded)
@@ -375,9 +380,6 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
             ),
           if (widget.draftBanner != null) widget.draftBanner!,
           Expanded(
-            // SingleChildScrollView + Column keeps every FormField mounted
-            // so required validators run even when the control is off-screen.
-            // A lazy ListView would skip unbuilt required fields on submit.
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
