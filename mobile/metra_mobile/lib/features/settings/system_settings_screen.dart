@@ -23,7 +23,7 @@ class SystemSettingsScreen extends StatefulWidget {
   final MetraApiClient? api;
 
   /// Keep in sync with pubspec.yaml version until a platform package is approved.
-  static const appVersionLabel = '0.1.0+1';
+  static const appVersionLabel = '0.2.1+3';
 
   @override
   State<SystemSettingsScreen> createState() => _SystemSettingsScreenState();
