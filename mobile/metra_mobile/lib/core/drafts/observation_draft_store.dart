@@ -103,10 +103,14 @@ class ObservationDraftStore extends ChangeNotifier {
         } catch (_) {
           // Preserve malformed storage rather than replacing it with partial data.
           _diskTrusted = false;
+          lastPersistError =
+              'تعذر قراءة المسودات المحفوظة بأمان. لم يتم استبدال البيانات.';
         }
       }
     } catch (_) {
       _diskTrusted = false;
+      lastPersistError =
+          'تعذر فتح التخزين المحلي الآمن. لم يتم تحميل المسودات المحفوظة.';
     } finally {
       _loaded = true;
       _loadFuture = null;
