@@ -38,7 +38,7 @@ class MetraApiException implements Exception {
       'station_directory_limit_exceeded' => 'تجاوز دليل المحطات الحد الأقصى المسموح.',
       'network_unavailable' => 'تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.',
       'timeout' => 'انتهت مهلة الاتصال بالخادم. أعد المحاولة لاحقاً.',
-      'request__failed' when statusCode == 401 || statusCode == 403 => 'انتهت صلاحية الجلسة أو لا تملك صلاحية تنفيذ هذه العملية.',
+      'request_failed' when statusCode == 401 || statusCode == 403 => 'انتهت صلاحية الجلسة أو لا تملك صلاحية تنفيذ هذه العملية.',
       'request_failed' when statusCode == 404 => 'المورد المطلوب غير موجود.',
       'request_failed' when statusCode == 409 => 'تعارض في الطلب. قد تكون الرصدة مُرسلة مسبقاً.',
       'request_failed' when statusCode >= 500 => 'حدث خطأ في الخادم. حاول لاحقاً أو أبلغ الدعم.',
@@ -230,7 +230,7 @@ class MetraApiClient {
     _requirePathIdentifier(stationId, 'invalid_station_id');
     _requirePathIdentifier(observationId, 'invalid_observation_id');
     if (decision != 'approve' && decision != 'return_for_correction') throw const MetraApiException(400, 'invalid_observation_decision');
-    if (decision == 'return_for_correction' && (note == null || notenote.trim().isEmpty)) throw const MetraApiException(400, 'decision_note_required');
+    if (decision == 'return_for_correction' && (note == null || note.trim().isEmpty)) throw const MetraApiException(400, 'decision_note_required');
     if (note != null && (note.length > 2000 || note != note.trim())) throw const MetraApiException(400, 'invalid_decision_note');
     await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/${Uri.encodeComponent(observationId)}/decision', body: {'decision': decision, if (note != null && note.isNotEmpty) 'note': note});
   }
