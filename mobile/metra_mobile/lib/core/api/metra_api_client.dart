@@ -563,7 +563,7 @@ class MetraApiClient {
         value.contains('?') ||
         value.contains('#') ||
         value.contains('\\') ||
-        RegExp(r'\\s').hasMatch(value)) {
+        RegExp(r'\s').hasMatch(value)) {
       throw MetraApiException(400, code);
     }
   }
