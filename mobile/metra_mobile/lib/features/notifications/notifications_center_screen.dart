@@ -160,14 +160,14 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Icon(
-          item.isRead
+          item.read
               ? Icons.mark_email_read_outlined
               : Icons.mark_email_unread_outlined,
-          color: item.isRead ? const Color(0xFF64748B) : MetraColors.navy,
+          color: item.read ? const Color(0xFF64748B) : MetraColors.navy,
         ),
         title: Text(item.titleAr),
         subtitle: Text(item.bodyAr),
-        trailing: item.isRead
+        trailing: item.read
             ? null
             : IconButton(
                 tooltip: 'تعيين كمقروء',
