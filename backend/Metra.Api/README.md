@@ -4,7 +4,7 @@
 
 The API validates Supabase Auth access tokens using ASP.NET Core JWT Bearer authentication.
 
-- Issuer: `https://tbdnklyxjvbrilvnwgmq.supabase.co/auth/v1`
+- Issuer: `{Supabase:Url}/auth/v1` unless explicitly overridden with `Authentication:Authority`. The project URL must be supplied by the deployment environment; no project URL is embedded as a production default.
 - Audience: `authenticated`
 - Signature, issuer, audience, and expiration are validated.
 - All endpoints require an authenticated user by default. Only health and readiness endpoints are anonymous.
@@ -23,9 +23,9 @@ Run with secrets supplied by the deployment platform's secret manager (never put
 ```sh
 docker run --rm -p 8080:8080 \
   -e ASPNETCORE_HTTP_PORTS=8080 \
-  -e Supabase__Url=https://tbdnklyxjvbrilvnwgmq.supabase.co \
+  -e Supabase__Url=https://YOUR_PROJECT_REF.supabase.co \
   -e Supabase__ServiceRoleKey="$METRA_SUPABASE_SERVICE_ROLE_KEY" \
-  -e Cors__AllowedOrigins__0=https://gfa437926-tech.github.io \
+  -e Cors__AllowedOrigins__0=https://YOUR_CLIENT_ORIGIN \
   metra-api:local
 ```
 
