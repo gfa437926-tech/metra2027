@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/core/preferences/notification_preferences_store.dart';
 import 'package:metra_mobile/features/notifications/notifications_center_screen.dart';
 
