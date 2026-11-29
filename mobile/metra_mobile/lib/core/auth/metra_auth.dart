@@ -15,7 +15,17 @@ const metraSupabasePublishableKey = String.fromEnvironment('METRA_SUPABASE_PUBLI
 
 class MetraSecureSessionStorage extends LocalStorage {
   MetraSecureSessionStorage({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(
+                migrateWithBackup: true,
+                resetOnError: false,
+              ),
+              iOptions: IOSOptions(
+                accessibility: KeychainAccessibility.unlocked_this_device,
+                synchronizable: false,
+              ),
+            );
 
   static const _sessionKey = 'metra2027_supabase_auth_session';
   final FlutterSecureStorage _storage;
