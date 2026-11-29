@@ -89,6 +89,7 @@ void main() {
     );
     expect(outcome.succeeded, isFalse);
     expect(outcome.messageAr, 'حقل ناقص');
+    expect(outcome.fieldErrors['x'], 'حقل ناقص');
     expect(ObservationDraftStore.instance.hasDraft(stationId, 'daily'), isTrue);
     api.close();
   });
@@ -205,6 +206,7 @@ void main() {
         validationFallbackAr: 'فشل',
       );
     }
+
     await attempt('hourly', stationId);
     await attempt('daily', stationId);
     await attempt('hourly', '22222222-2222-4222-8222-222222222222');
@@ -213,4 +215,34 @@ void main() {
     api.close();
   });
 
+  test('retains values as draft before network on validation failure', () async {
+    final api = clientWith((request) async {
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'isValid': false,
+            'issues': [
+              {'field': 'temp', 'message': 'خارج النطاق'},
+            ],
+          }),
+        ),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final flow = ObservationSubmitFlow(api: api);
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 99},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.fieldErrors['temp'], 'خارج النطاق');
+    final draft = ObservationDraftStore.instance.get(stationId, 'hourly');
+    expect(draft, isNotNull);
+    expect(draft!.values['temp'], 99);
+    api.close();
+  });
 }
