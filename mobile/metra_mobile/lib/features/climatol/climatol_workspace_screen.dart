@@ -134,14 +134,27 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
                           Icon(Icons.info_outline, color: _amberFg),
                           SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              'واجهة إعداد ومراجعة جاهزية فقط. لا يُشغَّل محرك CLIMATOL '
-                              'ولا تُنتج سلاسل مصححة حتى يتوفر عقد API معتمد وعمال R معزول.',
-                              style: TextStyle(
-                                color: Color(0xFF7C5E10),
-                                height: 1.4,
-                                fontSize: 13,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'محرك التحليل غير متصل',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF9A6700),
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'واجهة إعداد ومراجعة جاهزية فقط. لا يُشغَّل محرك CLIMATOL '
+                                  'ولا تُنتج سلاسل مصححة حتى يتوفر عقد API معتمد وعمال R معزول.',
+                                  style: TextStyle(
+                                    color: Color(0xFF7C5E10),
+                                    height: 1.4,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

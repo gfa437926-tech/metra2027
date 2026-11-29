@@ -11,9 +11,11 @@ void main() {
           home: Scaffold(body: ClimatolWorkspaceScreen(stationId: 'station-1')),
         ),
       );
+      await tester.pumpAndSettle();
       expect(find.text('CLIMATOL والتجانس المناخي'), findsOneWidget);
-      expect(find.text('رمز العنصر المناخي'), findsOneWidget);
       expect(find.text('محرك التحليل غير متصل'), findsOneWidget);
+      expect(find.text('رمز العنصر المناخي'), findsOneWidget);
+      expect(find.text('إعداد المهمة'), findsOneWidget);
     },
   );
 
