@@ -52,7 +52,7 @@ void main() {
 
     final stationHead = MetraAccessContext.resolved(
       userId: 'user-head',
-      accountState: 'active',
+      account: 'active',
       stationPermissions: {
         'station-a': {
           'observation.review',
@@ -229,6 +229,30 @@ void main() {
       );
       expect(active.hasKnownActiveAccount, isTrue);
       expect(active.canEnterObservations('station-a'), isTrue);
+      expect(active.canSubmitObservations('station-a'), isTrue);
+    });
+
+    test('observation.submit alone does not authorize HTTP submit gate', () {
+      final submitOnly = MetraAccessContext.resolved(
+        userId: 'user-submit-only',
+        accountState: 'active',
+        stationPermissions: {
+          'station-a': {'observation.submit'},
+        },
+      );
+      expect(submitOnly.canEnterObservations('station-a'), isTrue);
+      expect(submitOnly.canSubmitObservations('station-a'), isFalse);
+    });
+
+    test('observation.create alone does not grant review', () {
+      final createOnly = MetraAccessContext.resolved(
+        userId: 'user-create-only',
+        accountState: 'active',
+        stationPermissions: {
+          'station-a': {'observation.create'},
+        },
+      );
+      expect(createOnly.canReviewObservations('station-a'), isFalse);
     });
   });
 
