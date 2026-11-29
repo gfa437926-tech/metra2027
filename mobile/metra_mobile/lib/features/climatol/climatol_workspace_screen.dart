@@ -78,6 +78,8 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
       () => _draft = _draft.copyWith(
         startYear: a,
         endYear: b,
+        clearStartYear: a == null,
+        clearEndYear: b == null,
       ),
     );
   }
