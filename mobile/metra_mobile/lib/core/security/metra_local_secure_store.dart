@@ -59,8 +59,15 @@ class _SharedPreferencesTestBackend implements MetraLocalSecureBackend {
 class MetraLocalSecureStore {
   MetraLocalSecureStore._(this._backend);
 
-  static final MetraLocalSecureStore instance =
+  static MetraLocalSecureStore _instance =
       MetraLocalSecureStore._(_PlatformSecureBackend());
+
+  static MetraLocalSecureStore get instance => _instance;
+
+  @visibleForTesting
+  static void useSharedPreferencesForTesting() {
+    _instance = MetraLocalSecureStore._(_SharedPreferencesTestBackend());
+  }
 
   @visibleForTesting
   factory MetraLocalSecureStore.forTesting({
