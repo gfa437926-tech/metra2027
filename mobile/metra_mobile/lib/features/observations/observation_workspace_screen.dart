@@ -273,7 +273,7 @@ class _ObservationWorkspaceScreenState
                       Expanded(
                         child: Text(
                           'مسودات محلية لهذه المحطة: ${draftTypes.length} '
-                          '(${draftTypes.take(4).join('، ')'
+                          '(${draftTypes.take(4).join('، ')}'
                           '${draftTypes.length > 4 ? '…' : ''})',
                           style: const TextStyle(
                             color: Color(0xFF7C5E10),
