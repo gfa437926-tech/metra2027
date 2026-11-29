@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import '../../core/security/metra_local_secure_store.dart';
+import '../security/metra_local_secure_store.dart';
 
 import 'local_catalog_record.dart';
 
