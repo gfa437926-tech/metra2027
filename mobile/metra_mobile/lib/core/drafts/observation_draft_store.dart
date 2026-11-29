@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../security/metra_local_secure_store.dart';
 
 /// Local observation drafts (session + on-device persistence).
 ///
@@ -10,10 +10,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Never claims server persistence.
 /// - Keyed by stationId + formType (+ active account) so drafts do not leak.
 class ObservationDraftStore extends ChangeNotifier {
-  ObservationDraftStore._();
+  ObservationDraftStore._()
+      : _secureStore = MetraLocalSecureStore.instance;
 
   @visibleForTesting
-  ObservationDraftStore.forTesting() : this._();
+  ObservationDraftStore.forTesting({MetraLocalSecureStore? secureStore})
+      : _secureStore = secureStore ?? MetraLocalSecureStore.forTesting();
+
+  final MetraLocalSecureStore _secureStore;
 
   static final ObservationDraftStore instance = ObservationDraftStore._();
 
@@ -62,9 +66,14 @@ class ObservationDraftStore extends ChangeNotifier {
 
   Future<void> _loadFromDisk() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      var raw = prefs.getString(_prefsKey);
-      raw ??= prefs.getString(_legacyPrefsKey);
+      var raw = await _secureStore.read(
+        key: _prefsKey,
+        legacyPreferencesKey: _prefsKey,
+      );
+      raw ??= await _secureStore.read(
+        key: _prefsKey,
+        legacyPreferencesKey: _legacyPrefsKey,
+      );
       if (raw != null && raw.isNotEmpty) {
         try {
           final decoded = jsonDecode(raw);
@@ -137,9 +146,8 @@ class ObservationDraftStore extends ChangeNotifier {
     final operation = _persistTail.then((_) async {
       if (generation != _writeGeneration) return;
       try {
-        final prefs = await SharedPreferences.getInstance();
         if (generation != _writeGeneration) return;
-        await prefs.setString(_prefsKey, encoded);
+        await _secureStore.write(key: _prefsKey, value: encoded);
         if (generation != _writeGeneration) return;
         _dirtyKeys.clear();
         if (lastPersistError != null) {
