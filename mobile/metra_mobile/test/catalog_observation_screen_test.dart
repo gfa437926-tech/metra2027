@@ -49,9 +49,9 @@ void main() {
     await tester.pump();
 
     // Banner and submit label already declare local-only behaviour.
-    expect(find.textContaining('تحقق محلي فقط'), findsOneWidget);
-    expect(find.textContaining('لا اتصال بخادم METRA'), findsOneWidget);
-    expect(find.text('تحقق محلياً'), findsOneWidget);
+    expect(find.textContaining('تحقق محلي من الحقول فقط'), findsOneWidget);
+    expect(find.textContaining('حفظ على الجهاز فقط — لا اتصال بخادم METRA'), findsOneWidget);
+    expect(find.text('حفظ محلي (بدون خادم)'), findsOneWidget);
 
     final submit = find.byKey(const Key('metra-observation-submit'));
     expect(submit, findsOneWidget);

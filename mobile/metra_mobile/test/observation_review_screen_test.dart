@@ -120,7 +120,7 @@ void main() {
     await tester.tap(find.byTooltip('تحديث من الخادم'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('الخادم'), findsOneWidget);
+    expect(find.text('حدث خطأ في الخادم. حاول لاحقاً أو أبلغ الدعم.'), findsOneWidget);
     expect(find.text('إعادة المحاولة'), findsOneWidget);
     api.close();
   });

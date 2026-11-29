@@ -521,6 +521,10 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                 _detailRow('حالة الاعتماد', station.approvalStatus),
                 _detailRow('الحالة التشغيلية', station.operationalStatus),
                 _detailRow('الإحداثيات', coordinates),
+                if (station.coordinateSource != null && station.coordinateSource!.isNotEmpty)
+                  _detailRow('مصدر الإحداثيات', station.coordinateSource!),
+                if (station.coordinateAccuracyM != null)
+                  _detailRow('دقة الإحداثيات', '${station.coordinateAccuracyM!.toStringAsFixed(1)} م'),
                 if (station.elevationM != null)
                   _detailRow('الارتفاع عن سطح البحر', '${station.elevationM!.toStringAsFixed(1)} م'),
                 if (station.wmoStationId != null &&

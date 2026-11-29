@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/preferences/notification_preferences_store.dart';
 import 'package:metra_mobile/features/notifications/notifications_center_screen.dart';
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     NotificationPreferencesStore.instance.reset();
   });
 
@@ -14,7 +16,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     expect(find.text('مركز الإشعارات'), findsOneWidget);
     expect(find.textContaining('مصدر محلي على الجهاز فقط'), findsOneWidget);
@@ -27,15 +29,15 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     await tester.drag(find.byType(ListView), const Offset(0, -400));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
 
     final obsSwitch = find.widgetWithText(SwitchListTile, 'تنبيهات الرصد');
     expect(obsSwitch, findsOneWidget);
     await tester.tap(obsSwitch);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     expect(
       NotificationPreferencesStore.instance.current.observationAlerts,
@@ -49,14 +51,14 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('غير مقروء'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.textContaining('لا يوجد غير مقروء'), findsOneWidget);
 
     await tester.tap(find.text('مقروء'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
     expect(find.textContaining('لا يوجد مقروء'), findsOneWidget);
   });
 }
