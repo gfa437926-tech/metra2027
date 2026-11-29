@@ -66,22 +66,7 @@ jobs:
       - name: Generate Android platform runner
         run: flutter create --platforms=android .
       - name: Disable Android app backups for protected local storage
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text(encoding="utf-8")
-          if 'android:allowBackup="' in content:
-              import re
-              content = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', content, count=1)
-          else:
-              if "<application" not in content:
-                  raise SystemExit("Could not locate Android application manifest element")
-              content = content.replace("<application", '<application android:allowBackup="false"', 1)
-          manifest.write_text(content, encoding="utf-8")
-          if 'android:allowBackup="false"' not in content:
-              raise SystemExit("Android backup protection was not applied")
-          PY
+        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
       # This is an unsigned CI validation APK, not a store-ready signed release.
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
