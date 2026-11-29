@@ -50,33 +50,6 @@ class _ServiceNotice extends StatelessWidget {
   );
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF061B4A)),
-        title: Text(label),
-        trailing: Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-}
-
 class RecordsAiWorkspaceScreen extends StatelessWidget {
   const RecordsAiWorkspaceScreen({super.key, required this.stationId});
 
