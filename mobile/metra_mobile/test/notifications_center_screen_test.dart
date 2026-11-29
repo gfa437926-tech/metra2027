@@ -27,6 +27,10 @@ void main() {
     expect(find.text('مركز الإشعارات'), findsOneWidget);
     expect(find.textContaining('مصدر محلي على الجهاز فقط'), findsOneWidget);
     expect(find.text('لا توجد إشعارات'), findsOneWidget);
+    expect(
+      find.text('تفضيل محلي للجلسة؛ لا يفعّل إشعارات الدفع'),
+      findsNWidgets(3),
+    );
     // No fake notification body text.
     expect(find.textContaining('بلاغ تجريبي'), findsNothing);
   });
