@@ -34,3 +34,12 @@
 7. Incident response, audit retention, backup restoration, and credential revocation are exercised.
 
 This baseline is a security engineering target, not a claim of certification or a substitute for a penetration test.
+
+## Dependency packaging and offline runtime policy
+
+- Flutter/Dart and Angular dependencies are resolved at build time and compiled or packaged into the release artifacts; the application must not download executable libraries, scripts, plugins, or crypto modules dynamically at runtime.
+- CI uses committed lockfiles and integrity-enforced resolution (`flutter pub get --enforce-lockfile`, `npm ci`). Dependency updates are reviewed changes, not silent production downloads.
+- This does **not** mean the application has zero third-party dependencies. Flutter itself and the existing UI, networking, mapping, authentication, and secure-storage packages are dependencies. Removing all external packages would require replacing those capabilities and their transitive dependency trees, which is a separate product/security project.
+- Vendoring a dependency means storing its source in the repository and maintaining its license, provenance, update process, vulnerability monitoring, and reproducible build. Copying code into the app does not remove its origin or security maintenance obligations.
+- No cryptographic primitive should be handwritten or copied ad hoc into the app. Prefer operating-system cryptographic APIs and platform key stores (Android Keystore/StrongBox and Apple Keychain/Secure Enclave where available).
+- Do not promise offline builds solely because packages are compiled into the app. CI/build machines still need the pinned SDK and dependency sources/cache; runtime operation should not fetch code.
