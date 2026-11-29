@@ -81,9 +81,9 @@ class RecordsAiWorkspaceScreen extends StatelessWidget {
               const TabBar(
                 labelColor: Color(0xFF061B4A),
                 tabs: [
-                  Tab(text: 'أرشيف'),
-                  Tab(text: 'ذكاء اصطناعي'),
-                  Tab(text: 'مقارنة'),
+                  Tab(text: 'الأرشيف المصور'),
+                  Tab(text: 'مختبر الذكاء الاصطناعي'),
+                  Tab(text: 'مقارنة النتائج'),
                 ],
               ),
               Expanded(
@@ -125,7 +125,7 @@ class _ArchiveTabState extends State<_ArchiveTab> {
       padding: const EdgeInsets.all(16),
       children: [
         const _ServiceNotice(
-          title: 'الأرشيف غير متصل',
+          title: 'خدمة الأرشفة غير متصلة',
           message:
               'لا توجد خدمة تخزين/رفع ملفات معتمدة في API الحالي. لا يتم رفع الصور أو حفظها محلياً.',
         ),
@@ -201,28 +201,85 @@ class OperationsWorkspaceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Material(
-        color: Colors.transparent,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              'العمليات',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF061B4A),
+      child: DefaultTabController(
+        length: 3,
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'العمليات',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF061B4A),
+                        ),
                   ),
-            ),
-            const SizedBox(height: 12),
-            Text('المحطة: $stationId'),
-            const SizedBox(height: 12),
-            const _ServiceNotice(
-              title: 'لوحة العمليات غير مربوطة',
-              message: 'لا تُعرض مؤشرات تشغيلية حقيقية دون عقود API معتمدة.',
-            ),
-          ],
+                ),
+              ),
+              const TabBar(
+                tabs: [
+                  Tab(text: 'الأجهزة والصيانة'),
+                  Tab(text: 'الشبكات والاتصالات'),
+                  Tab(text: 'تقنية المعلومات'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _OperationsCatalogTab(
+                      stationId: stationId,
+                      title: 'سجل الأجهزة',
+                    ),
+                    _OperationsCatalogTab(
+                      stationId: stationId,
+                      title: 'سجل الشبكات والاتصالات',
+                    ),
+                    _OperationsCatalogTab(
+                      stationId: stationId,
+                      title: 'سجل تقنية المعلومات',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _OperationsCatalogTab extends StatelessWidget {
+  const _OperationsCatalogTab({
+    required this.stationId,
+    required this.title,
+  });
+
+  final String stationId;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('المحطة: $stationId'),
+        const SizedBox(height: 12),
+        const _ServiceNotice(
+          title: 'الوحدة غير متصلة بالخادم',
+          message: 'لا يوجد مسار API معتمد لهذه السجلات؛ لذلك لا يمكن حفظ بيانات تشغيلية.',
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: null,
+          icon: const Icon(Icons.add),
+          label: Text('إضافة سجل — $title'),
+        ),
+      ],
     );
   }
 }
@@ -263,7 +320,7 @@ class _ReportsWorkspaceScreenState extends State<ReportsWorkspaceScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              'التقارير',
+              'التقارير والإحصائيات',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF061B4A),
