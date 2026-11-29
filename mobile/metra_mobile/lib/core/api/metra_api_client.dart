@@ -520,7 +520,9 @@ class MetraApiClient {
 
   MetraObservationValidation _parseValidationResponse(http.Response response) {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! Map) throw const FormatException('invalid_observation_validation_response');
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_validation_response');
+    }
     final map = Map<String, dynamic>.from(decoded);
     final isValid = map['isValid'];
     final rawIssues = map['issues'];
@@ -529,13 +531,20 @@ class MetraApiClient {
     }
     final issues = <MetraValidationIssue>[];
     for (final item in rawIssues) {
-      if (item is! Map) continue;
-      final row = Map<String, dynamic>.from(item);
-      final field = row['field']?.toString() ?? '';
-      final message = row['message']?.toString() ?? '';
-      if (field.isNotEmpty || message.isNotEmpty) {
-        issues.add(MetraValidationIssue(field: field, message: message));
+      if (item is! Map || item.keys.any((key) => key is! String)) {
+        throw const FormatException('invalid_observation_validation_issue');
       }
+      final row = Map<String, dynamic>.from(item);
+      final field = row['field'];
+      final message = row['message'];
+      if (field is! String || field.trim().isEmpty ||
+          message is! String || message.trim().isEmpty) {
+        throw const FormatException('invalid_observation_validation_issue');
+      }
+      issues.add(MetraValidationIssue(field: field, message: message));
+    }
+    if (isValid != issues.isEmpty) {
+      throw const FormatException('inconsistent_observation_validation_response');
     }
     return MetraObservationValidation(isValid: isValid, issues: issues);
   }
@@ -548,7 +557,14 @@ class MetraApiClient {
   }
 
   void _requirePathIdentifier(String value, String code) {
-    if (value.trim().isEmpty || value.contains('/') || value.contains('?')) throw MetraApiException(400, code);
+    if (value.trim().isEmpty ||
+        value != value.trim() ||
+        value.contains('/') ||
+        value.contains('?') ||
+        value.contains('#') ||
+        value.contains('\\')) {
+      throw MetraApiException(400, code);
+    }
   }
 
   void _requireGuid(String value, String code) {
