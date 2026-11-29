@@ -30,6 +30,7 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
   );
   bool _submitting = false;
   ObservationDraft? _draft;
+  Map<String, String> _fieldErrors = const {};
   int _formGeneration = 0;
 
   @override
@@ -51,6 +52,7 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
   void _loadDraftForStation({bool resetForm = false}) {
     _draft = ObservationDraftStore.instance.get(widget.stationId, _formType);
     if (resetForm) {
+      _fieldErrors = const {};
       _formGeneration++;
     }
   }
@@ -96,8 +98,13 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
         formType: _formType,
         stationId: stationId,
         values: values,
-        successMessageAr: 'أُرسلت الرصدة اليومية إلى الخادم. يمكنك متابعتها من تبويب المراجعة.',
+        successMessageAr:
+            'أُرسلت الرصدة اليومية إلى الخادم. يمكنك متابعتها من تبويب المراجعة.',
         validationFallbackAr: 'رفض الخادم بيانات الرصد اليومي.',
+        stillCurrent: () =>
+            mounted &&
+            stationId == widget.stationId &&
+            generation == _formGeneration,
       );
 
       if (!mounted ||
@@ -109,6 +116,13 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
       if (outcome.clearedDraft) {
         setState(() {
           _draft = null;
+          _fieldErrors = const {};
+          _formGeneration++;
+        });
+      } else {
+        setState(() {
+          _fieldErrors = Map<String, String>.from(outcome.fieldErrors);
+          _draft = ObservationDraftStore.instance.get(stationId, _formType);
           _formGeneration++;
         });
       }
@@ -130,8 +144,14 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
       title: 'الرصد اليومي',
       fields: ObservationFieldCatalogs.daily,
       initialValues: _draft?.values ?? const {},
+      fieldErrors: _fieldErrors,
       onSubmit: _submit,
-      onValuesChanged: _persistDraft,
+      onValuesChanged: (values) {
+        if (_fieldErrors.isNotEmpty) {
+          setState(() => _fieldErrors = const {});
+        }
+        _persistDraft(values);
+      },
       draftBanner: _draftBanner(),
       secondaryActionLabel: _draft != null && !_draft!.isEmpty
           ? ObservationDraftUi.discardActionLabel
