@@ -50,4 +50,33 @@ void main() {
     store.setActiveAccountKey('account-b');
     expect(store.hasDraft('station-b', 'daily'), isTrue);
   });
+
+  test('unassigned drafts are claimable only by the active account scope', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = ObservationDraftStore.instance;
+    await store.ensureLoaded();
+    store.clearAll();
+
+    store.setActiveAccountKey(null);
+    store.save(
+      stationId: 'station-legacy',
+      formType: 'hourly',
+      values: const {'temperature': 9},
+    );
+    expect(store.listUnassignedDrafts(), isNotEmpty);
+
+    store.setActiveAccountKey('account-a');
+    // Active account scope should not list unassigned as its own drafts.
+    expect(store.hasDraft('station-legacy', 'hourly'), isFalse);
+    expect(store.listUnassignedDrafts(), isNotEmpty);
+
+    final claimed = store.claimUnassignedDraft('station-legacy', 'hourly');
+    expect(claimed, isTrue);
+    expect(store.hasDraft('station-legacy', 'hourly'), isTrue);
+    expect(store.listUnassignedDrafts(), isEmpty);
+
+    store.setActiveAccountKey('account-b');
+    expect(store.hasDraft('station-legacy', 'hourly'), isFalse);
+  });
+
 }
