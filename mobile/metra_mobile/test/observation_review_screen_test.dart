@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('لا توجد نشرات بانتظار المراجعة'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('تحديث'));
+    await tester.tap(find.byTooltip('تحديث من الخادم'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('الخادم'), findsOneWidget);
@@ -216,7 +216,7 @@ void main() {
 
     await tester.tap(find.text('إرجاع للتصحيح'));
     await tester.pumpAndSettle();
-    expect(find.text('سبب الإرجاع'), findsOneWidget);
+    expect(find.text('سبب الإرجاع (مطلوب)'), findsOneWidget);
 
     await tester.tap(find.text('تأكيد الإرجاع'));
     await tester.pumpAndSettle();
@@ -437,7 +437,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'لا-يطابق');
     await tester.pump();
-    expect(find.text('لا توجد نشرات مطابقة'), findsOneWidget);
+    expect(find.text('لا توجد نشرات مطابقة للتصفية'), findsOneWidget);
     expect(loads, 1);
     api.close();
   });

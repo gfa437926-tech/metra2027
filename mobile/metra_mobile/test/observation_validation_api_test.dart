@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 
 void main() {
-  test('hourly validation sends legacy fixed-width numeric values', () async {
+  test('hourly validation preserves numeric values without legacy fixed-width formatting', () async {
     late http.Request captured;
     final client = MetraApiClient(
       baseUrl: 'https://api.example.test',
@@ -46,12 +46,12 @@ void main() {
     final values = body['values'] as Map<String, dynamic>;
     expect(captured.url.path, '/api/v1/observations/hourly/validate');
     expect(captured.headers['authorization'], 'Bearer validation-token');
-    expect(values['dryTemp'], '+18.0');
-    expect(values['wetTemp'], '+12.0');
-    expect(values['stationPressure'], '1000.0');
-    expect(values['relativeHumidity'], '065');
-    expect(values['visibility'], '010');
-    expect(values['windSpeed'], '05');
+    expect(values['dryTemp'], '18');
+    expect(values['wetTemp'], '12');
+    expect(values['stationPressure'], '1000');
+    expect(values['relativeHumidity'], '65');
+    expect(values['visibility'], '10');
+    expect(values['windSpeed'], '5');
     expect(result.isValid, isTrue);
     expect(result.issues, isEmpty);
     client.close();
@@ -90,7 +90,7 @@ void main() {
       final values = body['values'] as Map<String, dynamic>;
       expect(captured.url.path, '/api/v1/observations/daily/validate');
       expect(values['minTemp'], '-2.25');
-      expect(values['maxTemp'], '18.0');
+      expect(values['maxTemp'], '18');
       expect(result.isValid, isFalse);
       expect(result.issues.single.field, 'minTemp');
       client.close();
