@@ -24,6 +24,7 @@ void main() {
       expect(find.text('operator@metra.example'), findsOneWidget);
       expect(find.textContaining('إصدار التطبيق'), findsOneWidget);
       expect(find.text(SystemSettingsScreen.appVersionLabel), findsOneWidget);
+      expect(SystemSettingsScreen.appVersionLabel, '0.2.1+3');
       await tester.drag(find.byType(ListView), const Offset(0, -700));
       await tester.pumpAndSettle();
       expect(find.textContaining('اتصال واجهة البرمجة'), findsOneWidget);
