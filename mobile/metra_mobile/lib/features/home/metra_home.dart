@@ -84,6 +84,16 @@ class _MetraHomeState extends State<MetraHome> {
 
   Widget _needStation(String title) => Center(child: Text(title));
 
+  void _openDestination(MetraDestinationId destination) {
+    final visible = MetraDestinationId.values
+        .where(_access.isDestinationVisible)
+        .toList(growable: false);
+    final targetIndex = visible.indexOf(destination);
+    if (targetIndex >= 0 && mounted) {
+      setState(() => _index = targetIndex);
+    }
+  }
+
   Widget _gateObservation() {
     if (_loadingAccess || !_access.isResolved) {
       return MetraPermissionDeniedPage(
@@ -179,7 +189,14 @@ class _MetraHomeState extends State<MetraHome> {
   List<Widget> get _pages {
     final accessForNav = _loadingAccess ? MetraAccessContext.unresolved() : _access;
     final builders = <(MetraDestinationId, Widget Function())>[
-      (MetraDestinationId.home, () => Center(child: Text(_selectedStationId == null ? 'اختر محطة' : 'محطة: $_selectedStationLabel'))),
+      (MetraDestinationId.home, () => _HomeDashboard(
+        access: accessForNav,
+        userEmail: widget.userEmail,
+        selectedStationId: _selectedStationId,
+        selectedStationLabel: _selectedStationLabel,
+        onOpen: _openDestination,
+        onRefresh: _loadAccessContext,
+      )),
       (MetraDestinationId.stations, () => StationDirectoryScreen(
         api: widget.api,
         selectedStationId: _selectedStationId,
@@ -224,6 +241,150 @@ class _MetraHomeState extends State<MetraHome> {
           destinations: destinations,
           child: IndexedStack(index: safeIndex, children: pages),
         ),
+      ),
+    );
+  }
+}
+
+class _HomeDashboard extends StatelessWidget {
+  const _HomeDashboard({
+    required this.access,
+    required this.userEmail,
+    required this.selectedStationId,
+    required this.selectedStationLabel,
+    required this.onOpen,
+    required this.onRefresh,
+  });
+
+  final MetraAccessContext access;
+  final String? userEmail;
+  final String? selectedStationId;
+  final String? selectedStationLabel;
+  final ValueChanged<MetraDestinationId> onOpen;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = access.hasKnownActiveAccount;
+    final stationCount = isActive ? access.stationPermissions.length : null;
+    final quickLinks = <(MetraDestinationId, String, IconData)>[
+      (MetraDestinationId.stations, 'دليل المحطات', Icons.map_outlined),
+      (MetraDestinationId.forecast, 'مراكز التنبؤ', Icons.query_stats_outlined),
+      if (access.isDestinationVisible(MetraDestinationId.observations))
+        (MetraDestinationId.observations, 'مساحة الرصد', Icons.fact_check_outlined),
+      (MetraDestinationId.settings, 'إعدادات الحساب', Icons.settings_outlined),
+    ];
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.cloud_outlined, size: 32, color: _navy),
+                  const SizedBox(height: 10),
+                  Text(
+                    'مرحباً بك في METRA 2027',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: _navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    userEmail ?? 'بيانات الحساب غير متاحة',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(
+                        isActive ? Icons.verified_user_outlined : Icons.gpp_bad_outlined,
+                        color: isActive ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isActive
+                              ? 'الحساب نشط وفق سياق الصلاحيات الوارد من الخادم'
+                              : 'الحساب غير نشط أو لم يتم التحقق من حالته؛ الوصول التشغيلي مقيد',
+                          style: const TextStyle(height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: const Text('المحطة المحددة'),
+                  subtitle: Text(
+                    selectedStationLabel ?? 'لم يتم اختيار محطة بعد',
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => onOpen(MetraDestinationId.stations),
+                    child: const Text('اختيار'),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.domain_outlined),
+                  title: const Text('نطاق المحطات المصرح بها'),
+                  subtitle: Text(
+                    stationCount == null
+                        ? 'غير متاح قبل تأكيد نشاط الحساب'
+                        : '$stationCount محطة ضمن سياق الصلاحيات',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'الوصول السريع',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: _navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final link in quickLinks)
+                OutlinedButton.icon(
+                  onPressed: () => onOpen(link.$1),
+                  icon: Icon(link.$3),
+                  label: Text(link.$2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+            label: const Text('تحديث سياق الصلاحيات'),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'تعرض هذه الصفحة حالة الحساب ونطاق الصلاحيات فقط. لا تعرض مؤشرات تشغيلية أو أعداد أرصاد إلا بعد توفر مصادر بيانات معتمدة.',
+            style: TextStyle(color: Color(0xFF64748B), height: 1.45),
+          ),
+        ],
       ),
     );
   }
