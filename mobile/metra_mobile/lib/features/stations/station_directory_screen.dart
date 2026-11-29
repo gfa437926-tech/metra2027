@@ -521,6 +521,13 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                 _detailRow('حالة الاعتماد', station.approvalStatus),
                 _detailRow('الحالة التشغيلية', station.operationalStatus),
                 _detailRow('الإحداثيات', coordinates),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'الإحداثيات بيانات تعريفية للمحطة ولا تمثل قياسات جوية لحظية.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                ),
                 if (station.coordinateSource != null && station.coordinateSource!.isNotEmpty)
                   _detailRow('مصدر الإحداثيات', station.coordinateSource!),
                 if (station.coordinateAccuracyM != null)

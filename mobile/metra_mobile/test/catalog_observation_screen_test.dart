@@ -49,7 +49,7 @@ void main() {
     await tester.pump();
 
     // Banner and submit label already declare local-only behaviour.
-    expect(find.textContaining('تحقق محلي من الحقول فقط'), findsOneWidget);
+    expect(find.textContaining('الحفظ الإنتاجي يتطلب عقد API معتمداً وموافقة صريحة.'), findsOneWidget);
     expect(find.textContaining('حفظ على الجهاز فقط — لا اتصال بخادم METRA'), findsOneWidget);
     expect(find.text('حفظ محلي (بدون خادم)'), findsOneWidget);
 
