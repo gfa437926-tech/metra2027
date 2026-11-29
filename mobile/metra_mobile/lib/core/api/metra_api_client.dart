@@ -235,6 +235,60 @@ class MetraApiClient {
     await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/${Uri.encodeComponent(observationId)}/decision', body: {'decision': decision, if (note != null && note.isNotEmpty) 'note': note});
   }
 
+  /// Public catalogue of roles that may be requested during registration.
+  Future<List<Map<String, dynamic>>> getRegistrationRoles() {
+    return _getJsonRecords(
+      '/api/v1/registration-roles',
+      'invalid_registration_roles',
+    );
+  }
+
+  /// Current authenticated user's registration status.
+  Future<Map<String, dynamic>> getMyRegistrationStatus() async {
+    final response = await _send(
+      'GET',
+      '/api/v1/account/registration-status',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_registration_status');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  /// Submit a registration request using the server-owned contract.
+  Future<Map<String, dynamic>> submitRegistrationRequest({
+    required String firstName,
+    required String fatherName,
+    required String lastName,
+    required String phone,
+    required String roleCode,
+    required String stationId,
+    required String idempotencyKey,
+  }) async {
+    _requireGuid(stationId, 'invalid_registration_station');
+    _requirePathIdentifier(idempotencyKey, 'invalid_registration_idempotency_key');
+    final response = await _send(
+      'POST',
+      '/api/v1/registration-requests',
+      body: {
+        'firstName': firstName.trim(),
+        'fatherName': fatherName.trim(),
+        'lastName': lastName.trim(),
+        'phone': phone.trim(),
+        'roleCode': roleCode.trim(),
+        'stationId': stationId.trim(),
+        'termsVersion': 'metra-terms-2026-11',
+        'idempotencyKey': idempotencyKey.trim(),
+      },
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_registration_submission_response');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<List<Map<String, dynamic>>> getStationUsers(String stationId, {int limit = 250}) {
     _requirePathIdentifier(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 500) throw const MetraApiException(400, 'invalid_limit');
@@ -507,7 +561,7 @@ class MetraApiClient {
     if (!isConfigured || _baseUri == null) throw const MetraApiException(0, 'api_not_configured');
     final token = await accessTokenProvider();
     if (token == null || token.trim().isEmpty) throw const MetraApiException(401, 'authentication_required');
-    final uri = _baseUri!.resolve(path.startsWith('/') ? path.substring(1) : path);
+    final uri = _baseUri.resolve(path.startsWith('/') ? path.substring(1) : path);
     final request = http.Request(method, uri);
     request.headers['Authorization'] = 'Bearer ${token.trim()}';
     request.headers['Accept'] = 'application/json';
