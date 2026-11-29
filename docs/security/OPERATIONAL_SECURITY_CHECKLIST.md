@@ -5,6 +5,7 @@ Evidence-based. **Implemented** only when code or config in repo proves it.
 | Control | Status | Evidence / gap |
 |---------|--------|----------------|
 | HTTPS for API URLs | Partial | Client validates URL scheme in places; host must enforce TLS |
+| Cryptography / encryption at rest | Partial / production blocker | Secure session storage is present; local operational payload encryption and provider/KMS/backup controls are not verified. See CRYPTOGRAPHIC-BASELINE.md |
 | Secrets outside Git | Required policy | Service role key via configuration, not client binary |
 | No service-role key on mobile | Implemented intent | Flutter uses user JWT + publishable Supabase key only |
 | DB not public | Host responsibility | API uses server-side PostgREST with service role; DB must stay private |
