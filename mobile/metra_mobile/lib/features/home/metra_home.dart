@@ -85,6 +85,7 @@ class _MetraHomeState extends State<MetraHome> {
   Widget _needStation(String title) => Center(child: Text(title));
 
   void _openDestination(MetraDestinationId destination) {
+    if (_loadingAccess) return;
     final visible = MetraDestinationId.values
         .where(_access.isDestinationVisible)
         .toList(growable: false);
@@ -263,7 +264,11 @@ class _HomeDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = access.hasKnownActiveAccount;
-    final stationCount = isActive ? access.stationPermissions.length : null;
+    final stationCount = isActive
+        ? access.stationPermissions.values
+              .where((permissions) => permissions.isNotEmpty)
+              .length
+        : null;
     final quickLinks = <(MetraDestinationId, String, IconData)>[
       (MetraDestinationId.stations, 'دليل المحطات', Icons.map_outlined),
       (MetraDestinationId.forecast, 'مراكز التنبؤ', Icons.query_stats_outlined),
