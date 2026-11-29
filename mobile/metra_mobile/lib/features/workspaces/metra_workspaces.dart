@@ -363,7 +363,7 @@ class _ReportsWorkspaceScreenState extends State<ReportsWorkspaceScreen> {
               child: FilledButton.icon(
                 onPressed: null,
                 icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('إنشاء تقرير'),
+                label: const Text('إنشاء التقرير'),
               ),
             ),
           ],
