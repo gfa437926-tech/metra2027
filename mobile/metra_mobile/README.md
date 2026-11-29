@@ -74,7 +74,7 @@ The app deliberately shows explicit unavailable/connection states instead of sam
 Observation drafts, local notifications, and local catalogue payloads are stored through the existing `flutter_secure_storage` dependency rather than plaintext SharedPreferences. The plugin is already part of the application's locked dependency set; this change adds no new cryptography package.
 
 - Android: the plugin's documented default uses RSA-OAEP key wrapping and AES-GCM for stored values. Android app backup is disabled in the CI-generated manifest to avoid restoring encrypted values without their Keystore key.
-- iOS: values are stored through Apple Keychain.
+- iOS: values are stored through Apple Keychain with `unlocked_this_device` accessibility and iCloud synchronization disabled.
 - Legacy migration: old plaintext values are moved to protected storage and removed only after exact read-back verification. Migration failures are surfaced and do not silently switch back to plaintext.
 - Web: the plugin's WebCrypto backend is documented as experimental and requires HTTPS. Do not use Web local persistence for sensitive production data until CSP/HSTS, browser integration, XSS review, and penetration testing are completed.
 - Catalogue `exportJson` output is still plaintext. Treat exported files as sensitive and do not distribute them until a separate protected-export workflow is implemented.
