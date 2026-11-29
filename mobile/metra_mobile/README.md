@@ -11,6 +11,7 @@ Independent Flutter client for Android and iOS.
 The repository currently contains the Flutter source and package configuration. From this directory run:
 ```bash
 flutter create --platforms=android,ios .
+python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
 ```
 
 ## Run and test
