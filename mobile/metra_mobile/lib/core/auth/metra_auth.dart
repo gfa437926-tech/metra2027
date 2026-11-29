@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../theme/metra_theme.dart';
@@ -29,23 +30,39 @@ class MetraSecureSessionStorage extends LocalStorage {
 
   static const _sessionKey = 'metra2027_supabase_auth_session';
   final FlutterSecureStorage _storage;
+  String? _webSession;
 
   @override
   Future<void> initialize() async {}
 
   @override
-  Future<bool> hasAccessToken() async =>
-      await _storage.read(key: _sessionKey) != null;
+  Future<bool> hasAccessToken() async => kIsWeb
+      ? _webSession != null
+      : await _storage.read(key: _sessionKey) != null;
 
   @override
-  Future<String?> accessToken() => _storage.read(key: _sessionKey);
+  Future<String?> accessToken() async =>
+      kIsWeb ? _webSession : await _storage.read(key: _sessionKey);
 
   @override
-  Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: _sessionKey, value: persistSessionString);
+  Future<void> persistSession(String persistSessionString) async {
+    if (kIsWeb) {
+      // Browser session persistence is intentionally memory-only until the
+      // experimental WebCrypto backend and hosting CSP/HSTS are approved.
+      _webSession = persistSessionString;
+      return;
+    }
+    await _storage.write(key: _sessionKey, value: persistSessionString);
+  }
 
   @override
-  Future<void> removePersistedSession() => _storage.delete(key: _sessionKey);
+  Future<void> removePersistedSession() async {
+    if (kIsWeb) {
+      _webSession = null;
+      return;
+    }
+    await _storage.delete(key: _sessionKey);
+  }
 }
 
 bool get isMetraSupabaseConfigured => metraSupabaseUrl.startsWith('https://') && metraSupabasePublishableKey.isNotEmpty;
