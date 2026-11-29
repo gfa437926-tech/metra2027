@@ -24,8 +24,8 @@ String? workspacePeriodError(DateTime? start, DateTime? end) {
     return 'نهاية الفترة في المستقبل. اختر يوماً حتى اليوم الحالي فقط.';
   }
   final days = endDay.difference(startDay).inDays;
-  if (days > 1825) {
-    // ~5 years inclusive span limit for local-only analysis UI.
+  if (days + 1 > 1825) {
+    // Enforce the limit using inclusive calendar-day count (start and end included).
     return 'الفترة أطول من خمس سنوات. قلّص النطاق قبل أي تحليل محلي.';
   }
   return null;
