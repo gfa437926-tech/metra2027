@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
