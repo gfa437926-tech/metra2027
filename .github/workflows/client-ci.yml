@@ -60,10 +60,15 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release
+      # The repository intentionally keeps generated platform runners out of source control.
+      # Generate the Android runner in the ephemeral CI workspace, as documented in the mobile README.
+      - name: Generate Android platform runner
+        run: flutter create --platforms=android .
+      # This is an unsigned CI validation APK, not a store-ready signed release.
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: metra-flutter-web-android-and-lockfile
+          name: metra-ci-web-and-unsigned-android-apk-and-lockfile
           path: |
             mobile/metra_mobile/build/web/
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
