@@ -409,10 +409,12 @@ void main() {
   });
 
   test('account switch during validation aborts before submission', () async {
+    final validationStarted = Completer<void>();
     final validationGate = Completer<http.Response>();
     var submitCalls = 0;
     final api = clientWith((request) async {
       if (request.url.path.contains('/validate')) {
+        if (!validationStarted.isCompleted) validationStarted.complete();
         return validationGate.future;
       }
       if (request.url.path.contains('/observations')) {
@@ -443,7 +445,7 @@ void main() {
       successMessageAr: 'تم',
       validationFallbackAr: 'فشل',
     );
-    await Future<void>.delayed(Duration.zero);
+    await validationStarted.future;
     drafts.setActiveAccountKey('account-B');
     validationGate.complete(http.Response(
       jsonEncode({'isValid': true, 'issues': <Object>[]}),
@@ -461,6 +463,7 @@ void main() {
   });
 
   test('account switch during submit preserves both accounts drafts', () async {
+    final submitStarted = Completer<void>();
     final submitGate = Completer<http.Response>();
     var tokenProviderCalls = 0;
     String? submitAuthorization;
@@ -479,6 +482,7 @@ void main() {
         }
         if (request.url.path.contains('/observations')) {
           submitAuthorization = request.headers['Authorization'];
+          if (!submitStarted.isCompleted) submitStarted.complete();
           return submitGate.future;
         }
         return http.Response('not found', 404);
@@ -504,7 +508,7 @@ void main() {
       successMessageAr: 'تم',
       validationFallbackAr: 'فشل',
     );
-    await Future<void>.delayed(Duration.zero);
+    await submitStarted.future;
     drafts.setActiveAccountKey('account-B');
     drafts.save(
       stationId: stationId,
@@ -529,11 +533,13 @@ void main() {
   });
 
   test('station context change during validation aborts before submission', () async {
+    final validationStarted = Completer<void>();
     final validationGate = Completer<http.Response>();
     var submitCalls = 0;
     var stationContextCurrent = true;
     final api = clientWith((request) async {
       if (request.url.path.contains('/validate')) {
+        if (!validationStarted.isCompleted) validationStarted.complete();
         return validationGate.future;
       }
       if (request.url.path.contains('/observations')) {
@@ -565,7 +571,7 @@ void main() {
       validationFallbackAr: 'فشل',
       stillCurrent: () => stationContextCurrent,
     );
-    await Future<void>.delayed(Duration.zero);
+    await validationStarted.future;
     stationContextCurrent = false;
     validationGate.complete(http.Response(
       jsonEncode({'isValid': true, 'issues': <Object>[]}),
