@@ -6,6 +6,20 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+
+class _FailingSecureBackend implements MetraLocalSecureBackend {
+  @override
+  Future<String?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, String value) async {
+    throw StateError('secure storage unavailable');
+  }
+
+  @override
+  Future<void> delete(String key) async {}
+}
 
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
@@ -301,6 +315,37 @@ void main() {
     expect(keysByPayload['22'], hasLength(2));
     expect(keysByPayload['22']![0], keysByPayload['22']![1]);
     expect(keysByPayload['21']![0], isNot(keysByPayload['22']![0]));
+    api.close();
+  });
+
+  test('does not send observation when secure draft persistence fails', () async {
+    var requests = 0;
+    final api = clientWith((request) async {
+      requests++;
+      return http.Response(
+        jsonEncode({'isValid': true, 'issues': <Object>[]}),
+        200,
+      );
+    });
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(
+        backend: _FailingSecureBackend(),
+      ),
+    );
+    final flow = ObservationSubmitFlow(api: api, draftStore: drafts);
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 19},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('لم يتم إرسال الرصد'));
+    expect(requests, 0);
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    expect(drafts.isPersistenceHealthy, isFalse);
     api.close();
   });
 
