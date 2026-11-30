@@ -5,6 +5,14 @@ import '../../core/auth/metra_access_context.dart';
 import '../../core/errors/metra_error_presenter.dart';
 import '../../core/widgets/metra_async_state.dart';
 
+String authorityLoadErrorTitle(Object? error, String fallback) {
+  if (error is MetraApiException) {
+    if (error.statusCode == 401) return 'يلزم تسجيل الدخول';
+    if (error.statusCode == 403) return 'غير مصرح بهذا الإجراء';
+  }
+  return fallback;
+}
+
 /// Authority membership / permission-grant review against approved API contracts.
 ///
 /// Does not invent endpoints. Decisions require a reason (server: 5–2000 chars).
@@ -153,9 +161,9 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
             Text(
               'مراجعة وصول السلطات',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF061B4A),
-              ),
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF061B4A),
+                  ),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -173,9 +181,12 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                   );
                 }
                 if (snapshot.hasError) {
+                  final error = snapshot.error;
                   return MetraAsyncStatePanel.error(
-                    title: 'تعذر تحميل السلطات',
-                    subtitle: MetraErrorPresenter.messageFor(snapshot.error!),
+                    title: authorityLoadErrorTitle(error, 'تعذر تحميل السلطات'),
+                    subtitle: error == null
+                        ? 'تعذر تحميل البيانات.'
+                        : MetraErrorPresenter.messageFor(error),
                     onRetry: () => setState(() {
                       _authoritiesFuture = widget.api.getAuthorities();
                     }),
@@ -285,9 +296,12 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                     );
                   }
                   if (snapshot.hasError) {
+                    final error = snapshot.error;
                     return MetraAsyncStatePanel.error(
-                      title: 'تعذر تحميل الطابور',
-                      subtitle: MetraErrorPresenter.messageFor(snapshot.error!),
+                      title: authorityLoadErrorTitle(error, 'تعذر تحميل الطابور'),
+                      subtitle: error == null
+                          ? 'تعذر تحميل البيانات.'
+                          : MetraErrorPresenter.messageFor(error),
                       onRetry: _reloadQueue,
                     );
                   }
