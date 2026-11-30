@@ -445,6 +445,45 @@ void main() {
     expect(afterConfirmedSuccess.idempotencyKey, isNot(first.idempotencyKey));
   });
 
+  test('durable retry identities remain isolated across accounts', () async {
+    const fingerprint = '{"formType":"hourly","stationId":"$stationId","values":{"temp":18}}';
+    final firstStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final accountA = await firstStore.getOrCreate(
+      accountScope: 'account-a',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    final accountB = await firstStore.getOrCreate(
+      accountScope: 'account-b',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(accountA.idempotencyKey, isNot(accountB.idempotencyKey));
+
+    final afterRestart = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final restoredA = await afterRestart.getOrCreate(
+      accountScope: 'account-a',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    final restoredB = await afterRestart.getOrCreate(
+      accountScope: 'account-b',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(restoredA.idempotencyKey, accountA.idempotencyKey);
+    expect(restoredB.idempotencyKey, accountB.idempotencyKey);
+    expect(restoredA.idempotencyKey, isNot(restoredB.idempotencyKey));
+  });
+
   test('account switch during validation aborts before submission', () async {
     final validationStarted = Completer<void>();
     final validationGate = Completer<http.Response>();
