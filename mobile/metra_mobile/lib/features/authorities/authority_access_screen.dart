@@ -166,6 +166,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
         );
       }
       if (!mounted ||
+          generation != _decisionGeneration ||
           authorityId != _selectedAuthorityId ||
           decisionKind != _kind) {
         return;
