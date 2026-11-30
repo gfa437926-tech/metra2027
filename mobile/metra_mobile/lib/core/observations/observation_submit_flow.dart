@@ -112,6 +112,14 @@ class ObservationSubmitFlow {
     // Snapshot the owner before any await. All subsequent cleanup is scoped
     // to this account, never whichever account happens to be active later.
     final accountAtStart = _drafts.activeAccountKey;
+    // A connected submission must always belong to a verified signed-in
+    // account. Never create drafts or retry identities in a shared anonymous
+    // namespace: that could associate one user's retry with another session.
+    if (accountAtStart == null || accountAtStart.isEmpty) {
+      return ObservationSubmitOutcome.failure(
+        'تعذر تحديد الحساب النشط بأمان؛ لم يتم حفظ المسودة أو إرسال الرصد. سجّل الدخول مجدداً ثم أعد المحاولة.',
+      );
+    }
     bool contextIsCurrent() =>
         _drafts.activeAccountKey == accountAtStart &&
         (stillCurrent == null || stillCurrent());
@@ -174,7 +182,7 @@ class ObservationSubmitFlow {
         'stationId': stationId,
         'values': _canonicalize(values),
       });
-      final accountScope = accountAtStart ?? 'unassigned-account';
+      final accountScope = accountAtStart;
       final pending = await _identities.getOrCreate(
         accountScope: accountScope,
         fingerprint: fingerprint,
