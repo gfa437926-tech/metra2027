@@ -462,6 +462,7 @@ class MetraApiClient {
     required DateTime observedAt,
     required Map<String, dynamic> payload,
     bool submit = false,
+    String? accessToken,
   }) async {
     _requireGuid(stationId, 'invalid_station_id');
     _requirePathIdentifier(idempotencyKey, 'invalid_idempotency_key');
@@ -471,6 +472,7 @@ class MetraApiClient {
     await _send(
       'POST',
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
+      accessToken: accessToken,
       body: {
         'idempotencyKey': idempotencyKey,
         'observationType': observationType,
@@ -484,9 +486,10 @@ class MetraApiClient {
   Future<MetraObservationValidation> validateObservation({
     required String observationType,
     required Map<String, Object?> values,
+    String? accessToken,
   }) async {
     if (observationType == 'phenomenon') {
-      return _validatePhenomenon(values);
+      return _validatePhenomenon(values, accessToken: accessToken);
     }
     final route = switch (observationType) {
       'hourly' => '/api/v1/observations/hourly/validate',
@@ -496,11 +499,19 @@ class MetraApiClient {
     final normalized = <String, String?>{
       for (final entry in values.entries) entry.key: entry.value?.toString(),
     };
-    final response = await _send('POST', route, body: {'values': normalized});
+    final response = await _send(
+      'POST',
+      route,
+      accessToken: accessToken,
+      body: {'values': normalized},
+    );
     return _parseValidationResponse(response);
   }
 
-  Future<MetraObservationValidation> _validatePhenomenon(Map<String, Object?> values) async {
+  Future<MetraObservationValidation> _validatePhenomenon(
+    Map<String, Object?> values, {
+    String? accessToken,
+  }) async {
     String? asString(Object? value) {
       if (value == null) return null;
       if (value is bool) return value ? 'true' : 'false';
@@ -514,7 +525,12 @@ class MetraApiClient {
       'endTime': asString(values['endTime'] ?? values['end_time']),
       'generalNotes': asString(values['generalNotes'] ?? values['general_notes']),
     };
-    final response = await _send('POST', '/api/v1/observations/phenomena/validate', body: body);
+    final response = await _send(
+      'POST',
+      '/api/v1/observations/phenomena/validate',
+      accessToken: accessToken,
+      body: body,
+    );
     return _parseValidationResponse(response);
   }
 
@@ -574,9 +590,14 @@ class MetraApiClient {
     if (!guidRe.hasMatch(v)) throw MetraApiException(400, code);
   }
 
-  Future<http.Response> _send(String method, String path, {Map<String, dynamic>? body}) async {
+  Future<http.Response> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    String? accessToken,
+  }) async {
     if (!isConfigured || _baseUri == null) throw const MetraApiException(0, 'api_not_configured');
-    final token = await accessTokenProvider();
+    final token = accessToken ?? await accessTokenProvider();
     if (token == null || token.trim().isEmpty) throw const MetraApiException(401, 'authentication_required');
     final uri = _baseUri.resolve(path.startsWith('/') ? path.substring(1) : path);
     final request = http.Request(method, uri);
