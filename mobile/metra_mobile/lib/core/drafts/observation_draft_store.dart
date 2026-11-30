@@ -47,6 +47,13 @@ class ObservationDraftStore extends ChangeNotifier {
   bool get isLoaded => _loaded;
   String? get activeAccountKey => _activeAccountKey;
 
+  /// True only when the protected local snapshot is trusted and the last
+  /// persistence attempt completed without error.
+  bool get isPersistenceHealthy => _diskTrusted && lastPersistError == null;
+
+  /// Waits for queued draft writes to finish before a dependent network action.
+  Future<void> flush() => _persist();
+
   void setActiveAccountKey(String? key) {
     final next = key?.trim();
     final normalized = (next == null || next.isEmpty) ? null : next;
