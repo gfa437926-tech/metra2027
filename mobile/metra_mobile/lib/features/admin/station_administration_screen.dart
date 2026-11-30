@@ -4,6 +4,15 @@ import '../../core/api/metra_api_client.dart';
 import '../../core/errors/metra_error_presenter.dart';
 import '../../core/widgets/metra_async_state.dart';
 
+/// Prefer explicit Unauthorized/Forbidden titles for operator clarity.
+String stationAdminLoadErrorTitle(Object? error, String fallback) {
+  if (error is MetraApiException) {
+    if (error.statusCode == 401) return 'يلزم تسجيل الدخول';
+    if (error.statusCode == 403) return 'غير مصرح بهذا الإجراء على المحطة';
+  }
+  return fallback;
+}
+
 String stationAdminPersonName(Map<String, dynamic> record) {
   final parts = [
     record['name_ar'],
@@ -175,7 +184,6 @@ class _StationAdministrationScreenState
       stationAdminRecordMatchesQuery(record, _userFilterQuery);
 
   Future<void> _decide(Map<String, dynamic> record, String decision) async {
-    // Keep the action bound to the station that supplied this queue row.
     final stationId = widget.stationId;
     final requestId = _firstValue(record, ['id', 'request_id']);
     if (requestId == '—') {
@@ -396,6 +404,7 @@ class _StationAdministrationScreenState
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: _assignRoleCode,
               decoration: const InputDecoration(
                 labelText: 'الدور',
@@ -477,7 +486,7 @@ class _StationAdministrationScreenState
               ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
               : MetraErrorPresenter.messageFor(error);
           return MetraAsyncStatePanel.error(
-            title: 'تعذر تحميل مستخدمي المحطة',
+            title: stationAdminLoadErrorTitle(error, 'تعذر تحميل مستخدمي المحطة'),
             subtitle: message,
             onRetry: () => setState(_refresh),
           );
@@ -536,49 +545,133 @@ class _StationAdministrationScreenState
               style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
             ),
             const SizedBox(height: 8),
-            for (var index = 0; index < records.length; index++) ...[
-              if (index > 0) const SizedBox(height: 8),
-              _userCard(records[index]),
-            ],
+            _assignmentRequestCard(),
+            const SizedBox(height: 12),
+            for (final record in records)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                  title: Text(_personName(record)),
+                  subtitle: Text(
+                    [
+                      _firstValue(record, ['role_code', 'role']),
+                      _firstValue(record, ['status', 'account_status']),
+                      _firstValue(record, ['email', 'phone']),
+                    ].where((v) => v != '—').join(' • '),
+                  ),
+                ),
+              ),
           ],
         );
       },
     );
   }
 
-  Widget _userCard(Map<String, dynamic> record) {
-    final title = _personName(record);
-    final subtitle = [
-      _firstValue(record, ['role_code', 'requested_role_code', 'role']),
-      _firstValue(record, ['status', 'request_status', 'account_status']),
-      _firstValue(record, ['phone', 'email']),
-    ].where((value) => value != '—').join(' • ');
-    return Card(
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (subtitle.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(subtitle, style: const TextStyle(color: Color(0xFF64748B))),
-            ],
-          ],
-        ),
-      ),
+  Widget _requestsTab() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _requests,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return MetraAsyncStatePanel.loading(
+            message: 'جاري تحميل طلبات التسجيل…',
+          );
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error;
+          final message = error == null
+              ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
+              : MetraErrorPresenter.messageFor(error);
+          return MetraAsyncStatePanel.error(
+            title: stationAdminLoadErrorTitle(error, 'تعذر تحميل السجلات'),
+            subtitle: message,
+            onRetry: () => setState(_refresh),
+          );
+        }
+        final all = snapshot.data ?? const <Map<String, dynamic>>[];
+        final records = all
+            .where((r) => stationAdminRecordMatchesQuery(r, _userFilterQuery))
+            .toList(growable: false);
+        if (all.isEmpty) {
+          return MetraAsyncStatePanel.empty(
+            icon: Icons.inbox_outlined,
+            title: 'لا توجد طلبات تسجيل',
+            subtitle: 'تظهر الطلبات بانتظار قرار الاعتماد أو الرفض هنا.',
+            action: TextButton(
+              onPressed: () => setState(_refresh),
+              child: const Text('تحديث'),
+            ),
+          );
+        }
+        if (records.isEmpty) {
+          return MetraAsyncStatePanel.empty(
+            title: 'لا نتائج مطابقة',
+            subtitle: 'البحث محلي على الصفحة المحمّلة.',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: records.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final record = records[index];
+            final requestId = _firstValue(record, ['id', 'request_id']);
+            final processingKey = '${widget.stationId}::$requestId';
+            final busy = _processingRequestIds.contains(processingKey);
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(_personName(record)),
+                      subtitle: Text(
+                        [
+                          _firstValue(record, [
+                            'requested_role_code',
+                            'role_code',
+                            'role',
+                          ]),
+                          _firstValue(record, ['status', 'request_status']),
+                        ].where((v) => v != '—').join(' • '),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => _decide(record, 'reject'),
+                              child: const Text('رفض'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => _decide(record, 'approve'),
+                              child: const Text('اعتماد'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
-  Widget _recordsTab(
-    Future<List<Map<String, dynamic>>> future, {
-    required String emptyMessage,
-    required bool registrationQueue,
-    required bool audit,
-  }) {
+  Widget _auditTab() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
+      future: _audit,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return MetraAsyncStatePanel.loading(message: 'جاري تحميل السجلات…');
@@ -589,23 +682,19 @@ class _StationAdministrationScreenState
               ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
               : MetraErrorPresenter.messageFor(error);
           return MetraAsyncStatePanel.error(
-            title: 'تعذر تحميل السجلات',
+            title: stationAdminLoadErrorTitle(error, 'تعذر تحميل السجلات'),
             subtitle: message,
             onRetry: () => setState(_refresh),
           );
         }
         final all = snapshot.data ?? const <Map<String, dynamic>>[];
         final records = all
-            .where((record) {
-              if (audit) {
-                return stationAdminAuditMatchesQuery(record, _userFilterQuery);
-              }
-              return stationAdminRecordMatchesQuery(record, _userFilterQuery);
-            })
+            .where((record) =>
+                stationAdminAuditMatchesQuery(record, _userFilterQuery))
             .toList(growable: false);
         if (all.isEmpty) {
           return MetraAsyncStatePanel.empty(
-            title: emptyMessage,
+            title: 'لا توجد سجلات تدقيق',
             subtitle: 'اسحب للتحديث أو أعد فتح الشاشة بعد توفر بيانات جديدة.',
             action: TextButton(
               onPressed: () => setState(_refresh),
@@ -613,144 +702,32 @@ class _StationAdministrationScreenState
             ),
           );
         }
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: TextField(
-                controller: _userFilterController,
-                textDirection: TextDirection.rtl,
-                decoration: InputDecoration(
-                  hintText: audit
-                      ? 'بحث محلي في سجل التدقيق…'
-                      : 'بحث محلي في الطلبات…',
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                  suffixIcon: _userFilterQuery.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: () {
-                            _userFilterController.clear();
-                          },
-                          icon: const Icon(Icons.clear),
-                        ),
+        if (records.isEmpty) {
+          return MetraAsyncStatePanel.empty(
+            title: 'لا نتائج مطابقة',
+            subtitle: 'البحث محلي على السجلات المحمّلة.',
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: records.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final record = records[index];
+            return Card(
+              child: ListTile(
+                title: Text(
+                  _firstValue(record, ['event_type', 'action', 'event', 'id']),
+                ),
+                subtitle: Text(
+                  [
+                    _firstValue(record, ['created_at', 'occurred_at']),
+                    _firstValue(record, ['actor_name', 'actor_user_id', 'actor']),
+                  ].where((v) => v != '—').join(' • '),
                 ),
               ),
-            ),
-            if (records.isEmpty)
-              Expanded(
-                child: MetraAsyncStatePanel.empty(
-                  title: 'لا توجد نتائج مطابقة',
-                  subtitle: 'البحث محلي على الصفحة المحمّلة من الخادم.',
-                ),
-              )
-            else
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: records.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final record = records[index];
-                    final title = audit
-                        ? _firstValue(record, [
-                            'event_type',
-                            'action',
-                            'event',
-                            'id',
-                          ])
-                        : _personName(record);
-                    final subtitle = audit
-                        ? [
-                            _firstValue(record, ['created_at', 'occurred_at']),
-                            _firstValue(record, [
-                              'actor_user_id',
-                              'actor_name',
-                            ]),
-                          ].where((value) => value != '—').join(' • ')
-                        : [
-                            _firstValue(record, [
-                              'role_code',
-                              'requested_role_code',
-                              'role',
-                            ]),
-                            _firstValue(record, ['status', 'request_status']),
-                            _firstValue(record, ['phone', 'email']),
-                          ].where((value) => value != '—').join(' • ');
-                    return Card(
-                      elevation: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            if (subtitle.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                subtitle,
-                                style: const TextStyle(
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                            if (registrationQueue) ...[
-                              const SizedBox(height: 10),
-                              Builder(
-                                builder: (context) {
-                                  final rid = _firstValue(record, [
-                                    'id',
-                                    'request_id',
-                                  ]);
-                                  final busy = _processingRequestIds.contains(
-                                    '${widget.stationId}::$rid',
-                                  );
-                                  return Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      Semantics(
-                                        button: true,
-                                        enabled: !busy,
-                                        label: 'اعتماد طلب التسجيل',
-                                        child: FilledButton.tonal(
-                                          onPressed: busy
-                                              ? null
-                                              : () =>
-                                                    _decide(record, 'approve'),
-                                          child: Text(
-                                            busy ? 'جارٍ...' : 'اعتماد',
-                                          ),
-                                        ),
-                                      ),
-                                      Semantics(
-                                        button: true,
-                                        enabled: !busy,
-                                        label: 'رفض طلب التسجيل',
-                                        child: OutlinedButton(
-                                          onPressed: busy
-                                              ? null
-                                              : () => _decide(record, 'reject'),
-                                          child: const Text('رفض'),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
+            );
+          },
         );
       },
     );
@@ -771,17 +748,20 @@ class _StationAdministrationScreenState
               ? 'تعذر تحميل أرصاد المراجعة.'
               : MetraErrorPresenter.queueLoadMessage(error);
           return MetraAsyncStatePanel.error(
-            title: 'تعذر تحميل أرصاد المراجعة',
+            title: stationAdminLoadErrorTitle(
+              error,
+              'تعذر تحميل أرصاد المراجعة',
+            ),
             subtitle: message,
             onRetry: () => setState(_refresh),
           );
         }
-        final items = snapshot.data ?? const <ObservationQueueItem>[];
-        if (items.isEmpty) {
+        final rows = snapshot.data ?? const <ObservationQueueItem>[];
+        if (rows.isEmpty) {
           return MetraAsyncStatePanel.empty(
             icon: Icons.fact_check_outlined,
-            title: 'لا توجد أرصاد في طابور المراجعة',
-            subtitle: 'لا توجد عناصر بانتظار القرار لهذه المحطة حالياً.',
+            title: 'لا أرصاد بانتظار المراجعة',
+            subtitle: 'عند إرسال نشرات من الراصدين تظهر هنا.',
             action: TextButton(
               onPressed: () => setState(_refresh),
               child: const Text('تحديث'),
@@ -790,31 +770,20 @@ class _StationAdministrationScreenState
         }
         return ListView.separated(
           padding: const EdgeInsets.all(12),
-          itemCount: items.length,
+          itemCount: rows.length,
           separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
-            final item = items[index];
+            final item = rows[index];
             return Card(
-              elevation: 0,
               child: ListTile(
-                title: Text('${item.observationType} · ${item.status}'),
-                subtitle: Text('${item.observedAt.toLocal()} · ${item.id}'),
+                title: Text(item.observationType),
+                subtitle: Text('${item.status} • ${item.observedAt.toLocal()}'),
               ),
             );
           },
         );
       },
     );
-  }
-
-  Future<void> _handleRefresh() async {
-    setState(_refresh);
-    await Future.wait([
-      _users.catchError((_) => <Map<String, dynamic>>[]),
-      _requests.catchError((_) => <Map<String, dynamic>>[]),
-      _audit.catchError((_) => <Map<String, dynamic>>[]),
-      _observations.catchError((_) => <ObservationQueueItem>[]),
-    ]);
   }
 
   @override
@@ -826,61 +795,25 @@ class _StationAdministrationScreenState
         child: Column(
           children: [
             Material(
-              color: const Color(0xFFF1F5F9),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(
-                  children: [
-                    const Icon(Icons.admin_panel_settings_outlined, size: 16),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'محطة الإدارة: ${widget.stationId}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF475569),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Material(
               color: Colors.white,
               child: TabBar(
                 isScrollable: true,
-                tabs: [
-                  Tab(text: 'مستخدمو المحطة'),
+                tabs: const [
+                  Tab(text: 'المستخدمون'),
                   Tab(text: 'طلبات التسجيل'),
-                  Tab(text: 'أرصاد للمراجعة'),
-                  Tab(text: 'سجل التدقيق'),
+                  Tab(text: 'التدقيق'),
+                  Tab(text: 'أرصاد المراجعة'),
                 ],
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: _handleRefresh,
-                child: TabBarView(
-                  children: [
-                    _usersTab(_users),
-                    _recordsTab(
-                      _requests,
-                      emptyMessage: 'لا توجد طلبات تسجيل معلقة.',
-                      registrationQueue: true,
-                      audit: false,
-                    ),
-                    _observationsTab(),
-                    _recordsTab(
-                      _audit,
-                      emptyMessage: 'لا توجد أحداث تدقيق معروضة.',
-                      registrationQueue: false,
-                      audit: true,
-                    ),
-                  ],
-                ),
+              child: TabBarView(
+                children: [
+                  _usersTab(_users),
+                  _requestsTab(),
+                  _auditTab(),
+                  _observationsTab(),
+                ],
               ),
             ),
           ],
