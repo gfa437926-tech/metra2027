@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../api/metra_api_client.dart';
 import '../drafts/observation_draft_store.dart';
 import '../errors/metra_error_presenter.dart';
+import 'observation_submission_identity_store.dart';
 
 /// Result of a connected observation validate+submit attempt.
 class ObservationSubmitOutcome {
@@ -42,30 +43,21 @@ class ObservationSubmitOutcome {
 ///
 /// Station/generation guards remain the caller's responsibility around this
 /// call so a late response never mutates a switched station.
-class _PendingObservationSubmission {
-  const _PendingObservationSubmission({
-    required this.idempotencyKey,
-    required this.observedAt,
-  });
-
-  final String idempotencyKey;
-  final DateTime observedAt;
-}
-
 class ObservationSubmitFlow {
-  ObservationSubmitFlow({required this.api, ObservationDraftStore? draftStore})
-      : _drafts = draftStore ?? ObservationDraftStore.instance;
+  ObservationSubmitFlow({
+    required this.api,
+    ObservationDraftStore? draftStore,
+    ObservationSubmissionIdentityStore? identityStore,
+  })  : _drafts = draftStore ?? ObservationDraftStore.instance,
+        _identities = identityStore ?? ObservationSubmissionIdentityStore();
 
   final MetraApiClient api;
   final ObservationDraftStore _drafts;
+  final ObservationSubmissionIdentityStore _identities;
 
-  // Keep one retry identity per payload scope. A single global pending key
-  // would be overwritten when a user switches forms/stations before retrying.
-  final Map<String, _PendingObservationSubmission> _pendingSubmissions = {};
-
-  void resetPending() {
-    _pendingSubmissions.clear();
-  }
+  /// Durable identities intentionally survive flow recreation and app restart.
+  /// This legacy hook remains as a no-op for callers compiled against it.
+  void resetPending() {}
 
   /// Persist values before network so a crash/offline mid-flight does not lose input.
   void _retainDraft(
@@ -134,16 +126,12 @@ class ObservationSubmitFlow {
         'stationId': stationId,
         'values': values,
       });
-      final pending = _pendingSubmissions.putIfAbsent(
-        fingerprint,
-        () => _PendingObservationSubmission(
-          idempotencyKey: <String>[
-            formType,
-            stationId,
-            DateTime.now().toUtc().microsecondsSinceEpoch.toString(),
-          ].join('-'),
-          observedAt: DateTime.now().toUtc(),
-        ),
+      final accountScope = _drafts.activeAccountKey ?? 'unassigned-account';
+      final pending = await _identities.getOrCreate(
+        accountScope: accountScope,
+        fingerprint: fingerprint,
+        formType: formType,
+        stationId: stationId,
       );
 
       await api.submitObservation(
@@ -155,7 +143,16 @@ class ObservationSubmitFlow {
         submit: true,
       );
 
-      _pendingSubmissions.remove(fingerprint);
+      // The server has confirmed success. If local cleanup fails, retain the
+      // same key so a later retry cannot silently become a new submission.
+      try {
+        await _identities.remove(
+          accountScope: accountScope,
+          fingerprint: fingerprint,
+        );
+      } catch (_) {
+        // Do not report a failed submission after the server accepted it.
+      }
       _drafts.clear(stationId, formType);
       return ObservationSubmitOutcome.success(successMessageAr);
     } on MetraApiException catch (error) {
