@@ -1,0 +1,152 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../security/metra_local_secure_store.dart';
+
+/// Durable retry identity for observation submissions.
+///
+/// The complete fingerprint and retry key are stored only in the protected
+/// local store. No server contract or database schema is changed here.
+class ObservationSubmissionIdentity {
+  const ObservationSubmissionIdentity({
+    required this.idempotencyKey,
+    required this.observedAt,
+  });
+
+  final String idempotencyKey;
+  final DateTime observedAt;
+}
+
+class ObservationSubmissionIdentityStore {
+  ObservationSubmissionIdentityStore({
+    MetraLocalSecureStore? secureStore,
+  }) : _secureStore = secureStore ?? MetraLocalSecureStore.instance;
+
+  static const _storageKey = 'metra2027.observation_submission_identities.v1';
+
+  final MetraLocalSecureStore _secureStore;
+  final Map<String, ObservationSubmissionIdentity> _entries = {};
+  Future<void> _tail = Future<void>.value();
+  Future<void>? _loadFuture;
+  bool _trusted = true;
+
+  Future<T> _serialized<T>(Future<T> Function() action) async {
+    final previous = _tail;
+    final release = Completer<void>();
+    _tail = release.future;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release.complete();
+    }
+  }
+
+  Future<void> _ensureLoaded() {
+    if (_loadFuture != null) return _loadFuture!;
+    final future = () async {
+      try {
+        final raw = await _secureStore.read(key: _storageKey);
+        if (raw == null || raw.isEmpty) return;
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map) {
+          throw const FormatException('Invalid submission identity snapshot');
+        }
+        for (final entry in decoded.entries) {
+          if (entry.key is! String || entry.value is! Map) {
+            throw const FormatException('Invalid submission identity entry');
+          }
+          final value = Map<String, dynamic>.from(entry.value as Map);
+          final key = value['idempotencyKey'];
+          final observedAtRaw = value['observedAt'];
+          final observedAt = observedAtRaw is String
+              ? DateTime.tryParse(observedAtRaw)
+              : null;
+          if (key is! String || key.isEmpty || observedAt == null) {
+            throw const FormatException('Incomplete submission identity');
+          }
+          _entries[entry.key as String] = ObservationSubmissionIdentity(
+            idempotencyKey: key,
+            observedAt: observedAt.toUtc(),
+          );
+        }
+      } catch (_) {
+        _trusted = false;
+        rethrow;
+      }
+    }();
+    _loadFuture = future;
+    return future;
+  }
+
+  String _entryKey({
+    required String accountScope,
+    required String fingerprint,
+  }) => jsonEncode([accountScope, fingerprint]);
+
+  Future<ObservationSubmissionIdentity> getOrCreate({
+    required String accountScope,
+    required String fingerprint,
+    required String formType,
+    required String stationId,
+  }) => _serialized(() async {
+        if (!_trusted) {
+          throw StateError('Protected submission identity storage is untrusted');
+        }
+        await _ensureLoaded();
+        final entryKey = _entryKey(
+          accountScope: accountScope,
+          fingerprint: fingerprint,
+        );
+        final existing = _entries[entryKey];
+        if (existing != null) return existing;
+
+        final now = DateTime.now().toUtc();
+        final created = ObservationSubmissionIdentity(
+          idempotencyKey: <String>[
+            formType,
+            stationId,
+            now.microsecondsSinceEpoch.toString(),
+          ].join('-'),
+          observedAt: now,
+        );
+        final next = Map<String, Object?>.fromEntries(
+          _entries.entries.map((entry) => MapEntry(entry.key, {
+                'idempotencyKey': entry.value.idempotencyKey,
+                'observedAt': entry.value.observedAt.toUtc().toIso8601String(),
+              })),
+        );
+        next[entryKey] = {
+          'idempotencyKey': created.idempotencyKey,
+          'observedAt': created.observedAt.toIso8601String(),
+        };
+        await _secureStore.write(key: _storageKey, value: jsonEncode(next));
+        _entries[entryKey] = created;
+        return created;
+      });
+
+  Future<void> remove({
+    required String accountScope,
+    required String fingerprint,
+  }) => _serialized(() async {
+        if (!_trusted) {
+          throw StateError('Protected submission identity storage is untrusted');
+        }
+        await _ensureLoaded();
+        final entryKey = _entryKey(
+          accountScope: accountScope,
+          fingerprint: fingerprint,
+        );
+        if (!_entries.containsKey(entryKey)) return;
+        final next = Map<String, Object?>.fromEntries(
+          _entries.entries
+              .where((entry) => entry.key != entryKey)
+              .map((entry) => MapEntry(entry.key, {
+                    'idempotencyKey': entry.value.idempotencyKey,
+                    'observedAt': entry.value.observedAt.toUtc().toIso8601String(),
+                  })),
+        );
+        await _secureStore.write(key: _storageKey, value: jsonEncode(next));
+        _entries.remove(entryKey);
+      });
+}
