@@ -47,6 +47,33 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant AuthorityAccessScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api ||
+        oldWidget.accessContext != widget.accessContext) {
+      final selected = _selectedAuthorityId;
+      final stillReviewable = selected != null &&
+          widget.accessContext.canReviewAuthorityAccess(selected);
+      setState(() {
+        if (oldWidget.api != widget.api) {
+          _authoritiesFuture = widget.api.getAuthorities();
+        }
+        if (!stillReviewable) {
+          _selectedAuthorityId = null;
+          _queueFuture = null;
+        } else if (selected != null) {
+          _queueFuture = widget.api.getAuthorityAccessQueue(
+            selected,
+            kind: _kind,
+          );
+        }
+        _error = null;
+        _notice = null;
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _reason.dispose();
     super.dispose();
@@ -98,6 +125,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   Future<void> _decide(Map<String, dynamic> item, String decision) async {
     final authorityId = _selectedAuthorityId;
+    final decisionKind = _kind;
     if (authorityId == null || _busyId != null) return;
     final itemId = _stringField(item, const ['id']);
     if (itemId == null) {
@@ -130,7 +158,11 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
           reason: reason,
         );
       }
-      if (!mounted) return;
+      if (!mounted ||
+          authorityId != _selectedAuthorityId ||
+          decisionKind != _kind) {
+        return;
+      }
       _reason.clear();
       setState(() {
         _notice = decision == 'approve'
@@ -138,11 +170,15 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
             : 'تم إرسال قرار الرفض إلى الخادم.';
         _queueFuture = widget.api.getAuthorityAccessQueue(
           authorityId,
-          kind: _kind,
+          kind: decisionKind,
         );
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          authorityId != _selectedAuthorityId ||
+          decisionKind != _kind) {
+        return;
+      }
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
       if (mounted) setState(() => _busyId = null);
