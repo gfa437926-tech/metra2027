@@ -55,6 +55,18 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant StationDirectoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      setState(_load);
+    }
+    final access = widget.accessContext;
+    if (access == null || !access.isResolved) {
+      _mineOnly = false;
+    }
+  }
+
+  @override
   void dispose() {
     _query.dispose();
     super.dispose();
