@@ -82,6 +82,23 @@ class ObservationSubmitFlow {
     return out;
   }
 
+  /// Produces a stable JSON representation so equivalent payload maps with
+  /// different insertion order retain the same retry identity.
+  Object? _canonicalize(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.toList();
+      if (keys.any((key) => key is! String)) {
+        throw const FormatException('Observation payload keys must be strings');
+      }
+      keys.sort((a, b) => (a as String).compareTo(b as String));
+      return <String, Object?>{
+        for (final key in keys) key as String: _canonicalize(value[key]),
+      };
+    }
+    if (value is List) return value.map(_canonicalize).toList(growable: false);
+    return value;
+  }
+
   Future<ObservationSubmitOutcome> validateAndSubmit({
     required String formType,
     required String stationId,
@@ -153,7 +170,7 @@ class ObservationSubmitFlow {
       final fingerprint = jsonEncode({
         'formType': formType,
         'stationId': stationId,
-        'values': values,
+        'values': _canonicalize(values),
       });
       final accountScope = accountAtStart ?? 'unassigned-account';
       final pending = await _identities.getOrCreate(
