@@ -289,8 +289,8 @@ class _StationAdministrationScreenState
     }
   }
 
-  Future<void> _ensureAssignableRoles() async {
-    if (_rolesLoaded || _assignmentBusy) return;
+  Future<void> _ensureAssignableRoles({bool force = false}) async {
+    if ((!force && _rolesLoaded) || _assignmentBusy) return;
     final stationId = widget.stationId;
     setState(() {
       _assignmentBusy = true;
@@ -456,7 +456,9 @@ class _StationAdministrationScreenState
             Row(
               children: [
                 TextButton(
-                  onPressed: _assignmentBusy ? null : _ensureAssignableRoles,
+                  onPressed: _assignmentBusy
+                      ? null
+                      : () => _ensureAssignableRoles(force: true),
                   child: const Text('تحميل الأدوار'),
                 ),
                 const Spacer(),
