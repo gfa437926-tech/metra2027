@@ -32,6 +32,7 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() {
+    ObservationDraftStore.instance.setActiveAccountKey('test-account');
     ObservationDraftStore.instance.clearAll();
   });
 
@@ -41,6 +42,42 @@ void main() {
     client: MockClient(handler),
     requestTimeout: const Duration(seconds: 5),
   );
+
+  test('missing active account fails closed before draft or network', () async {
+    var networkCalls = 0;
+    final api = clientWith((request) async {
+      networkCalls++;
+      return http.Response(
+        jsonEncode({'isValid': true, 'issues': <Object>[]}),
+        200,
+      );
+    });
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    await drafts.ensureLoaded();
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 19},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('الحساب النشط'));
+    expect(networkCalls, 0);
+    expect(drafts.draftCount, 0);
+    api.close();
+  });
 
   test('successful validate+submit clears draft and returns success', () async {
     ObservationDraftStore.instance.save(
