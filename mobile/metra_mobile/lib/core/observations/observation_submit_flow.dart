@@ -197,6 +197,11 @@ class ObservationSubmitFlow {
       } catch (_) {
         // Do not report a failed submission after the server accepted it.
       }
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء إنهاء العملية؛ احتُفظ بالمسودة الأصلية.',
+        );
+      }
       _drafts.clearForAccount(
         stationId,
         formType,
