@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/admin/station_administration_screen.dart';
 
 void main() {
@@ -40,5 +41,30 @@ void main() {
     expect(stationAdminAuditMatchesQuery(record, 'approved'), isTrue);
     expect(stationAdminAuditMatchesQuery(record, 'مدقق'), isTrue);
     expect(stationAdminAuditMatchesQuery(record, 'missing'), isFalse);
+  });
+
+  test('stationAdminLoadErrorTitle distinguishes 401 and 403', () {
+    expect(
+      stationAdminLoadErrorTitle(
+        const MetraApiException(401, 'request_failed'),
+        'تعذر التحميل',
+      ),
+      'يلزم تسجيل الدخول',
+    );
+    expect(
+      stationAdminLoadErrorTitle(
+        const MetraApiException(403, 'request_failed'),
+        'تعذر التحميل',
+      ),
+      'غير مصرح بهذا الإجراء على المحطة',
+    );
+    expect(
+      stationAdminLoadErrorTitle(
+        const MetraApiException(500, 'request_failed'),
+        'تعذر التحميل',
+      ),
+      'تعذر التحميل',
+    );
+    expect(stationAdminLoadErrorTitle(null, 'تعذر التحميل'), 'تعذر التحميل');
   });
 }
