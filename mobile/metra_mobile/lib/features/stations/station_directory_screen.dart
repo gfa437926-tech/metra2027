@@ -524,33 +524,35 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                 ],
                 const SizedBox(height: 16),
                 _detailRow('الرمز المحلي', station.localCode),
-                _detailRow(
-                  'النوع',
-                  station.stationType == 'classic'
-                      ? 'كلاسيكية'
-                      : station.stationType == 'automatic'
-                      ? 'آلية'
-                      : 'سينوبتيكية',
-                ),
-                _detailRow(
-                  'الاعتماد',
-                  station.approvalStatus == 'approved'
-                      ? 'معتمدة'
-                      : station.approvalStatus == 'pending'
-                      ? 'بانتظار الاعتماد'
-                      : station.approvalStatus,
-                ),
-                _detailRow(
-                  'التشغيل',
-                  station.operationalStatus == 'unverified'
-                      ? 'غير متحقق منها'
-                      : station.operationalStatus,
-                ),
+                _detailRow('المعرف', station.id),
+                _detailRow('النوع', station.stationType),
+                _detailRow('حالة الاعتماد', station.approvalStatus),
+                _detailRow('الحالة التشغيلية', station.operationalStatus),
                 _detailRow('الإحداثيات', coordinates),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'الإحداثيات بيانات تعريفية للمحطة ولا تمثل قياسات جوية لحظية.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                ),
+                if (station.coordinateSource != null &&
+                    station.coordinateSource!.isNotEmpty)
+                  _detailRow('مصدر الإحداثيات', station.coordinateSource!),
+                if (station.coordinateAccuracyM != null)
+                  _detailRow(
+                    'دقة الإحداثيات',
+                    '${station.coordinateAccuracyM!.toStringAsFixed(1)} م',
+                  ),
+                if (station.elevationM != null)
+                  _detailRow(
+                    'الارتفاع عن سطح البحر',
+                    '${station.elevationM!.toStringAsFixed(1)} م',
+                  ),
                 if (station.wmoStationId != null &&
                     station.wmoStationId!.isNotEmpty)
                   _detailRow('معرف المنظمة', station.wmoStationId!),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 if (widget.onStationSelected != null)
                   SizedBox(
                     width: double.infinity,
@@ -582,7 +584,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 110,
+            width: 120,
             child: Text(
               label,
               style: const TextStyle(
