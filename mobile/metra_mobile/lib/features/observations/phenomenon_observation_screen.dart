@@ -119,13 +119,15 @@ class _PhenomenonObservationScreenState
         setState(() {
           _draft = null;
           _fieldErrors = const {};
+          _submitting = false;
           _formGeneration++;
         });
       } else {
+        // Keep this operation's generation stable so finally can release the
+        // busy state. A failed attempt must not leave the submit button stuck.
         setState(() {
           _fieldErrors = Map<String, String>.from(outcome.fieldErrors);
           _draft = ObservationDraftStore.instance.get(stationId, _formType);
-          _formGeneration++;
         });
       }
       messenger.showSnackBar(SnackBar(content: Text(outcome.messageAr)));
