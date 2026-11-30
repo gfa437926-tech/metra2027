@@ -200,6 +200,47 @@ void main() {
     api.close();
   });
 
+  test('equivalent payload maps keep identity regardless of key order', () async {
+    final keys = <String>[];
+    var submitCalls = 0;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        submitCalls++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        keys.add(body['idempotencyKey'].toString());
+        return submitCalls == 1
+            ? http.Response('gateway timeout', 504)
+            : http.Response(
+                jsonEncode({'id': 'obs-canonical', 'status': 'submitted'}),
+                200,
+              );
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(api: api);
+    Future<void> attempt(Map<String, Object?> values) async {
+      await flow.validateAndSubmit(
+        formType: 'hourly',
+        stationId: stationId,
+        values: values,
+        successMessageAr: 'تم',
+        validationFallbackAr: 'فشل',
+      );
+    }
+
+    await attempt({'temp': 21, 'humidity': 60});
+    await attempt({'humidity': 60, 'temp': 21});
+    expect(keys, hasLength(2));
+    expect(keys[0], keys[1]);
+    api.close();
+  });
+
   test('idempotency key is not reused across station or form scope', () async {
     final keys = <String>[];
     final api = clientWith((request) async {
