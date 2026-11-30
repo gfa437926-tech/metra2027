@@ -90,6 +90,13 @@ class ObservationSubmitFlow {
     required String validationFallbackAr,
     bool Function()? stillCurrent,
   }) async {
+    // Snapshot the owner before any await. All subsequent cleanup is scoped
+    // to this account, never whichever account happens to be active later.
+    final accountAtStart = _drafts.activeAccountKey;
+    bool contextIsCurrent() =>
+        _drafts.activeAccountKey == accountAtStart &&
+        (stillCurrent == null || stillCurrent());
+
     _retainDraft(stationId, formType, values);
 
     try {
@@ -99,11 +106,22 @@ class ObservationSubmitFlow {
           'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
         );
       }
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء العملية؛ أُوقف الإرسال وحُفظت المسودة للحساب الأصلي.',
+        );
+      }
 
       final validation = await api.validateObservation(
         observationType: formType,
         values: values,
       );
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء التحقق؛ لم يتم إرسال الرصد.',
+        );
+      }
+
       if (!validation.isValid) {
         final fieldErrors = _fieldErrorMap(validation.issues);
         final message = validation.issues.isEmpty
@@ -115,9 +133,9 @@ class ObservationSubmitFlow {
         );
       }
 
-      if (stillCurrent != null && !stillCurrent()) {
+      if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
-          'تم إلغاء الإرسال لأن سياق المحطة أو النموذج تغيّر.',
+          'تغيّر الحساب أو سياق المحطة؛ لم يتم إرسال الرصد.',
         );
       }
 
@@ -126,13 +144,19 @@ class ObservationSubmitFlow {
         'stationId': stationId,
         'values': values,
       });
-      final accountScope = _drafts.activeAccountKey ?? 'unassigned-account';
+      final accountScope = accountAtStart ?? 'unassigned-account';
       final pending = await _identities.getOrCreate(
         accountScope: accountScope,
         fingerprint: fingerprint,
         formType: formType,
         stationId: stationId,
       );
+
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة قبل الإرسال؛ لم يتم إرسال الرصد.',
+        );
+      }
 
       await api.submitObservation(
         stationId: stationId,
@@ -142,6 +166,14 @@ class ObservationSubmitFlow {
         payload: values,
         submit: true,
       );
+
+      // The request may have completed while the user switched accounts or
+      // stations. Preserve the original draft and retry identity in that case.
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء الإرسال؛ لم تُحذف المسودة أو هوية المحاولة. تحقق من سجل الإرسال قبل إعادة المحاولة.',
+        );
+      }
 
       // The server has confirmed success. If local cleanup fails, retain the
       // same key so a later retry cannot silently become a new submission.
@@ -153,7 +185,11 @@ class ObservationSubmitFlow {
       } catch (_) {
         // Do not report a failed submission after the server accepted it.
       }
-      _drafts.clear(stationId, formType);
+      _drafts.clearForAccount(
+        stationId,
+        formType,
+        accountKey: accountAtStart,
+      );
       return ObservationSubmitOutcome.success(successMessageAr);
     } on MetraApiException catch (error) {
       return ObservationSubmitOutcome.failure(
