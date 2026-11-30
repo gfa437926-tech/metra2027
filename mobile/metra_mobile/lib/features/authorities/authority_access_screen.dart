@@ -183,6 +183,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       });
     } catch (e) {
       if (!mounted ||
+          generation != _decisionGeneration ||
           authorityId != _selectedAuthorityId ||
           decisionKind != _kind) {
         return;
