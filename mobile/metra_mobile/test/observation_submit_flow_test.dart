@@ -366,6 +366,55 @@ void main() {
     expect(afterConfirmedSuccess.idempotencyKey, isNot(first.idempotencyKey));
   });
 
+  test('does not submit when durable retry identity cannot be stored', () async {
+    var validationCalls = 0;
+    var submitCalls = 0;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        validationCalls++;
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        submitCalls++;
+        return http.Response(
+          jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(
+        backend: _FailingSecureBackend(),
+      ),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 18},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(outcome.succeeded, isFalse);
+    expect(validationCalls, 1);
+    expect(submitCalls, 0);
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    api.close();
+  });
+
   test('does not send observation when secure draft persistence fails', () async {
     var requests = 0;
     final api = clientWith((request) async {
