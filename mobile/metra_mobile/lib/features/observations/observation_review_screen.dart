@@ -284,8 +284,16 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                   final message = error == null
                       ? 'تعذر تحميل النشرات. تحقق من الاتصال والإعدادات ثم أعد المحاولة.'
                       : MetraErrorPresenter.queueLoadMessage(error);
+                  var title = 'تعذر تحميل النشرات';
+                  if (error is MetraApiException) {
+                    if (error.statusCode == 401) {
+                      title = 'يلزم تسجيل الدخول';
+                    } else if (error.statusCode == 403) {
+                      title = 'غير مصرح بمراجعة هذه المحطة';
+                    }
+                  }
                   return MetraAsyncStatePanel.error(
-                    title: 'تعذر تحميل النشرات',
+                    title: title,
                     subtitle: message,
                     onRetry: _refresh,
                   );
@@ -293,10 +301,12 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                 var rows = snapshot.data ?? const <ObservationQueueItem>[];
                 if (_hiddenIds.isNotEmpty) {
                   final liveIds = {
-                    for (final r in snapshot.data ?? const <ObservationQueueItem>[])
+                    for (final r
+                        in snapshot.data ?? const <ObservationQueueItem>[])
                       r.id,
                   };
-                  final stale = _hiddenIds.where((id) => !liveIds.contains(id)).toList();
+                  final stale =
+                      _hiddenIds.where((id) => !liveIds.contains(id)).toList();
                   if (stale.isNotEmpty) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!mounted) return;
@@ -408,7 +418,8 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                               ),
                               if (item.payload.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 0, 16, 8),
                                   child: Align(
                                     alignment: AlignmentDirectional.centerStart,
                                     child: Text(
@@ -427,7 +438,8 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                                   ),
                                 ),
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 0, 12, 8),
                                 child: Row(
                                   children: [
                                     Expanded(
@@ -442,7 +454,8 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                                             ? const SizedBox(
                                                 width: 16,
                                                 height: 16,
-                                                child: CircularProgressIndicator(
+                                                child:
+                                                    CircularProgressIndicator(
                                                   strokeWidth: 2,
                                                 ),
                                               )
@@ -460,11 +473,12 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                                             ? const SizedBox(
                                                 width: 16,
                                                 height: 16,
-                                                child: CircularProgressIndicator(
+                                                child:
+                                                    CircularProgressIndicator(
                                                   strokeWidth: 2,
                                                 ),
                                               )
-                                            : const Icon(Icons.check),
+                                            : const Icon(Icons.verified),
                                         label: const Text('اعتماد'),
                                       ),
                                     ),
@@ -558,7 +572,9 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('بيانات النشرة لا تطابق المحطة الحالية. حدّث قائمة المراجعة.'),
+            content: Text(
+              'بيانات النشرة لا تطابق المحطة الحالية. حدّث قائمة المراجعة.',
+            ),
           ),
         );
       }
