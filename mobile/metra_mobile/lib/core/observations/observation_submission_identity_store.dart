@@ -18,6 +18,9 @@ class ObservationSubmissionIdentity {
 }
 
 class ObservationSubmissionIdentityStore {
+  static final ObservationSubmissionIdentityStore instance =
+      ObservationSubmissionIdentityStore();
+
   ObservationSubmissionIdentityStore({
     MetraLocalSecureStore? secureStore,
   }) : _secureStore = secureStore ?? MetraLocalSecureStore.instance;
