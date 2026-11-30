@@ -151,6 +151,8 @@ class _StationAdministrationScreenState
     super.dispose();
   }
 
+  /// Keeps the original error on the Future for FutureBuilder while preventing
+  /// an unhandled async error when a TabBarView child is not yet mounted.
   Future<T> _observed<T>(Future<T> future) {
     future.then((_) {}, onError: (_) {});
     return future;
@@ -182,6 +184,7 @@ class _StationAdministrationScreenState
       stationAdminRecordMatchesQuery(record, _userFilterQuery);
 
   Future<void> _decide(Map<String, dynamic> record, String decision) async {
+    // Keep the action bound to the station that supplied this queue row.
     final stationId = widget.stationId;
     final requestId = _firstValue(record, ['id', 'request_id']);
     if (requestId == '—') {
@@ -651,7 +654,7 @@ class _StationAdministrationScreenState
                               onPressed: busy
                                   ? null
                                   : () => _decide(record, 'approve'),
-                              child: const Text('اعتماد'),
+                              child: Text(busy ? 'جارٍ...' : 'اعتماد'),
                             ),
                           ),
                         ],
@@ -792,15 +795,15 @@ class _StationAdministrationScreenState
         length: 4,
         child: Column(
           children: [
-            Material(
+            const Material(
               color: Colors.white,
-              child: const TabBar(
+              child: TabBar(
                 isScrollable: true,
                 tabs: [
-                  Tab(text: 'المستخدمون'),
+                  Tab(text: 'مستخدمو المحطة'),
                   Tab(text: 'طلبات التسجيل'),
-                  Tab(text: 'التدقيق'),
-                  Tab(text: 'أرصاد المراجعة'),
+                  Tab(text: 'أرصاد للمراجعة'),
+                  Tab(text: 'سجل التدقيق'),
                 ],
               ),
             ),
@@ -809,8 +812,8 @@ class _StationAdministrationScreenState
                 children: [
                   _usersTab(_users),
                   _requestsTab(),
-                  _auditTab(),
                   _observationsTab(),
+                  _auditTab(),
                 ],
               ),
             ),
