@@ -49,7 +49,7 @@ class ObservationSubmitFlow {
     ObservationDraftStore? draftStore,
     ObservationSubmissionIdentityStore? identityStore,
   })  : _drafts = draftStore ?? ObservationDraftStore.instance,
-        _identities = identityStore ?? ObservationSubmissionIdentityStore();
+        _identities = identityStore ?? ObservationSubmissionIdentityStore.instance;
 
   final MetraApiClient api;
   final ObservationDraftStore _drafts;
