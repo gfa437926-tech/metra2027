@@ -234,8 +234,23 @@ class ObservationDraftStore extends ChangeNotifier {
   }
 
   void clear(String stationId, String formType) {
+    clearForAccount(
+      stationId,
+      formType,
+      accountKey: _activeAccountKey,
+    );
+  }
+
+  /// Clears only the draft owned by the account captured when an operation
+  /// began. This prevents a late response from clearing another signed-in
+  /// user's draft after an account switch.
+  void clearForAccount(
+    String stationId,
+    String formType, {
+    required String? accountKey,
+  }) {
     if (stationId.trim().isEmpty || formType.trim().isEmpty) return;
-    final key = keyFor(stationId, formType, accountKey: _activeAccountKey);
+    final key = keyFor(stationId, formType, accountKey: accountKey);
     if (!_loaded) {
       // Remove an in-memory value immediately, and mark the key dirty even
       // when it is not loaded yet so the disk read cannot resurrect it.
