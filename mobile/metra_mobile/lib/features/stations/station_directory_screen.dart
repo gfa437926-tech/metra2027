@@ -497,9 +497,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
               children: [
                 Text(
                   station.nameArabic,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
+                  style: Theme.of(context).textTheme.titleLarge
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
@@ -511,38 +509,52 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                   const SizedBox(height: 8),
                   const Row(
                     children: [
-                      Icon(Icons.verified_user, size: 18, color: Color(0xFF087CF0)),
+                      Icon(
+                        Icons.verified_user,
+                        size: 18,
+                        color: Color(0xFF087CF0),
+                      ),
                       SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'لديك صلاحيات تشغيلية على هذه المحطة (من سياق الوصول).',
-                          style: TextStyle(color: Color(0xFF087CF0)),
-                        ),
+                      Text(
+                        'لديك صلاحيات تشغيلية على هذه المحطة',
+                        style: TextStyle(color: Color(0xFF087CF0)),
                       ),
                     ],
                   ),
                 ],
                 const SizedBox(height: 16),
                 _detailRow('الرمز المحلي', station.localCode),
-                _detailRow('المعرّف', station.id),
                 _detailRow(
                   'النوع',
                   station.stationType == 'classic'
                       ? 'كلاسيكية'
                       : station.stationType == 'automatic'
                       ? 'آلية'
-                      : station.stationType,
+                      : 'سينوبتيكية',
                 ),
-                _detailRow('حالة الاعتماد', station.approvalStatus),
-                _detailRow('الحالة التشغيلية', station.operationalStatus),
+                _detailRow(
+                  'الاعتماد',
+                  station.approvalStatus == 'approved'
+                      ? 'معتمدة'
+                      : station.approvalStatus == 'pending'
+                      ? 'بانتظار الاعتماد'
+                      : station.approvalStatus,
+                ),
+                _detailRow(
+                  'التشغيل',
+                  station.operationalStatus == 'unverified'
+                      ? 'غير متحقق منها'
+                      : station.operationalStatus,
+                ),
                 _detailRow('الإحداثيات', coordinates),
-                if (station.wmoId != null && station.wmoId!.isNotEmpty)
-                  _detailRow('معرف المنظمة (WMO)', station.wmoId!),
-                const SizedBox(height: 16),
+                if (station.wmoStationId != null &&
+                    station.wmoStationId!.isNotEmpty)
+                  _detailRow('معرف المنظمة', station.wmoStationId!),
+                const SizedBox(height: 12),
                 if (widget.onStationSelected != null)
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
+                    child: FilledButton(
                       onPressed: () {
                         Navigator.pop(context);
                         widget.onStationSelected!(StationSelection(
@@ -552,8 +564,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                               : station.nameArabic,
                         ));
                       },
-                      icon: const Icon(Icons.check),
-                      label: const Text('اختيار هذه المحطة'),
+                      child: const Text('اختيار هذه المحطة'),
                     ),
                   ),
               ],
@@ -571,7 +582,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 140,
+            width: 110,
             child: Text(
               label,
               style: const TextStyle(
@@ -580,7 +591,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
               ),
             ),
           ),
-          Expanded(child: Text(value)),
+          Expanded(child: Text(value.isEmpty ? '—' : value)),
         ],
       ),
     );
