@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
@@ -22,6 +23,10 @@ class _FailingSecureBackend implements MetraLocalSecureBackend {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() {
