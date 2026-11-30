@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -364,6 +365,109 @@ void main() {
       stationId: stationId,
     );
     expect(afterConfirmedSuccess.idempotencyKey, isNot(first.idempotencyKey));
+  });
+
+  test('account switch during validation aborts before submission', () async {
+    final validationGate = Completer<http.Response>();
+    var submitCalls = 0;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return validationGate.future;
+      }
+      if (request.url.path.contains('/observations')) {
+        submitCalls++;
+        return http.Response(
+          jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 25},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await Future<void>.delayed(Duration.zero);
+    drafts.setActiveAccountKey('account-B');
+    validationGate.complete(http.Response(
+      jsonEncode({'isValid': true, 'issues': <Object>[]}),
+      200,
+    ));
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(submitCalls, 0);
+    drafts.setActiveAccountKey('account-A');
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    drafts.setActiveAccountKey('account-B');
+    expect(drafts.hasDraft(stationId, 'hourly'), isFalse);
+    api.close();
+  });
+
+  test('station context change during validation aborts before submission', () async {
+    final validationGate = Completer<http.Response>();
+    var submitCalls = 0;
+    var stationContextCurrent = true;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return validationGate.future;
+      }
+      if (request.url.path.contains('/observations')) {
+        submitCalls++;
+        return http.Response(
+          jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    await drafts.ensureLoaded();
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 26},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+    await Future<void>.delayed(Duration.zero);
+    stationContextCurrent = false;
+    validationGate.complete(http.Response(
+      jsonEncode({'isValid': true, 'issues': <Object>[]}),
+      200,
+    ));
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(submitCalls, 0);
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    api.close();
   });
 
   test('does not submit when durable retry identity cannot be stored', () async {
