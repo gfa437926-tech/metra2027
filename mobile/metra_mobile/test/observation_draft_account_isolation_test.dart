@@ -81,4 +81,48 @@ void main() {
     expect(store.hasDraft('station-legacy', 'hourly'), isFalse);
   });
 
+  test('account drafts remain isolated after secure snapshot reload', () async {
+    SharedPreferences.setMockInitialValues({});
+    final firstProcess = ObservationDraftStore.forTesting();
+    await firstProcess.ensureLoaded();
+
+    firstProcess.setActiveAccountKey('account-a');
+    firstProcess.save(
+      stationId: 'station-shared',
+      formType: 'hourly',
+      values: const {'temperature': 17},
+    );
+    await firstProcess.flush();
+
+    firstProcess.setActiveAccountKey('account-b');
+    firstProcess.save(
+      stationId: 'station-shared',
+      formType: 'hourly',
+      values: const {'temperature': 29},
+    );
+    await firstProcess.flush();
+
+    // Recreate the store to model a fresh application process loading the
+    // persisted protected snapshot rather than relying on in-memory filtering.
+    final afterRestart = ObservationDraftStore.forTesting();
+    afterRestart.setActiveAccountKey('account-a');
+    await afterRestart.ensureLoaded();
+    expect(
+      afterRestart.get('station-shared', 'hourly')?.values['temperature'],
+      17,
+    );
+    expect(afterRestart.draftCount, 1);
+
+    afterRestart.setActiveAccountKey('account-b');
+    expect(
+      afterRestart.get('station-shared', 'hourly')?.values['temperature'],
+      29,
+    );
+    expect(afterRestart.draftCount, 1);
+
+    afterRestart.setActiveAccountKey(null);
+    expect(afterRestart.draftCount, 0);
+    expect(afterRestart.get('station-shared', 'hourly'), isNull);
+  });
+
 }
