@@ -109,6 +109,7 @@ class _StationAdministrationScreenState
   String? _assignRoleCode;
   List<Map<String, dynamic>> _assignableRoles = const [];
   bool _assignmentBusy = false;
+  int _assignmentGeneration = 0;
   bool _rolesLoaded = false;
   String? _assignmentMessage;
   bool _assignmentError = false;
@@ -137,6 +138,8 @@ class _StationAdministrationScreenState
       _assignRoleCode = null;
       _assignableRoles = const [];
       _rolesLoaded = false;
+      _assignmentBusy = false;
+      _assignmentGeneration++;
       _assignmentMessage = null;
       _assignmentError = false;
       _refresh();
@@ -292,6 +295,7 @@ class _StationAdministrationScreenState
   Future<void> _ensureAssignableRoles({bool force = false}) async {
     if ((!force && _rolesLoaded) || _assignmentBusy) return;
     final stationId = widget.stationId;
+    final generation = _assignmentGeneration;
     setState(() {
       _assignmentBusy = true;
       _assignmentMessage = null;
@@ -299,7 +303,9 @@ class _StationAdministrationScreenState
     });
     try {
       final roles = await widget.api.getStationAssignableRoles(stationId);
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          generation != _assignmentGeneration) return;
       setState(() {
         _assignableRoles = roles;
         _rolesLoaded = true;
@@ -309,20 +315,25 @@ class _StationAdministrationScreenState
         }
       });
     } catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          generation != _assignmentGeneration) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
         _rolesLoaded = true;
       });
     } finally {
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && generation == _assignmentGeneration) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 
   Future<void> _submitAssignmentRequest() async {
     if (_assignmentBusy) return;
     final stationId = widget.stationId;
+    final generation = _assignmentGeneration;
     final userId = _assignUserId.text.trim();
     final role = _assignRoleCode?.trim() ?? '';
     if (userId.isEmpty || role.isEmpty) {
@@ -346,7 +357,9 @@ class _StationAdministrationScreenState
             ? null
             : _assignReason.text.trim(),
       );
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          generation != _assignmentGeneration) return;
       _assignUserId.clear();
       _assignReason.clear();
       setState(() {
@@ -356,19 +369,25 @@ class _StationAdministrationScreenState
       });
       setState(_refresh);
     } on MetraApiException catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          generation != _assignmentGeneration) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.assignmentMessage(error);
       });
     } catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          generation != _assignmentGeneration) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
       });
     } finally {
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && generation == _assignmentGeneration) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 
