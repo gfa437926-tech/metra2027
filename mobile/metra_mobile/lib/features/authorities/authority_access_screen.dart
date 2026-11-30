@@ -143,7 +143,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       _notice = null;
     });
     try {
-      if (_kind == 'permission_grant' || _kind == 'permission_grant_active') {
+      if (decisionKind == 'permission_grant' ||
+          decisionKind == 'permission_grant_active') {
         await widget.api.decideAuthorityPermissionGrant(
           authorityId: authorityId,
           grantId: itemId,
