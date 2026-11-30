@@ -90,4 +90,32 @@ void main() {
     expect(LocalCatalogRecord.tryParse(malformed), isNull);
   });
 
+
+  test('import cannot overwrite records owned by a different account', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    await store.ensureLoaded();
+
+    store.setActiveAccountKey('account-a');
+    final original = store.upsert(
+      id: 'owned-record',
+      stationId: 'station-1',
+      formType: 'rainfall',
+      values: const {'amount': 12},
+    );
+    await store.flushForTesting();
+
+    store.setActiveAccountKey('account-b');
+    final result = store.importJson(
+      jsonEncode([original.copyWith(values: const {'amount': 99}).toJson()]),
+      overwriteExisting: true,
+    );
+
+    expect(result['added'], 0);
+    expect(result['updated'], 0);
+    expect(result['skipped'], 1);
+    expect(store.getById('owned-record'), isNull);
+    expect(store.count, 0);
+  });
+
 }
