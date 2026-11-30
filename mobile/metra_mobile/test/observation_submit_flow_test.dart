@@ -249,6 +249,61 @@ void main() {
     api.close();
   });
 
+  test('interleaved retries retain each payload idempotency key', () async {
+    final keysByPayload = <String, List<String>>{};
+    final attemptsByPayload = <String, int>{};
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final value = (body['payload'] as Map<String, dynamic>)['temp'].toString();
+        final key = (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+        keysByPayload.putIfAbsent(value, () => []).add(key);
+        final attempt = (attemptsByPayload[value] ?? 0) + 1;
+        attemptsByPayload[value] = attempt;
+        if (value == '21' && attempt == 1) {
+          return http.Response('gateway timeout', 504);
+        }
+        if (value == '22' && attempt == 1) {
+          return http.Response('gateway timeout', 504);
+        }
+        return http.Response(
+          jsonEncode({'id': 'obs-$value', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(api: api);
+
+    Future<void> attempt(int temperature) async {
+      await flow.validateAndSubmit(
+        formType: 'hourly',
+        stationId: stationId,
+        values: {'temp': temperature},
+        successMessageAr: 'تم',
+        validationFallbackAr: 'فشل',
+      );
+    }
+
+    await attempt(21); // first payload fails
+    await attempt(22); // second payload fails and must not replace first key
+    await attempt(21); // retry first payload
+    await attempt(22); // retry second payload
+
+    expect(keysByPayload['21'], hasLength(2));
+    expect(keysByPayload['21']![0], keysByPayload['21']![1]);
+    expect(keysByPayload['22'], hasLength(2));
+    expect(keysByPayload['22']![0], keysByPayload['22']![1]);
+    expect(keysByPayload['21']![0], isNot(keysByPayload['22']![0]));
+    api.close();
+  });
+
   test('401 on submit keeps draft and reports session message', () async {
     final api = clientWith((request) async {
       if (request.url.path.contains('/validate')) {
