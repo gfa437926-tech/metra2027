@@ -42,6 +42,16 @@ class ObservationSubmitOutcome {
 ///
 /// Station/generation guards remain the caller's responsibility around this
 /// call so a late response never mutates a switched station.
+class _PendingObservationSubmission {
+  const _PendingObservationSubmission({
+    required this.idempotencyKey,
+    required this.observedAt,
+  });
+
+  final String idempotencyKey;
+  final DateTime observedAt;
+}
+
 class ObservationSubmitFlow {
   ObservationSubmitFlow({required this.api, ObservationDraftStore? draftStore})
       : _drafts = draftStore ?? ObservationDraftStore.instance;
@@ -49,14 +59,12 @@ class ObservationSubmitFlow {
   final MetraApiClient api;
   final ObservationDraftStore _drafts;
 
-  String? _pendingPayloadFingerprint;
-  String? _pendingIdempotencyKey;
-  DateTime? _pendingObservedAt;
+  // Keep one retry identity per payload scope. A single global pending key
+  // would be overwritten when a user switches forms/stations before retrying.
+  final Map<String, _PendingObservationSubmission> _pendingSubmissions = {};
 
   void resetPending() {
-    _pendingPayloadFingerprint = null;
-    _pendingIdempotencyKey = null;
-    _pendingObservedAt = null;
+    _pendingSubmissions.clear();
   }
 
   /// Persist values before network so a crash/offline mid-flight does not lose input.
@@ -119,27 +127,28 @@ class ObservationSubmitFlow {
         'stationId': stationId,
         'values': values,
       });
-      if (_pendingPayloadFingerprint != fingerprint ||
-          _pendingIdempotencyKey == null) {
-        _pendingPayloadFingerprint = fingerprint;
-        _pendingIdempotencyKey = <String>[
-          formType,
-          stationId,
-          DateTime.now().toUtc().microsecondsSinceEpoch.toString(),
-        ].join('-');
-        _pendingObservedAt = DateTime.now().toUtc();
-      }
+      final pending = _pendingSubmissions.putIfAbsent(
+        fingerprint,
+        () => _PendingObservationSubmission(
+          idempotencyKey: <String>[
+            formType,
+            stationId,
+            DateTime.now().toUtc().microsecondsSinceEpoch.toString(),
+          ].join('-'),
+          observedAt: DateTime.now().toUtc(),
+        ),
+      );
 
       await api.submitObservation(
         stationId: stationId,
-        idempotencyKey: _pendingIdempotencyKey!,
+        idempotencyKey: pending.idempotencyKey,
         observationType: formType,
-        observedAt: _pendingObservedAt!,
+        observedAt: pending.observedAt,
         payload: values,
         submit: true,
       );
 
-      resetPending();
+      _pendingSubmissions.remove(fingerprint);
       _drafts.clear(stationId, formType);
       return ObservationSubmitOutcome.success(successMessageAr);
     } on MetraApiException catch (error) {
