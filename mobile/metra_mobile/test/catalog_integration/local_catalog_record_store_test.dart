@@ -118,4 +118,30 @@ void main() {
     expect(store.count, 0);
   });
 
+
+  test('signed-in account cannot import unassigned quarantine records', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    await store.ensureLoaded();
+
+    final quarantined = LocalCatalogRecord(
+      id: 'legacy-unassigned',
+      stationId: 'station-legacy',
+      formType: 'hourly',
+      values: const {'temperature': 8},
+      createdAt: DateTime.utc(2026, 11, 1),
+      updatedAt: DateTime.utc(2026, 11, 1),
+    );
+
+    store.setActiveAccountKey('account-a');
+    final result = store.importJson(jsonEncode([quarantined.toJson()]));
+
+    expect(result['added'], 0);
+    expect(result['updated'], 0);
+    expect(result['skipped'], 1);
+    expect(store.getById('legacy-unassigned'), isNull);
+    expect(store.listUnassigned(), isEmpty);
+    expect(store.count, 0);
+  });
+
 }
