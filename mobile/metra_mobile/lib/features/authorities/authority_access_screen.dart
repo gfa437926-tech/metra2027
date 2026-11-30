@@ -37,6 +37,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   Future<List<Map<String, dynamic>>>? _queueFuture;
   final _reason = TextEditingController();
   String? _busyId;
+  int _decisionGeneration = 0;
   String? _error;
   String? _notice;
 
@@ -51,6 +52,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.api != widget.api ||
         oldWidget.accessContext != widget.accessContext) {
+      _decisionGeneration++;
+      _busyId = null;
       final selected = _selectedAuthorityId;
       final stillReviewable = selected != null &&
           widget.accessContext.canReviewAuthorityAccess(selected);
@@ -104,6 +107,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   void _selectAuthority(String? id) {
     setState(() {
+      _decisionGeneration++;
+      _busyId = null;
       _selectedAuthorityId = id;
       _error = null;
       _notice = null;
@@ -126,6 +131,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   Future<void> _decide(Map<String, dynamic> item, String decision) async {
     final authorityId = _selectedAuthorityId;
     final decisionKind = _kind;
+    final generation = _decisionGeneration;
     if (authorityId == null || _busyId != null) return;
     final itemId = _stringField(item, const ['id']);
     if (itemId == null) {
@@ -182,7 +188,9 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       }
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
-      if (mounted) setState(() => _busyId = null);
+      if (mounted && generation == _decisionGeneration) {
+        setState(() => _busyId = null);
+      }
     }
   }
 
@@ -288,6 +296,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       selected: {_kind},
                       onSelectionChanged: (s) {
                         setState(() {
+                          _decisionGeneration++;
+                          _busyId = null;
                           _kind = s.first;
                           _error = null;
                           _notice = null;
