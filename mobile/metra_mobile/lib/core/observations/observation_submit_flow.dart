@@ -101,6 +101,13 @@ class ObservationSubmitFlow {
     _retainDraft(stationId, formType, values);
 
     try {
+      await _drafts.flush();
+      if (!_drafts.isPersistenceHealthy) {
+        return ObservationSubmitOutcome.failure(
+          'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
+        );
+      }
+
       final validation = await api.validateObservation(
         observationType: formType,
         values: values,
