@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
+import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
 class _FailingSecureBackend implements MetraLocalSecureBackend {
@@ -321,6 +322,48 @@ void main() {
     expect(keysByPayload['22']![0], keysByPayload['22']![1]);
     expect(keysByPayload['21']![0], isNot(keysByPayload['22']![0]));
     api.close();
+  });
+
+  test('durable idempotency identity survives store recreation', () async {
+    const fingerprint = '{"formType":"hourly","stationId":"$stationId","values":{"temp":17}}';
+    const accountScope = 'account-1';
+    final firstStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final first = await firstStore.getOrCreate(
+      accountScope: accountScope,
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+
+    // A new store instance models a fresh flow after application restart.
+    final recreatedStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final afterRestart = await recreatedStore.getOrCreate(
+      accountScope: accountScope,
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(afterRestart.idempotencyKey, first.idempotencyKey);
+    expect(afterRestart.observedAt, first.observedAt);
+
+    await recreatedStore.remove(
+      accountScope: accountScope,
+      fingerprint: fingerprint,
+    );
+    final nextStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final afterConfirmedSuccess = await nextStore.getOrCreate(
+      accountScope: accountScope,
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(afterConfirmedSuccess.idempotencyKey, isNot(first.idempotencyKey));
   });
 
   test('does not send observation when secure draft persistence fails', () async {
