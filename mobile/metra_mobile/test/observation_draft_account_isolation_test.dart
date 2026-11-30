@@ -79,6 +79,23 @@ void main() {
 
     store.setActiveAccountKey('account-b');
     expect(store.hasDraft('station-legacy', 'hourly'), isFalse);
+    // The draft has already left quarantine and belongs to account A.
+    // Account B must not be able to claim it again or change its owner.
+    expect(
+      store.claimUnassignedDraft('station-legacy', 'hourly'),
+      isFalse,
+    );
+    expect(store.listUnassignedDrafts(), isEmpty);
+
+    store.setActiveAccountKey('account-a');
+    expect(store.get('station-legacy', 'hourly')?.values['temperature'], 9);
+    await store.flush();
+    final reloaded = ObservationDraftStore.forTesting();
+    reloaded.setActiveAccountKey('account-b');
+    await reloaded.ensureLoaded();
+    expect(reloaded.hasDraft('station-legacy', 'hourly'), isFalse);
+    reloaded.setActiveAccountKey('account-a');
+    expect(reloaded.get('station-legacy', 'hourly')?.values['temperature'], 9);
   });
 
   test('account drafts remain isolated after secure snapshot reload', () async {
