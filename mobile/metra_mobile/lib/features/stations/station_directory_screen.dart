@@ -58,7 +58,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   void didUpdateWidget(covariant StationDirectoryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.api != widget.api) {
-      setState(_load);
+      _load();
     }
     final access = widget.accessContext;
     if (access == null || !access.isResolved) {
