@@ -137,6 +137,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('غير مصرح بمراجعة هذه المحطة'), findsOneWidget);
     expect(find.textContaining('صلاحية'), findsOneWidget);
     expect(find.text('إعادة المحاولة'), findsOneWidget);
     api.close();
@@ -152,7 +153,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('يلزم تسجيل الدخول'), findsOneWidget);
+    expect(find.textContaining('تسجيل الدخول'), findsWidgets);
     api.close();
   });
 
