@@ -86,14 +86,16 @@ class ObservationSubmitFlow {
   /// different insertion order retain the same retry identity.
   Object? _canonicalize(Object? value) {
     if (value is Map) {
-      final keys = value.keys.toList();
-      if (keys.any((key) => key is! String)) {
+      final rawKeys = value.keys.toList();
+      if (rawKeys.any((key) => key is! String)) {
         throw const FormatException('Observation payload keys must be strings');
       }
-      keys.sort((a, b) => (a as String).compareTo(b as String));
-      return <String, Object?>{
-        for (final key in keys) key as String: _canonicalize(value[key]),
-      };
+      final keys = rawKeys.cast<String>()..sort();
+      final normalized = <String, Object?>{};
+      for (final key in keys) {
+        normalized[key] = _canonicalize(value[key]);
+      }
+      return normalized;
     }
     if (value is List) return value.map(_canonicalize).toList(growable: false);
     return value;
