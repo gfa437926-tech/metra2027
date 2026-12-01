@@ -91,6 +91,48 @@ void main() {
   });
 
 
+  test('duplicate persisted record ids across accounts are quarantined', () async {
+    final accountA = LocalCatalogRecord(
+      id: 'catalog-collision',
+      stationId: 'station-1',
+      formType: 'rainfall',
+      values: const {'amount': 10},
+      createdAt: DateTime.utc(2026, 11, 20),
+      updatedAt: DateTime.utc(2026, 11, 20),
+      accountKey: 'account-a',
+    );
+    final accountB = LocalCatalogRecord(
+      id: 'catalog-collision',
+      stationId: 'station-1',
+      formType: 'rainfall',
+      values: const {'amount': 99},
+      createdAt: DateTime.utc(2026, 11, 22),
+      updatedAt: DateTime.utc(2026, 11, 22),
+      accountKey: 'account-b',
+    );
+    SharedPreferences.setMockInitialValues({
+      'metra2027.local_catalog_records.v1':
+          jsonEncode([accountA.toJson(), accountB.toJson()]),
+    });
+
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('account-a');
+    final report = await store.ensureLoaded();
+
+    expect(report.loaded, 0);
+    expect(report.skippedCorrupt, 1);
+    expect(store.getById('catalog-collision'), isNull);
+    expect(store.lastPersistError, contains('سجلات كتالوج متعارضة'));
+
+    store.setActiveAccountKey('account-b');
+    expect(store.getById('catalog-collision'), isNull);
+    await store.flushForTesting();
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('metra2027.local_catalog_records.v1');
+    expect(raw, isNotNull);
+    expect(jsonDecode(raw!), hasLength(2));
+  });
+
   test('import cannot overwrite records owned by a different account', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
