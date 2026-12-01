@@ -96,6 +96,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
         if (decodeFailed) {
           // The malformed payload was already counted above.
         } else if (decoded is List) {
+          final conflictedIds = <String>{};
           for (final item in decoded) {
             final record = LocalCatalogRecord.tryParse(item);
             if (record == null) {
@@ -103,8 +104,23 @@ class LocalCatalogRecordStore extends ChangeNotifier {
               payloadTrusted = false;
               continue;
             }
-            if (_dirtyIds.contains(record.id)) continue;
+            if (_dirtyIds.contains(record.id) ||
+                conflictedIds.contains(record.id)) {
+              continue;
+            }
             final existing = _byId[record.id];
+            if (existing != null &&
+                existing.accountKey != record.accountKey) {
+              // A stable record id cannot cross account ownership. Remove the
+              // ambiguous in-memory row and quarantine every occurrence.
+              _byId.remove(record.id);
+              conflictedIds.add(record.id);
+              skipped++;
+              payloadTrusted = false;
+              lastPersistError =
+                  'تم عزل سجلات كتالوج متعارضة في التخزين المحلي؛ لم تُستبدل البيانات.';
+              continue;
+            }
             if (existing == null ||
                 record.updatedAt.isAfter(existing.updatedAt)) {
               _byId[record.id] = record;
