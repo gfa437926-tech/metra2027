@@ -68,16 +68,29 @@ class LocalNotificationStore extends ChangeNotifier {
           final decoded = jsonDecode(raw);
           var payloadTrusted = true;
           if (decoded is List) {
+            final conflictedIds = <String>{};
             for (final item in decoded) {
               final parsed = LocalNotificationItem.tryParse(item);
               if (parsed == null) {
                 payloadTrusted = false;
                 continue;
               }
-              if (_dirtyIds.contains(parsed.id)) continue;
+              if (_dirtyIds.contains(parsed.id) ||
+                  conflictedIds.contains(parsed.id)) {
+                continue;
+              }
               final existingIndex = _items.indexWhere((e) => e.id == parsed.id);
               if (existingIndex >= 0) {
-                if (parsed.createdAt.isAfter(_items[existingIndex].createdAt)) {
+                final existing = _items[existingIndex];
+                final sameOwner = existing.accountKey == parsed.accountKey;
+                if (!sameOwner) {
+                  // A stable notification id cannot belong to two accounts.
+                  // Quarantine the collision instead of letting file order or
+                  // timestamps transfer one account's notification.
+                  _items.removeAt(existingIndex);
+                  conflictedIds.add(parsed.id);
+                  payloadTrusted = false;
+                } else if (parsed.createdAt.isAfter(existing.createdAt)) {
                   _items[existingIndex] = parsed;
                 }
                 continue;
