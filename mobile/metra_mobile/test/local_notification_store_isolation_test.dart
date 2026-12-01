@@ -31,6 +31,7 @@ void main() {
       {...valid, 'sourceKey': 12},
       {...valid, 'accountKey': <String, String>{}},
       {...valid, 'id': '   '},
+      {...valid, 'id': ' valid-id '},
     ]) {
       expect(LocalNotificationItem.tryParse(malformed), isNull);
     }
@@ -144,7 +145,9 @@ void main() {
 
     store.setActiveAccountKey('account-b');
     expect(store.items, isEmpty);
-    expect(store.lastPersistError, isNull);
+    expect(store.lastPersistError, contains('عزل إشعارات متعارضة'));
+    await store.flushForTesting();
+    expect(store.lastPersistError, contains('عزل إشعارات متعارضة'));
   });
 
   test('same source event is deduplicated only within its account', () async {
