@@ -59,6 +59,7 @@ class LocalNotificationItem {
 
     if (id is! String ||
         id.trim().isEmpty ||
+        id != id.trim() ||
         title is! String ||
         title.trim().isEmpty ||
         body is! String ||
