@@ -90,6 +90,8 @@ class LocalNotificationStore extends ChangeNotifier {
                   _items.removeAt(existingIndex);
                   conflictedIds.add(parsed.id);
                   payloadTrusted = false;
+                  lastPersistError =
+                      'تم عزل إشعارات متعارضة في التخزين المحلي؛ لم تُستبدل البيانات.';
                 } else if (parsed.createdAt.isAfter(existing.createdAt)) {
                   _items[existingIndex] = parsed;
                 }
