@@ -115,6 +115,38 @@ void main() {
     expect(store.isLoading, isFalse);
   });
 
+  test('duplicate notification ids across accounts are quarantined', () async {
+    final accountA = LocalNotificationItem(
+      id: 'colliding-id',
+      titleAr: 'خاص بالحساب أ',
+      bodyAr: 'محتوى أ',
+      createdAt: DateTime.utc(2026, 11, 20),
+      category: 'system',
+      accountKey: 'account-a',
+    );
+    final accountB = LocalNotificationItem(
+      id: 'colliding-id',
+      titleAr: 'خاص بالحساب ب',
+      bodyAr: 'محتوى ب',
+      createdAt: DateTime.utc(2026, 11, 22),
+      category: 'system',
+      accountKey: 'account-b',
+    );
+    SharedPreferences.setMockInitialValues({
+      'metra2027.local_notifications.v1':
+          jsonEncode([accountA.toJson(), accountB.toJson()]),
+    });
+
+    final store = LocalNotificationStore.forTesting();
+    store.setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+    expect(store.items, isEmpty);
+
+    store.setActiveAccountKey('account-b');
+    expect(store.items, isEmpty);
+    expect(store.lastPersistError, isNull);
+  });
+
   test('same source event is deduplicated only within its account', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalNotificationStore.forTesting();
