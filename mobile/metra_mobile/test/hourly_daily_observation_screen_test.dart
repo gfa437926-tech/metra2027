@@ -45,9 +45,11 @@ Map<String, Object?> _validValues(List<MetraObservationField> fields) {
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
-  setUp(() {
+  setUp(() async {
+    await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
+    await ObservationDraftStore.instance.flush();
   });
 
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
@@ -404,10 +406,16 @@ void main() {
       }
       return http.Response('{}', 200);
     });
+    await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.save(
       stationId: stationId,
       formType: 'hourly',
       values: _validValues(ObservationFieldCatalogs.hourly),
+    );
+    await ObservationDraftStore.instance.flush();
+    expect(
+      ObservationDraftStore.instance.get(stationId, 'hourly'),
+      isNotNull,
     );
     await tester.pumpWidget(
       MaterialApp(
