@@ -11,6 +11,26 @@ import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
+class _FailOnSecondWriteSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {};
+  int writes = 0;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    writes++;
+    if (writes == 2) {
+      throw StateError('simulated identity retirement failure');
+    }
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
 class _FailingSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<String?> read(String key) async => null;
@@ -796,4 +816,109 @@ void main() {
     );
     expect(identity.idempotencyKey, isNotEmpty);
   });
+
+  test('accepted submit retains draft when durable identity retirement fails', () async {
+    final backend = _FailOnSecondWriteSecureBackend();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    var submitCalls = 0;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        submitCalls++;
+        return http.Response(
+          jsonEncode({'id': 'obs-accepted', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(api: api, identityStore: identities);
+
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 23},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(submitCalls, 1);
+    expect(outcome.succeeded, isTrue);
+    expect(outcome.clearedDraft, isFalse);
+    expect(
+      ObservationDraftStore.instance.hasDraft(stationId, 'hourly'),
+      isTrue,
+    );
+    expect(backend.writes, 2);
+    api.close();
+  });
+
+  test('station context switch during pending submit preserves retry identity', () async {
+    final submitStarted = Completer<void>();
+    final submitGate = Completer<http.Response>();
+    var stationContextCurrent = true;
+    final secureStore = MetraLocalSecureStore.forTesting();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: secureStore,
+    );
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        if (!submitStarted.isCompleted) submitStarted.complete();
+        return submitGate.future;
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(api: api, identityStore: identities);
+    const values = <String, Object?>{'temp': 24};
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: values,
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+    await submitStarted.future;
+    stationContextCurrent = false;
+    submitGate.complete(http.Response(
+      jsonEncode({'id': 'obs-station-switch', 'status': 'submitted'}),
+      200,
+    ));
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(
+      ObservationDraftStore.instance.hasDraft(stationId, 'hourly'),
+      isTrue,
+    );
+
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationId,
+      'values': {'temp': 24},
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'test-account',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(retry.idempotencyKey, isNotEmpty);
+    api.close();
+  });
+
 }
