@@ -924,4 +924,54 @@ void main() {
     expect(retry.idempotencyKey, isNotEmpty);
     api.close();
   });
+  test('concurrent identical submits share one durable idempotency key', () async {
+    final submitKeys = <String>[];
+    var submitCalls = 0;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submitKeys.add(
+          (body['idempotency_key'] ?? body['idempotencyKey']).toString(),
+        );
+        submitCalls++;
+        return http.Response(
+          jsonEncode({'id': 'obs-concurrent', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(api: api);
+
+    final outcomes = await Future.wait([
+      flow.validateAndSubmit(
+        formType: 'hourly',
+        stationId: stationId,
+        values: const {'temp': 28},
+        successMessageAr: 'تم',
+        validationFallbackAr: 'فشل',
+      ),
+      flow.validateAndSubmit(
+        formType: 'hourly',
+        stationId: stationId,
+        values: const {'temp': 28},
+        successMessageAr: 'تم',
+        validationFallbackAr: 'فشل',
+      ),
+    ]);
+
+    expect(outcomes.every((outcome) => outcome.succeeded), isTrue);
+    expect(submitCalls, 2);
+    expect(submitKeys, hasLength(2));
+    expect(submitKeys.first, isNotEmpty);
+    expect(submitKeys.last, submitKeys.first);
+    api.close();
+  });
+
 }
