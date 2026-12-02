@@ -817,7 +817,9 @@ void main() {
     expect(identity.idempotencyKey, isNotEmpty);
   });
 
-  test('accepted submit retains draft when durable identity retirement fails', () async {
+  test(
+    'accepted submit retains draft when durable identity retirement fails',
+    () async {
     final backend = _FailOnSecondWriteSecureBackend();
     final identities = ObservationSubmissionIdentityStore(
       secureStore: MetraLocalSecureStore.forTesting(backend: backend),
@@ -860,7 +862,9 @@ void main() {
     api.close();
   });
 
-  test('station context switch during pending submit preserves retry identity', () async {
+  test(
+    'station context switch during pending submit preserves retry identity',
+    () async {
     final submitStarted = Completer<void>();
     final submitGate = Completer<http.Response>();
     var stationContextCurrent = true;
@@ -921,4 +925,5 @@ void main() {
     api.close();
   });
 
+  });
 }
