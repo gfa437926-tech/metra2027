@@ -46,6 +46,7 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() {
+    ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
   });
 
