@@ -924,6 +924,4 @@ void main() {
     expect(retry.idempotencyKey, isNotEmpty);
     api.close();
   });
-
-  });
 }
