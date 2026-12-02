@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,29 @@ class _ToggleSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<void> write(String key, String value) async {
     if (failWrites) throw StateError('simulated protected-store write failure');
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+class _BlockingSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {};
+  final writeStarted = Completer<void>();
+  final releaseWrite = Completer<void>();
+  bool blockNextWrite = false;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (blockNextWrite) {
+      blockNextWrite = false;
+      writeStarted.complete();
+      await releaseWrite.future;
+    }
     values[key] = value;
   }
 
@@ -279,6 +303,53 @@ void main() {
       isNotNull,
     );
     expect(store.get('station-current', 'daily')?.values['rainfall'], 4);
+  });
+
+
+  test('newer draft survives a durable clear already in flight', () async {
+    final backend = _BlockingSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-clear-race',
+      formType: 'hourly',
+      values: const {'temperature': 20},
+    );
+    await store.flush();
+
+    backend.blockNextWrite = true;
+    final clearing = store.clearForAccountAndFlush(
+      'station-clear-race',
+      'hourly',
+      accountKey: 'account-A',
+    );
+    await backend.writeStarted.future;
+
+    store.save(
+      stationId: 'station-clear-race',
+      formType: 'hourly',
+      values: const {'temperature': 29},
+    );
+    backend.releaseWrite.complete();
+
+    final cleared = await clearing;
+    await store.flush();
+
+    expect(cleared, isFalse);
+    expect(
+      store.get('station-clear-race', 'hourly')?.values['temperature'],
+      29,
+    );
+    final persisted = jsonDecode(
+      backend.values['metra2027.observation_drafts.v2']!,
+    ) as Map<String, dynamic>;
+    expect(
+      persisted['account-A::station-clear-race::hourly']['values']
+          ['temperature'],
+      29,
+    );
   });
 
 }
