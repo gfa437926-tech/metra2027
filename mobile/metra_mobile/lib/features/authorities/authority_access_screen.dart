@@ -37,7 +37,6 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   Future<List<Map<String, dynamic>>>? _queueFuture;
   final _reason = TextEditingController();
   String? _busyId;
-  int _decisionGeneration = 0;
   String? _error;
   String? _notice;
 
@@ -45,35 +44,6 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   void initState() {
     super.initState();
     _authoritiesFuture = widget.api.getAuthorities();
-  }
-
-  @override
-  void didUpdateWidget(covariant AuthorityAccessScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.api != widget.api ||
-        oldWidget.accessContext != widget.accessContext) {
-      _decisionGeneration++;
-      _busyId = null;
-      final selected = _selectedAuthorityId;
-      final stillReviewable = selected != null &&
-          widget.accessContext.canReviewAuthorityAccess(selected);
-      setState(() {
-        if (oldWidget.api != widget.api) {
-          _authoritiesFuture = widget.api.getAuthorities();
-        }
-        if (!stillReviewable) {
-          _selectedAuthorityId = null;
-          _queueFuture = null;
-        } else if (selected != null) {
-          _queueFuture = widget.api.getAuthorityAccessQueue(
-            selected,
-            kind: _kind,
-          );
-        }
-        _error = null;
-        _notice = null;
-      });
-    }
   }
 
   @override
@@ -100,21 +70,19 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   String _label(Map<String, dynamic> row) {
     final ar = _stringField(row, const ['name_ar', 'nameAr', 'name']);
-    final code = _stringField(row, const ['authority_code', 'authorityCode', 'code']);
+    final code =
+        _stringField(row, const ['authority_code', 'authorityCode', 'code']);
     if (ar != null && code != null) return '$ar ($code)';
     return ar ?? code ?? _stringField(row, const ['id']) ?? '—';
   }
 
   void _selectAuthority(String? id) {
     setState(() {
-      _decisionGeneration++;
-      _busyId = null;
       _selectedAuthorityId = id;
       _error = null;
       _notice = null;
-      _queueFuture = id == null
-          ? null
-          : widget.api.getAuthorityAccessQueue(id, kind: _kind);
+      _queueFuture =
+          id == null ? null : widget.api.getAuthorityAccessQueue(id, kind: _kind);
     });
   }
 
@@ -130,8 +98,6 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   Future<void> _decide(Map<String, dynamic> item, String decision) async {
     final authorityId = _selectedAuthorityId;
-    final decisionKind = _kind;
-    final generation = _decisionGeneration;
     if (authorityId == null || _busyId != null) return;
     final itemId = _stringField(item, const ['id']);
     if (itemId == null) {
@@ -149,8 +115,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       _notice = null;
     });
     try {
-      if (decisionKind == 'permission_grant' ||
-          decisionKind == 'permission_grant_active') {
+      if (_kind == 'permission_grant' || _kind == 'permission_grant_active') {
         await widget.api.decideAuthorityPermissionGrant(
           authorityId: authorityId,
           grantId: itemId,
@@ -165,12 +130,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
           reason: reason,
         );
       }
-      if (!mounted ||
-          generation != _decisionGeneration ||
-          authorityId != _selectedAuthorityId ||
-          decisionKind != _kind) {
-        return;
-      }
+      if (!mounted) return;
       _reason.clear();
       setState(() {
         _notice = decision == 'approve'
@@ -178,21 +138,14 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
             : 'تم إرسال قرار الرفض إلى الخادم.';
         _queueFuture = widget.api.getAuthorityAccessQueue(
           authorityId,
-          kind: decisionKind,
+          kind: _kind,
         );
       });
     } catch (e) {
-      if (!mounted ||
-          generation != _decisionGeneration ||
-          authorityId != _selectedAuthorityId ||
-          decisionKind != _kind) {
-        return;
-      }
+      if (!mounted) return;
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
-      if (mounted && generation == _decisionGeneration) {
-        setState(() => _busyId = null);
-      }
+      if (mounted) setState(() => _busyId = null);
     }
   }
 
@@ -228,12 +181,10 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                   );
                 }
                 if (snapshot.hasError) {
-                  final error = snapshot.error;
+                  final error = snapshot.error!;
                   return MetraAsyncStatePanel.error(
                     title: authorityLoadErrorTitle(error, 'تعذر تحميل السلطات'),
-                    subtitle: error == null
-                        ? 'تعذر تحميل البيانات.'
-                        : MetraErrorPresenter.messageFor(error),
+                    subtitle: MetraErrorPresenter.messageFor(error),
                     onRetry: () => setState(() {
                       _authoritiesFuture = widget.api.getAuthorities();
                     }),
@@ -268,14 +219,10 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                                     'id',
                                     'authority_id',
                                     'authorityId',
-                                  ]) !=
-                                  null)
-                                DropdownMenuItem(
-                                  value: _stringField(row, const [
-                                    'id',
-                                    'authority_id',
-                                    'authorityId',
-                                  ]),
+                                  ])
+                                  case final String id)
+                                DropdownMenuItem<String>(
+                                  value: id,
                                   child: Text(_label(row)),
                                 ),
                           ],
@@ -298,8 +245,6 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       selected: {_kind},
                       onSelectionChanged: (s) {
                         setState(() {
-                          _decisionGeneration++;
-                          _busyId = null;
                           _kind = s.first;
                           _error = null;
                           _notice = null;
@@ -345,12 +290,10 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                     );
                   }
                   if (snapshot.hasError) {
-                    final error = snapshot.error;
+                    final error = snapshot.error!;
                     return MetraAsyncStatePanel.error(
                       title: authorityLoadErrorTitle(error, 'تعذر تحميل الطابور'),
-                      subtitle: error == null
-                          ? 'تعذر تحميل البيانات.'
-                          : MetraErrorPresenter.messageFor(error),
+                      subtitle: MetraErrorPresenter.messageFor(error),
                       onRetry: _reloadQueue,
                     );
                   }
