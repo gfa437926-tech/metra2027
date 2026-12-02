@@ -268,6 +268,36 @@ class ObservationDraftStore extends ChangeNotifier {
     }
   }
 
+  /// Removes a draft only when the deletion is durably written to the
+  /// protected store. If persistence fails, restore the in-memory draft so
+  /// the caller can keep its retry identity paired with the original input.
+  Future<bool> clearForAccountAndFlush(
+    String stationId,
+    String formType, {
+    required String? accountKey,
+  }) async {
+    if (stationId.trim().isEmpty || formType.trim().isEmpty) return false;
+    await ensureLoaded();
+    if (!_diskTrusted) return false;
+
+    final key = keyFor(stationId, formType, accountKey: accountKey);
+    final removed = _drafts.remove(key);
+    if (removed != null) {
+      _dirtyKeys.add(key);
+      notifyListeners();
+    }
+
+    await _persist();
+    final clearedDurably =
+        isPersistenceHealthy && !_drafts.containsKey(key);
+    if (!clearedDurably && removed != null && !_drafts.containsKey(key)) {
+      _drafts[key] = removed;
+      _dirtyKeys.add(key);
+      notifyListeners();
+    }
+    return clearedDurably;
+  }
+
   void clearStation(String stationId) {
     final id = stationId.trim();
     if (id.isEmpty) return;
