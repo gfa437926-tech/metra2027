@@ -109,7 +109,6 @@ class _StationAdministrationScreenState
   String? _assignRoleCode;
   List<Map<String, dynamic>> _assignableRoles = const [];
   bool _assignmentBusy = false;
-  int _assignmentGeneration = 0;
   bool _rolesLoaded = false;
   String? _assignmentMessage;
   bool _assignmentError = false;
@@ -138,8 +137,6 @@ class _StationAdministrationScreenState
       _assignRoleCode = null;
       _assignableRoles = const [];
       _rolesLoaded = false;
-      _assignmentBusy = false;
-      _assignmentGeneration++;
       _assignmentMessage = null;
       _assignmentError = false;
       _refresh();
@@ -154,8 +151,6 @@ class _StationAdministrationScreenState
     super.dispose();
   }
 
-  /// Keeps the original error on the Future for FutureBuilder while preventing
-  /// an unhandled async error when a TabBarView child is not yet mounted.
   Future<T> _observed<T>(Future<T> future) {
     future.then((_) {}, onError: (_) {});
     return future;
@@ -187,7 +182,6 @@ class _StationAdministrationScreenState
       stationAdminRecordMatchesQuery(record, _userFilterQuery);
 
   Future<void> _decide(Map<String, dynamic> record, String decision) async {
-    // Keep the action bound to the station that supplied this queue row.
     final stationId = widget.stationId;
     final requestId = _firstValue(record, ['id', 'request_id']);
     if (requestId == '—') {
@@ -292,10 +286,9 @@ class _StationAdministrationScreenState
     }
   }
 
-  Future<void> _ensureAssignableRoles({bool force = false}) async {
-    if ((!force && _rolesLoaded) || _assignmentBusy) return;
+  Future<void> _ensureAssignableRoles() async {
+    if (_rolesLoaded || _assignmentBusy) return;
     final stationId = widget.stationId;
-    final generation = _assignmentGeneration;
     setState(() {
       _assignmentBusy = true;
       _assignmentMessage = null;
@@ -303,9 +296,7 @@ class _StationAdministrationScreenState
     });
     try {
       final roles = await widget.api.getStationAssignableRoles(stationId);
-      if (!mounted ||
-          stationId != widget.stationId ||
-          generation != _assignmentGeneration) return;
+      if (!mounted || stationId != widget.stationId) return;
       setState(() {
         _assignableRoles = roles;
         _rolesLoaded = true;
@@ -315,25 +306,20 @@ class _StationAdministrationScreenState
         }
       });
     } catch (error) {
-      if (!mounted ||
-          stationId != widget.stationId ||
-          generation != _assignmentGeneration) return;
+      if (!mounted || stationId != widget.stationId) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
         _rolesLoaded = true;
       });
     } finally {
-      if (mounted && generation == _assignmentGeneration) {
-        setState(() => _assignmentBusy = false);
-      }
+      if (mounted) setState(() => _assignmentBusy = false);
     }
   }
 
   Future<void> _submitAssignmentRequest() async {
     if (_assignmentBusy) return;
     final stationId = widget.stationId;
-    final generation = _assignmentGeneration;
     final userId = _assignUserId.text.trim();
     final role = _assignRoleCode?.trim() ?? '';
     if (userId.isEmpty || role.isEmpty) {
@@ -357,9 +343,7 @@ class _StationAdministrationScreenState
             ? null
             : _assignReason.text.trim(),
       );
-      if (!mounted ||
-          stationId != widget.stationId ||
-          generation != _assignmentGeneration) return;
+      if (!mounted || stationId != widget.stationId) return;
       _assignUserId.clear();
       _assignReason.clear();
       setState(() {
@@ -369,25 +353,19 @@ class _StationAdministrationScreenState
       });
       setState(_refresh);
     } on MetraApiException catch (error) {
-      if (!mounted ||
-          stationId != widget.stationId ||
-          generation != _assignmentGeneration) return;
+      if (!mounted || stationId != widget.stationId) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.assignmentMessage(error);
       });
     } catch (error) {
-      if (!mounted ||
-          stationId != widget.stationId ||
-          generation != _assignmentGeneration) return;
+      if (!mounted || stationId != widget.stationId) return;
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
       });
     } finally {
-      if (mounted && generation == _assignmentGeneration) {
-        setState(() => _assignmentBusy = false);
-      }
+      if (mounted) setState(() => _assignmentBusy = false);
     }
   }
 
@@ -433,18 +411,21 @@ class _StationAdministrationScreenState
               ),
               items: [
                 for (final role in _assignableRoles)
-                  DropdownMenuItem(
-                    value: (role['role_code'] ?? role['roleCode'] ?? '')
-                        .toString(),
-                    child: Text(
-                      [
-                        role['role_code'] ?? role['roleCode'] ?? '',
-                        if ((role['name_ar'] ?? role['nameAr']) != null)
-                          '— ${role['name_ar'] ?? role['nameAr']}',
-                      ].join(' '),
+                  if (((role['role_code'] ?? role['roleCode'] ?? '')
+                          .toString()
+                          .trim())
+                      case final String code when code.isNotEmpty)
+                    DropdownMenuItem<String>(
+                      value: code,
+                      child: Text(
+                        [
+                          code,
+                          if ((role['name_ar'] ?? role['nameAr']) != null)
+                            '— ${role['name_ar'] ?? role['nameAr']}',
+                        ].join(' '),
+                      ),
                     ),
-                  ),
-              ].where((item) => (item.value ?? '').isNotEmpty).toList(),
+              ],
               onChanged: _assignmentBusy
                   ? null
                   : (value) => setState(() => _assignRoleCode = value),
@@ -475,9 +456,7 @@ class _StationAdministrationScreenState
             Row(
               children: [
                 TextButton(
-                  onPressed: _assignmentBusy
-                      ? null
-                      : () => _ensureAssignableRoles(force: true),
+                  onPressed: _assignmentBusy ? null : _ensureAssignableRoles,
                   child: const Text('تحميل الأدوار'),
                 ),
                 const Spacer(),
@@ -503,10 +482,8 @@ class _StationAdministrationScreenState
           );
         }
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          final message = error == null
-              ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
-              : MetraErrorPresenter.messageFor(error);
+          final error = snapshot.error!;
+          final message = MetraErrorPresenter.messageFor(error);
           return MetraAsyncStatePanel.error(
             title: stationAdminLoadErrorTitle(error, 'تعذر تحميل مستخدمي المحطة'),
             subtitle: message,
@@ -599,10 +576,8 @@ class _StationAdministrationScreenState
           );
         }
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          final message = error == null
-              ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
-              : MetraErrorPresenter.messageFor(error);
+          final error = snapshot.error!;
+          final message = MetraErrorPresenter.messageFor(error);
           return MetraAsyncStatePanel.error(
             title: stationAdminLoadErrorTitle(error, 'تعذر تحميل السجلات'),
             subtitle: message,
@@ -699,10 +674,8 @@ class _StationAdministrationScreenState
           return MetraAsyncStatePanel.loading(message: 'جاري تحميل السجلات…');
         }
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          final message = error == null
-              ? 'تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.'
-              : MetraErrorPresenter.messageFor(error);
+          final error = snapshot.error!;
+          final message = MetraErrorPresenter.messageFor(error);
           return MetraAsyncStatePanel.error(
             title: stationAdminLoadErrorTitle(error, 'تعذر تحميل السجلات'),
             subtitle: message,
@@ -765,10 +738,8 @@ class _StationAdministrationScreenState
           );
         }
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          final message = error == null
-              ? 'تعذر تحميل أرصاد المراجعة.'
-              : MetraErrorPresenter.queueLoadMessage(error);
+          final error = snapshot.error!;
+          final message = MetraErrorPresenter.queueLoadMessage(error);
           return MetraAsyncStatePanel.error(
             title: stationAdminLoadErrorTitle(
               error,
