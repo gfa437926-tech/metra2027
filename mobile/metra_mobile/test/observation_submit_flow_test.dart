@@ -559,11 +559,15 @@ void main() {
     api.close();
   });
 
-  test('account switch during submit preserves both accounts drafts', () async {
+  test('account switch during submit preserves both drafts and original retry identity', () async {
     final submitStarted = Completer<void>();
     final submitGate = Completer<http.Response>();
     var tokenProviderCalls = 0;
     String? submitAuthorization;
+    String? submittedIdempotencyKey;
+    final identityStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async {
@@ -579,6 +583,9 @@ void main() {
         }
         if (request.url.path.contains('/observations')) {
           submitAuthorization = request.headers['Authorization'];
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedIdempotencyKey =
+              (body['idempotency_key'] ?? body['idempotencyKey']).toString();
           if (!submitStarted.isCompleted) submitStarted.complete();
           return submitGate.future;
         }
@@ -593,9 +600,7 @@ void main() {
     final flow = ObservationSubmitFlow(
       api: api,
       draftStore: drafts,
-      identityStore: ObservationSubmissionIdentityStore(
-        secureStore: MetraLocalSecureStore.forTesting(),
-      ),
+      identityStore: identityStore,
     );
 
     final pending = flow.validateAndSubmit(
@@ -622,6 +627,19 @@ void main() {
     expect(outcome.succeeded, isFalse);
     expect(submitAuthorization, 'Bearer token-account-A');
     expect(tokenProviderCalls, 1);
+    expect(submittedIdempotencyKey, isNotEmpty);
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationId,
+      'values': {'temp': 27},
+    });
+    final restoredIdentity = await identityStore.getOrCreate(
+      accountScope: 'account-A',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(restoredIdentity.idempotencyKey, submittedIdempotencyKey);
     drafts.setActiveAccountKey('account-A');
     expect(drafts.get(stationId, 'hourly')!.values['temp'], 27);
     drafts.setActiveAccountKey('account-B');
