@@ -2,10 +2,80 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+
+class _ToggleSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {};
+  bool failWrites = false;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (failWrites) throw StateError('simulated protected-store write failure');
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('failed durable clear restores draft and reports incomplete cleanup', () async {
+    final backend = _ToggleSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-durable-clear',
+      formType: 'hourly',
+      values: const {'temperature': 22},
+    );
+    await store.flush();
+    expect(store.isPersistenceHealthy, isTrue);
+
+    backend.failWrites = true;
+    final cleared = await store.clearForAccountAndFlush(
+      'station-durable-clear',
+      'hourly',
+      accountKey: 'account-A',
+    );
+
+    expect(cleared, isFalse);
+    expect(store.get('station-durable-clear', 'hourly')?.values['temperature'], 22);
+    expect(store.isPersistenceHealthy, isFalse);
+    expect(backend.values['metra2027.observation_drafts.v2'], isNotNull);
+  });
+
+  test('successful durable clear removes draft from protected snapshot', () async {
+    final backend = _ToggleSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-durable-clear-success',
+      formType: 'daily',
+      values: const {'rainfall': 5},
+    );
+    await store.flush();
+
+    final cleared = await store.clearForAccountAndFlush(
+      'station-durable-clear-success',
+      'daily',
+      accountKey: 'account-A',
+    );
+
+    expect(cleared, isTrue);
+    expect(store.get('station-durable-clear-success', 'daily'), isNull);
+    expect(jsonDecode(backend.values['metra2027.observation_drafts.v2']!), isEmpty);
+  });
 
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
