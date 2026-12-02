@@ -33,6 +33,14 @@ class ObservationSubmissionIdentityStore {
   Future<void>? _loadFuture;
   bool _trusted = true;
 
+  /// Test-only: clear in-memory state so suites do not leak untrusted flags.
+  void resetForTesting() {
+    _entries.clear();
+    _trusted = true;
+    _loadFuture = null;
+    _tail = Future<void>.value();
+  }
+
   Future<T> _serialized<T>(Future<T> Function() action) async {
     final previous = _tail;
     final release = Completer<void>();
@@ -85,14 +93,16 @@ class ObservationSubmissionIdentityStore {
   String _entryKey({
     required String accountScope,
     required String fingerprint,
-  }) => jsonEncode([accountScope, fingerprint]);
+  }) =>
+      jsonEncode([accountScope, fingerprint]);
 
   Future<ObservationSubmissionIdentity> getOrCreate({
     required String accountScope,
     required String fingerprint,
     required String formType,
     required String stationId,
-  }) => _serialized(() async {
+  }) =>
+      _serialized(() async {
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
@@ -131,7 +141,8 @@ class ObservationSubmissionIdentityStore {
   Future<void> remove({
     required String accountScope,
     required String fingerprint,
-  }) => _serialized(() async {
+  }) =>
+      _serialized(() async {
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
@@ -146,7 +157,8 @@ class ObservationSubmissionIdentityStore {
               .where((entry) => entry.key != entryKey)
               .map((entry) => MapEntry(entry.key, {
                     'idempotencyKey': entry.value.idempotencyKey,
-                    'observedAt': entry.value.observedAt.toUtc().toIso8601String(),
+                    'observedAt':
+                        entry.value.observedAt.toUtc().toIso8601String(),
                   })),
         );
         await _secureStore.write(key: _storageKey, value: jsonEncode(next));
