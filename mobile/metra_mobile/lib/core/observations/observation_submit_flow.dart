@@ -217,30 +217,45 @@ class ObservationSubmitFlow {
         );
       }
 
-      // The server has confirmed success. From this point cleanup belongs to
-      // the captured account and must finish independently of later UI context
-      // changes. The caller's generation guard prevents stale UI updates.
-      // Keep draft + retry identity together if identity retirement fails.
-      var identityRemoved = false;
+      // The server has confirmed success. First make the draft deletion
+      // durable; only then retire the retry identity. This ordering prevents
+      // a failed disk write from leaving a recoverable draft without its
+      // original idempotency key.
+      final draftCleared = await _drafts.clearForAccountAndFlush(
+        stationId,
+        formType,
+        accountKey: accountAtStart,
+      );
+      if (!draftCleared) {
+        return ObservationSubmitOutcome.success(
+          '$successMessageAr تعذّر تثبيت حذف المسودة محلياً؛ احتُفظ بهوية المحاولة لتفادي إعادة الإرسال المكرر.',
+          clearedDraft: false,
+        );
+      }
+
       try {
         await _identities.remove(
           accountScope: accountScope,
           fingerprint: fingerprint,
         );
-        identityRemoved = true;
       } catch (_) {
-        // The server accepted the request; retain the draft for safe recovery.
-      }
-      if (identityRemoved) {
-        _drafts.clearForAccount(
-          stationId,
-          formType,
-          accountKey: accountAtStart,
+        // Keep the original retry identity and restore the accepted payload
+        // as a draft when possible. The server has already accepted it.
+        _drafts.save(
+          stationId: stationId,
+          formType: formType,
+          values: values,
+        );
+        await _drafts.flush();
+        return ObservationSubmitOutcome.success(
+          '$successMessageAr تعذّر إكمال تنظيف هوية المحاولة؛ راجع المسودة المحفوظة.',
+          clearedDraft: false,
         );
       }
+
       return ObservationSubmitOutcome.success(
         successMessageAr,
-        clearedDraft: identityRemoved,
+        clearedDraft: true,
       );
     } on MetraApiException catch (error) {
       return ObservationSubmitOutcome.failure(
