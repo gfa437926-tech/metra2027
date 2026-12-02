@@ -14,11 +14,14 @@ class ObservationSubmitOutcome {
     this.fieldErrors = const {},
   });
 
-  factory ObservationSubmitOutcome.success(String messageAr) =>
+  factory ObservationSubmitOutcome.success(
+    String messageAr, {
+    bool clearedDraft = true,
+  }) =>
       ObservationSubmitOutcome._(
         succeeded: true,
         messageAr: messageAr,
-        clearedDraft: true,
+        clearedDraft: clearedDraft,
       );
 
   factory ObservationSubmitOutcome.failure(
@@ -214,27 +217,31 @@ class ObservationSubmitFlow {
         );
       }
 
-      // The server has confirmed success. If local cleanup fails, retain the
-      // same key so a later retry cannot silently become a new submission.
+      // The server has confirmed success. From this point cleanup belongs to
+      // the captured account and must finish independently of later UI context
+      // changes. The caller's generation guard prevents stale UI updates.
+      // Keep draft + retry identity together if identity retirement fails.
+      var identityRemoved = false;
       try {
         await _identities.remove(
           accountScope: accountScope,
           fingerprint: fingerprint,
         );
+        identityRemoved = true;
       } catch (_) {
-        // Do not report a failed submission after the server accepted it.
+        // The server accepted the request; retain the draft for safe recovery.
       }
-      if (!contextIsCurrent()) {
-        return ObservationSubmitOutcome.failure(
-          'تغيّر الحساب أو سياق المحطة أثناء إنهاء العملية؛ احتُفظ بالمسودة الأصلية.',
+      if (identityRemoved) {
+        _drafts.clearForAccount(
+          stationId,
+          formType,
+          accountKey: accountAtStart,
         );
       }
-      _drafts.clearForAccount(
-        stationId,
-        formType,
-        accountKey: accountAtStart,
+      return ObservationSubmitOutcome.success(
+        successMessageAr,
+        clearedDraft: identityRemoved,
       );
-      return ObservationSubmitOutcome.success(successMessageAr);
     } on MetraApiException catch (error) {
       return ObservationSubmitOutcome.failure(
         MetraErrorPresenter.submitMessage(error),
