@@ -4,9 +4,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/daily_observation_screen.dart';
@@ -43,6 +46,10 @@ Map<String, Object?> _validValues(List<MetraObservationField> fields) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
@@ -50,6 +57,7 @@ void main() {
     ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
     await ObservationDraftStore.instance.flush();
+    ObservationSubmissionIdentityStore.instance.resetForTesting();
   });
 
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
