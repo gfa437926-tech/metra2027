@@ -974,4 +974,64 @@ void main() {
     api.close();
   });
 
+  test('accepted submit keeps retry identity when draft deletion is not durable', () async {
+    final draftBackend = _FailOnSecondWriteSecureBackend();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
+    )..setActiveAccountKey('test-account');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    String? submittedKey;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submittedKey =
+            (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+        return http.Response(
+          jsonEncode({'id': 'obs-draft-clear-failed', 'status': 'submitted'}),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 29},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(outcome.succeeded, isTrue);
+    expect(outcome.clearedDraft, isFalse);
+    expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationId,
+      'values': {'temp': 29},
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'test-account',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(retry.idempotencyKey, submittedKey);
+    api.close();
+  });
+
 }
