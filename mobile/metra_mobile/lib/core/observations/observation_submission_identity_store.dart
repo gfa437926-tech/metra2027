@@ -93,6 +93,16 @@ class ObservationSubmissionIdentityStore {
     return future;
   }
 
+  /// Reload the durable snapshot inside the global transaction lock.
+  ///
+  /// Each instance has its own in-memory map, so retaining that map between
+  /// transactions can overwrite entries written by another instance.
+  Future<void> _refreshFromStorage() async {
+    _entries.clear();
+    _loadFuture = null;
+    await _ensureLoaded();
+  }
+
   String _entryKey({
     required String accountScope,
     required String fingerprint,
@@ -109,7 +119,7 @@ class ObservationSubmissionIdentityStore {
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
-        await _ensureLoaded();
+        await _refreshFromStorage();
         final entryKey = _entryKey(
           accountScope: accountScope,
           fingerprint: fingerprint,
