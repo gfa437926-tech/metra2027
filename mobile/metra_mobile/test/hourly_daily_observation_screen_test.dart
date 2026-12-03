@@ -242,7 +242,10 @@ void main() {
       await submitStarted.future;
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // The previous request intentionally remains pending; avoid
+      // pumpAndSettle while its loading indicator is animating.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'hourly'),
@@ -339,7 +342,10 @@ void main() {
       await submitStarted.future;
 
       drafts.setActiveAccountKey('account-B');
-      await tester.pumpAndSettle();
+      // Keep the old submit pending while the account-scoped form reloads.
+      // pumpAndSettle would wait forever on the active loading animation.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         find.byWidgetPredicate(
@@ -449,7 +455,10 @@ void main() {
       await submitStarted.future;
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // The previous request intentionally remains pending; avoid
+      // pumpAndSettle while its loading indicator is animating.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'daily'),
