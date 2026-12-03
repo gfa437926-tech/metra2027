@@ -187,6 +187,101 @@ void main() {
     api.close();
   });
 
+  testWidgets(
+    'late hourly submit response after station switch cannot clear or message new station',
+    (tester) async {
+      const nextStationId = '22222222-2222-4222-8222-222222222222';
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/hourly/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      final submittedValues = _validValues(ObservationFieldCatalogs.hourly);
+      ObservationDraftStore.instance.save(
+        stationId: stationId,
+        formType: 'hourly',
+        values: submittedValues,
+      );
+      await ObservationDraftStore.instance.flush();
+
+      var selectedStation = stationId;
+      late StateSetter updateParent;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateParent = setState;
+              return Scaffold(
+                body: HourlyObservationScreen(
+                  api: api,
+                  stationId: selectedStation,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.text('التحقق وإرسال الرصد الساعي');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await submitStarted.future;
+
+      updateParent(() => selectedStation = nextStationId);
+      await tester.pumpAndSettle();
+
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'hourly'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'hourly'),
+        isNull,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-old-station","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      // The late accepted response belongs to the old station context. It
+      // must not clear drafts, show success, or mutate the newly selected form.
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'hourly'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'hourly'),
+        isNull,
+      );
+      expect(
+        find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
+        findsNothing,
+      );
+      expect(find.text('الرصد الساعي'), findsOneWidget);
+      api.close();
+    },
+  );
+
   testWidgets('daily empty submit is blocked before network', (tester) async {
     var networkCalls = 0;
     final api = apiWith((_) async {
