@@ -20,6 +20,28 @@ class _MemorySecureBackend implements MetraLocalSecureBackend {
 }
 
 
+class _FailOnceSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+  int writeCalls = 0;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    writeCalls++;
+    if (writeCalls == 1) {
+      throw StateError('simulated secure storage write failure');
+    }
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 class _CorruptSnapshotSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {
     'metra2027.observation_submission_identities.v1': '{corrupt-json',
@@ -121,6 +143,49 @@ void main() {
       hasLength(3),
     );
   });
+
+  test('failed durable write does not publish an in-memory retry identity',
+      () async {
+    final backend = _FailOnceSecureBackend();
+    final store = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    Future<ObservationSubmissionIdentity> create() => store.getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'payload-write-retry',
+          formType: 'hourly',
+          stationId: 'station-a',
+        );
+
+    await expectLater(create(), throwsStateError);
+    expect(backend.writeCalls, 1);
+    expect(backend.values, isEmpty);
+
+    final recovered = await create();
+    expect(backend.writeCalls, 2);
+    final snapshot = jsonDecode(
+      backend.values['metra2027.observation_submission_identities.v1']!,
+    ) as Map<String, dynamic>;
+    final stored = snapshot.values.single as Map<String, dynamic>;
+    expect(stored['idempotencyKey'], recovered.idempotencyKey);
+    expect(
+      DateTime.parse(stored['observedAt']).toUtc(),
+      recovered.observedAt,
+    );
+
+    final restored = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    final retry = await restored.getOrCreate(
+      accountScope: 'account-a',
+      fingerprint: 'payload-write-retry',
+      formType: 'hourly',
+      stationId: 'station-a',
+    );
+    expect(retry.idempotencyKey, recovered.idempotencyKey);
+  });
+
   test('corrupt persisted retry identity snapshot fails closed without overwrite',
       () async {
     final backend = _CorruptSnapshotSecureBackend();
