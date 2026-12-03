@@ -344,13 +344,18 @@ class ObservationDraftStore extends ChangeNotifier {
     // newer draft for the same station/form. Only clear the exact payload
     // whose submission was accepted; otherwise preserve the newer input.
     if (expectedValues != null &&
-        current != null &&
-        !_sameDraftValues(current.values, expectedValues)) {
+        (current == null ||
+            !_sameDraftValues(current.values, expectedValues))) {
+      // A stale store cannot prove that the persisted draft still matches
+      // the accepted payload. Preserve it rather than reporting a false
+      // durable deletion or removing a newer draft written by another store.
       return false;
     }
     final removed = _drafts.remove(key);
+    // Mark the key even when this instance has no in-memory copy. Another
+    // store instance may have persisted it after this instance was loaded.
+    _dirtyKeys.add(key);
     if (removed != null) {
-      _dirtyKeys.add(key);
       notifyListeners();
     }
 
