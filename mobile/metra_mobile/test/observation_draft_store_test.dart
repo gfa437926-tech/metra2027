@@ -214,6 +214,42 @@ void main() {
     );
   });
 
+  test('stale store cannot report a persisted draft as durably cleared', () async {
+    final backend = _MemoryDraftBackend();
+    final stale = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await stale.ensureLoaded();
+
+    final writer = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await writer.ensureLoaded();
+    writer.save(
+      stationId: 'station-shared',
+      formType: 'hourly',
+      values: {'dryTemp': 25},
+    );
+    await writer.flush();
+
+    final cleared = await stale.clearForAccountAndFlush(
+      'station-shared',
+      'hourly',
+      accountKey: 'account-a',
+      expectedValues: const {'dryTemp': 25},
+    );
+    expect(cleared, isFalse);
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await restored.ensureLoaded();
+    expect(
+      restored.get('station-shared', 'hourly')!.values['dryTemp'],
+      25,
+    );
+  });
+
   test('concurrent store instances merge account-scoped drafts without lost updates', () async {
     final backend = _MemoryDraftBackend();
     final first = ObservationDraftStore.forTesting(
