@@ -29,6 +29,7 @@ class ObservationDraftStore extends ChangeNotifier {
   bool _loaded = false;
   Future<void>? _loadFuture;
   static Future<void> _globalPersistTail = Future<void>.value();
+  final List<_PendingStationClear> _pendingStationClears = <_PendingStationClear>[];
   int _writeGeneration = 0;
   DateTime? _pendingClearAllBefore;
   bool _pendingClearAllPersist = false;
@@ -143,10 +144,14 @@ class ObservationDraftStore extends ChangeNotifier {
   Future<void> _persist() async {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
-    if (!_diskTrusted || _dirtyKeys.isEmpty) return;
+    if (!_diskTrusted ||
+        (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) return;
 
     final generation = ++_writeGeneration;
     final dirtyKeys = Set<String>.of(_dirtyKeys);
+    final pendingStationClears = List<_PendingStationClear>.of(
+      _pendingStationClears,
+    );
     final dirtyDrafts = <String, ObservationDraft>{
       for (final key in dirtyKeys)
         if (_drafts.containsKey(key)) key: _drafts[key]!,
@@ -177,9 +182,17 @@ class ObservationDraftStore extends ChangeNotifier {
           }
         }
 
+        for (final clear in pendingStationClears) {
+          merged.removeWhere((_, value) {
+            final draft = ObservationDraft.tryParse(value);
+            return draft != null && clear.matches(draft);
+          });
+        }
+
         for (final key in dirtyKeys) {
           final draft = dirtyDrafts[key];
-          if (draft == null) {
+          if (draft == null ||
+              pendingStationClears.any((clear) => clear.matches(draft))) {
             merged.remove(key);
           } else {
             merged[key] = draft.toJson();
@@ -189,6 +202,7 @@ class ObservationDraftStore extends ChangeNotifier {
         await _secureStore.write(key: _prefsKey, value: jsonEncode(merged));
         if (generation != _writeGeneration) return;
         _dirtyKeys.removeAll(dirtyKeys);
+        _pendingStationClears.removeWhere(pendingStationClears.contains);
         if (lastPersistError != null) {
           lastPersistError = null;
           notifyListeners();
@@ -373,43 +387,41 @@ class ObservationDraftStore extends ChangeNotifier {
   void clearStation(String stationId) {
     final id = stationId.trim();
     if (id.isEmpty) return;
-    if (!_loaded) {
-      final accountAtRequest = _activeAccountKey;
-      final requestedAt = DateTime.now().toUtc();
-      // Wait for the initial snapshot, then remove only drafts that existed
-      // when this clear was requested. A later save remains intact.
-      // ignore: unawaited_futures
-      ensureLoaded().then((_) {
-        final before = _drafts.length;
-        _drafts.removeWhere((key, draft) {
-          final belongsToAccount = accountAtRequest == null
-              ? draft.accountKey == null || draft.accountKey!.isEmpty
-              : draft.accountKey == accountAtRequest;
-          final shouldClear = draft.stationId == id &&
-              belongsToAccount &&
-              !draft.savedAt.isAfter(requestedAt);
-          if (shouldClear) _dirtyKeys.add(key);
-          return shouldClear;
-        });
-        if (_drafts.length != before) notifyListeners();
-        // Persist even if the disk-only rows were removed during load.
-        // ignore: unawaited_futures
-        _persist();
+
+    // Record the clear against the account and time at which it was
+    // requested. Persistence re-reads the latest protected snapshot and
+    // removes matching rows there too, including rows written by another
+    // store instance after this instance loaded.
+    final clear = _PendingStationClear(
+      stationId: id,
+      accountKey: _activeAccountKey,
+      requestedAt: DateTime.now().toUtc(),
+    );
+    _pendingStationClears.add(clear);
+
+    void removeMatchingMemoryDrafts() {
+      final before = _drafts.length;
+      _drafts.removeWhere((key, draft) {
+        final shouldClear = clear.matches(draft);
+        if (shouldClear) _dirtyKeys.add(key);
+        return shouldClear;
       });
-      return;
-    }
-    final before = _drafts.length;
-    _drafts.removeWhere((key, draft) {
-      if (draft.stationId != id) return false;
-      final matchesAccount = _isVisibleDraft(draft);
-      if (matchesAccount) _dirtyKeys.add(key);
-      return matchesAccount;
-    });
-    if (_drafts.length != before) {
-      notifyListeners();
+      if (_drafts.length != before) notifyListeners();
+      // Persist even when the matching rows existed only in the latest
+      // protected snapshot and were not present in this instance's memory.
       // ignore: unawaited_futures
       _persist();
     }
+
+    if (!_loaded) {
+      // Wait for the initial snapshot before applying the in-memory portion.
+      // The pending clear is already registered, so disk-only rows are also
+      // filtered by the subsequent transactional persistence.
+      // ignore: unawaited_futures
+      ensureLoaded().then((_) => removeMatchingMemoryDrafts());
+      return;
+    }
+    removeMatchingMemoryDrafts();
   }
 
   /// Drops in-memory drafts for the active account only (keeps other accounts).
@@ -549,6 +561,27 @@ class ObservationDraftStore extends ChangeNotifier {
     if (value == null) return true;
     if (value is String) return value.trim().isEmpty;
     return false;
+  }
+}
+
+class _PendingStationClear {
+  const _PendingStationClear({
+    required this.stationId,
+    required this.accountKey,
+    required this.requestedAt,
+  });
+
+  final String stationId;
+  final String? accountKey;
+  final DateTime requestedAt;
+
+  bool matches(ObservationDraft draft) {
+    final sameAccount = accountKey == null || accountKey!.isEmpty
+        ? draft.accountKey == null || draft.accountKey!.isEmpty
+        : draft.accountKey == accountKey;
+    return draft.stationId == stationId &&
+        sameAccount &&
+        !draft.savedAt.isAfter(requestedAt);
   }
 }
 
