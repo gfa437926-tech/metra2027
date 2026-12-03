@@ -225,6 +225,7 @@ class ObservationSubmitFlow {
         stationId,
         formType,
         accountKey: accountAtStart,
+        expectedValues: values,
       );
       if (!draftCleared) {
         return ObservationSubmitOutcome.success(
