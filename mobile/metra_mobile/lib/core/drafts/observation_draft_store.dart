@@ -28,7 +28,7 @@ class ObservationDraftStore extends ChangeNotifier {
   final Set<String> _dirtyKeys = <String>{};
   bool _loaded = false;
   Future<void>? _loadFuture;
-  Future<void> _persistTail = Future<void>.value();
+  static Future<void> _globalPersistTail = Future<void>.value();
   int _writeGeneration = 0;
   DateTime? _pendingClearAllBefore;
   bool _pendingClearAllPersist = false;
@@ -141,39 +141,67 @@ class ObservationDraftStore extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    // Resolve the existing disk snapshot before writing, otherwise a save
-    // issued during startup could replace drafts that have not been loaded.
+    // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
-    if (!_diskTrusted) return;
+    if (!_diskTrusted || _dirtyKeys.isEmpty) return;
 
     final generation = ++_writeGeneration;
-    final payload = <String, Object?>{};
-    _drafts.forEach((key, draft) {
-      payload[key] = draft.toJson();
-    });
-    final encoded = jsonEncode(payload);
+    final dirtyKeys = Set<String>.of(_dirtyKeys);
+    final dirtyDrafts = <String, ObservationDraft>{
+      for (final key in dirtyKeys)
+        if (_drafts.containsKey(key)) key: _drafts[key]!,
+    };
 
-    // Serialize writes. If an older write is already in progress, the newer
-    // snapshot runs after it and becomes the final on-disk state.
-    final operation = _persistTail.then((_) async {
+    // One queue per Dart isolate coordinates every store instance. Inside
+    // the queue, refresh the persisted snapshot and merge only keys changed
+    // by this transaction; never write a stale whole-store memory snapshot.
+    final operation = _globalPersistTail.then((_) async {
       if (generation != _writeGeneration) return;
       try {
+        final raw = await _secureStore.read(key: _prefsKey);
+        final merged = <String, Object?>{};
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is! Map) {
+            throw const FormatException('Invalid persisted draft snapshot');
+          }
+          for (final entry in decoded.entries) {
+            if (entry.key is! String) {
+              throw const FormatException('Invalid persisted draft key');
+            }
+            final draft = ObservationDraft.tryParse(entry.value);
+            if (draft == null || draft.isEmpty) {
+              throw const FormatException('Invalid persisted draft record');
+            }
+            merged[entry.key as String] = draft.toJson();
+          }
+        }
+
+        for (final key in dirtyKeys) {
+          final draft = dirtyDrafts[key];
+          if (draft == null) {
+            merged.remove(key);
+          } else {
+            merged[key] = draft.toJson();
+          }
+        }
         if (generation != _writeGeneration) return;
-        await _secureStore.write(key: _prefsKey, value: encoded);
+        await _secureStore.write(key: _prefsKey, value: jsonEncode(merged));
         if (generation != _writeGeneration) return;
-        _dirtyKeys.clear();
+        _dirtyKeys.removeAll(dirtyKeys);
         if (lastPersistError != null) {
           lastPersistError = null;
           notifyListeners();
         }
       } catch (_) {
         if (generation != _writeGeneration) return;
+        _diskTrusted = false;
         lastPersistError =
-            'تعذر حفظ المسودات على الجهاز. تبقى متاحة لهذه الجلسة فقط.';
+            'تعذر حفظ المسودات بأمان. لم يتم استبدال اللقطة المحفوظة.';
         notifyListeners();
       }
     });
-    _persistTail = operation;
+    _globalPersistTail = operation;
     await operation;
   }
 
