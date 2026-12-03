@@ -260,4 +260,62 @@ void main() {
     },
   );
 
+
+  test(
+    'separate stores preserve unrelated identities across refresh and remove',
+    () async {
+      final backend = _MemorySecureBackend();
+      final firstStore = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final secondStore = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+
+      final first = await firstStore.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-a',
+        formType: 'hourly',
+        stationId: 'station-a',
+      );
+      final second = await secondStore.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-b',
+        formType: 'hourly',
+        stationId: 'station-a',
+      );
+      final third = await firstStore.getOrCreate(
+        accountScope: 'account-b',
+        fingerprint: 'payload-c',
+        formType: 'daily',
+        stationId: 'station-b',
+      );
+
+      var snapshot = jsonDecode(
+        backend.values['metra2027.observation_submission_identities.v1']!,
+      ) as Map<String, dynamic>;
+      expect(snapshot, hasLength(3));
+
+      await secondStore.remove(
+        accountScope: 'account-a',
+        fingerprint: 'payload-a',
+      );
+
+      snapshot = jsonDecode(
+        backend.values['metra2027.observation_submission_identities.v1']!,
+      ) as Map<String, dynamic>;
+      expect(snapshot, hasLength(2));
+      expect(
+        snapshot.values.map((value) =>
+            (value as Map<String, dynamic>)['idempotencyKey']),
+        containsAll([second.idempotencyKey, third.idempotencyKey]),
+      );
+      expect(
+        snapshot.values.map((value) =>
+            (value as Map<String, dynamic>)['idempotencyKey']),
+        isNot(contains(first.idempotencyKey)),
+      );
+    },
+  );
+
 }
