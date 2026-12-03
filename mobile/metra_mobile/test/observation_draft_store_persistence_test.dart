@@ -49,6 +49,7 @@ class _BlockingSecureBackend implements MetraLocalSecureBackend {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
 
   test('failed durable clear restores draft and reports incomplete cleanup', () async {
     final backend = _ToggleSecureBackend();
