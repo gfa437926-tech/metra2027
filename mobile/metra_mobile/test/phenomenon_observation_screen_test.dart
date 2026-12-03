@@ -1,16 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/observations/phenomenon_observation_screen.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
   const stationId = '11111111-1111-4111-8111-111111111111';
 
-  setUp(() {
+  setUp(() async {
+    await ObservationDraftStore.instance.ensureLoaded();
+    ObservationDraftStore.instance.setActiveAccountKey('phenomenon-screen-test-account');
     ObservationDraftStore.instance.clearAll();
+    await ObservationDraftStore.instance.flush();
+    ObservationSubmissionIdentityStore.instance.resetForTesting();
   });
 
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
@@ -138,6 +151,104 @@ void main() {
         ObservationDraftStore.instance.get(nextStationId, 'phenomenon'),
         isNotNull,
       );
+      api.close();
+    },
+  );
+
+  testWidgets(
+    'late phenomenon submit response after station switch preserves old draft and does not message new station',
+    (tester) async {
+      const nextStationId = '22222222-2222-4222-8222-222222222222';
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/phenomena/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      const submittedValues = <String, Object?>{
+        'phenomenonType': 'rain',
+        'phenomenonDate': '2026-11-23',
+        'startTime': '12:00:00',
+        'responsibilityAgreement': true,
+      };
+      ObservationDraftStore.instance.save(
+        stationId: stationId,
+        formType: 'phenomenon',
+        values: submittedValues,
+      );
+      await ObservationDraftStore.instance.flush();
+
+      var selectedStation = stationId;
+      late StateSetter updateParent;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateParent = setState;
+              return Scaffold(
+                body: PhenomenonObservationScreen(
+                  api: api,
+                  stationId: selectedStation,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.text('التحقق وإرسال بلاغ الظاهرة');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await submitStarted.future;
+
+      updateParent(() => selectedStation = nextStationId);
+      await tester.pumpAndSettle();
+
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'phenomenon'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'phenomenon'),
+        isNull,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-old-phenomenon-station","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'phenomenon'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'phenomenon'),
+        isNull,
+      );
+      expect(
+        find.textContaining('أُرسل بلاغ الظاهرة إلى الخادم'),
+        findsNothing,
+      );
+      expect(find.text('بلاغ ظاهرة جوية'), findsOneWidget);
       api.close();
     },
   );
