@@ -223,4 +223,41 @@ void main() {
         '{corrupt-json');
   });
 
+
+  test(
+    'separate store instances serialize shared protected snapshot updates',
+    () async {
+      final backend = _MemorySecureBackend();
+      final firstStore = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final secondStore = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+
+      final results = await Future.wait([
+        firstStore.getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'same-payload',
+          formType: 'hourly',
+          stationId: 'station-a',
+        ),
+        secondStore.getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'same-payload',
+          formType: 'hourly',
+          stationId: 'station-a',
+        ),
+      ]);
+
+      expect(results[0].idempotencyKey, results[1].idempotencyKey);
+      expect(results[0].observedAt, results[1].observedAt);
+
+      final snapshot = jsonDecode(
+        backend.values['metra2027.observation_submission_identities.v1']!,
+      ) as Map<String, dynamic>;
+      expect(snapshot, hasLength(1));
+    },
+  );
+
 }
