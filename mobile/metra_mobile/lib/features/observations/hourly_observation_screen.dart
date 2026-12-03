@@ -75,9 +75,31 @@ class _HourlyObservationScreenState extends State<HourlyObservationScreen> {
   }
 
   Future<void> _discardDraft() async {
+    // Bind the confirmation dialog to the exact draft/account/form context
+    // that opened it. A station/account switch or a newer edit while the
+    // dialog is visible must never delete a different draft.
+    final stationId = widget.stationId;
+    final generation = _formGeneration;
+    final drafts = ObservationDraftStore.instance;
+    final accountKey = drafts.activeAccountKey;
+    final draftAtConfirmation = drafts.get(stationId, _formType);
+    if (draftAtConfirmation == null) return;
+
     final confirmed = await ObservationDraftUi.confirmDiscard(context);
-    if (!confirmed || !mounted) return;
-    ObservationDraftStore.instance.clear(widget.stationId, _formType);
+    if (!confirmed ||
+        !mounted ||
+        stationId != widget.stationId ||
+        generation != _formGeneration ||
+        accountKey != drafts.activeAccountKey ||
+        !identical(drafts.get(stationId, _formType), draftAtConfirmation)) {
+      return;
+    }
+
+    drafts.clearForAccount(
+      stationId,
+      _formType,
+      accountKey: accountKey,
+    );
     setState(() {
       _draft = null;
       _formGeneration++;

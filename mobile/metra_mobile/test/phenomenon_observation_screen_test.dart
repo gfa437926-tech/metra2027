@@ -86,4 +86,60 @@ void main() {
     expect(find.text('التحقق وإرسال بلاغ الظاهرة'), findsOneWidget);
     api.close();
   });
+  testWidgets(
+    'discard confirmation cannot clear a different station draft after station switch',
+    (tester) async {
+      const nextStationId = '22222222-2222-4222-8222-222222222222';
+      ObservationDraftStore.instance.save(
+        stationId: stationId,
+        formType: 'phenomenon',
+        values: const {'phenomenonType': 'rain'},
+      );
+      ObservationDraftStore.instance.save(
+        stationId: nextStationId,
+        formType: 'phenomenon',
+        values: const {'phenomenonType': 'wind'},
+      );
+
+      var selectedStation = stationId;
+      late StateSetter updateParent;
+      final api = apiWith((_) async => http.Response('{}', 200));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateParent = setState;
+              return Scaffold(
+                body: PhenomenonObservationScreen(
+                  api: api,
+                  stationId: selectedStation,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('تجاهل المسودة المحلية'));
+      await tester.pumpAndSettle();
+      expect(find.text('تجاهل المسودة المحلية؟'), findsOneWidget);
+
+      updateParent(() => selectedStation = nextStationId);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تجاهل المسودة'));
+      await tester.pumpAndSettle();
+
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'phenomenon'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'phenomenon'),
+        isNotNull,
+      );
+      api.close();
+    },
+  );
+
 }
