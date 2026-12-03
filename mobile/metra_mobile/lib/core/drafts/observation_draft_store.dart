@@ -145,7 +145,9 @@ class ObservationDraftStore extends ChangeNotifier {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
     if (!_diskTrusted ||
-        (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) return;
+        (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) {
+      return;
+    }
 
     final generation = ++_writeGeneration;
     final dirtyKeys = Set<String>.of(_dirtyKeys);
