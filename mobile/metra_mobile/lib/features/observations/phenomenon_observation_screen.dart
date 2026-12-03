@@ -35,10 +35,31 @@ class _PhenomenonObservationScreenState
   Map<String, String> _fieldErrors = const {};
   int _formGeneration = 0;
 
+  String? _observedAccountKey;
+
   @override
   void initState() {
     super.initState();
+    final drafts = ObservationDraftStore.instance;
+    _observedAccountKey = drafts.activeAccountKey;
+    drafts.addListener(_handleDraftStoreChanged);
     _loadDraftForStation();
+  }
+
+  void _handleDraftStoreChanged() {
+    final drafts = ObservationDraftStore.instance;
+    final nextAccountKey = drafts.activeAccountKey;
+    if (_observedAccountKey == nextAccountKey) return;
+    _observedAccountKey = nextAccountKey;
+    _submitting = false;
+    _loadDraftForStation(resetForm: true);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    ObservationDraftStore.instance.removeListener(_handleDraftStoreChanged);
+    super.dispose();
   }
 
   @override
@@ -115,6 +136,8 @@ class _PhenomenonObservationScreenState
 
     final stationId = widget.stationId;
     final generation = _formGeneration;
+    final drafts = ObservationDraftStore.instance;
+    final accountKey = drafts.activeAccountKey;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
@@ -125,7 +148,8 @@ class _PhenomenonObservationScreenState
         stillCurrent: () =>
             mounted &&
             stationId == widget.stationId &&
-            generation == _formGeneration,
+            generation == _formGeneration &&
+            accountKey == drafts.activeAccountKey,
         successMessageAr:
             'أُرسل بلاغ الظاهرة إلى الخادم. يمكنك متابعته من تبويب المراجعة.',
         validationFallbackAr: 'رفض الخادم بيانات الظاهرة الجوية.',
@@ -133,7 +157,8 @@ class _PhenomenonObservationScreenState
 
       if (!mounted ||
           generation != _formGeneration ||
-          stationId != widget.stationId) {
+          stationId != widget.stationId ||
+          accountKey != drafts.activeAccountKey) {
         return;
       }
 
@@ -157,6 +182,7 @@ class _PhenomenonObservationScreenState
       if (mounted &&
           generation == _formGeneration &&
           stationId == widget.stationId &&
+          accountKey == drafts.activeAccountKey &&
           _submitting) {
         setState(() => _submitting = false);
       }
