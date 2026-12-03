@@ -306,6 +306,101 @@ void main() {
   });
 
   testWidgets(
+    'late daily submit response after station switch cannot clear or message new station',
+    (tester) async {
+      const nextStationId = '22222222-2222-4222-8222-222222222222';
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/daily/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      final submittedValues = _validValues(ObservationFieldCatalogs.daily);
+      ObservationDraftStore.instance.save(
+        stationId: stationId,
+        formType: 'daily',
+        values: submittedValues,
+      );
+      await ObservationDraftStore.instance.flush();
+
+      var selectedStation = stationId;
+      late StateSetter updateParent;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateParent = setState;
+              return Scaffold(
+                body: DailyObservationScreen(
+                  api: api,
+                  stationId: selectedStation,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.text('التحقق وإرسال الرصد اليومي');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await submitStarted.future;
+
+      updateParent(() => selectedStation = nextStationId);
+      await tester.pumpAndSettle();
+
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'daily'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'daily'),
+        isNull,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-old-daily-station","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      // A late response from the previous station must not clear its draft,
+      // display success in the new station, or mutate the newly selected form.
+      expect(
+        ObservationDraftStore.instance.get(stationId, 'daily'),
+        isNotNull,
+      );
+      expect(
+        ObservationDraftStore.instance.get(nextStationId, 'daily'),
+        isNull,
+      );
+      expect(
+        find.textContaining('أُرسلت الرصدة اليومية إلى الخادم'),
+        findsNothing,
+      );
+      expect(find.text('الرصد اليومي'), findsOneWidget);
+      api.close();
+    },
+  );
+
+  testWidgets(
     'hourly restores local draft banner without claiming server save',
     (tester) async {
       ObservationDraftStore.instance.save(
