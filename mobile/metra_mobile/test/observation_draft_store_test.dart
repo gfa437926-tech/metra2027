@@ -214,4 +214,61 @@ void main() {
     );
   });
 
+  test('concurrent store instances merge account-scoped drafts without lost updates', () async {
+    final backend = _MemoryDraftBackend();
+    final first = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    final second = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
+
+    first.setActiveAccountKey('account-a');
+    second.setActiveAccountKey('account-b');
+    first.save(
+      stationId: 'station-shared',
+      formType: 'hourly',
+      values: {'dryTemp': 18},
+    );
+    second.save(
+      stationId: 'station-shared',
+      formType: 'hourly',
+      values: {'dryTemp': 29},
+    );
+    await Future.wait([first.flush(), second.flush()]);
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    await restored.ensureLoaded();
+    restored.setActiveAccountKey('account-a');
+    expect(
+      restored.get('station-shared', 'hourly')!.values['dryTemp'],
+      18,
+    );
+    restored.setActiveAccountKey('account-b');
+    expect(
+      restored.get('station-shared', 'hourly')!.values['dryTemp'],
+      29,
+    );
+  });
+
+}
+
+class _MemoryDraftBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
 }
