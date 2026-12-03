@@ -102,6 +102,41 @@ void main() {
     expect(jsonDecode(backend.values['metra2027.observation_drafts.v2']!), isEmpty);
   });
 
+  test('durable submit clear preserves a newer draft with different values', () async {
+    final backend = _ToggleSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-submit-newer-draft',
+      formType: 'hourly',
+      values: const {'temperature': 22},
+    );
+    await store.flush();
+
+    final cleared = await store.clearForAccountAndFlush(
+      'station-submit-newer-draft',
+      'hourly',
+      accountKey: 'account-A',
+      expectedValues: const {'temperature': 21},
+    );
+
+    expect(cleared, isFalse);
+    expect(
+      store.get('station-submit-newer-draft', 'hourly')?.values['temperature'],
+      22,
+    );
+    final persisted = jsonDecode(
+      backend.values['metra2027.observation_drafts.v2']!,
+    ) as Map<String, dynamic>;
+    expect(
+      persisted['account-A::station-submit-newer-draft::hourly']['values']
+          ['temperature'],
+      22,
+    );
+  });
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',
