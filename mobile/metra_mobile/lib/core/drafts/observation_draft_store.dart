@@ -271,16 +271,55 @@ class ObservationDraftStore extends ChangeNotifier {
   /// Removes a draft only when the deletion is durably written to the
   /// protected store. If persistence fails, restore the in-memory draft so
   /// the caller can keep its retry identity paired with the original input.
+  static Object? _canonicalDraftValue(Object? value) {
+    if (value is Map) {
+      if (value.keys.any((key) => key is! String)) {
+        throw const FormatException('Draft map keys must be strings');
+      }
+      final keys = value.keys.cast<String>().toList()..sort();
+      return <String, Object?>{
+        for (final key in keys) key: _canonicalDraftValue(value[key]),
+      };
+    }
+    if (value is List) {
+      return value.map(_canonicalDraftValue).toList(growable: false);
+    }
+    return value;
+  }
+
+  static bool _sameDraftValues(
+    Map<String, Object?> current,
+    Map<String, Object?> expected,
+  ) {
+    try {
+      return jsonEncode(_canonicalDraftValue(current)) ==
+          jsonEncode(_canonicalDraftValue(expected));
+    } catch (_) {
+      // If values cannot be compared safely, never delete the draft.
+      return false;
+    }
+  }
+
   Future<bool> clearForAccountAndFlush(
     String stationId,
     String formType, {
     required String? accountKey,
+    Map<String, Object?>? expectedValues,
   }) async {
     if (stationId.trim().isEmpty || formType.trim().isEmpty) return false;
     await ensureLoaded();
     if (!_diskTrusted) return false;
 
     final key = keyFor(stationId, formType, accountKey: accountKey);
+    final current = _drafts[key];
+    // A successful request may finish after the user has edited and saved a
+    // newer draft for the same station/form. Only clear the exact payload
+    // whose submission was accepted; otherwise preserve the newer input.
+    if (expectedValues != null &&
+        current != null &&
+        !_sameDraftValues(current.values, expectedValues)) {
+      return false;
+    }
     final removed = _drafts.remove(key);
     if (removed != null) {
       _dirtyKeys.add(key);
