@@ -159,7 +159,7 @@ class ObservationSubmissionIdentityStore {
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
-        await _ensureLoaded();
+        await _refreshFromStorage();
         final entryKey = _entryKey(
           accountScope: accountScope,
           fingerprint: fingerprint,
