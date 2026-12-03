@@ -388,4 +388,74 @@ void main() {
     );
   });
 
+
+  test('loaded stale store clears station drafts persisted by another instance', () async {
+    final backend = _ToggleSecureBackend();
+    final stale = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await stale.ensureLoaded();
+
+    final writer = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await writer.ensureLoaded();
+    writer.save(
+      stationId: 'station-stale-clear',
+      formType: 'hourly',
+      values: const {'temperature': 23},
+    );
+    await writer.flush();
+
+    stale.clearStation('station-stale-clear');
+    await stale.flush();
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await restored.ensureLoaded();
+    expect(restored.get('station-stale-clear', 'hourly'), isNull);
+    expect(
+      (jsonDecode(backend.values['metra2027.observation_drafts.v2']!)
+          as Map<String, dynamic>),
+      isEmpty,
+    );
+  });
+
+  test('station clear preserves a later save from another store instance', () async {
+    final backend = _ToggleSecureBackend();
+    final stale = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await stale.ensureLoaded();
+
+    final writer = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await writer.ensureLoaded();
+    writer.save(
+      stationId: 'station-clear-newer',
+      formType: 'hourly',
+      values: const {'temperature': 18},
+    );
+    await writer.flush();
+
+    stale.clearStation('station-clear-newer');
+    writer.save(
+      stationId: 'station-clear-newer',
+      formType: 'hourly',
+      values: const {'temperature': 31},
+    );
+    await Future.wait([stale.flush(), writer.flush()]);
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await restored.ensureLoaded();
+    expect(
+      restored.get('station-clear-newer', 'hourly')?.values['temperature'],
+      31,
+    );
+  });
+
 }
