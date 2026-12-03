@@ -47,6 +47,7 @@ jobs:
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -83,6 +84,7 @@ jobs:
   ios:
     name: Flutter iOS build (unsigned validation)
     runs-on: macos-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/metra_mobile
