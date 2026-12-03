@@ -19,6 +19,28 @@ class _MemorySecureBackend implements MetraLocalSecureBackend {
   }
 }
 
+
+class _CorruptSnapshotSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {
+    'metra2027.observation_submission_identities.v1': '{corrupt-json',
+  };
+  int writeCalls = 0;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    writeCalls++;
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -99,4 +121,39 @@ void main() {
       hasLength(3),
     );
   });
+  test('corrupt persisted retry identity snapshot fails closed without overwrite',
+      () async {
+    final backend = _CorruptSnapshotSecureBackend();
+    final store = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    await expectLater(
+      store.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-1',
+        formType: 'hourly',
+        stationId: 'station-a',
+      ),
+      throwsFormatException,
+    );
+
+    expect(backend.writeCalls, 0);
+    expect(backend.values['metra2027.observation_submission_identities.v1'],
+        '{corrupt-json');
+
+    await expectLater(
+      store.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-1',
+        formType: 'hourly',
+        stationId: 'station-a',
+      ),
+      throwsStateError,
+    );
+    expect(backend.writeCalls, 0);
+    expect(backend.values['metra2027.observation_submission_identities.v1'],
+        '{corrupt-json');
+  });
+
 }
