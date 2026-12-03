@@ -282,6 +282,95 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'hourly form reloads the new account draft and ignores the old pending response',
+    (tester) async {
+      final drafts = ObservationDraftStore.instance;
+      final accountAValues = _validValues(ObservationFieldCatalogs.hourly);
+      final accountBValues = Map<String, Object?>.from(accountAValues)
+        ..['dryTemp'] = 33.0;
+      drafts.setActiveAccountKey('account-A');
+      drafts.save(
+        stationId: stationId,
+        formType: 'hourly',
+        values: accountAValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-B');
+      drafts.save(
+        stationId: stationId,
+        formType: 'hourly',
+        values: accountBValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-A');
+
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/hourly/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HourlyObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.text('التحقق وإرسال الرصد الساعي');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await submitStarted.future;
+
+      drafts.setActiveAccountKey('account-B');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.controller.text == '33',
+        ),
+        findsOneWidget,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-account-A","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      drafts.setActiveAccountKey('account-A');
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
+          accountAValues['dryTemp']);
+      drafts.setActiveAccountKey('account-B');
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], 33.0);
+      expect(
+        find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
+        findsNothing,
+      );
+      api.close();
+    },
+  );
+
   testWidgets('daily empty submit is blocked before network', (tester) async {
     var networkCalls = 0;
     final api = apiWith((_) async {
