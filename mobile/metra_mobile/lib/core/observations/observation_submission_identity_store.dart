@@ -27,9 +27,13 @@ class ObservationSubmissionIdentityStore {
 
   static const _storageKey = 'metra2027.observation_submission_identities.v1';
 
+  // Serialize read-modify-write transactions across every store instance in
+  // this Dart isolate. An instance-local queue is insufficient when two
+  // flows inject separate stores backed by the same protected storage.
+  static Future<void> _globalTail = Future<void>.value();
+
   final MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
-  Future<void> _tail = Future<void>.value();
   Future<void>? _loadFuture;
   bool _trusted = true;
 
@@ -38,13 +42,12 @@ class ObservationSubmissionIdentityStore {
     _entries.clear();
     _trusted = true;
     _loadFuture = null;
-    _tail = Future<void>.value();
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
-    final previous = _tail;
+    final previous = _globalTail;
     final release = Completer<void>();
-    _tail = release.future;
+    _globalTail = release.future;
     await previous;
     try {
       return await action();
