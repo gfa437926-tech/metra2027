@@ -907,6 +907,7 @@ void main() {
     final submitStarted = Completer<void>();
     final submitGate = Completer<http.Response>();
     var stationContextCurrent = true;
+    String? submittedIdempotencyKey;
     final secureStore = MetraLocalSecureStore.forTesting();
     final identities = ObservationSubmissionIdentityStore(
       secureStore: secureStore,
@@ -919,6 +920,9 @@ void main() {
         );
       }
       if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submittedIdempotencyKey =
+            (body['idempotency_key'] ?? body['idempotencyKey']).toString();
         if (!submitStarted.isCompleted) submitStarted.complete();
         return submitGate.future;
       }
@@ -960,7 +964,8 @@ void main() {
       formType: 'hourly',
       stationId: stationId,
     );
-    expect(retry.idempotencyKey, isNotEmpty);
+    expect(submittedIdempotencyKey, isNotEmpty);
+    expect(retry.idempotencyKey, submittedIdempotencyKey);
     api.close();
   });
   test('concurrent identical submits share one durable idempotency key', () async {
