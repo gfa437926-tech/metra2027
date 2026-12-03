@@ -11,7 +11,7 @@ import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
-class _FailOnSecondWriteSecureBackend implements MetraLocalSecureBackend {
+class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
   int writes = 0;
 
@@ -21,7 +21,7 @@ class _FailOnSecondWriteSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<void> write(String key, String value) async {
     writes++;
-    if (writes == 2) {
+    if (writes == 3) {
       throw StateError('simulated identity retirement failure');
     }
     values[key] = value;
@@ -838,7 +838,7 @@ void main() {
   test(
     'accepted submit retains draft when durable identity retirement fails',
     () async {
-    final backend = _FailOnSecondWriteSecureBackend();
+    final backend = _FailOnThirdWriteSecureBackend();
     final identities = ObservationSubmissionIdentityStore(
       secureStore: MetraLocalSecureStore.forTesting(backend: backend),
     );
@@ -993,7 +993,7 @@ void main() {
   });
 
   test('accepted submit keeps retry identity when draft deletion is not durable', () async {
-    final draftBackend = _FailOnSecondWriteSecureBackend();
+    final draftBackend = _FailOnThirdWriteSecureBackend();
     final drafts = ObservationDraftStore.forTesting(
       secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
     )..setActiveAccountKey('test-account');
