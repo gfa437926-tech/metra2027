@@ -50,7 +50,7 @@ public sealed class SupabaseStationDirectoryServiceTests
         var handler = new StubHandler(request =>
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/station_assignments", StringComparison.Ordinal))
-                return JsonResponse("[{\\"station_id\\":\\"not-a-guid\\"}]");
+                return JsonResponse("""[{"station_id":"not-a-guid"}]""");
             throw new InvalidOperationException("Only the assignment scope should be read.");
         });
         var service = CreateService(handler);
@@ -66,7 +66,7 @@ public sealed class SupabaseStationDirectoryServiceTests
         var handler = new StubHandler(request =>
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/authority_memberships", StringComparison.Ordinal))
-                return JsonResponse("[{\\"authority_id\\":null}]");
+                return JsonResponse("""[{"authority_id":null}]""");
             throw new InvalidOperationException("Only the authority membership scope should be read.");
         });
         var service = CreateService(handler);
