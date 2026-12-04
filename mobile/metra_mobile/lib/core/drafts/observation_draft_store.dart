@@ -307,7 +307,7 @@ class ObservationDraftStore extends ChangeNotifier {
     _drafts[key] = ObservationDraft(
       stationId: stationId.trim(),
       formType: formType.trim().toLowerCase(),
-      values: Map.unmodifiable(sanitized),
+      values: _freezeDraftValues(sanitized),
       savedAt: DateTime.now().toUtc(),
       accountKey: ownerAccount,
     );
@@ -614,6 +614,27 @@ class ObservationDraftStore extends ChangeNotifier {
     return value;
   }
 
+  static Map<String, Object?> _freezeDraftValues(
+    Map<String, Object?> values,
+  ) =>
+      Map<String, Object?>.unmodifiable({
+        for (final entry in values.entries)
+          entry.key: _freezeDraftValue(entry.value),
+      });
+
+  static Object? _freezeDraftValue(Object? value) {
+    if (value is Map) {
+      return Map<Object?, Object?>.unmodifiable({
+        for (final entry in value.entries)
+          entry.key: _freezeDraftValue(entry.value),
+      });
+    }
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_freezeDraftValue));
+    }
+    return value;
+  }
+
   static bool _looksLikeSecret(String id) {
     final normalized = id.trim().toLowerCase().replaceAll('-', '_');
     if (normalized.isEmpty) return false;
@@ -730,7 +751,7 @@ class ObservationDraft {
     return ObservationDraft(
       stationId: stationId,
       formType: formType,
-      values: Map.unmodifiable(sanitizedValues),
+      values: ObservationDraftStore._freezeDraftValues(sanitizedValues),
       savedAt: savedAt.toUtc(),
       accountKey: (accountKey == null || accountKey.isEmpty) ? null : accountKey,
     );

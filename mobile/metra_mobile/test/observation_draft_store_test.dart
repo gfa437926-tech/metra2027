@@ -135,6 +135,15 @@ void main() {
     expect((nested.single as Map)['note'], 'keep');
     expect((nested.single as Map).containsKey('refresh_token'), isFalse);
     expect((values['samples'] as List).single, {'value': 4});
+
+    expect(() => metadata['quality'] = 'tampered', throwsUnsupportedError);
+    expect(() => nested.add({'note': 'tampered'}), throwsUnsupportedError);
+    expect(
+      () => (nested.single as Map)['note'] = 'tampered',
+      throwsUnsupportedError,
+    );
+    expect(metadata['quality'], 'verified');
+    expect((nested.single as Map)['note'], 'keep');
   });
 
   test('formTypesWithDrafts returns only non-empty types for station', () {
