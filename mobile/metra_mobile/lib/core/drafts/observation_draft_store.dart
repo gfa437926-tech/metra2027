@@ -242,8 +242,27 @@ class ObservationDraftStore extends ChangeNotifier {
     required String stationId,
     required String formType,
     required Map<String, Object?> values,
+  }) =>
+      saveForAccount(
+        stationId: stationId,
+        formType: formType,
+        values: values,
+        accountKey: _activeAccountKey,
+      );
+
+  /// Saves a draft under an explicitly captured account scope rather than
+  /// whichever account is active when an asynchronous operation completes.
+  void saveForAccount({
+    required String stationId,
+    required String formType,
+    required Map<String, Object?> values,
+    required String? accountKey,
   }) {
     if (stationId.trim().isEmpty || formType.trim().isEmpty) return;
+    final normalizedAccount = accountKey?.trim();
+    final ownerAccount = (normalizedAccount == null || normalizedAccount.isEmpty)
+        ? null
+        : normalizedAccount;
     final sanitized = <String, Object?>{};
     for (final entry in values.entries) {
       final id = entry.key.trim().toLowerCase();
@@ -252,7 +271,7 @@ class ObservationDraftStore extends ChangeNotifier {
       if (_isEffectivelyEmpty(entry.value)) continue;
       sanitized[entry.key] = entry.value;
     }
-    final key = keyFor(stationId, formType, accountKey: _activeAccountKey);
+    final key = keyFor(stationId, formType, accountKey: ownerAccount);
     _dirtyKeys.add(key);
     if (sanitized.isEmpty) {
       final removed = _drafts.remove(key) != null;
@@ -270,7 +289,7 @@ class ObservationDraftStore extends ChangeNotifier {
       formType: formType.trim().toLowerCase(),
       values: Map.unmodifiable(sanitized),
       savedAt: DateTime.now().toUtc(),
-      accountKey: _activeAccountKey,
+      accountKey: ownerAccount,
     );
     notifyListeners();
     // ignore: unawaited_futures
