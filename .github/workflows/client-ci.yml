@@ -2,7 +2,7 @@ name: Client CI
 
 on:
   push:
-    branches: [main, 'implementation/**', 'feat/**', 'fix/**', 'test/**']
+    branches: [main, 'implementation/**', 'feat/**', 'feature/**', 'fix/**', 'test/**']
     paths:
       - "angular-app/**"
       - "mobile/metra_mobile/**"
