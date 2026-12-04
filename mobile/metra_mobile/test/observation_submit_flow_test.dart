@@ -550,6 +550,69 @@ void main() {
     expect(restoredA.idempotencyKey, isNot(restoredB.idempotencyKey));
   });
 
+  test('account switch while acquiring token aborts before validation', () async {
+    final tokenRequested = Completer<void>();
+    final tokenGate = Completer<String?>();
+    var validationCalls = 0;
+    var submitCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () {
+        if (!tokenRequested.isCompleted) tokenRequested.complete();
+        return tokenGate.future;
+      },
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          validationCalls++;
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          submitCalls++;
+          return http.Response(
+            jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 25},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await tokenRequested.future;
+    drafts.setActiveAccountKey('account-B');
+    tokenGate.complete('token-account-B');
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(validationCalls, 0);
+    expect(submitCalls, 0);
+    drafts.setActiveAccountKey('account-A');
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    drafts.setActiveAccountKey('account-B');
+    expect(drafts.hasDraft(stationId, 'hourly'), isFalse);
+    api.close();
+  });
+
   test('account switch during validation aborts before submission', () async {
     final validationStarted = Completer<void>();
     final validationGate = Completer<http.Response>();

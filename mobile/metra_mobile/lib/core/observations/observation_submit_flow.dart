@@ -151,6 +151,14 @@ class ObservationSubmitFlow {
           'انتهت الجلسة؛ سجّل الدخول مجدداً قبل إرسال الرصد.',
         );
       }
+      // Token acquisition is asynchronous too. Re-check the captured owner
+      // before sending even the validation payload, which may contain private
+      // observation values, under a newly selected account's token.
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء استعادة الجلسة؛ لم يتم إرسال الرصد.',
+        );
+      }
 
       final validation = await api.validateObservation(
         observationType: formType,
