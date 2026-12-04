@@ -194,17 +194,21 @@ public sealed class SupabaseStationDirectoryService(
         "select=id,owner_authority_id,local_station_code,wmo_station_id,name_ar,name_en,station_type," +
         "operational_status,approval_status,is_demo,elevation_m,station_coordinates(latitude,longitude,coordinate_source,accuracy_m)";
 
-    private static IReadOnlyList<Guid> ReadGuidColumn(JsonElement rows, string property)
+    private static IReadOnlyList<Guid>? ReadGuidColumn(JsonElement rows, string property)
     {
         var ids = new HashSet<Guid>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (row.ValueKind == JsonValueKind.Object &&
-                row.TryGetProperty(property, out var value) &&
-                value.ValueKind == JsonValueKind.String &&
-                Guid.TryParse(value.GetString(), out var id) &&
-                id != Guid.Empty)
-                ids.Add(id);
+            // Scope data is an authorization input. Never turn a malformed row
+            // into a smaller, apparently valid scope by silently skipping it.
+            if (row.ValueKind != JsonValueKind.Object ||
+                !row.TryGetProperty(property, out var value) ||
+                value.ValueKind != JsonValueKind.String ||
+                !Guid.TryParse(value.GetString(), out var id) ||
+                id == Guid.Empty)
+                return null;
+
+            ids.Add(id);
         }
 
         return ids.ToArray();
