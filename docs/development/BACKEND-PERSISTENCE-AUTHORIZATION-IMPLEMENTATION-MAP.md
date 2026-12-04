@@ -19,6 +19,30 @@ Each service uses a named `HttpClient` and Supabase URL/service-role configurati
 
 The existing interfaces are useful application seams, but most implementations and their contracts are still shaped around PostgREST/RPC response semantics. A PostgreSQL implementation must preserve the interface's authorization and transactional guarantees, not merely replace HTTP calls with SQL.
 
+## 1.1 Concrete persistence adapter inventory
+
+The feature endpoints expose interfaces, but their current production adapters remain Supabase/PostgREST implementations. The source-level inventory is:
+
+| API capability | Application interface | Current adapter |
+|---|---|---|
+| Station authorization | `IStationAuthorizationService` | `SupabaseStationAuthorizationService` |
+| Observation submission | `IObservationSubmissionService` | `SupabaseObservationSubmissionService` |
+| Observation queue | `IObservationQueueService` | `SupabaseObservationQueueService` |
+| Review decision | `IObservationDecisionService` | `SupabaseObservationDecisionService` |
+| Station directory | `IStationDirectoryService` | `SupabaseStationDirectoryService` |
+| Station catalogue review | `IStationCatalogueReviewService` | `SupabaseStationCatalogueReviewService` |
+| Authority access | `IAuthorityAccessService` | `SupabaseAuthorityAccessService` |
+| Registration review | `IRegistrationReviewService` | `SupabaseRegistrationReviewService` |
+| Registration submission | `IRegistrationSubmissionService` | `SupabaseRegistrationSubmissionService` |
+| Station assignments | `IStationAssignmentService` | `SupabaseStationAssignmentService` |
+| Station audit | `IStationAuditService` | `SupabaseStationAuditService` |
+| Station user directory | `IStationUserDirectoryService` | `SupabaseStationUserDirectoryService` |
+| Access context | `IAccessContextService` | `SupabaseAccessContextService` |
+
+The interfaces are not evidence of provider neutrality: adapter methods still exchange JSON projections, PostgREST filters, or RPC-shaped results in several areas. The PostgreSQL work must first define stable application/domain result types and transaction semantics where necessary, then implement adapters without changing externally visible API contracts.
+
+This inventory is an implementation map, not a declaration that every interface has been fully decoupled or that a PostgreSQL adapter exists. Recheck it against `Program.cs` whenever registrations change.
+
 ## 2. Observation persistence path
 
 The current observation flow is:
