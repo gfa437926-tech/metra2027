@@ -7,11 +7,11 @@
 
 ### 1. SQL contract shell checks
 
-The scripts under `database/tests/verify_*.sh` are source-contract checks. They assert that selected SQL and API source files contain expected clauses, names, grants, and route bindings. They are useful regression guards, but they do not connect to a database, parse or execute the SQL, apply migrations, create concurrent transactions, or prove PostgreSQL runtime semantics.
+The scripts under `database/tests/verify_*.sh` are source-contract checks. They assert that selected SQL and API source files contain expected clauses, names, grants, and route bindings. The observation lifecycle guard checks the submit idempotency key, conditional `observation.submit` permission, row-locked review, RLS/privilege boundaries, and audit immutability clauses. These are useful regression guards, but they do not connect to a database, parse or execute the SQL, apply migrations, create concurrent transactions, or prove PostgreSQL runtime semantics.
 
 ### 2. .NET API tests
 
-`backend/Metra.Api.Tests` contains domain, request-guard, endpoint, authorization, and Supabase-service tests. The current service-specific tests target Supabase implementations. They do not establish PostgreSQL repository parity or PostgreSQL transaction behavior.
+`backend/Metra.Api.Tests` contains domain, request-guard, endpoint, authorization, and Supabase-service tests. The observation queue adapter now has focused tests for station-scoped submitted-only reads, request headers, malformed response shapes, upstream failures/timeouts, and caller cancellation. The current service-specific tests target Supabase implementations. They do not establish PostgreSQL repository parity or PostgreSQL transaction behavior.
 
 ### 3. Backend CI
 
@@ -53,7 +53,7 @@ The scripts under `database/tests/verify_*.sh` are source-contract checks. They 
 
 ## Current status
 
-- Static SQL contract checks: present and run in backend CI.
+- Static SQL contract checks: present and run in backend CI, including the observation lifecycle source-contract guard.
 - .NET unit/API tests: present and run in backend CI.
 - PostgreSQL migration execution in CI: not implemented.
 - PostgreSQL repository/provider: not implemented.
