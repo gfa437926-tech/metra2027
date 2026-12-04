@@ -175,4 +175,34 @@ void main() {
     expect(reloaded.hasDraft('station-race', 'hourly'), isFalse);
   });
 
+  test('account clear removes a draft written after this store loaded', () async {
+    SharedPreferences.setMockInitialValues({});
+    final staleStore = ObservationDraftStore.forTesting();
+    staleStore.setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+    expect(staleStore.hasDraft('station-clear-race', 'hourly'), isFalse);
+
+    final writer = ObservationDraftStore.forTesting();
+    writer.setActiveAccountKey('account-a');
+    await writer.ensureLoaded();
+    writer.save(
+      stationId: 'station-clear-race',
+      formType: 'hourly',
+      values: const {'temperature': 21},
+    );
+    await writer.flush();
+
+    staleStore.clearForAccount(
+      'station-clear-race',
+      'hourly',
+      accountKey: 'account-a',
+    );
+    await staleStore.flush();
+
+    final reloaded = ObservationDraftStore.forTesting();
+    reloaded.setActiveAccountKey('account-a');
+    await reloaded.ensureLoaded();
+    expect(reloaded.hasDraft('station-clear-race', 'hourly'), isFalse);
+  });
+
 }
