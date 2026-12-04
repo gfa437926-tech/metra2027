@@ -58,17 +58,15 @@ The review queue uses a server-side read service after station-level review perm
 
 These are transaction and security contracts that a PostgreSQL implementation must preserve: atomic idempotency, conflict detection for reused keys with changed payloads, row-locked review transitions, permission checks, and append-only audit behavior.
 
-## 3. Authorization issue requiring explicit policy resolution
+## 3. Existing create and final-submit permission gates
 
-The submission endpoint currently applies only `observation.create`. The source itself documents that the domain permission `ObservationPermission.Submit` is separate and is not enforced on this HTTP route. The request model also has a `Submit` flag, so draft creation and final submission are represented by one endpoint.
+The HTTP route applies the station permission filter `observation.create` for both draft saves and final submissions because both use the same endpoint and request model (`Submit` flag).
 
-This is a real policy seam, not a database-provider detail. Before changing it, the product authorization policy must define whether:
-- `observation.create` permits creating a draft only;
-- final submit requires `observation.submit` (or another already-approved permission code);
-- station owner authority grants are relevant to this action;
-- draft save and final submit need distinct endpoint/permission contracts.
+The database RPC adds a second, conditional authorization check: it always requires `observation.create`, and when `p_submit=true` it also requires `observation.submit`. Therefore, final submission is not authorized by `observation.create` alone at the persistence boundary. The route-level filter and RPC-level check are distinct layers and both must be preserved in a provider migration.
 
-No permission code or endpoint contract is invented in this change. Until policy is approved, the existing behavior is documented and must not be silently broadened or narrowed.
+The source-level issue was an inaccurate endpoint comment, not evidence that the database omitted the submit permission. The comment has been corrected without changing permission codes, endpoint routes, or behavior.
+
+A future API redesign could separate draft-save and final-submit routes, or make route-level permission checks mirror the RPC checks, but that would change the API/authorization surface and requires an explicit policy decision. The current two-layer enforcement must not be weakened during PostgreSQL migration.
 
 ## 4. Required PostgreSQL implementation seams
 
@@ -93,7 +91,7 @@ A PostgreSQL operational data provider can potentially coexist with the existing
 
 - Confirmed the exact composition-root registration points.
 - Mapped the current observation submission, review queue, and decision paths.
-- Identified the explicit create-versus-submit permission gap in the current route.
+- Verified that final submit requires both the route-level `observation.create` gate and the RPC-level conditional `observation.submit` gate; corrected a misleading source comment.
 - Recorded the transaction guarantees that a PostgreSQL implementation must retain.
 - Avoided introducing an unapproved schema, permission code, API endpoint, or identity model.
 
