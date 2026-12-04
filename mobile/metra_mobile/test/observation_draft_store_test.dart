@@ -146,6 +146,34 @@ void main() {
     expect((nested.single as Map)['note'], 'keep');
   });
 
+  test('parsed drafts freeze the top-level map and nested collections', () {
+    final parsed = ObservationDraft.tryParse({
+      'stationId': 'station-parse',
+      'formType': 'hourly',
+      'savedAt': DateTime.utc(2026, 12, 5).toIso8601String(),
+      'values': {
+        'temperature': 14,
+        'metadata': {
+          'quality': 'checked',
+          'samples': [
+            {'value': 14},
+          ],
+        },
+      },
+    });
+
+    expect(parsed, isNotNull);
+    expect(
+      () => parsed!.values['temperature'] = 99,
+      throwsUnsupportedError,
+    );
+    final metadata = parsed!.values['metadata'] as Map;
+    expect(() => metadata['quality'] = 'changed', throwsUnsupportedError);
+    final samples = metadata['samples'] as List;
+    expect(() => samples.add({'value': 99}), throwsUnsupportedError);
+    expect((samples.single as Map)['value'], 14);
+  });
+
   test('formTypesWithDrafts returns only non-empty types for station', () {
     ObservationDraftStore.instance.save(
       stationId: 'st-a',
