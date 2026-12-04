@@ -92,6 +92,32 @@ public sealed class SupabaseStationDirectoryServiceTests
     }
 
     [Fact]
+    public async Task Scope_with_empty_station_identifier_fails_closed_without_querying_catalogue()
+    {
+        var handler = new StubHandler(_ => throw new InvalidOperationException(
+            "Invalid scope must be rejected before any catalogue request."));
+        var service = CreateService(handler);
+
+        var rows = await service.GetStationsByScopeAsync(
+            new[] { Guid.NewGuid(), Guid.Empty }, Array.Empty<Guid>(), null, CancellationToken.None);
+
+        Assert.Null(rows);
+    }
+
+    [Fact]
+    public async Task Scope_with_empty_authority_identifier_fails_closed_without_querying_catalogue()
+    {
+        var handler = new StubHandler(_ => throw new InvalidOperationException(
+            "Invalid scope must be rejected before any catalogue request."));
+        var service = CreateService(handler);
+
+        var rows = await service.GetStationsByScopeAsync(
+            Array.Empty<Guid>(), new[] { Guid.NewGuid(), Guid.Empty }, null, CancellationToken.None);
+
+        Assert.Null(rows);
+    }
+
+    [Fact]
     public async Task Exact_maximum_catalogue_scope_is_accepted_after_empty_overflow_probe()
     {
         var requestCount = 0;
