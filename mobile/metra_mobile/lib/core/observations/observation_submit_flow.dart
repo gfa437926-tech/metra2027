@@ -242,10 +242,11 @@ class ObservationSubmitFlow {
       } catch (_) {
         // Keep the original retry identity and restore the accepted payload
         // as a draft when possible. The server has already accepted it.
-        _drafts.save(
+        _drafts.saveForAccount(
           stationId: stationId,
           formType: formType,
           values: values,
+          accountKey: accountAtStart,
         );
         await _drafts.flush();
         return ObservationSubmitOutcome.success(
