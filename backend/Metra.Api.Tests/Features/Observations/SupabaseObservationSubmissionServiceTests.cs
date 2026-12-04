@@ -134,6 +134,20 @@ public sealed class SupabaseObservationSubmissionServiceTests
     }
 
     [Fact]
+    public async Task Caller_cancellation_is_propagated_without_being_mapped_to_service_unavailable()
+    {
+        var service = CreateService(_ => throw new TaskCanceledException("caller canceled"));
+        using var payloadDocument = JsonDocument.Parse("{}");
+        var request = new ObservationSubmissionRequest(
+            "key", "daily", DateTimeOffset.UtcNow, payloadDocument.RootElement.Clone());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.SubmitAsync(UserId, StationId, request, cancellation.Token));
+    }
+
+    [Fact]
     public async Task Non_https_supabase_url_disables_service()
     {
         var service = CreateService(
