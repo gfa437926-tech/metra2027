@@ -47,6 +47,12 @@ public sealed class SupabaseObservationSubmissionService(
         Guid userId, Guid stationId, ObservationSubmissionRequest request,
         CancellationToken cancellationToken)
     {
+        // Enforce identity and request invariants at the persistence boundary too;
+        // callers other than the HTTP endpoint must not bypass the fail-closed guard.
+        if (userId == Guid.Empty || stationId == Guid.Empty ||
+            ObservationSubmissionRequestGuard.GetError(request) is not null)
+            return new(IsConfigured, false, HttpStatusCode.BadRequest, null);
+
         if (!IsConfigured)
             return new(false, false, null, null);
 
