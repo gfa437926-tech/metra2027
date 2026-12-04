@@ -53,6 +53,11 @@ void main() {
     await expectLater(create(formType: '\t'), throwsArgumentError);
     await expectLater(create(stationId: ' '), throwsArgumentError);
 
+    await expectLater(create(account: ' account-a'), throwsArgumentError);
+    await expectLater(create(fingerprint: ' payload-a'), throwsArgumentError);
+    await expectLater(create(formType: ' hourly'), throwsArgumentError);
+    await expectLater(create(stationId: ' station-a'), throwsArgumentError);
+
     expect(backend.readCalls, 0);
     expect(backend.writeCalls, 0);
     expect(backend.values, isEmpty);
@@ -71,6 +76,14 @@ void main() {
     );
     await expectLater(
       store.remove(accountScope: 'account-a', fingerprint: '  '),
+      throwsArgumentError,
+    );
+    await expectLater(
+      store.remove(accountScope: ' account-a', fingerprint: 'payload-a'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      store.remove(accountScope: 'account-a', fingerprint: ' payload-a'),
       throwsArgumentError,
     );
 
