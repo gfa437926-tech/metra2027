@@ -55,7 +55,7 @@ interface DashboardCard {
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
         <a class="btn phenomena-button" [routerLink]="'/phenomena/input'">
-          <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
+          <i class="fa-solid fa-eye"></i> فتح المعاينة المحلية
         </a>
       </section>
 
