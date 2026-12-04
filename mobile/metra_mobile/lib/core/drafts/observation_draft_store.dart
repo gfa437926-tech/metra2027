@@ -322,12 +322,13 @@ class ObservationDraftStore extends ChangeNotifier {
       _persist();
       return;
     }
-    if (_drafts.remove(key) != null) {
-      _dirtyKeys.add(key);
-      notifyListeners();
-      // ignore: unawaited_futures
-      _persist();
-    }
+    final removed = _drafts.remove(key);
+    // Persist the scoped tombstone even when this instance has no in-memory
+    // copy: another store instance may have written the draft after we loaded.
+    _dirtyKeys.add(key);
+    if (removed != null) notifyListeners();
+    // ignore: unawaited_futures
+    _persist();
   }
 
   /// Removes a draft only when the deletion is durably written to the
