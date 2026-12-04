@@ -48,9 +48,9 @@ import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
         } @else if (status.account_state) {
           <section class="status-panel">
             <span class="status-label">حالة حساب METRA</span>
-            <h2>{{ statusLabel(status.account_state ?? '') }}</h2>
+            <h2>{{ statusLabel(status.account_state) }}</h2>
             <p>{{ statusDescription(status) }}</p>
-            @if (status.submitted_at) { <small>تاريخ تقديم الطلب: {{ formatDate(status.submitted_at ?? '') }}</small> }
+            @if (status.submitted_at) { <small>تاريخ تقديم الطلب: {{ formatDate(status.submitted_at) }}</small> }
             @if (status.review_note || status.state_reason) {
               <div class="review-note"><strong>ملاحظة المراجعة</strong><p>{{ status.review_note || status.state_reason }}</p></div>
             }
@@ -118,7 +118,7 @@ export class RegistrationComponent implements OnInit {
   readonly api = inject(RegistrationSubmissionApiService);
   private readonly stationsApi = inject(ObservationApiService);
 
-  readonly termsVersion = 'metra-terms-2026-11';
+  readonly termsVersion = 'metra-terms-2026-11' as const;
   mode: 'account' | 'profile' = 'account';
   email = '';
   password = '';
