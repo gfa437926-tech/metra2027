@@ -142,4 +142,37 @@ void main() {
     expect(afterRestart.get('station-shared', 'hourly'), isNull);
   });
 
+  test('empty save removes a persisted draft written by another store instance', () async {
+    SharedPreferences.setMockInitialValues({});
+    final writer = ObservationDraftStore.forTesting();
+    await writer.ensureLoaded();
+    writer.setActiveAccountKey('account-a');
+    writer.save(
+      stationId: 'station-race',
+      formType: 'hourly',
+      values: const {'temperature': 18},
+    );
+    await writer.flush();
+
+    // This store loads before the draft exists, so its memory has no copy.
+    final staleStore = ObservationDraftStore.forTesting();
+    staleStore.setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+    expect(staleStore.hasDraft('station-race', 'hourly'), isFalse);
+
+    // Empty save is a scoped clear. It must still reconcile the persisted
+    // snapshot even though no in-memory entry was removed.
+    staleStore.save(
+      stationId: 'station-race',
+      formType: 'hourly',
+      values: const {},
+    );
+    await staleStore.flush();
+
+    final reloaded = ObservationDraftStore.forTesting();
+    reloaded.setActiveAccountKey('account-a');
+    await reloaded.ensureLoaded();
+    expect(reloaded.hasDraft('station-race', 'hourly'), isFalse);
+  });
+
 }
