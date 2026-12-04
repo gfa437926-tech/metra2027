@@ -51,6 +51,15 @@ The scripts under `database/tests/verify_*.sh` are source-contract checks. They 
 - Ensure test cleanup is scoped to the disposable database only.
 - Keep Supabase JWT validation tests separate from PostgreSQL persistence tests until an identity-provider change is approved.
 
+## Latest CI evidence (2026-12-04)
+
+The following results are tied to feature-branch commit `f0b6a99a580b0714b2d17e3f48301d5b5b27975b` and are CI evidence only; they do not establish PostgreSQL runtime parity:
+
+- Backend workflow run [47377965166](https://github.com/gfa437926-tech/metra2027/actions/runs/47377965166): successful; 373 .NET tests passed with zero failures, static SQL contract checks passed, and the production container image build passed.
+- Client workflow run [47377965156](https://github.com/gfa437926-tech/metra2027/actions/runs/47377965156): Angular build and Flutter analyze completed successfully. Flutter tests and unsigned iOS validation were still reported as in progress at the time this register was updated; no pass is claimed for those steps.
+
+A successful source-level CI run does not substitute for PostgreSQL bootstrap, repository/provider integration, real transaction/concurrency tests, or a Windows PostgreSQL smoke test.
+
 ## Current status
 
 - Static SQL contract checks: present and run in backend CI, including the observation lifecycle source-contract guard.
