@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
 
 interface DashboardCard {
   title: string;
@@ -206,36 +207,39 @@ export class DashboardComponent implements OnInit {
 
   managementCards: DashboardCard[] = [];
 
+  private readonly auth = inject(SupabaseAuthService);
+
   constructor(private readonly router: Router) {}
 
-  ngOnInit(): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      const raw = localStorage.getItem('currentUser');
-      if (!raw) return;
-      const user = JSON.parse(raw) as Record<string, string>;
-      this.userName = [user['first_name'], user['last_name']].filter(Boolean).join(' ') || this.userName;
-      this.userRole = user['role'] || user['jobTitle'] || '';
-      this.stationName = user['station'] || '';
-      this.setManagementCards();
-    } catch {
-      this.showPending('بيانات المستخدم');
-    }
+  async ngOnInit(): Promise<void> {
+    await this.refreshDashboard();
   }
 
-  refreshDashboard(): void {
+  async refreshDashboard(): Promise<void> {
     this.greetingTime = this.getGreetingTime();
-    this.showPending('تم تحديث لوحة التحكم');
-  }
-
-  logout(): void {
-    if (typeof localStorage !== 'undefined' && window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
-      localStorage.removeItem('currentUser');
-      this.userName = 'مستخدم النظام';
+    try {
+      const email = await this.auth.getCurrentUserEmail();
+      if (!email) {
+        await this.router.navigateByUrl('/login');
+        return;
+      }
+      this.userName = email;
       this.userRole = '';
       this.stationName = '';
       this.managementCards = [];
-      this.showPending('تم تسجيل الخروج من هذه الجلسة المحلية');
+    } catch {
+      this.showPending('تعذر التحقق من جلسة الدخول؛ يرجى تسجيل الدخول مجدداً');
+      await this.router.navigateByUrl('/login');
+    }
+  }
+
+  async logout(): Promise<void> {
+    if (!window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) return;
+    try {
+      await this.auth.signOut();
+      await this.router.navigateByUrl('/login');
+    } catch {
+      this.showPending('تعذر تأكيد تسجيل الخروج من مزود الهوية؛ بقيت الجلسة كما هي');
     }
   }
 
