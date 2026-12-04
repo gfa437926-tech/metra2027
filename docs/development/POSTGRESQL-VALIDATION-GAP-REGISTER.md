@@ -71,3 +71,17 @@ A successful source-level CI run does not substitute for PostgreSQL bootstrap, r
 - NITC staging/production validation: not available.
 
 No database was modified while preparing this register. It intentionally defines test requirements rather than claiming they have passed.
+
+
+## Exact-head Client CI update (2026-12-04)
+
+For feature-branch head `701acf78e3a6c312f0a7eede5ea25eba934700f3`, Client CI run [47392624471](https://github.com/gfa437926-tech/metra2027/actions/runs/47392624471) reports:
+
+- .NET API build and tests: passed.
+- Angular build: passed.
+- Flutter analyze: passed in both Flutter jobs.
+- Flutter test suites: still in progress at the time of this update.
+- Flutter web release build, Android runner generation and unsigned APK build: pending.
+- iOS runner generation and unsigned iOS build: pending.
+
+The workflow run remains in progress. These results do not establish a complete client release build or PostgreSQL runtime readiness.
