@@ -104,6 +104,55 @@ void main() {
     expect(jsonDecode(backend.values['metra2027.observation_drafts.v2']!), isEmpty);
   });
 
+  test(
+    'expected nested secret fields do not prevent clearing the sanitized draft',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final store = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await store.ensureLoaded();
+      store.save(
+        stationId: 'station-sanitized-expected-clear',
+        formType: 'hourly',
+        values: const {
+          'temperature': 17,
+          'metadata': {
+            'quality': 'verified',
+            'access_token': 'must-not-persist',
+            'samples': [
+              {'value': 4, 'refresh_token': 'must-not-persist-either'},
+            ],
+          },
+        },
+      );
+      await store.flush();
+
+      final cleared = await store.clearForAccountAndFlush(
+        'station-sanitized-expected-clear',
+        'hourly',
+        accountKey: 'account-A',
+        expectedValues: const {
+          'temperature': 17,
+          'metadata': {
+            'quality': 'verified',
+            'access_token': 'accepted-request-secret',
+            'samples': [
+              {'value': 4, 'refresh_token': 'accepted-request-secret-too'},
+            ],
+          },
+        },
+      );
+
+      expect(cleared, isTrue);
+      expect(store.get('station-sanitized-expected-clear', 'hourly'), isNull);
+      expect(
+        jsonDecode(backend.values['metra2027.observation_drafts.v2']!),
+        isEmpty,
+      );
+    },
+  );
+
   test('durable submit clear preserves a newer draft with different values', () async {
     final backend = _ToggleSecureBackend();
     final store = ObservationDraftStore.forTesting(
