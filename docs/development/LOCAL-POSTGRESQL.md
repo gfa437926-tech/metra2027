@@ -62,6 +62,8 @@ repository root after PostgreSQL 17 has been installed:
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5432 -U postgres -d postgres -W -v ON_ERROR_STOP=1 -f "database/local/setup_metra_local.psql"
 ```
 
+Before provisioning, the script fails closed unless it is connected as a PostgreSQL administrator to the `postgres` maintenance database on loopback port `5432`. It does not proceed against a remote host, a different database, or a non-administrator session. The verification SQL also raises an error unless the connection is to `metra_local` as `metra_local_app`, the connection is loopback-only, the application role has no elevated role attributes, and the application role owns the database.
+
 The script creates a non-superuser application role and the empty database if
 they do not already exist. It asks you to enter the application password
 interactively using psql's password prompt; the password is not stored in the
