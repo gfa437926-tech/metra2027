@@ -276,12 +276,11 @@ class ObservationDraftStore extends ChangeNotifier {
     if (sanitized.isEmpty) {
       final removed = _drafts.remove(key) != null;
       if (removed) notifyListeners();
-      if (!_loaded || removed) {
-        // Treat an empty save as a clear, including when the old draft has
-        // not been loaded into memory yet.
-        // ignore: unawaited_futures
-        _persist();
-      }
+      // Persist even when this instance has no in-memory copy. Another
+      // store instance may have written this account-scoped draft after this
+      // instance loaded; the dirty key must be applied to the latest snapshot.
+      // ignore: unawaited_futures
+      _persist();
       return;
     }
     _drafts[key] = ObservationDraft(
