@@ -107,11 +107,16 @@ public sealed class SupabaseStationDirectoryService(
         CancellationToken cancellationToken)
     {
         if (!IsConfigured || stationIds.Count > MaximumAssignments ||
-            authorityIds.Count > MaximumAssignments)
+            authorityIds.Count > MaximumAssignments ||
+            stationIds.Any(id => id == Guid.Empty) ||
+            authorityIds.Any(id => id == Guid.Empty))
             return null;
 
-        var ids = stationIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-        var authorities = authorityIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        // These identifiers define an authorization boundary. Reject a corrupt
+        // scope instead of silently dropping invalid entries and querying a
+        // narrower scope that could be mistaken for a complete result.
+        var ids = stationIds.Distinct().ToArray();
+        var authorities = authorityIds.Distinct().ToArray();
         if (ids.Length == 0 && authorities.Length == 0)
             return JsonDocument.Parse("[]").RootElement.Clone();
 
