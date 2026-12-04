@@ -109,6 +109,31 @@ public sealed class SupabaseObservationSubmissionServiceTests
     }
 
     [Fact]
+    public async Task Empty_identity_or_invalid_request_is_rejected_before_database_call()
+    {
+        var service = CreateService(_ =>
+            throw new InvalidOperationException("Invalid submission input must not reach the database."));
+        using var payloadDocument = JsonDocument.Parse("{}");
+        var validRequest = new ObservationSubmissionRequest(
+            "stable-key", "daily", DateTimeOffset.UtcNow, payloadDocument.RootElement.Clone());
+
+        var emptyUser = await service.SubmitAsync(
+            Guid.Empty, StationId, validRequest, CancellationToken.None);
+        var emptyStation = await service.SubmitAsync(
+            UserId, Guid.Empty, validRequest, CancellationToken.None);
+        var invalidRequest = await service.SubmitAsync(
+            UserId, StationId, validRequest with { IdempotencyKey = " " }, CancellationToken.None);
+
+        foreach (var result in new[] { emptyUser, emptyStation, invalidRequest })
+        {
+            Assert.True(result.IsConfigured);
+            Assert.False(result.Succeeded);
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.Null(result.Data);
+        }
+    }
+
+    [Fact]
     public async Task Non_https_supabase_url_disables_service()
     {
         var service = CreateService(
