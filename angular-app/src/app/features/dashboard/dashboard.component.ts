@@ -54,9 +54,9 @@ interface DashboardCard {
           <h3>نشرة الظواهر الجوية الخطرة</h3>
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
-        <button class="btn phenomena-button" type="button" (click)="showPending('نشرة الظواهر الجوية')">
+        <a class="btn phenomena-button" [routerLink]="'/phenomena/input'">
           <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
-        </button>
+        </a>
       </section>
 
       <section class="card-section">
@@ -126,9 +126,9 @@ interface DashboardCard {
             <i class="fa-solid fa-chart-line"></i> {{ card.actionLabel }}
           </a>
         } @else {
-          <button class="card-btn" [class]="card.buttonClass" type="button" (click)="showPending(card.title)">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i> {{ card.actionLabel }}
-          </button>
+          <span class="card-btn card-unavailable" [class]="card.buttonClass" aria-disabled="true">
+            <i class="fa-solid fa-lock"></i> غير متاح حالياً
+          </span>
         }
       </article>
     </ng-template>
@@ -184,7 +184,7 @@ export class DashboardComponent implements OnInit {
   readonly basicReports: DashboardCard[] = [
     { title: 'النشرات الساعية', icon: 'fa-regular fa-clock', description: 'إرسال وعرض التقارير الساعية لبيانات الطقس مثل الحرارة والرطوبة والرياح', path: '/reports/hourly', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
     { title: 'النشرات اليومية', icon: 'fa-regular fa-calendar-days', description: 'التقارير اليومية الشاملة لبيانات الطقس والإحصائيات اليومية', path: '/reports/daily', colorClass: 'card-report', iconColor: '#2980b9', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
-    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
+    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', path: '/reports/rainfall', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
   ];
 
   readonly climateCards: DashboardCard[] = [
