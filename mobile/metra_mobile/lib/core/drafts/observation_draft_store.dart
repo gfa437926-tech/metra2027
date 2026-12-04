@@ -395,8 +395,14 @@ class ObservationDraftStore extends ChangeNotifier {
     }
 
     await _persist();
-    final clearedDurably =
-        isPersistenceHealthy && !_drafts.containsKey(key);
+    // A newer write may have superseded this generation while its queued
+    // persistence was running. Wait for the current queue tail as well; the
+    // first operation completing does not prove that a later queued write
+    // (which may fail) has durably applied this deletion.
+    await _globalPersistTail;
+    final clearedDurably = isPersistenceHealthy &&
+        !_drafts.containsKey(key) &&
+        !_dirtyKeys.contains(key);
     if (!clearedDurably && removed != null && !_drafts.containsKey(key)) {
       _drafts[key] = removed;
       _dirtyKeys.add(key);

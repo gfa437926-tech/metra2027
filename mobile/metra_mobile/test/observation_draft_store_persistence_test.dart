@@ -29,6 +29,7 @@ class _BlockingSecureBackend implements MetraLocalSecureBackend {
   final writeStarted = Completer<void>();
   final releaseWrite = Completer<void>();
   bool blockNextWrite = false;
+  bool failWrites = false;
 
   @override
   Future<String?> read(String key) async => values[key];
@@ -40,6 +41,7 @@ class _BlockingSecureBackend implements MetraLocalSecureBackend {
       writeStarted.complete();
       await releaseWrite.future;
     }
+    if (failWrites) throw StateError('simulated queued write failure');
     values[key] = value;
   }
 
@@ -388,6 +390,48 @@ void main() {
     );
   });
 
+
+  test('durable clear waits for a superseding queued write to finish', () async {
+    final backend = _BlockingSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-queued-clear',
+      formType: 'hourly',
+      values: const {'temperature': 20},
+    );
+    await store.flush();
+
+    backend.blockNextWrite = true;
+    final clearing = store.clearForAccountAndFlush(
+      'station-queued-clear',
+      'hourly',
+      accountKey: 'account-A',
+    );
+    await backend.writeStarted.future;
+
+    // An unrelated write advances the generation and queues behind the
+    // blocked deletion. Both writes then fail after the queue is released.
+    backend.failWrites = true;
+    store.save(
+      stationId: 'station-unrelated-queued-write',
+      formType: 'daily',
+      values: const {'rainfall': 7},
+    );
+    backend.releaseWrite.complete();
+
+    final cleared = await clearing;
+    await store.flush();
+
+    expect(cleared, isFalse);
+    expect(
+      store.get('station-queued-clear', 'hourly')?.values['temperature'],
+      20,
+    );
+    expect(store.isPersistenceHealthy, isFalse);
+  });
 
   test('loaded stale store clears station drafts persisted by another instance', () async {
     final backend = _ToggleSecureBackend();
