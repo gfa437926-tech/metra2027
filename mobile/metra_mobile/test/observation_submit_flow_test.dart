@@ -49,7 +49,7 @@ class _FailWhenEmptyDraftSnapshotSecureBackend implements MetraLocalSecureBacken
   Future<void> delete(String key) async => values.remove(key);
 }
 
-class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
+class _FailOnSecondWriteSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
   int writes = 0;
 
@@ -59,7 +59,7 @@ class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<void> write(String key, String value) async {
     writes++;
-    if (writes == 3) {
+    if (writes == 2) {
       throw StateError('simulated identity retirement failure');
     }
     values[key] = value;
@@ -963,7 +963,7 @@ void main() {
   test(
     'accepted submit retains draft when durable identity retirement fails',
     () async {
-    final backend = _FailOnThirdWriteSecureBackend();
+    final backend = _FailOnSecondWriteSecureBackend();
     final identities = ObservationSubmissionIdentityStore(
       secureStore: MetraLocalSecureStore.forTesting(backend: backend),
     );

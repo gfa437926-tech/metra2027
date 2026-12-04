@@ -373,8 +373,10 @@ void main() {
           headers: {'content-type': 'application/json'},
         ),
       );
+      // Do not wait for repeating progress animations during context changes.
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       drafts.setActiveAccountKey('account-A');
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
