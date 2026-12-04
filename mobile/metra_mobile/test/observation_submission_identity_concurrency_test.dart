@@ -318,4 +318,64 @@ void main() {
     },
   );
 
+  test(
+    'concurrent independent store instances preserve every account identity',
+    () async {
+      final backend = _MemorySecureBackend();
+      final stores = List.generate(
+        3,
+        (_) => ObservationSubmissionIdentityStore(
+          secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+        ),
+      );
+
+      final requests = await Future.wait([
+        stores[0].getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'payload-a',
+          formType: 'hourly',
+          stationId: 'station-a',
+        ),
+        stores[1].getOrCreate(
+          accountScope: 'account-b',
+          fingerprint: 'payload-b',
+          formType: 'daily',
+          stationId: 'station-b',
+        ),
+        stores[2].getOrCreate(
+          accountScope: 'account-c',
+          fingerprint: 'payload-c',
+          formType: 'phenomenon',
+          stationId: 'station-c',
+        ),
+      ]);
+
+      expect(requests.map((item) => item.idempotencyKey).toSet(), hasLength(3));
+      final snapshot = jsonDecode(
+        backend.values['metra2027.observation_submission_identities.v1']!,
+      ) as Map<String, dynamic>;
+      expect(snapshot, hasLength(3));
+
+      final restored = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      for (final entry in [
+        ('account-a', 'payload-a'),
+        ('account-b', 'payload-b'),
+        ('account-c', 'payload-c'),
+      ]) {
+        final retry = await restored.getOrCreate(
+          accountScope: entry.$1,
+          fingerprint: entry.$2,
+          formType: 'hourly',
+          stationId: 'station-a',
+        );
+        expect(
+          requests.any((item) => item.idempotencyKey == retry.idempotencyKey),
+          isTrue,
+        );
+      }
+    },
+  );
+
 }
