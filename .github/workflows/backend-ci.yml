@@ -41,6 +41,8 @@ jobs:
         run: bash database/tests/verify_station_permission_rpc.sh
       - name: Verify authority authorization SQL contract
         run: bash database/tests/verify_authority_permission_rpc.sh
+      - name: Verify observation lifecycle SQL contract
+        run: bash database/tests/verify_observation_lifecycle_contract.sh
       - name: Verify authority-scoped station catalogue review contract
         run: bash database/tests/verify_authority_station_catalogue_review_contract.sh
       - name: Verify authority-scoped system registration review contract
