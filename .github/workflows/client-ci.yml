@@ -27,8 +27,10 @@ permissions:
 
 concurrency:
   # Push and pull_request events for the same feature branch share one CI slot.
+  # Keep the active run alive; GitHub retains only the newest pending run for this group.
+  # This prevents the paired push/PR events from cancelling each other's validation.
   group: client-ci-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   angular:
