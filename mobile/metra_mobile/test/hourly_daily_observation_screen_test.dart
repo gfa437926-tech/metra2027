@@ -414,6 +414,7 @@ void main() {
 
       final submitStarted = Completer<void>();
       final submitResponse = Completer<http.Response>();
+      var submitCalls = 0;
       final api = apiWith((request) async {
         if (request.url.path.endsWith('/observations/daily/validate')) {
           return http.Response(
@@ -423,6 +424,7 @@ void main() {
           );
         }
         if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
           if (!submitStarted.isCompleted) submitStarted.complete();
           return submitResponse.future;
         }
@@ -443,6 +445,14 @@ void main() {
       await tester.tap(submit);
       await tester.pump();
       await submitStarted.future;
+
+      final pendingSubmit = tester.widget<FilledButton>(
+        find.byKey(const Key('metra-observation-submit')),
+      );
+      expect(pendingSubmit.onPressed, isNull);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pump();
+      expect(submitCalls, 1);
 
       drafts.setActiveAccountKey('account-B');
       // Keep the old submit pending while the account-scoped form reloads.
