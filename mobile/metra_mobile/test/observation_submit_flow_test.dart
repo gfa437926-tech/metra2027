@@ -1058,9 +1058,8 @@ void main() {
   test(
     'accepted submit preserves a newer draft edited while the request is pending',
     () async {
-      final draftBackend = _FailingSecureBackend();
       final drafts = ObservationDraftStore.forTesting(
-        secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
+        secureStore: MetraLocalSecureStore.forTesting(),
       )..setActiveAccountKey('test-account');
       await drafts.ensureLoaded();
       final identities = ObservationSubmissionIdentityStore(
