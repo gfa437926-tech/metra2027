@@ -105,14 +105,14 @@ Evidence:
 
 ## 5. Migration ordering and baseline gap
 
-The repository contains incremental migrations numbered `003` through `029` under `database/migrations`, plus a separate timestamped operational-observation sequence under `supabase/migrations`. The inspected incremental files alter and reference existing METRA tables; they are not a self-contained initial schema.
+The repository contains incremental migrations numbered `003` through `029` under `database/migrations`, plus a separate timestamped operational-observation sequence under `supabase/migrations`. The tracked tree does not contain `database/migrations/001` or `002`, and the inspected incremental files alter and reference existing METRA tables; they are not a self-contained initial schema. `database/seeds/001_role_catalogue.sql` seeds role definitions but assumes `public.metra_role_catalogue` already exists.
 
 A production-grade PostgreSQL baseline therefore still requires a complete, ordered inventory of:
 1. The original creation migrations for every referenced table, enum/domain, sequence, index, function, trigger, policy, and extension.
 2. Every later alteration/backfill that those migrations assume has already run.
 3. All RPC signatures and grants used by the API.
 4. Supabase-specific objects and policies that must be translated to PostgreSQL-native equivalents or retained behind a deliberate compatibility boundary.
-5. Seed/catalogue data required for roles, permissions, countries, authorities, and station records.
+5. Seed/catalogue data required for roles, permissions, countries, authorities, and station records. The current `database/seeds/001_role_catalogue.sql` only seeds the role catalogue; it is not a complete operational seed set.
 
 **No baseline schema has been generated from this inventory.** The full migration chain must be reviewed in dependency order before a clean PostgreSQL bootstrap can be declared complete.
 
@@ -150,6 +150,8 @@ Evidence:
 | Concurrency | Two competing decisions serialize safely | Second decision observes conflict and cannot overwrite first |
 | Audit | State change and audit commit atomically | Runtime role cannot mutate/delete protected audit records |
 | Runtime isolation | API role has only required privileges | Anonymous/client role cannot execute privileged RPC or read protected rows |
+
+The repository's `database/tests/verify_*.sh` scripts are source-contract checks (for example, grep assertions over migration/API text); they are useful regression guards but are not substitutes for running migrations and exercising transactions against a real PostgreSQL server.
 
 All negative tests must assert that no unauthorized state change or partial audit write occurred.
 
