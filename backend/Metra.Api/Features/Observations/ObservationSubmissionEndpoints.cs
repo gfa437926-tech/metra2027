@@ -210,6 +210,11 @@ public sealed class SupabaseObservationDecisionService(IHttpClientFactory client
     public bool IsConfigured => Uri.TryCreate(_url,UriKind.Absolute,out var uri) && uri.Scheme==Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(_key);
     public async Task<ObservationDecisionOutcome> DecideAsync(Guid userId,Guid stationId,Guid observationId,ObservationDecisionRequest request,CancellationToken cancellationToken)
     {
+        // Keep the service boundary fail-closed even when called outside the HTTP endpoint.
+        if (userId == Guid.Empty || stationId == Guid.Empty || observationId == Guid.Empty ||
+            ObservationDecisionRequestGuard.GetError(request) is not null)
+            return new(IsConfigured, false, HttpStatusCode.BadRequest, null);
+
         if(!IsConfigured) return new(false,false,null,null);
         using var message=new HttpRequestMessage(HttpMethod.Post,$"{_url!.TrimEnd('/')}/rest/v1/rpc/metra_decide_observation");
         message.Headers.TryAddWithoutValidation("apikey",_key);
