@@ -161,6 +161,11 @@ public sealed class SupabaseStationAuthorizationServiceTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
-            => Task.FromResult(responseFactory(request));
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<HttpResponseMessage>(cancellationToken);
+
+            return Task.FromResult(responseFactory(request));
+        }
     }
 }
