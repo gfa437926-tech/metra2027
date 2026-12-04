@@ -1,5 +1,28 @@
 \set ON_ERROR_STOP on
 
+-- Fail closed if this script is pointed at anything other than the documented
+-- loopback-only PostgreSQL 17 development instance.
+DO $
+BEGIN
+    IF current_database() <> 'postgres' THEN
+        RAISE EXCEPTION 'Connect to the postgres maintenance database before provisioning';
+    END IF;
+    IF inet_server_addr() IS NULL
+       OR NOT (
+           inet_server_addr() <<= '127.0.0.0/8'::cidr
+           OR inet_server_addr() = '::1'::inet
+       ) THEN
+        RAISE EXCEPTION 'Refusing provisioning: server connection is not loopback';
+    END IF;
+    IF inet_server_port() <> 5432 THEN
+        RAISE EXCEPTION 'Refusing provisioning: expected local port 5432';
+    END IF;
+    IF current_setting('is_superuser') <> 'on' THEN
+        RAISE EXCEPTION 'Run provisioning as a PostgreSQL administrator';
+    END IF;
+END
+$;
+
 -- Run while connected to the maintenance database "postgres" as a PostgreSQL
 -- administrator. The password is entered interactively by psql and is not
 -- embedded in this file or passed on the command line.
