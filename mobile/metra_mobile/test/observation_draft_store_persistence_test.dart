@@ -188,6 +188,54 @@ void main() {
     },
   );
 
+  test(
+    'legacy nested secret fields are removed and rewritten on restore',
+    () async {
+      final backend = _ToggleSecureBackend();
+      const storageKey = 'metra2027.observation_drafts.v2';
+      backend.values[storageKey] = jsonEncode({
+        'account-A::station-nested-secret::hourly': {
+          'stationId': 'station-nested-secret',
+          'formType': 'hourly',
+          'savedAt': DateTime.utc(2026, 12, 1).toIso8601String(),
+          'accountKey': 'account-A',
+          'values': {
+            'temperature': 18,
+            'metadata': {
+              'quality': 'verified',
+              'session_token': 'legacy-secret',
+              'samples': [
+                {'value': 3, 'jwt': 'legacy-secret-too'},
+              ],
+            },
+          },
+        },
+      });
+
+      final store = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await store.ensureLoaded();
+      await store.flush();
+
+      final values = store.get('station-nested-secret', 'hourly')!.values;
+      final metadata = values['metadata'] as Map;
+      expect(metadata['quality'], 'verified');
+      expect(metadata.containsKey('session_token'), isFalse);
+      expect(((metadata['samples'] as List).single as Map).containsKey('jwt'),
+          isFalse);
+
+      final snapshot = jsonDecode(backend.values[storageKey]!) as Map;
+      final savedValues =
+          (snapshot['account-A::station-nested-secret::hourly'] as Map)['values']
+              as Map;
+      final savedMetadata = savedValues['metadata'] as Map;
+      expect(savedMetadata.containsKey('session_token'), isFalse);
+      expect(((savedMetadata['samples'] as List).single as Map).containsKey('jwt'),
+          isFalse);
+    },
+  );
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',

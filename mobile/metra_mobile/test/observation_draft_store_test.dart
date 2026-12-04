@@ -106,6 +106,37 @@ void main() {
     expect(draft.values.containsKey('private_key'), isFalse);
   });
 
+  test('nested secret fields are removed from maps and lists', () {
+    ObservationDraftStore.instance.save(
+      stationId: 'st-nested-secret',
+      formType: 'hourly',
+      values: {
+        'temperature': 17,
+        'metadata': {
+          'quality': 'verified',
+          'access_token': 'do-not-store',
+          'nested': [
+            {'note': 'keep', 'refresh_token': 'do-not-store-either'},
+          ],
+        },
+        'samples': [
+          {'value': 4, 'authorization': 'private'},
+        ],
+      },
+    );
+
+    final values = ObservationDraftStore.instance
+        .get('st-nested-secret', 'hourly')!.values;
+    expect(values['temperature'], 17);
+    final metadata = values['metadata'] as Map;
+    expect(metadata['quality'], 'verified');
+    expect(metadata.containsKey('access_token'), isFalse);
+    final nested = metadata['nested'] as List;
+    expect((nested.single as Map)['note'], 'keep');
+    expect((nested.single as Map).containsKey('refresh_token'), isFalse);
+    expect((values['samples'] as List).single, {'value': 4});
+  });
+
   test('formTypesWithDrafts returns only non-empty types for station', () {
     ObservationDraftStore.instance.save(
       stationId: 'st-a',

@@ -97,6 +97,19 @@ class ObservationDraftStore extends ChangeNotifier {
                   draft.formType,
                   accountKey: draft.accountKey,
                 );
+                final rawDraftValues =
+                    value is Map ? value['values'] : null;
+                if (rawDraftValues is Map) {
+                  try {
+                    if (jsonEncode(rawDraftValues) != jsonEncode(draft.values)) {
+                      _dirtyKeys.add(mapKey);
+                    }
+                  } catch (_) {
+                    _diskTrusted = false;
+                    lastPersistError =
+                        'تعذر فحص المسودات القديمة بأمان. لم يتم استبدال البيانات.';
+                  }
+                }
                 final clearBefore = _pendingClearAllBefore;
                 if (clearBefore != null && !draft.savedAt.isAfter(clearBefore)) {
                   _dirtyKeys.add(mapKey);
@@ -134,7 +147,7 @@ class ObservationDraftStore extends ChangeNotifier {
       final persistClear = _pendingClearAllPersist;
       _pendingClearAllPersist = false;
       notifyListeners();
-      if (persistClear && _diskTrusted) {
+      if ((persistClear || _dirtyKeys.isNotEmpty) && _diskTrusted) {
         // ignore: unawaited_futures
         _persist();
       }
@@ -277,14 +290,8 @@ class ObservationDraftStore extends ChangeNotifier {
     final ownerAccount = (normalizedAccount == null || normalizedAccount.isEmpty)
         ? null
         : normalizedAccount;
-    final sanitized = <String, Object?>{};
-    for (final entry in values.entries) {
-      final id = entry.key.trim().toLowerCase();
-      if (id.isEmpty) continue;
-      if (_looksLikeSecret(id)) continue;
-      if (_isEffectivelyEmpty(entry.value)) continue;
-      sanitized[entry.key] = entry.value;
-    }
+    final sanitized = _sanitizeDraftValues(values)
+      ..removeWhere((key, value) => key.trim().isEmpty || _isEffectivelyEmpty(value));
     final key = keyFor(stationId, formType, accountKey: ownerAccount);
     _dirtyKeys.add(key);
     if (sanitized.isEmpty) {
@@ -369,8 +376,10 @@ class ObservationDraftStore extends ChangeNotifier {
     Map<String, Object?> expected,
   ) {
     try {
-      return jsonEncode(_canonicalDraftValue(current)) ==
-          jsonEncode(_canonicalDraftValue(expected));
+      return jsonEncode(
+            _canonicalDraftValue(_sanitizeDraftValues(current))) ==
+          jsonEncode(
+            _canonicalDraftValue(_sanitizeDraftValues(expected)));
     } catch (_) {
       // If values cannot be compared safely, never delete the draft.
       return false;
@@ -583,6 +592,28 @@ class ObservationDraftStore extends ChangeNotifier {
     return List.unmodifiable(list);
   }
 
+  /// Removes secret-like fields recursively before drafts enter local storage.
+  /// Non-string map keys are discarded rather than serialized ambiguously.
+  static Map<String, Object?> _sanitizeDraftValues(Map values) {
+    final sanitized = <String, Object?>{};
+    for (final entry in values.entries) {
+      final key = entry.key;
+      if (key is! String || key.trim().isEmpty || _looksLikeSecret(key)) {
+        continue;
+      }
+      sanitized[key] = _sanitizeDraftValue(entry.value);
+    }
+    return sanitized;
+  }
+
+  static Object? _sanitizeDraftValue(Object? value) {
+    if (value is Map) return _sanitizeDraftValues(value);
+    if (value is List) {
+      return value.map(_sanitizeDraftValue).toList(growable: false);
+    }
+    return value;
+  }
+
   static bool _looksLikeSecret(String id) {
     final normalized = id.trim().toLowerCase().replaceAll('-', '_');
     if (normalized.isEmpty) return false;
@@ -691,6 +722,7 @@ class ObservationDraft {
       if (key.isEmpty || values.containsKey(key)) return null;
       values[key] = entry.value;
     }
+    final sanitizedValues = ObservationDraftStore._sanitizeDraftValues(values);
 
     final accountRaw = map['accountKey'];
     if (accountRaw != null && accountRaw is! String) return null;
@@ -698,7 +730,7 @@ class ObservationDraft {
     return ObservationDraft(
       stationId: stationId,
       formType: formType,
-      values: Map.unmodifiable(values),
+      values: Map.unmodifiable(sanitizedValues),
       savedAt: savedAt.toUtc(),
       accountKey: (accountKey == null || accountKey.isEmpty) ? null : accountKey,
     );
