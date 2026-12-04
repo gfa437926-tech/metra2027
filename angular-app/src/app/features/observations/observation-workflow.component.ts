@@ -107,12 +107,14 @@ export class ObservationWorkflowComponent implements OnInit {
   returnTarget: ObservationQueueItem | null = null;
   returnNote = '';
   private loadVersion = 0;
+  private stationContextVersion = 0;
   private decisionVersion = 0;
 
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(params => {
       // Invalidate every in-flight read/decision before adopting a new station.
       this.loadVersion += 1;
+      this.stationContextVersion += 1;
       this.decisionVersion += 1;
       this.stationId = params.get('stationId')?.trim() ?? '';
       this.rows = [];
@@ -155,7 +157,7 @@ export class ObservationWorkflowComponent implements OnInit {
       return;
     }
     const stationId = this.stationId;
-    const contextVersion = this.loadVersion;
+    const contextVersion = this.stationContextVersion;
     const operationVersion = ++this.decisionVersion;
     this.busyId = row.id;
     this.error = '';
@@ -164,7 +166,7 @@ export class ObservationWorkflowComponent implements OnInit {
       await this.api.decide(stationId, row.id, decision, note);
       // A decision may finish after the operator has switched stations.
       // Never refresh or show its result in the newly selected station.
-      if (contextVersion !== this.loadVersion || stationId !== this.stationId ||
+      if (contextVersion !== this.stationContextVersion || stationId !== this.stationId ||
           operationVersion !== this.decisionVersion) return;
       this.returnTarget = null;
       this.returnNote = '';
@@ -173,7 +175,7 @@ export class ObservationWorkflowComponent implements OnInit {
         this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
       }
     } catch (error: unknown) {
-      if (contextVersion === this.loadVersion && stationId === this.stationId &&
+      if (contextVersion === this.stationContextVersion && stationId === this.stationId &&
           operationVersion === this.decisionVersion) {
         this.error = this.errorMessage(error);
       }
