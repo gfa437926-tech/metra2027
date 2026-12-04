@@ -359,22 +359,89 @@ void main() {
       final restored = ObservationSubmissionIdentityStore(
         secureStore: MetraLocalSecureStore.forTesting(backend: backend),
       );
-      for (final entry in [
-        ('account-a', 'payload-a'),
-        ('account-b', 'payload-b'),
-        ('account-c', 'payload-c'),
-      ]) {
+      final scopes = [
+        ('account-a', 'payload-a', 'hourly', 'station-a'),
+        ('account-b', 'payload-b', 'daily', 'station-b'),
+        ('account-c', 'payload-c', 'phenomenon', 'station-c'),
+      ];
+      for (var index = 0; index < scopes.length; index++) {
+        final scope = scopes[index];
         final retry = await restored.getOrCreate(
-          accountScope: entry.$1,
-          fingerprint: entry.$2,
-          formType: 'hourly',
-          stationId: 'station-a',
+          accountScope: scope.$1,
+          fingerprint: scope.$2,
+          formType: scope.$3,
+          stationId: scope.$4,
         );
-        expect(
-          requests.any((item) => item.idempotencyKey == retry.idempotencyKey),
-          isTrue,
-        );
+        expect(retry.idempotencyKey, requests[index].idempotencyKey);
+        expect(retry.observedAt, requests[index].observedAt);
       }
+    },
+  );
+
+  test(
+    'concurrent removal and creation retain unrelated retry identities',
+    () async {
+      final backend = _MemorySecureBackend();
+      final remover = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final creator = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+
+      final removed = await remover.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-to-remove',
+        formType: 'hourly',
+        stationId: 'station-a',
+      );
+      final retained = await remover.getOrCreate(
+        accountScope: 'account-b',
+        fingerprint: 'payload-to-retain',
+        formType: 'daily',
+        stationId: 'station-b',
+      );
+
+      final results = await Future.wait([
+        remover.remove(
+          accountScope: 'account-a',
+          fingerprint: 'payload-to-remove',
+        ),
+        creator.getOrCreate(
+          accountScope: 'account-c',
+          fingerprint: 'payload-created-concurrently',
+          formType: 'phenomenon',
+          stationId: 'station-c',
+        ),
+      ]);
+      final created = results[1] as ObservationSubmissionIdentity;
+
+      final restored = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final retainedRetry = await restored.getOrCreate(
+        accountScope: 'account-b',
+        fingerprint: 'payload-to-retain',
+        formType: 'daily',
+        stationId: 'station-b',
+      );
+      final createdRetry = await restored.getOrCreate(
+        accountScope: 'account-c',
+        fingerprint: 'payload-created-concurrently',
+        formType: 'phenomenon',
+        stationId: 'station-c',
+      );
+
+      expect(retainedRetry.idempotencyKey, retained.idempotencyKey);
+      expect(createdRetry.idempotencyKey, created.idempotencyKey);
+      expect(
+        createdRetry.idempotencyKey,
+        isNot(removed.idempotencyKey),
+      );
+      final snapshot = jsonDecode(
+        backend.values['metra2027.observation_submission_identities.v1']!,
+      ) as Map<String, dynamic>;
+      expect(snapshot, hasLength(2));
     },
   );
 
