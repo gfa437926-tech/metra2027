@@ -7,6 +7,8 @@ on:
       - "backend/**"
       - "database/migrations/**"
       - "database/tests/**"
+      - "database/local/**"
+      - "docs/development/LOCAL-POSTGRESQL.md"
       - "docs/security/**"
       - ".github/workflows/backend-ci.yml"
       - ".github/workflows/publish-api-container.yml"
