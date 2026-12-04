@@ -85,3 +85,13 @@ For feature-branch head `701acf78e3a6c312f0a7eede5ea25eba934700f3`, Client CI ru
 - iOS runner generation and unsigned iOS build: pending.
 
 The workflow run remains in progress. These results do not establish a complete client release build or PostgreSQL runtime readiness.
+
+
+## Exact-head validation update (2026-12-04)
+
+Feature-branch head `70d019c3cc062243c74c811c673f12a2be37b020` has the following observed CI evidence:
+
+- Backend workflow [47394288718](https://github.com/gfa437926-tech/metra2027/actions/runs/47394288718): completed successfully. This includes the new `verify_local_postgresql_setup_contract.sh` source check, all existing SQL source-contract checks, .NET API build/tests, and the production container image build.
+- Client workflow [47394288710](https://github.com/gfa437926-tech/metra2027/actions/runs/47394288710): still in progress at this update. Angular build and .NET API build/tests passed; Flutter analyze passed in both Flutter jobs; Flutter test suites were still running. No Flutter test, web, APK, or unsigned iOS build pass is claimed here.
+
+The local PostgreSQL source-contract check verifies that the provisioning script refuses a non-loopback host, wrong port, wrong maintenance database, or non-superuser execution, and that the verification script checks database/user identity, loopback connection, least-privilege role flags, and database ownership. It does **not** execute SQL against a live PostgreSQL server. PostgreSQL schema/bootstrap, provider implementation, integration/concurrency tests, and Windows runtime smoke testing remain release blockers.
