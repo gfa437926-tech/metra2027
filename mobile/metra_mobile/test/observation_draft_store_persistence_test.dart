@@ -322,6 +322,53 @@ void main() {
     },
   );
 
+  test(
+    'new draft saved by another store while clear all is pending survives',
+    () async {
+      final backend = _BlockingSecureBackend();
+      final clearingStore = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await clearingStore.ensureLoaded();
+      clearingStore.save(
+        stationId: 'station-clear-all-old',
+        formType: 'hourly',
+        values: const {'temperature': 19},
+      );
+      await clearingStore.flush();
+
+      final writingStore = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writingStore.ensureLoaded();
+
+      backend.blockNextWrite = true;
+      clearingStore.clearAll(persist: true);
+      await backend.writeStarted.future;
+
+      // This save is newer than the clear-all tombstone and is queued behind
+      // its protected-store transaction by the shared persistence queue.
+      writingStore.save(
+        stationId: 'station-clear-all-new',
+        formType: 'daily',
+        values: const {'rainfall': 7},
+      );
+      backend.releaseWrite.complete();
+      await clearingStore.flush();
+      await writingStore.flush();
+
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(restored.get('station-clear-all-old', 'hourly'), isNull);
+      expect(
+        restored.get('station-clear-all-new', 'daily')?.values['rainfall'],
+        7,
+      );
+    },
+  );
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',
