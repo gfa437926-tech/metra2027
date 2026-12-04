@@ -5,10 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 class MemorySecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = <String, String>{};
   bool failWrites = false;
+  bool failReads = false;
   bool returnCorruptReadback = false;
 
   @override
   Future<String?> read(String key) async {
+    if (failReads) throw StateError('simulated secure backend read failure');
     final value = values[key];
     if (value == null) return null;
     return returnCorruptReadback ? '$value-corrupt' : value;
@@ -79,6 +81,24 @@ void main() {
       throwsA(isA<StateError>()),
     );
     expect(prefs.getString('legacy.payload'), '{"sensitive":"value"}');
+  });
+
+  test('protected read failure never falls back to legacy plaintext', () async {
+    final backend = MemorySecureBackend()..failReads = true;
+    final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('legacy.payload', '{"sensitive":"must-remain-protected"}');
+
+    await expectLater(
+      vault.read(
+        key: 'secure.payload',
+        legacyPreferencesKey: 'legacy.payload',
+      ),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(prefs.getString('legacy.payload'), '{"sensitive":"must-remain-protected"}');
+    expect(backend.values, isEmpty);
   });
 
   test('protected values are read before any legacy plaintext fallback', () async {
