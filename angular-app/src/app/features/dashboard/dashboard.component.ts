@@ -228,7 +228,7 @@ export class DashboardComponent implements OnInit {
       this.stationName = '';
       this.managementCards = [];
     } catch {
-      this.showPending('تعذر التحقق من جلسة الدخول؛ يرجى تسجيل الدخول مجدداً');
+      this.showNotice('تعذر التحقق من جلسة الدخول؛ يرجى تسجيل الدخول مجدداً');
       await this.router.navigateByUrl('/login');
     }
   }
@@ -239,23 +239,13 @@ export class DashboardComponent implements OnInit {
       await this.auth.signOut();
       await this.router.navigateByUrl('/login');
     } catch {
-      this.showPending('تعذر تأكيد تسجيل الخروج من مزود الهوية؛ بقيت الجلسة كما هي');
+      this.showNotice('تعذر تأكيد تسجيل الخروج من مزود الهوية؛ بقيت الجلسة كما هي');
     }
   }
 
-  showPending(name: string): void {
-    this.toastMessage = name.includes('تحديث') || name.includes('تسجيل الخروج') ? name : `${name} قيد النقل إلى النسخة الجديدة`;
+  showNotice(message: string): void {
+    this.toastMessage = message;
     window.setTimeout(() => this.toastMessage = '', 3500);
-  }
-
-  private setManagementCards(): void {
-    if (this.userRole === 'رئيس محطة') {
-      this.managementCards = [{ title: 'إدارة المحطة', icon: 'fa-solid fa-user-tie', description: 'لوحة تحكم رئيس المحطة لإدارة المستخدمين والتقارير والعمليات', colorClass: 'card-management', iconColor: '#9b59b6', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير مركز') {
-      this.managementCards = [{ title: 'إدارة المركز', icon: 'fa-solid fa-user-gear', description: 'لوحة تحكم مدير المركز للمتابعة والإشراف والتقارير الشاملة', colorClass: 'card-management', iconColor: '#8e44ad', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير النظام') {
-      this.managementCards = [{ title: 'لوحة المدير العام', icon: 'fa-solid fa-crown', description: 'لوحة التحكم الشاملة لمدير النظام والإحصائيات والتقارير الإدارية', colorClass: 'card-management', iconColor: '#f1c40f', buttonClass: 'btn-warning', actionLabel: 'فتح اللوحة' }];
-    }
   }
 
   private getGreetingTime(): string {
