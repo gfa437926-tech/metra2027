@@ -161,11 +161,14 @@ class ObservationDraftStore extends ChangeNotifier {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
     if (!_diskTrusted ||
-        (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) {
+        (_dirtyKeys.isEmpty &&
+            _pendingStationClears.isEmpty &&
+            _pendingClearAllBefore == null)) {
       return;
     }
 
     final generation = ++_writeGeneration;
+    final pendingClearAllBefore = _pendingClearAllBefore;
     final dirtyKeys = Set<String>.of(_dirtyKeys);
     final pendingStationClears = List<_PendingStationClear>.of(
       _pendingStationClears,
@@ -200,6 +203,14 @@ class ObservationDraftStore extends ChangeNotifier {
           }
         }
 
+        if (pendingClearAllBefore != null) {
+          merged.removeWhere((_, value) {
+            final draft = ObservationDraft.tryParse(value);
+            return draft != null &&
+                !draft.savedAt.isAfter(pendingClearAllBefore);
+          });
+        }
+
         for (final clear in pendingStationClears) {
           merged.removeWhere((_, value) {
             final draft = ObservationDraft.tryParse(value);
@@ -232,6 +243,9 @@ class ObservationDraftStore extends ChangeNotifier {
         if (generation != _writeGeneration) return;
         _dirtyKeys.removeAll(dirtyKeys);
         _pendingStationClears.removeWhere(pendingStationClears.contains);
+        if (_pendingClearAllBefore == pendingClearAllBefore) {
+          _pendingClearAllBefore = null;
+        }
         if (lastPersistError != null) {
           lastPersistError = null;
           notifyListeners();
@@ -509,10 +523,17 @@ class ObservationDraftStore extends ChangeNotifier {
       ensureLoaded();
       return;
     }
-    if (_drafts.isEmpty) return;
+    if (_drafts.isEmpty && !persist) return;
+    if (persist) {
+      // Apply a snapshot-wide tombstone against the latest protected storage,
+      // not only this instance's in-memory keys. A stale store may have loaded
+      // before another instance created drafts that must also be cleared.
+      _pendingClearAllBefore = DateTime.now().toUtc();
+    }
     _dirtyKeys.addAll(_drafts.keys);
+    final hadDrafts = _drafts.isNotEmpty;
     _drafts.clear();
-    notifyListeners();
+    if (hadDrafts) notifyListeners();
     if (persist) {
       // ignore: unawaited_futures
       _persist();

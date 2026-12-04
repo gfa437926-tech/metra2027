@@ -285,6 +285,43 @@ void main() {
     },
   );
 
+  test(
+    'persisted clear all removes drafts written by another store after stale load',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final stale = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await stale.ensureLoaded();
+
+      final writer = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writer.ensureLoaded();
+      writer.save(
+        stationId: 'station-cross-store-clear-all',
+        formType: 'hourly',
+        values: const {'temperature': 24},
+      );
+      await writer.flush();
+
+      // The stale instance has no in-memory copy of this newly written row.
+      expect(stale.draftCount, 0);
+      stale.clearAll(persist: true);
+      await stale.flush();
+
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(restored.draftCount, 0);
+      expect(
+        jsonDecode(backend.values['metra2027.observation_drafts.v2']!),
+        isEmpty,
+      );
+    },
+  );
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',
