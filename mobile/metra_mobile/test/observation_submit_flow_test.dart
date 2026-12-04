@@ -52,6 +52,30 @@ class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+class _BlockIdentityRetirementSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {};
+  final Completer<void> retirementStarted = Completer<void>();
+  final Completer<void> allowRetirement = Completer<void>();
+  int writes = 0;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    writes++;
+    if (writes == 2) {
+      retirementStarted.complete();
+      await allowRetirement.future;
+      throw StateError('simulated retry identity retirement failure');
+    }
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
 class _FailingSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<String?> read(String key) async => null;
@@ -1085,5 +1109,89 @@ void main() {
       }
     },
   );
+
+  test(
+    'identity retirement failure restores accepted draft to original account after account switch',
+    () async {
+      final identityBackend = _BlockIdentityRetirementSecureBackend();
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: identityBackend),
+      );
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      )..setActiveAccountKey('account-A');
+      await drafts.ensureLoaded();
+
+      String? submittedKey;
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedKey =
+              (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+          return http.Response(
+            jsonEncode({'id': 'obs-account-restore', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 29},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        // Wait until the server has accepted the observation and retry-key
+        // retirement is blocked, then switch accounts before forcing failure.
+        await identityBackend.retirementStarted.future;
+        drafts.setActiveAccountKey('account-B');
+        identityBackend.allowRetirement.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(submittedKey, isNotEmpty);
+
+        drafts.setActiveAccountKey('account-A');
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
+        drafts.setActiveAccountKey('account-B');
+        expect(drafts.hasDraft(stationId, 'hourly'), isFalse);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': const {'temp': 29},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'account-A',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(retry.idempotencyKey, submittedKey);
+      } finally {
+        if (!identityBackend.allowRetirement.isCompleted) {
+          identityBackend.allowRetirement.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
 
 }
