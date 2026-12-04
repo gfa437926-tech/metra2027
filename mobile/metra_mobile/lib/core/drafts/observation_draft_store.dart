@@ -141,7 +141,10 @@ class ObservationDraftStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist({
+    Map<String, Map<String, Object?>> conditionalClearValues = const {},
+    void Function(String key, ObservationDraft latest)? onConditionalClearConflict,
+  }) async {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
     if (!_diskTrusted ||
@@ -193,6 +196,17 @@ class ObservationDraftStore extends ChangeNotifier {
 
         for (final key in dirtyKeys) {
           final draft = dirtyDrafts[key];
+          final expectedValues = conditionalClearValues[key];
+          if (expectedValues != null) {
+            final persistedDraft = ObservationDraft.tryParse(merged[key]);
+            if (persistedDraft != null &&
+                !_sameDraftValues(persistedDraft.values, expectedValues)) {
+              // Another store instance has already replaced this draft. A
+              // submit response for the older payload must not tombstone it.
+              onConditionalClearConflict?.call(key, persistedDraft);
+              continue;
+            }
+          }
           if (draft == null ||
               pendingStationClears.any((clear) => clear.matches(draft))) {
             merged.remove(key);
@@ -394,13 +408,23 @@ class ObservationDraftStore extends ChangeNotifier {
       notifyListeners();
     }
 
-    await _persist();
+    var newerPersistedDraftFound = false;
+    await _persist(
+      conditionalClearValues:
+          expectedValues == null ? const {} : {key: expectedValues},
+      onConditionalClearConflict: (conflictedKey, latestDraft) {
+        newerPersistedDraftFound = true;
+        _drafts[conflictedKey] = latestDraft;
+        notifyListeners();
+      },
+    );
     // A newer write may have superseded this generation while its queued
     // persistence was running. Wait for the current queue tail as well; the
     // first operation completing does not prove that a later queued write
     // (which may fail) has durably applied this deletion.
     await _globalPersistTail;
-    final clearedDurably = isPersistenceHealthy &&
+    final clearedDurably = !newerPersistedDraftFound &&
+        isPersistenceHealthy &&
         !_drafts.containsKey(key) &&
         !_dirtyKeys.contains(key);
     if (!clearedDurably && removed != null && !_drafts.containsKey(key)) {

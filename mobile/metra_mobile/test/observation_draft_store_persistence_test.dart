@@ -139,6 +139,55 @@ void main() {
     );
   });
 
+  test(
+    'submit clear preserves a newer persisted draft from another store instance',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final stale = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await stale.ensureLoaded();
+      stale.save(
+        stationId: 'station-cross-store-submit',
+        formType: 'hourly',
+        values: const {'temperature': 21},
+      );
+      await stale.flush();
+
+      final writer = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writer.ensureLoaded();
+      writer.save(
+        stationId: 'station-cross-store-submit',
+        formType: 'hourly',
+        values: const {'temperature': 23},
+      );
+      await writer.flush();
+
+      final cleared = await stale.clearForAccountAndFlush(
+        'station-cross-store-submit',
+        'hourly',
+        accountKey: 'account-A',
+        expectedValues: const {'temperature': 21},
+      );
+
+      expect(cleared, isFalse);
+      expect(
+        stale.get('station-cross-store-submit', 'hourly')?.values['temperature'],
+        23,
+      );
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(
+        restored.get('station-cross-store-submit', 'hourly')?.values['temperature'],
+        23,
+      );
+    },
+  );
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',
