@@ -11,6 +11,23 @@ import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
+class _SharedMemorySecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 class _FailWhenEmptyDraftSnapshotSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
   bool rejectedEmptySnapshot = false;
@@ -1124,6 +1141,95 @@ void main() {
           stationId: stationId,
         );
         expect(retry.idempotencyKey, isNotEmpty);
+      } finally {
+        if (!allowSubmitResponse.isCompleted) {
+          allowSubmitResponse.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
+  test(
+    'accepted submit preserves a newer draft written by another store instance',
+    () async {
+      final backend = _SharedMemorySecureBackend();
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('test-account');
+      final externalWriter = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('test-account');
+      await Future.wait([drafts.ensureLoaded(), externalWriter.ensureLoaded()]);
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      );
+      final submitStarted = Completer<void>();
+      final allowSubmitResponse = Completer<void>();
+      String? submittedKey;
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedKey =
+              (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+          submitStarted.complete();
+          await allowSubmitResponse.future;
+          return http.Response(
+            jsonEncode({'id': 'obs-cross-store-draft', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 19},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        await submitStarted.future;
+        externalWriter.save(
+          stationId: stationId,
+          formType: 'hourly',
+          values: const {'temp': 26},
+        );
+        await externalWriter.flush();
+        allowSubmitResponse.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 26);
+        expect(externalWriter.get(stationId, 'hourly')?.values['temp'], 26);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': const {'temp': 19},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'test-account',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(submittedKey, isNotEmpty);
+        expect(retry.idempotencyKey, submittedKey);
       } finally {
         if (!allowSubmitResponse.isCompleted) {
           allowSubmitResponse.complete();
