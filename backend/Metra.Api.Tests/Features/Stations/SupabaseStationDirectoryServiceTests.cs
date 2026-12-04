@@ -45,6 +45,38 @@ public sealed class SupabaseStationDirectoryServiceTests
     }
 
     [Fact]
+    public async Task Malformed_active_station_assignment_fails_closed_instead_of_returning_partial_scope()
+    {
+        var handler = new StubHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/station_assignments", StringComparison.Ordinal))
+                return JsonResponse("[{\\"station_id\\":\\"not-a-guid\\"}]");
+            throw new InvalidOperationException("Only the assignment scope should be read.");
+        });
+        var service = CreateService(handler);
+
+        var assignments = await service.GetAssignedStationIdsAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Null(assignments);
+    }
+
+    [Fact]
+    public async Task Malformed_active_authority_membership_fails_closed_instead_of_returning_partial_scope()
+    {
+        var handler = new StubHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/authority_memberships", StringComparison.Ordinal))
+                return JsonResponse("[{\\"authority_id\\":null}]");
+            throw new InvalidOperationException("Only the authority membership scope should be read.");
+        });
+        var service = CreateService(handler);
+
+        var authorities = await service.GetAuthorityIdsAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Null(authorities);
+    }
+
+    [Fact]
     public async Task Empty_user_scope_returns_empty_catalogue_without_unscoped_catalogue_request()
     {
         var handler = new StubHandler(_ => throw new InvalidOperationException(
