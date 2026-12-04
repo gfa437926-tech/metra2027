@@ -26,11 +26,11 @@ permissions:
   contents: read
 
 concurrency:
-  # Push and pull_request events for the same feature branch share one CI slot.
-  # Keep the active run alive; GitHub retains only the newest pending run for this group.
-  # This prevents the paired push/PR events from cancelling each other's validation.
-  group: client-ci-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: false
+  # Keep push and pull_request validation independent so paired GitHub events
+  # cannot cancel one another. Within each event type, cancel obsolete commits
+  # so a stale Flutter run cannot block validation of the latest PR head.
+  group: client-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   angular:
