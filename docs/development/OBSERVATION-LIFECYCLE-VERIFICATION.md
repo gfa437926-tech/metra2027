@@ -67,3 +67,14 @@ Remaining release evidence:
 - Exact-current-commit Flutter CI result: not asserted by this document.
 - Server/PostgreSQL race tests: still required.
 - No claim of complete application or deployment readiness is made.
+
+
+## Latest widget-level pending-submit regression coverage (2026-12-04)
+
+The current feature branch adds screen-level duplicate-submit guards to all three observation forms while their connected submit request is pending:
+
+- Hourly form: the submit control is disabled and a repeated tap does not create a second HTTP submission (`6ffe0fa683042abfdcb3538c248e9fc421676661`).
+- Daily form: the same disabled-control and single-request assertions were added (`d5ac7f7df14b70008e19bab6b4fe15d7de3b849a`).
+- Phenomenon form: the same assertions were added (`701acf78e3a6c312f0a7eede5ea25eba934700f3`).
+
+The exact-head Client CI run [47392624471](https://github.com/gfa437926-tech/metra2027/actions/runs/47392624471) confirms `flutter analyze` passed for both the Android/web and iOS jobs; Flutter tests were still running at the time of this update. No Flutter test, web/APK build, or unsigned iOS build pass is claimed here.
