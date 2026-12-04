@@ -23,4 +23,20 @@ class ApiConfig {
         !uri.hasQuery &&
         !uri.hasFragment;
   }
+
+  /// Supabase project URLs must be HTTPS origins, not arbitrary URLs.
+  /// Reject whitespace rather than accepting a value that would later be
+  /// passed unchanged to Supabase.initialize and fail at runtime.
+  static bool isValidSupabaseUrl(String value) {
+    if (value.isEmpty || value != value.trim()) return false;
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.isAbsolute &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        (uri.path.isEmpty || uri.path == '/') &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment;
+  }
 }

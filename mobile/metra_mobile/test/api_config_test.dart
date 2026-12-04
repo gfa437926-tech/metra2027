@@ -39,4 +39,33 @@ void main() {
       expect(ApiConfig.isValidUrl('  https://api.metra.example  '), isTrue);
     });
   });
+
+  group('ApiConfig.isValidSupabaseUrl', () {
+    test('accepts a clean HTTPS project origin', () {
+      expect(
+        ApiConfig.isValidSupabaseUrl('https://project.supabase.co'),
+        isTrue,
+      );
+      expect(
+        ApiConfig.isValidSupabaseUrl('https://supabase.example:8443/'),
+        isTrue,
+      );
+    });
+
+    test('rejects unsafe or malformed Supabase URLs', () {
+      for (final value in [
+        '',
+        ' http://project.supabase.co',
+        'https://',
+        'https:///project',
+        'https://user:pass@project.supabase.co',
+        'https://project.supabase.co/rest/v1',
+        'https://project.supabase.co?apikey=secret',
+        'https://project.supabase.co#fragment',
+        'https://project.supabase.co ',
+      ]) {
+        expect(ApiConfig.isValidSupabaseUrl(value), isFalse, reason: value);
+      }
+    });
+  });
 }
