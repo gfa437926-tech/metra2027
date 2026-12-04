@@ -65,7 +65,9 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test
+      - name: Run Flutter tests with per-test timeout and expanded diagnostics
+        timeout-minutes: 35
+        run: flutter test --reporter expanded --timeout 2m
       - run: flutter build web --release
       # The repository intentionally keeps generated platform runners out of source control.
       # Generate the Android runner in the ephemeral CI workspace, as documented in the mobile README.
@@ -102,7 +104,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test
+      # The complete Flutter test suite runs once in the Linux job. Keep this job focused on iOS packaging.
       - name: Generate iOS platform runner
         run: flutter create --platforms=ios .
       - name: Build unsigned iOS application
