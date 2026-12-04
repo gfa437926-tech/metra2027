@@ -167,10 +167,10 @@ public static class ObservationSubmissionEndpoints
 
                 return Results.Ok(result.Data);
             })
-            // Live gate: observation.create only.
-            // Domain ObservationPermission.Submit is separate (owner draft submit)
-            // and is not enforced on this HTTP route yet. Do not treat create as
-            // equivalent to submit in new code without an explicit product decision.
+            // The HTTP route applies observation.create for both draft and submit.
+            // The atomic database RPC independently requires observation.submit
+            // when p_submit=true. Preserve both gates unless the permission policy
+            // and API contract are explicitly revised.
             .RequireStationPermission("observation.create")
             .WithTags("Observations")
             .WithName("SubmitStationObservation");
