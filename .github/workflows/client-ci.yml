@@ -26,7 +26,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.ref }}
+  # Push and pull_request events for the same feature branch share one CI slot.
+  group: client-ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
