@@ -67,6 +67,37 @@ public sealed class SupabaseObservationDecisionServiceTests
         Assert.Null(result.Data);
     }
 
+    [Fact]
+    public async Task Invalid_identity_or_decision_is_rejected_before_calling_database()
+    {
+        var service = CreateService(_ =>
+            throw new InvalidOperationException("Invalid decision input must not reach the database."));
+
+        var emptyUser = await service.DecideAsync(
+            Guid.Empty, StationId, ObservationId,
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+        var emptyStation = await service.DecideAsync(
+            UserId, Guid.Empty, ObservationId,
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+        var emptyObservation = await service.DecideAsync(
+            UserId, StationId, Guid.Empty,
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+        var invalidDecision = await service.DecideAsync(
+            UserId, StationId, ObservationId,
+            new ObservationDecisionRequest("delete", null), CancellationToken.None);
+        var missingReturnNote = await service.DecideAsync(
+            UserId, StationId, ObservationId,
+            new ObservationDecisionRequest("return_for_correction", " "), CancellationToken.None);
+
+        foreach (var result in new[] { emptyUser, emptyStation, emptyObservation, invalidDecision, missingReturnNote })
+        {
+            Assert.True(result.IsConfigured);
+            Assert.False(result.Succeeded);
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.Null(result.Data);
+        }
+    }
+
     private static SupabaseObservationDecisionService CreateService(
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
     {
