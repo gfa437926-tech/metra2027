@@ -11,7 +11,9 @@ on:
       - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/flutter-web-release.yml"
   pull_request:
-    branches: [main, 'implementation/**']
+    # Include the protected fix/* integration branches used as PR bases.
+    # Otherwise feature PRs targeting the current quality-gate branch skip Flutter CI.
+    branches: [main, 'implementation/**', 'fix/**']
     paths:
       - "angular-app/**"
       - "mobile/metra_mobile/**"
