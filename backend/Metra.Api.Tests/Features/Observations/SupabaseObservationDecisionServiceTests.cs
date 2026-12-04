@@ -98,6 +98,20 @@ public sealed class SupabaseObservationDecisionServiceTests
         }
     }
 
+    [Fact]
+    public async Task Caller_cancellation_is_propagated_without_being_mapped_to_service_unavailable()
+    {
+        var service = CreateService(_ => throw new TaskCanceledException("caller canceled"));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.DecideAsync(
+                UserId, StationId, ObservationId,
+                new ObservationDecisionRequest("approve", null),
+                cancellation.Token));
+    }
+
     private static SupabaseObservationDecisionService CreateService(
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
     {
