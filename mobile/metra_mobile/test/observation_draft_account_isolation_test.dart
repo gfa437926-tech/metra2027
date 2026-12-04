@@ -144,6 +144,12 @@ void main() {
 
   test('empty save removes a persisted draft written by another store instance', () async {
     SharedPreferences.setMockInitialValues({});
+    // Load the second store before the writer creates the persisted row.
+    final staleStore = ObservationDraftStore.forTesting();
+    staleStore.setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+    expect(staleStore.hasDraft('station-race', 'hourly'), isFalse);
+
     final writer = ObservationDraftStore.forTesting();
     await writer.ensureLoaded();
     writer.setActiveAccountKey('account-a');
@@ -153,12 +159,6 @@ void main() {
       values: const {'temperature': 18},
     );
     await writer.flush();
-
-    // This store loads before the draft exists, so its memory has no copy.
-    final staleStore = ObservationDraftStore.forTesting();
-    staleStore.setActiveAccountKey('account-a');
-    await staleStore.ensureLoaded();
-    expect(staleStore.hasDraft('station-race', 'hourly'), isFalse);
 
     // Empty save is a scoped clear. It must still reconcile the persisted
     // snapshot even though no in-memory entry was removed.
