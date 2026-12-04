@@ -9,7 +9,8 @@ The local PostgreSQL provisioning script creates only an empty database and a re
 
 The checked-in migration material is not currently a self-contained, ordered PostgreSQL bootstrap for an empty database:
 
-- `database/migrations/` contains a numbered series beginning at 003 and continuing through 029 in the inspected branch listing. The earlier foundational schema files (including the objects referenced by these migrations) are not present in that directory listing.
+- `database/migrations/` contains a numbered series beginning at 003 and continuing through 029 in the inspected branch listing. The folder listing does not provide a complete clean-install baseline for the tables and functions those migrations alter or query.
+- `database/README.md` explicitly describes these database assets as seed assets for the new METRA 2027 Supabase project; the only listed seed is the role catalogue. It does not document a PostgreSQL-native bootstrap sequence.
 - `supabase/migrations/` contains the operational observation submission/review migrations, which assume Supabase roles, Supabase Auth's `auth.users`, and pre-existing METRA catalogue/authorization objects.
 - Several functions and constraints depend on objects created or maintained elsewhere, including `private` schema routines, role/permission catalogues, account state, authority memberships, station assignments, registration workflows, audit tables, and station/country/authority catalogues.
 
