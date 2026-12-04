@@ -1055,6 +1055,85 @@ void main() {
     expect(retry.idempotencyKey, submittedIdempotencyKey);
     api.close();
   });
+  test(
+    'accepted submit preserves a newer draft edited while the request is pending',
+    () async {
+      final draftBackend = _FailingSecureBackend();
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
+      )..setActiveAccountKey('test-account');
+      await drafts.ensureLoaded();
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      );
+      final submitStarted = Completer<void>();
+      final allowSubmitResponse = Completer<void>();
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          submitStarted.complete();
+          await allowSubmitResponse.future;
+          return http.Response(
+            jsonEncode({'id': 'obs-newer-draft', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 19},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        await submitStarted.future;
+        drafts.save(
+          stationId: stationId,
+          formType: 'hourly',
+          values: const {'temp': 21},
+        );
+        await drafts.flush();
+        allowSubmitResponse.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 21);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': {'temp': 19},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'test-account',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(retry.idempotencyKey, isNotEmpty);
+      } finally {
+        if (!allowSubmitResponse.isCompleted) {
+          allowSubmitResponse.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
   test('concurrent identical submits share one durable idempotency key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
