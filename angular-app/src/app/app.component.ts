@@ -1,12 +1,13 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { SupabaseAuthService } from './core/supabase/supabase-auth.service';
+import { MetraSessionService } from './core/session/metra-session.service';
+import { StationSelectorComponent } from './core/session/station-selector.component';
 
 @Component({
   selector: 'metra-root',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, StationSelectorComponent],
   template: `
     <button id="mobileMenuBtn" class="mobile-menu" type="button" (click)="sidebarOpen = !sidebarOpen" aria-label="فتح القائمة">
       <i class="fa-solid fa-bars"></i><span>القائمة</span>
@@ -18,47 +19,99 @@ import { SupabaseAuthService } from './core/supabase/supabase-auth.service';
           <div class="logo-container"><i class="fa-solid fa-cloud-sun"></i></div>
           <h1>نظام إدارة البيانات الجوية</h1><p>METRA 2027</p>
         </header>
+
         <section class="user-card">
           <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
-          <div class="user-name" id="sidebarUser">{{ currentUserEmail || 'لم يتم تسجيل الدخول' }}</div>
-          <div class="user-details" id="sidebarStation">{{ currentUserEmail ? 'جلسة Supabase نشطة' : 'وضع العرض / غير متصل' }}</div>
-          @if (currentUserEmail) { <button class="signout" type="button" (click)="signOut()">تسجيل الخروج</button> }
+          <div class="user-name">{{ session.user()?.email || 'لم يتم تسجيل الدخول' }}</div>
+          <div class="user-details">
+            @if (session.isAuthenticated()) {
+              @if (session.activeStationName()) {
+                {{ session.activeStationName() }}
+              } @else {
+                جلسة نشطة · اختر محطة
+              }
+            } @else {
+              وضع العرض / غير متصل
+            }
+          </div>
+          @if (session.isAuthenticated()) {
+            <button class="signout" type="button" (click)="signOut()">تسجيل الخروج</button>
+          }
         </section>
+
+        @if (session.isAuthenticated()) {
+          <metra-station-selector />
+        }
+
         <div id="sidebarMenu">
-        <div class="section-title">الإدارة</div>
-        <nav>
-          <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeSidebar()"><i class="fa-solid fa-gauge-high"></i><span>لوحة التحكم</span></a>
-        </nav>
-        <div class="section-title">النشرات الجوية</div>
-        <nav>
-          <a class="nav-link" routerLink="/phenomena/input" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-cloud-sun-rain daily"></i><span>نظام تسجيل الظواهر الجوية</span></a>
-          <a class="nav-link" routerLink="/phenomena" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-cloud-rain daily"></i><span>عرض ظواهر المطر والثلج</span></a>
-        </nav>
-        <nav>
-          <a class="nav-link" routerLink="/reports/hourly" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-regular fa-clock hourly"></i><span>النشرات الساعية</span></a>
-          <a class="nav-link" routerLink="/reports/climate" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-wind climate"></i><span>المناخ الساعي</span></a>
-          <a class="nav-link" routerLink="/reports/daily" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-regular fa-calendar-days daily"></i><span>النشرات اليومية</span></a>
-          <a class="nav-link" routerLink="/reports/rainfall" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-cloud-rain daily"></i><span>النشرة المطرية اليومية</span></a>
-          <a class="nav-link" routerLink="/reports/monthly" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-calendar-week daily"></i><span>التقارير الشهرية</span></a>
-          <a class="nav-link" routerLink="/reports/annual" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-calendar users"></i><span>التقارير السنوية</span></a>
-          <a class="nav-link" routerLink="/soil-temperature" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-temperature-half soil"></i><span>حرارة التربة</span></a>
-          <a class="nav-link" routerLink="/agriculture" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-seedling agriculture"></i><span>النشرات الزراعية</span></a>
-        </nav>
-        <a class="nav-link" routerLink="/observations/workflow" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-list-check users"></i><span>مراجعة النشرات</span></a>
-        <div class="section-title">إدارة النظام</div>
-        <nav>
-          <a class="nav-link" routerLink="/login" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-right-to-bracket users"></i><span>تسجيل الدخول</span></a>
-          <a class="nav-link" routerLink="/register" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-user-plus users"></i><span>إنشاء حساب / استكمال التسجيل</span></a>
-        </nav>
-        <nav>
-          <a class="nav-link" routerLink="/users" routerLinkActive="active" (click)="closeSidebar()"><i class="fa-solid fa-users users"></i><span>المستخدمون والصلاحيات</span></a>
-        </nav>
+          <div class="section-title">الإدارة</div>
+          <nav>
+            <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeSidebar()">
+              <i class="fa-solid fa-gauge-high"></i><span>لوحة التحكم</span>
+            </a>
+          </nav>
+
+          <div class="section-title">النشرات الجوية</div>
+          <nav>
+            <a class="nav-link" routerLink="/phenomena/input" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-cloud-sun-rain daily"></i><span>نظام تسجيل الظواهر الجوية</span>
+            </a>
+            <a class="nav-link" routerLink="/phenomena" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-cloud-rain daily"></i><span>عرض ظواهر المطر والثلج</span>
+            </a>
+          </nav>
+          <nav>
+            <a class="nav-link" routerLink="/reports/hourly" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-regular fa-clock hourly"></i><span>النشرات الساعية</span>
+            </a>
+            <a class="nav-link" routerLink="/reports/climate" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-wind climate"></i><span>المناخ الساعي</span>
+            </a>
+            <a class="nav-link" routerLink="/reports/daily" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-regular fa-calendar-days daily"></i><span>النشرات اليومية</span>
+            </a>
+            <a class="nav-link" routerLink="/reports/rainfall" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-cloud-rain daily"></i><span>النشرة المطرية اليومية</span>
+            </a>
+            <a class="nav-link" routerLink="/reports/monthly" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-calendar-week daily"></i><span>التقارير الشهرية</span>
+            </a>
+            <a class="nav-link" routerLink="/reports/annual" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-calendar users"></i><span>التقارير السنوية</span>
+            </a>
+            <a class="nav-link" routerLink="/soil-temperature" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-temperature-half soil"></i><span>حرارة التربة</span>
+            </a>
+            <a class="nav-link" routerLink="/agriculture" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-seedling agriculture"></i><span>النشرات الزراعية</span>
+            </a>
+          </nav>
+
+          <a class="nav-link" routerLink="/observations/workflow" routerLinkActive="active" (click)="closeSidebar()">
+            <i class="fa-solid fa-list-check users"></i><span>مراجعة النشرات</span>
+          </a>
+
+          <div class="section-title">إدارة النظام</div>
+          <nav>
+            <a class="nav-link" routerLink="/login" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-right-to-bracket users"></i><span>تسجيل الدخول</span>
+            </a>
+            <a class="nav-link" routerLink="/register" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-user-plus users"></i><span>إنشاء حساب / استكمال التسجيل</span>
+            </a>
+          </nav>
+          <nav>
+            <a class="nav-link" routerLink="/users" routerLinkActive="active" (click)="closeSidebar()">
+              <i class="fa-solid fa-users users"></i><span>المستخدمون والصلاحيات</span>
+            </a>
+          </nav>
         </div>
       </div>
     </aside>
+
     <main class="content-area">
       <router-outlet />
-      <footer>METRA 2027 · نظام إدارة السجلات المناخية</footer>
+      <footer>METRA 2027 · نظام إدارة السجلات المناخية · Fail Closed</footer>
     </main>
   `,
   styles: [`
@@ -83,33 +136,23 @@ import { SupabaseAuthService } from './core/supabase/supabase-auth.service';
   `]
 })
 export class AppComponent implements OnInit {
-  private readonly auth = inject(SupabaseAuthService);
+  readonly session = inject(MetraSessionService);
   private readonly router = inject(Router);
   sidebarOpen = false;
-  currentUserEmail: string | null = null;
 
   ngOnInit(): void {
-    void this.refreshSession();
+    void this.session.initialize();
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
-      void this.refreshSession();
+      void this.session.initialize();
     });
   }
 
-  async refreshSession(): Promise<void> {
-    try { this.currentUserEmail = await this.auth.getCurrentUserEmail(); }
-    catch { this.currentUserEmail = null; }
-  }
-
   async signOut(): Promise<void> {
-    try {
-      await this.auth.signOut();
-      this.currentUserEmail = null;
-      this.closeSidebar();
-      await this.router.navigateByUrl('/login');
-    } catch {
-      // Keep the current UI state if Supabase cannot confirm sign-out.
-    }
+    this.closeSidebar();
+    await this.session.signOut();
   }
 
-  closeSidebar(): void { this.sidebarOpen = false; }
+  closeSidebar(): void {
+    this.sidebarOpen = false;
+  }
 }
