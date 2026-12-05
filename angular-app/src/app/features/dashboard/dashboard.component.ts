@@ -54,7 +54,7 @@ interface DashboardCard {
           <h3>نشرة الظواهر الجوية الخطرة</h3>
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
-        <button class="btn phenomena-button" type="button" (click)="router.navigateByUrl('/phenomena/input')">
+        <button class="btn phenomena-button" type="button" (click)="openPhenomenaInput()">
           <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
         </button>
       </section>
@@ -220,6 +220,10 @@ export class DashboardComponent {
   managementCards: DashboardCard[] = [];
 
 
+
+  openPhenomenaInput(): void {
+    void this.router.navigateByUrl('/phenomena/input');
+  }
 
   refreshDashboard(): void {
     this.greetingTime = this.getGreetingTime();
