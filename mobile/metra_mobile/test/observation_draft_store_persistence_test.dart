@@ -389,7 +389,7 @@ void main() {
       values: const {'rainfall': 3},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -414,7 +414,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clear('station-clear', 'hourly');
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -439,7 +439,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clearStation('station-clear-all');
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -464,7 +464,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clearAll(persist: true);
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -493,7 +493,7 @@ void main() {
       values: const {},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -523,7 +523,7 @@ void main() {
       values: const {'temperature': 24},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     expect(
       store.get('station-clear-then-save', 'hourly')?.values['temperature'],

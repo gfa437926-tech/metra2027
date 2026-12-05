@@ -52,8 +52,15 @@ class ObservationDraftStore extends ChangeNotifier {
   /// persistence attempt completed without error.
   bool get isPersistenceHealthy => _diskTrusted && lastPersistError == null;
 
-  /// Waits for queued draft writes to finish before a dependent network action.
-  Future<void> flush() => _persist();
+  /// Waits for this store's pending writes and the shared persistence queue.
+  ///
+  /// A write can be superseded while queued by a newer generation. Waiting
+  /// only for that superseded future does not prove the latest snapshot has
+  /// reached secure storage, so callers must also await the queue tail.
+  Future<void> flush() async {
+    await _persist();
+    await _globalPersistTail;
+  }
 
   void setActiveAccountKey(String? key) {
     final next = key?.trim();
