@@ -78,5 +78,17 @@ class ObservationFieldCatalogsLocal {
 
   static const List<MetraObservationField> faultequipment = [];
   static const List<MetraObservationField> faulttelecom = [];
-  static const List<MetraObservationField> faultit = [];
+
+  static const List<MetraObservationField> faultit = [
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-001', id: 'reporterName', label: 'مقدم البلاغ', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-002', id: 'reporterPosition', label: 'صفة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-003', id: 'reporterPhone', label: 'هاتف', kind: MetraFieldKind.phone, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-004', id: 'bulletinType', label: 'نشرة', kind: MetraFieldKind.choice, required: true, choices: ['ساعي', 'يومي', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-005', id: 'problemField', label: 'حقل مشكلة', kind: MetraFieldKind.choice, required: true, choices: ['برمجيات', 'عتاد', 'شبكة', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-006', id: 'problemType', label: 'نوع مشكلة', kind: MetraFieldKind.choice, required: true, choices: ['توقف', 'بطء', 'خطأ بيانات', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-007', id: 'problemDescription', label: 'وصف', kind: MetraFieldKind.multiline, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-008', id: 'problemUrgency', label: 'أهمية', kind: MetraFieldKind.choice, required: true, choices: ['عادي', 'عاجل', 'حرج']),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-009', id: 'filterStatus', label: 'تصفية حالة', kind: MetraFieldKind.choice, choices: ['الكل', 'مفتوح', 'مغلق']),
+    MetraObservationField(catalogId: 'FLD-FAULT_IT-010', id: 'filterUrgency', label: 'تصفية أهمية', kind: MetraFieldKind.choice, choices: ['الكل', 'عادي', 'عاجل', 'حرج']),
+  ];
 }
