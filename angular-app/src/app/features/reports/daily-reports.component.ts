@@ -133,6 +133,9 @@ export class DailyReportsComponent {
     if (this.issues.length) return;
     const stationName = this.selectedStationName;
     if (!stationName) { this.issues = ['المحطة النشطة غير موجودة في دليل المحطات الحالي.']; return; }
+    // Form reset must never determine the station identity; take it from the active session.
+    values['stationId'] = stationId;
+    values['station'] = stationName;
     const payload = { reportType: this.reportType, stationName, observerName: values['observer'] ?? '', values };
     const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'daily', observedAt, payload });
