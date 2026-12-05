@@ -38,7 +38,23 @@ class ObservationFieldCatalogsLocal {
     MetraObservationField(catalogId: 'FLD-AGRICULTURAL-031', id: 'responsibilityAgreement', label: 'إقرار', kind: MetraFieldKind.boolean, required: true),
   ];
 
-  static const List<MetraObservationField> hourlyclimate = [];
+  static const List<MetraObservationField> hourlyclimate = [
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-001', id: 'utcTime', label: 'UTC', kind: MetraFieldKind.choice, required: true, unit: 'hour', choices: ['00','03','06','09','12','15','18','21']),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-002', id: 'dryTemp', label: 'حرارة جافة', kind: MetraFieldKind.text, required: true, unit: '°C'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-003', id: 'wetTemp', label: 'حرارة رطبة', kind: MetraFieldKind.text, required: true, unit: '°C'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-004', id: 'stationPressure', label: 'ضغط محطة', kind: MetraFieldKind.text, required: true, unit: 'mbar'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-005', id: 'seaLevelPressure', label: 'ضغط بحر', kind: MetraFieldKind.text, required: true, unit: 'mbar'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-006', id: 'relativeHumidity', label: 'رطوبة', kind: MetraFieldKind.text, required: true, unit: '%'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-007', id: 'dewPoint', label: 'ندى', kind: MetraFieldKind.text, required: true, unit: '°C'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-008', id: 'windDirection', label: 'اتجاه', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-009', id: 'windSpeed', label: 'سرعة', kind: MetraFieldKind.text, required: true, unit: 'm/s'),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-010', id: 'visibility', label: 'رؤية', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-011', id: 'cloudCover', label: 'غطاء سحب', kind: MetraFieldKind.text),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-012', id: 'weatherCode', label: 'رمز طقس', kind: MetraFieldKind.text),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-013', id: 'observerNotes', label: 'ملاحظات', kind: MetraFieldKind.multiline),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-014', id: 'responsibilityAgreement', label: 'إقرار', kind: MetraFieldKind.boolean, required: true),
+    MetraObservationField(catalogId: 'FLD-HOURLY_CLIMATE-015', id: 'observationDate', label: 'تاريخ', kind: MetraFieldKind.text),
+  ];
 
   static const List<MetraObservationField> rainfall = [
     MetraObservationField(catalogId: 'FLD-RAINFALL-001', id: 'currentDate', label: 'تاريخ إرسال', kind: MetraFieldKind.text),
