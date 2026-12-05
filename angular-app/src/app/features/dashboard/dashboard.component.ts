@@ -31,7 +31,7 @@ interface DashboardCard {
             <i class="fa-solid fa-user-circle"></i>
             طاب يومك بالخير.. <strong>{{ userName }}</strong>
           </h2>
-          <p><i class="fa-regular fa-clock"></i> {{ userRole || 'الراصد الجوي' }} · {{ greetingTime }}</p>
+          <p><i class="fa-regular fa-clock"></i> {{ userRole || 'الصلاحيات قيد التحقق من الخادم' }} · {{ greetingTime }}</p>
           @if (stationName) {
             <span class="user-station"><i class="fa-solid fa-location-dot"></i>{{ stationName }}</span>
           }
