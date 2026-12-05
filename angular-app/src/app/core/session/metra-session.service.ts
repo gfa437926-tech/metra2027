@@ -192,6 +192,7 @@ export class MetraSessionService {
   }
 
   async handleSessionExpired(): Promise<void> {
+    if (!this.isAuthenticated()) return;
     this.clearSession();
     await this.router.navigateByUrl('/login');
   }
