@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { ObservationApiService, StationDirectoryItem } from '../../core/api/observation-api.service';
+import { Component, effect, inject } from '@angular/core';
+import { ObservationApiService } from '../../core/api/observation-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 type DailyStatus = 'draft' | 'submitted';
 interface DailyPreview { reference: string; date: string; reportType: string; station: string; status: DailyStatus; values: Record<string,string>; }
@@ -12,7 +13,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
   template: `
     <div class="page" dir="rtl">
       <header class="page-head"><div class="head-icon"><i class="fa-regular fa-calendar-days"></i></div><div><h1>النشرات اليومية</h1><p>تسجيل ملخص الحالة الجوية وعناصر الرصد اليومية</p></div><span class="preview-tag"><i class="fa-solid fa-cloud-arrow-up"></i> إرسال محمي عبر API</span></header>
-      <div class="demo-warning"><i class="fa-solid fa-circle-info"></i><div><strong>المسودات المحلية للمعاينة فقط.</strong><span>الإرسال الفعلي متاح عند اكتمال إعداد API وSupabase واختيار محطة مخوّلة؛ لا تُعرض رسالة نجاح قبل تأكيد الخادم.</span><span *ngIf="stationsError">{{ stationsError }}</span></div></div>
+      <div class="demo-warning"><i class="fa-solid fa-circle-info"></i><div><strong>المسودات المحلية للمعاينة فقط.</strong><span>الإرسال الفعلي متاح عند اكتمال إعداد API وSupabase واختيار محطة مخوّلة؛ لا تُعرض رسالة نجاح قبل تأكيد الخادم.</span><span *ngIf="!selectedStationId">اختر محطة نشطة من القائمة الجانبية قبل الإرسال.</span></div></div>
       <section class="type-panel">
         <strong>نوع التقرير</strong>
         <div class="type-options">
@@ -26,7 +27,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
       <form #dailyForm (submit)="submit($event, dailyForm)">
         <section class="panel"><h2><i class="fa-solid fa-calendar-check"></i> معلومات النشرة</h2><div class="grid">
           <label>التاريخ<input type="date" name="currentDate" [value]="today" required></label>
-          <label>المحطة<select name="stationId" required [value]="selectedStationId" (change)="setStation($any($event.target).value)"><option value="">اختر المحطة</option><option *ngFor="let station of stations" [value]="station.id">{{ station.name_ar }} — {{ station.local_station_code || station.wmo_station_id || station.station_type }}</option></select><input type="hidden" name="station" [value]="selectedStationName"><small *ngIf="stationsLoading">جارٍ تحميل المحطات...</small></label>
+          <label>المحطة النشطة<input type="text" [value]="selectedStationName || 'لم يتم اختيار محطة'" readonly><input type="hidden" name="stationId" [value]="selectedStationId"><input type="hidden" name="station" [value]="selectedStationName"></label>
           <label>اسم الراصد<input name="observer" required maxlength="100" placeholder="اسم الراصد"></label>
         </div></section>
 
@@ -88,34 +89,27 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
 })
 export class DailyReportsComponent {
   readonly api = inject(ObservationApiService);
-  stations: StationDirectoryItem[] = [];
-  stationsLoading = false;
-  stationsError = '';
-  selectedStationId = '';
+  readonly session = inject(MetraSessionService);
   saving = false;
+  private pendingFingerprint = '';
+  private pendingIdempotencyKey = '';
 
-  constructor() { void this.loadStations(); }
+  constructor() {
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.previews = [];
+      this.issues = [];
+      this.message = '';
+    });
+  }
 
   get apiReady(): boolean { return this.api.isConfigured; }
+  get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
   get selectedStationName(): string {
-    return this.stations.find(station => station.id === this.selectedStationId)?.name_ar ?? '';
-  }
-  setStation(value: string): void { this.selectedStationId = value; }
-
-  private async loadStations(): Promise<void> {
-    if (!this.apiReady) {
-      this.stationsError = 'الاتصال الفعلي غير مهيأ: يلزم ضبط API وSupabase.';
-      return;
-    }
-    this.stationsLoading = true;
-    try {
-      this.stations = await this.api.getAllStations();
-      if (!this.stations.length) this.stationsError = 'لا توجد محطات تشغيلية متاحة في الدليل.';
-    } catch {
-      this.stationsError = 'تعذر تحميل المحطات؛ تحقق من الدخول واتصال API وصلاحيات الدليل.';
-    } finally {
-      this.stationsLoading = false;
-    }
+    return this.session.stations().find(station => station.id === this.selectedStationId && !station.is_demo)?.name_ar ?? '';
   }
 
   async submitToServer(event: Event, form: HTMLFormElement): Promise<void> {
@@ -124,33 +118,49 @@ export class DailyReportsComponent {
     this.message = '';
     if (this.saving) return;
     if (!this.apiReady) { this.message = 'لم يتم الإرسال: إعدادات API أو Supabase غير مكتملة.'; return; }
-    if (!this.selectedStationId) { this.issues = ['اختر محطة من دليل المحطات قبل الإرسال.']; return; }
+    const stationId = this.session.activeStationId();
+    const accountId = this.session.user()?.userId;
+    if (!stationId || !accountId) { this.issues = ['سجّل الدخول واختر محطة نشطة مخوّلة قبل الإرسال.']; return; }
+    const sessionGeneration = this.session.getGeneration();
     if (!form.reportValidity()) return;
     const values = this.readForm(form);
     this.issues = this.validateValues(values);
     if (this.issues.length) return;
     const stationName = this.selectedStationName;
+    if (!stationName) { this.issues = ['المحطة النشطة غير موجودة في دليل المحطات الحالي.']; return; }
     const payload = { reportType: this.reportType, stationName, observerName: values['observer'] ?? '', values };
+    const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
+    const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'daily', observedAt, payload });
+    if (fingerprint !== this.pendingFingerprint) {
+      this.pendingFingerprint = fingerprint;
+      this.pendingIdempotencyKey = crypto.randomUUID();
+    }
     this.saving = true;
     try {
-      const result = await this.api.submitObservation(this.selectedStationId, {
-        idempotencyKey: crypto.randomUUID(),
+      const result = await this.api.submitObservation(stationId, {
+        idempotencyKey: this.pendingIdempotencyKey,
         observationType: 'daily',
-        observedAt: new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString(),
+        observedAt,
         payload,
         submit: true
       });
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
+      if (!this.session.isGenerationCurrent(sessionGeneration) ||
+          this.session.activeStationId() !== stationId || this.session.user()?.userId !== accountId) return;
+      this.pendingFingerprint = '';
+      this.pendingIdempotencyKey = '';
       this.previews.unshift({ reference: id, date: values['currentDate'] ?? this.today,
         reportType: this.reportType, station: stationName, status: 'submitted', values });
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
-      this.selectedStationId = '';
     } catch (error) {
-      this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
+      if (this.session.isGenerationCurrent(sessionGeneration) &&
+          this.session.activeStationId() === stationId && this.session.user()?.userId === accountId) {
+        this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
+      }
     } finally {
       this.saving = false;
     }
