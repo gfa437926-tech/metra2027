@@ -129,7 +129,7 @@ void main() {
     expect(prefs.getString('legacy.payload'), '{"unrelated":"value"}');
   });
 
-  test('protected values are read before any legacy plaintext fallback', async {
+  test('protected values are read before any legacy plaintext fallback', () async {
     final backend = MemorySecureBackend();
     final vault = MetraLocalSecureStore.forTesting(
       backend: backend,
