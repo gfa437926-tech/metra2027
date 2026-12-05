@@ -3,6 +3,7 @@ import { MetraSessionService } from './metra-session.service';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
 import { ObservationApiService, StationDirectoryItem } from '../api/observation-api.service';
 import { Router } from '@angular/router';
+import { Session } from '@supabase/supabase-js';
 
 describe('MetraSessionService', () => {
   let service: MetraSessionService;
@@ -110,6 +111,34 @@ describe('MetraSessionService', () => {
     expect(service.user()).toBeNull();
     expect(service.error()).toBe('identity unavailable');
     expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  it('clears the previous account immediately when the auth identity changes', async () => {
+    apiConfigured = true;
+    const firstStation = station('00000000-0000-4000-8000-000000000001');
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'first@example.test' });
+    apiMock.getAllStations.and.resolveTo([firstStation]);
+
+    let listener: Parameters<SupabaseAuthService['onAuthStateChange']>[0] | undefined;
+    authMock.onAuthStateChange.and.callFake(callback => {
+      listener = callback;
+      return () => undefined;
+    });
+
+    await service.initialize();
+    service.setActiveStation(firstStation);
+    service.watchAuthStateChanges();
+
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-2', email: 'second@example.test' });
+    listener?.('SIGNED_IN', { user: { id: 'auth-user-2' } } as Session);
+
+    expect(service.user()).toBeNull();
+    expect(service.activeStation().station).toBeNull();
+    expect(service.stations()).toEqual([]);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(service.user()?.userId).toBe('auth-user-2');
   });
 
   it('registers the auth state listener only once', () => {
