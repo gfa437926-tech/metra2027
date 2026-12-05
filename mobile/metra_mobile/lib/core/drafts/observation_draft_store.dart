@@ -52,15 +52,12 @@ class ObservationDraftStore extends ChangeNotifier {
   /// persistence attempt completed without error.
   bool get isPersistenceHealthy => _diskTrusted && lastPersistError == null;
 
-  /// Waits for this store's pending writes and the shared persistence queue.
+  /// Waits for this store's pending writes to finish.
   ///
-  /// A write can be superseded while queued by a newer generation. Waiting
-  /// only for that superseded future does not prove the latest snapshot has
-  /// reached secure storage, so callers must also await the queue tail.
-  Future<void> flush() async {
-    await _persist();
-    await _globalPersistTail;
-  }
+  /// [_persist] awaits the transaction created for this store. Do not wait
+  /// for the isolate-wide queue tail here: it may include unrelated stores
+  /// and would couple this store's completion to another account's I/O.
+  Future<void> flush() => _persist();
 
   void setActiveAccountKey(String? key) {
     final next = key?.trim();
@@ -118,7 +115,15 @@ class ObservationDraftStore extends ChangeNotifier {
                   }
                 }
                 final clearBefore = _pendingClearAllBefore;
-                if (clearBefore != null && !draft.savedAt.isAfter(clearBefore)) {
+                final explicitlyChangedBeforeLoad = _dirtyKeys.contains(mapKey);
+                final clearedStationBeforeLoad =
+                    _pendingStationClears.any((clear) => clear.matches(draft));
+                if (explicitlyChangedBeforeLoad ||
+                    clearedStationBeforeLoad ||
+                    (clearBefore != null && !draft.savedAt.isAfter(clearBefore))) {
+                  // A save/clear issued before the first disk read owns this
+                  // key. Never hydrate an older disk value over that newer
+                  // in-memory intent (including an intentional tombstone).
                   _dirtyKeys.add(mapKey);
                 } else {
                   // Keep sanitized values available while marking their
