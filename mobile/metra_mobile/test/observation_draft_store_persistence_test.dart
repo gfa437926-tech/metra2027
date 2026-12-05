@@ -29,6 +29,7 @@ class _BlockingSecureBackend implements MetraLocalSecureBackend {
   final writeStarted = Completer<void>();
   final releaseWrite = Completer<void>();
   bool blockNextWrite = false;
+  bool failWrites = false;
 
   @override
   Future<String?> read(String key) async => values[key];
@@ -40,6 +41,7 @@ class _BlockingSecureBackend implements MetraLocalSecureBackend {
       writeStarted.complete();
       await releaseWrite.future;
     }
+    if (failWrites) throw StateError('simulated queued write failure');
     values[key] = value;
   }
 
@@ -102,6 +104,55 @@ void main() {
     expect(jsonDecode(backend.values['metra2027.observation_drafts.v2']!), isEmpty);
   });
 
+  test(
+    'expected nested secret fields do not prevent clearing the sanitized draft',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final store = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await store.ensureLoaded();
+      store.save(
+        stationId: 'station-sanitized-expected-clear',
+        formType: 'hourly',
+        values: const {
+          'temperature': 17,
+          'metadata': {
+            'quality': 'verified',
+            'access_token': 'must-not-persist',
+            'samples': [
+              {'value': 4, 'refresh_token': 'must-not-persist-either'},
+            ],
+          },
+        },
+      );
+      await store.flush();
+
+      final cleared = await store.clearForAccountAndFlush(
+        'station-sanitized-expected-clear',
+        'hourly',
+        accountKey: 'account-A',
+        expectedValues: const {
+          'temperature': 17,
+          'metadata': {
+            'quality': 'verified',
+            'access_token': 'accepted-request-secret',
+            'samples': [
+              {'value': 4, 'refresh_token': 'accepted-request-secret-too'},
+            ],
+          },
+        },
+      );
+
+      expect(cleared, isTrue);
+      expect(store.get('station-sanitized-expected-clear', 'hourly'), isNull);
+      expect(
+        jsonDecode(backend.values['metra2027.observation_drafts.v2']!),
+        isEmpty,
+      );
+    },
+  );
+
   test('durable submit clear preserves a newer draft with different values', () async {
     final backend = _ToggleSecureBackend();
     final store = ObservationDraftStore.forTesting(
@@ -137,6 +188,187 @@ void main() {
     );
   });
 
+  test(
+    'submit clear preserves a newer persisted draft from another store instance',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final stale = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await stale.ensureLoaded();
+      stale.save(
+        stationId: 'station-cross-store-submit',
+        formType: 'hourly',
+        values: const {'temperature': 21},
+      );
+      await stale.flush();
+
+      final writer = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writer.ensureLoaded();
+      writer.save(
+        stationId: 'station-cross-store-submit',
+        formType: 'hourly',
+        values: const {'temperature': 23},
+      );
+      await writer.flush();
+
+      final cleared = await stale.clearForAccountAndFlush(
+        'station-cross-store-submit',
+        'hourly',
+        accountKey: 'account-A',
+        expectedValues: const {'temperature': 21},
+      );
+
+      expect(cleared, isFalse);
+      expect(
+        stale.get('station-cross-store-submit', 'hourly')?.values['temperature'],
+        23,
+      );
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(
+        restored.get('station-cross-store-submit', 'hourly')?.values['temperature'],
+        23,
+      );
+    },
+  );
+
+  test(
+    'legacy nested secret fields are removed and rewritten on restore',
+    () async {
+      final backend = _ToggleSecureBackend();
+      const storageKey = 'metra2027.observation_drafts.v2';
+      backend.values[storageKey] = jsonEncode({
+        'account-A::station-nested-secret::hourly': {
+          'stationId': 'station-nested-secret',
+          'formType': 'hourly',
+          'savedAt': DateTime.utc(2026, 12, 1).toIso8601String(),
+          'accountKey': 'account-A',
+          'values': {
+            'temperature': 18,
+            'metadata': {
+              'quality': 'verified',
+              'session_token': 'legacy-secret',
+              'samples': [
+                {'value': 3, 'jwt': 'legacy-secret-too'},
+              ],
+            },
+          },
+        },
+      });
+
+      final store = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await store.ensureLoaded();
+      await store.flush();
+
+      final values = store.get('station-nested-secret', 'hourly')!.values;
+      final metadata = values['metadata'] as Map;
+      expect(metadata['quality'], 'verified');
+      expect(metadata.containsKey('session_token'), isFalse);
+      expect(((metadata['samples'] as List).single as Map).containsKey('jwt'),
+          isFalse);
+
+      final snapshot = jsonDecode(backend.values[storageKey]!) as Map;
+      final savedValues =
+          (snapshot['account-A::station-nested-secret::hourly'] as Map)['values']
+              as Map;
+      final savedMetadata = savedValues['metadata'] as Map;
+      expect(savedMetadata.containsKey('session_token'), isFalse);
+      expect(((savedMetadata['samples'] as List).single as Map).containsKey('jwt'),
+          isFalse);
+    },
+  );
+
+  test(
+    'persisted clear all removes drafts written by another store after stale load',
+    () async {
+      final backend = _ToggleSecureBackend();
+      final stale = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await stale.ensureLoaded();
+
+      final writer = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writer.ensureLoaded();
+      writer.save(
+        stationId: 'station-cross-store-clear-all',
+        formType: 'hourly',
+        values: const {'temperature': 24},
+      );
+      await writer.flush();
+
+      // The stale instance has no in-memory copy of this newly written row.
+      expect(stale.draftCount, 0);
+      stale.clearAll(persist: true);
+      await stale.flush();
+
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(restored.draftCount, 0);
+      expect(
+        jsonDecode(backend.values['metra2027.observation_drafts.v2']!),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'new draft saved by another store while clear all is pending survives',
+    () async {
+      final backend = _BlockingSecureBackend();
+      final clearingStore = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await clearingStore.ensureLoaded();
+      clearingStore.save(
+        stationId: 'station-clear-all-old',
+        formType: 'hourly',
+        values: const {'temperature': 19},
+      );
+      await clearingStore.flush();
+
+      final writingStore = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await writingStore.ensureLoaded();
+
+      backend.blockNextWrite = true;
+      clearingStore.clearAll(persist: true);
+      await backend.writeStarted.future;
+
+      // This save is newer than the clear-all tombstone and is queued behind
+      // its protected-store transaction by the shared persistence queue.
+      writingStore.save(
+        stationId: 'station-clear-all-new',
+        formType: 'daily',
+        values: const {'rainfall': 7},
+      );
+      backend.releaseWrite.complete();
+      await clearingStore.flush();
+      await writingStore.flush();
+
+      final restored = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('account-A');
+      await restored.ensureLoaded();
+      expect(restored.get('station-clear-all-old', 'hourly'), isNull);
+      expect(
+        restored.get('station-clear-all-new', 'daily')?.values['rainfall'],
+        7,
+      );
+    },
+  );
+
   test('saving before initial load preserves unrelated persisted drafts', () async {
     final oldDraft = ObservationDraft(
       stationId: 'station-old',
@@ -157,7 +389,7 @@ void main() {
       values: const {'rainfall': 3},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -182,7 +414,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clear('station-clear', 'hourly');
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -207,7 +439,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clearStation('station-clear-all');
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -232,7 +464,7 @@ void main() {
     final store = ObservationDraftStore.forTesting();
     store.clearAll(persist: true);
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -261,7 +493,7 @@ void main() {
       values: const {},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('metra2027.observation_drafts.v2');
@@ -291,7 +523,7 @@ void main() {
       values: const {'temperature': 24},
     );
     await store.ensureLoaded();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await store.flush();
 
     expect(
       store.get('station-clear-then-save', 'hourly')?.values['temperature'],
@@ -388,6 +620,48 @@ void main() {
     );
   });
 
+
+  test('durable clear waits for a superseding queued write to finish', () async {
+    final backend = _BlockingSecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-queued-clear',
+      formType: 'hourly',
+      values: const {'temperature': 20},
+    );
+    await store.flush();
+
+    backend.blockNextWrite = true;
+    final clearing = store.clearForAccountAndFlush(
+      'station-queued-clear',
+      'hourly',
+      accountKey: 'account-A',
+    );
+    await backend.writeStarted.future;
+
+    // An unrelated write advances the generation and queues behind the
+    // blocked deletion. Both writes then fail after the queue is released.
+    backend.failWrites = true;
+    store.save(
+      stationId: 'station-unrelated-queued-write',
+      formType: 'daily',
+      values: const {'rainfall': 7},
+    );
+    backend.releaseWrite.complete();
+
+    final cleared = await clearing;
+    await store.flush();
+
+    expect(cleared, isFalse);
+    expect(
+      store.get('station-queued-clear', 'hourly')?.values['temperature'],
+      20,
+    );
+    expect(store.isPersistenceHealthy, isFalse);
+  });
 
   test('loaded stale store clears station drafts persisted by another instance', () async {
     final backend = _ToggleSecureBackend();

@@ -156,6 +156,123 @@ void main() {
   );
 
   testWidgets(
+    'phenomenon form reloads the new account draft and ignores the old pending response',
+    (tester) async {
+      final drafts = ObservationDraftStore.instance;
+      const accountAValues = <String, Object?>{
+        'phenomenonType': 'rain',
+        'phenomenonDate': '2026-11-23',
+        'startTime': '12:00:00',
+        'responsibilityAgreement': true,
+      };
+      const accountBValues = <String, Object?>{
+        'phenomenonType': 'snow',
+        'phenomenonDate': '2026-11-24',
+        'startTime': '13:00:00',
+        'responsibilityAgreement': true,
+      };
+      drafts.setActiveAccountKey('account-A');
+      drafts.save(
+        stationId: stationId,
+        formType: 'phenomenon',
+        values: accountAValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-B');
+      drafts.save(
+        stationId: stationId,
+        formType: 'phenomenon',
+        values: accountBValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-A');
+
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      var submitCalls = 0;
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/phenomena/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PhenomenonObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.text('التحقق وإرسال بلاغ الظاهرة');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await submitStarted.future;
+
+      final pendingSubmit = tester.widget<FilledButton>(
+        find.byKey(const Key('metra-observation-submit')),
+      );
+      expect(pendingSubmit.onPressed, isNull);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pump();
+      expect(submitCalls, 1);
+
+      drafts.setActiveAccountKey('account-B');
+      // The previous account's response remains pending during the switch.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is EditableText &&
+              widget.controller.text == '2026-11-24',
+        ),
+        findsOneWidget,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-phenomenon-account-A","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
+
+      drafts.setActiveAccountKey('account-A');
+      expect(
+        drafts.get(stationId, 'phenomenon')?.values['phenomenonDate'],
+        '2026-11-23',
+      );
+      drafts.setActiveAccountKey('account-B');
+      expect(
+        drafts.get(stationId, 'phenomenon')?.values['phenomenonDate'],
+        '2026-11-24',
+      );
+      expect(
+        find.textContaining('أُرسل بلاغ الظاهرة إلى الخادم'),
+        findsNothing,
+      );
+      api.close();
+    },
+  );
+
+  testWidgets(
     'late phenomenon submit response after station switch preserves old draft and does not message new station',
     (tester) async {
       const nextStationId = '22222222-2222-4222-8222-222222222222';
@@ -215,7 +332,10 @@ void main() {
       await submitStarted.future;
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // The old request is still pending; do not wait for its progress
+      // indicator to settle while rebuilding the new station form.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),
@@ -234,7 +354,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),

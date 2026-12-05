@@ -83,6 +83,24 @@ public sealed class ObservationQueueIdorTests : IClassFixture<WebApplicationFact
         Assert.Equal(20, queue.Calls[0].Limit);
     }
 
+    [Theory]
+    [InlineData("observation.approve")]
+    [InlineData("observation.return_for_correction")]
+    public async Task Decision_specific_permission_also_allows_queue_read(string permission)
+    {
+        var queue = new RecordingQueueService();
+        var auth = new ConfigurableAuthorizationService();
+        auth.Allowed[(UserId, StationId, permission)] = true;
+
+        using var client = CreateClient(auth, queue);
+        using var response = await client.GetAsync(
+            $"/api/v1/stations/{StationId}/observations");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(queue.Calls);
+        Assert.Equal(StationId, queue.Calls[0].StationId);
+    }
+
     [Fact]
     public async Task Non_array_queue_payload_is_rejected_as_unavailable()
     {

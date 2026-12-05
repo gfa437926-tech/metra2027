@@ -2,7 +2,7 @@ name: Client CI
 
 on:
   push:
-    branches: [main, 'implementation/**', 'feat/**', 'fix/**', 'test/**']
+    branches: [main, 'implementation/**', 'feat/**', 'feature/**', 'fix/**', 'test/**']
     paths:
       - "angular-app/**"
       - "mobile/metra_mobile/**"
@@ -11,7 +11,9 @@ on:
       - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/flutter-web-release.yml"
   pull_request:
-    branches: [main, 'implementation/**']
+    # Include the protected fix/* integration branches used as PR bases.
+    # Otherwise feature PRs targeting the current quality-gate branch skip Flutter CI.
+    branches: [main, 'implementation/**', 'fix/**']
     paths:
       - "angular-app/**"
       - "mobile/metra_mobile/**"
@@ -24,7 +26,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.ref }}
+  # Keep push and pull_request validation independent so paired GitHub events
+  # cannot cancel one another. Within each event type, cancel obsolete commits
+  # so a stale Flutter run cannot block validation of the latest PR head.
+  group: client-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -60,7 +65,11 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test
+      - name: Run Flutter tests with per-test and process-level timeouts
+        timeout-minutes: 36
+        # The process watchdog complements the Actions step timeout: it terminates
+        # a wedged Flutter test process even if the runner stops reporting step progress.
+        run: timeout --signal=TERM --kill-after=30s 35m flutter test --reporter expanded --timeout 2m
       - run: flutter build web --release
       # The repository intentionally keeps generated platform runners out of source control.
       # Generate the Android runner in the ephemeral CI workspace, as documented in the mobile README.
@@ -97,7 +106,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test
+      # The complete Flutter test suite runs once in the Linux job. Keep this job focused on iOS packaging.
       - name: Generate iOS platform runner
         run: flutter create --platforms=ios .
       - name: Build unsigned iOS application

@@ -107,11 +107,16 @@ public sealed class SupabaseStationDirectoryService(
         CancellationToken cancellationToken)
     {
         if (!IsConfigured || stationIds.Count > MaximumAssignments ||
-            authorityIds.Count > MaximumAssignments)
+            authorityIds.Count > MaximumAssignments ||
+            stationIds.Any(id => id == Guid.Empty) ||
+            authorityIds.Any(id => id == Guid.Empty))
             return null;
 
-        var ids = stationIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-        var authorities = authorityIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        // These identifiers define an authorization boundary. Reject a corrupt
+        // scope instead of silently dropping invalid entries and querying a
+        // narrower scope that could be mistaken for a complete result.
+        var ids = stationIds.Distinct().ToArray();
+        var authorities = authorityIds.Distinct().ToArray();
         if (ids.Length == 0 && authorities.Length == 0)
             return JsonDocument.Parse("[]").RootElement.Clone();
 
@@ -194,17 +199,21 @@ public sealed class SupabaseStationDirectoryService(
         "select=id,owner_authority_id,local_station_code,wmo_station_id,name_ar,name_en,station_type," +
         "operational_status,approval_status,is_demo,elevation_m,station_coordinates(latitude,longitude,coordinate_source,accuracy_m)";
 
-    private static IReadOnlyList<Guid> ReadGuidColumn(JsonElement rows, string property)
+    private static IReadOnlyList<Guid>? ReadGuidColumn(JsonElement rows, string property)
     {
         var ids = new HashSet<Guid>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (row.ValueKind == JsonValueKind.Object &&
-                row.TryGetProperty(property, out var value) &&
-                value.ValueKind == JsonValueKind.String &&
-                Guid.TryParse(value.GetString(), out var id) &&
-                id != Guid.Empty)
-                ids.Add(id);
+            // Scope data is an authorization input. Never turn a malformed row
+            // into a smaller, apparently valid scope by silently skipping it.
+            if (row.ValueKind != JsonValueKind.Object ||
+                !row.TryGetProperty(property, out var value) ||
+                value.ValueKind != JsonValueKind.String ||
+                !Guid.TryParse(value.GetString(), out var id) ||
+                id == Guid.Empty)
+                return null;
+
+            ids.Add(id);
         }
 
         return ids.ToArray();

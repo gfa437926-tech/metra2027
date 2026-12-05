@@ -52,7 +52,11 @@ class ObservationDraftStore extends ChangeNotifier {
   /// persistence attempt completed without error.
   bool get isPersistenceHealthy => _diskTrusted && lastPersistError == null;
 
-  /// Waits for queued draft writes to finish before a dependent network action.
+  /// Waits for this store's pending writes to finish.
+  ///
+  /// [_persist] awaits the transaction created for this store. Do not wait
+  /// for the isolate-wide queue tail here: it may include unrelated stores
+  /// and would couple this store's completion to another account's I/O.
   Future<void> flush() => _persist();
 
   void setActiveAccountKey(String? key) {
@@ -97,10 +101,35 @@ class ObservationDraftStore extends ChangeNotifier {
                   draft.formType,
                   accountKey: draft.accountKey,
                 );
+                final rawDraftValues =
+                    value is Map ? value['values'] : null;
+                var needsRewrite = false;
+                if (rawDraftValues is Map) {
+                  try {
+                    needsRewrite =
+                        jsonEncode(rawDraftValues) != jsonEncode(draft.values);
+                  } catch (_) {
+                    _diskTrusted = false;
+                    lastPersistError =
+                        'تعذر فحص المسودات القديمة بأمان. لم يتم استبدال البيانات.';
+                  }
+                }
                 final clearBefore = _pendingClearAllBefore;
-                if (clearBefore != null && !draft.savedAt.isAfter(clearBefore)) {
+                final explicitlyChangedBeforeLoad = _dirtyKeys.contains(mapKey);
+                final clearedStationBeforeLoad =
+                    _pendingStationClears.any((clear) => clear.matches(draft));
+                if (explicitlyChangedBeforeLoad ||
+                    clearedStationBeforeLoad ||
+                    (clearBefore != null && !draft.savedAt.isAfter(clearBefore))) {
+                  // A save/clear issued before the first disk read owns this
+                  // key. Never hydrate an older disk value over that newer
+                  // in-memory intent (including an intentional tombstone).
                   _dirtyKeys.add(mapKey);
-                } else if (!_dirtyKeys.contains(mapKey)) {
+                } else {
+                  // Keep sanitized values available while marking their
+                  // persisted representation for rewrite. Otherwise flush
+                  // treats the dirty record as a tombstone and deletes it.
+                  if (needsRewrite) _dirtyKeys.add(mapKey);
                   _drafts[mapKey] = draft;
                 }
               } else {
@@ -134,22 +163,28 @@ class ObservationDraftStore extends ChangeNotifier {
       final persistClear = _pendingClearAllPersist;
       _pendingClearAllPersist = false;
       notifyListeners();
-      if (persistClear && _diskTrusted) {
+      if ((persistClear || _dirtyKeys.isNotEmpty) && _diskTrusted) {
         // ignore: unawaited_futures
         _persist();
       }
     }
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist({
+    Map<String, Map<String, Object?>> conditionalClearValues = const {},
+    void Function(String key, ObservationDraft latest)? onConditionalClearConflict,
+  }) async {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
     if (!_diskTrusted ||
-        (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) {
+        (_dirtyKeys.isEmpty &&
+            _pendingStationClears.isEmpty &&
+            _pendingClearAllBefore == null)) {
       return;
     }
 
     final generation = ++_writeGeneration;
+    final pendingClearAllBefore = _pendingClearAllBefore;
     final dirtyKeys = Set<String>.of(_dirtyKeys);
     final pendingStationClears = List<_PendingStationClear>.of(
       _pendingStationClears,
@@ -184,6 +219,14 @@ class ObservationDraftStore extends ChangeNotifier {
           }
         }
 
+        if (pendingClearAllBefore != null) {
+          merged.removeWhere((_, value) {
+            final draft = ObservationDraft.tryParse(value);
+            return draft != null &&
+                !draft.savedAt.isAfter(pendingClearAllBefore);
+          });
+        }
+
         for (final clear in pendingStationClears) {
           merged.removeWhere((_, value) {
             final draft = ObservationDraft.tryParse(value);
@@ -193,6 +236,17 @@ class ObservationDraftStore extends ChangeNotifier {
 
         for (final key in dirtyKeys) {
           final draft = dirtyDrafts[key];
+          final expectedValues = conditionalClearValues[key];
+          if (expectedValues != null) {
+            final persistedDraft = ObservationDraft.tryParse(merged[key]);
+            if (persistedDraft != null &&
+                !_sameDraftValues(persistedDraft.values, expectedValues)) {
+              // Another store instance has already replaced this draft. A
+              // submit response for the older payload must not tombstone it.
+              onConditionalClearConflict?.call(key, persistedDraft);
+              continue;
+            }
+          }
           if (draft == null ||
               pendingStationClears.any((clear) => clear.matches(draft))) {
             merged.remove(key);
@@ -205,6 +259,9 @@ class ObservationDraftStore extends ChangeNotifier {
         if (generation != _writeGeneration) return;
         _dirtyKeys.removeAll(dirtyKeys);
         _pendingStationClears.removeWhere(pendingStationClears.contains);
+        if (_pendingClearAllBefore == pendingClearAllBefore) {
+          _pendingClearAllBefore = null;
+        }
         if (lastPersistError != null) {
           lastPersistError = null;
           notifyListeners();
@@ -242,35 +299,47 @@ class ObservationDraftStore extends ChangeNotifier {
     required String stationId,
     required String formType,
     required Map<String, Object?> values,
+  }) =>
+      saveForAccount(
+        stationId: stationId,
+        formType: formType,
+        values: values,
+        accountKey: _activeAccountKey,
+      );
+
+  /// Saves a draft under an explicitly captured account scope rather than
+  /// whichever account is active when an asynchronous operation completes.
+  void saveForAccount({
+    required String stationId,
+    required String formType,
+    required Map<String, Object?> values,
+    required String? accountKey,
   }) {
     if (stationId.trim().isEmpty || formType.trim().isEmpty) return;
-    final sanitized = <String, Object?>{};
-    for (final entry in values.entries) {
-      final id = entry.key.trim().toLowerCase();
-      if (id.isEmpty) continue;
-      if (_looksLikeSecret(id)) continue;
-      if (_isEffectivelyEmpty(entry.value)) continue;
-      sanitized[entry.key] = entry.value;
-    }
-    final key = keyFor(stationId, formType, accountKey: _activeAccountKey);
+    final normalizedAccount = accountKey?.trim();
+    final ownerAccount = (normalizedAccount == null || normalizedAccount.isEmpty)
+        ? null
+        : normalizedAccount;
+    final sanitized = _sanitizeDraftValues(values)
+      ..removeWhere((key, value) => key.trim().isEmpty || _isEffectivelyEmpty(value));
+    final key = keyFor(stationId, formType, accountKey: ownerAccount);
     _dirtyKeys.add(key);
     if (sanitized.isEmpty) {
       final removed = _drafts.remove(key) != null;
       if (removed) notifyListeners();
-      if (!_loaded || removed) {
-        // Treat an empty save as a clear, including when the old draft has
-        // not been loaded into memory yet.
-        // ignore: unawaited_futures
-        _persist();
-      }
+      // Persist even when this instance has no in-memory copy. Another
+      // store instance may have written this account-scoped draft after this
+      // instance loaded; the dirty key must be applied to the latest snapshot.
+      // ignore: unawaited_futures
+      _persist();
       return;
     }
     _drafts[key] = ObservationDraft(
       stationId: stationId.trim(),
       formType: formType.trim().toLowerCase(),
-      values: Map.unmodifiable(sanitized),
+      values: _freezeDraftValues(sanitized),
       savedAt: DateTime.now().toUtc(),
-      accountKey: _activeAccountKey,
+      accountKey: ownerAccount,
     );
     notifyListeners();
     // ignore: unawaited_futures
@@ -304,12 +373,13 @@ class ObservationDraftStore extends ChangeNotifier {
       _persist();
       return;
     }
-    if (_drafts.remove(key) != null) {
-      _dirtyKeys.add(key);
-      notifyListeners();
-      // ignore: unawaited_futures
-      _persist();
-    }
+    final removed = _drafts.remove(key);
+    // Persist the scoped tombstone even when this instance has no in-memory
+    // copy: another store instance may have written the draft after we loaded.
+    _dirtyKeys.add(key);
+    if (removed != null) notifyListeners();
+    // ignore: unawaited_futures
+    _persist();
   }
 
   /// Removes a draft only when the deletion is durably written to the
@@ -336,8 +406,10 @@ class ObservationDraftStore extends ChangeNotifier {
     Map<String, Object?> expected,
   ) {
     try {
-      return jsonEncode(_canonicalDraftValue(current)) ==
-          jsonEncode(_canonicalDraftValue(expected));
+      return jsonEncode(
+            _canonicalDraftValue(_sanitizeDraftValues(current))) ==
+          jsonEncode(
+            _canonicalDraftValue(_sanitizeDraftValues(expected)));
     } catch (_) {
       // If values cannot be compared safely, never delete the draft.
       return false;
@@ -375,9 +447,25 @@ class ObservationDraftStore extends ChangeNotifier {
       notifyListeners();
     }
 
-    await _persist();
-    final clearedDurably =
-        isPersistenceHealthy && !_drafts.containsKey(key);
+    var newerPersistedDraftFound = false;
+    await _persist(
+      conditionalClearValues:
+          expectedValues == null ? const {} : {key: expectedValues},
+      onConditionalClearConflict: (conflictedKey, latestDraft) {
+        newerPersistedDraftFound = true;
+        _drafts[conflictedKey] = latestDraft;
+        notifyListeners();
+      },
+    );
+    // A newer write may have superseded this generation while its queued
+    // persistence was running. Wait for the current queue tail as well; the
+    // first operation completing does not prove that a later queued write
+    // (which may fail) has durably applied this deletion.
+    await _globalPersistTail;
+    final clearedDurably = !newerPersistedDraftFound &&
+        isPersistenceHealthy &&
+        !_drafts.containsKey(key) &&
+        !_dirtyKeys.contains(key);
     if (!clearedDurably && removed != null && !_drafts.containsKey(key)) {
       _drafts[key] = removed;
       _dirtyKeys.add(key);
@@ -451,10 +539,17 @@ class ObservationDraftStore extends ChangeNotifier {
       ensureLoaded();
       return;
     }
-    if (_drafts.isEmpty) return;
+    if (_drafts.isEmpty && !persist) return;
+    if (persist) {
+      // Apply a snapshot-wide tombstone against the latest protected storage,
+      // not only this instance's in-memory keys. A stale store may have loaded
+      // before another instance created drafts that must also be cleared.
+      _pendingClearAllBefore = DateTime.now().toUtc();
+    }
     _dirtyKeys.addAll(_drafts.keys);
+    final hadDrafts = _drafts.isNotEmpty;
     _drafts.clear();
-    notifyListeners();
+    if (hadDrafts) notifyListeners();
     if (persist) {
       // ignore: unawaited_futures
       _persist();
@@ -532,6 +627,49 @@ class ObservationDraftStore extends ChangeNotifier {
         .toList(growable: false);
     list.sort((a, b) => b.savedAt.compareTo(a.savedAt));
     return List.unmodifiable(list);
+  }
+
+  /// Removes secret-like fields recursively before drafts enter local storage.
+  /// Non-string map keys are discarded rather than serialized ambiguously.
+  static Map<String, Object?> _sanitizeDraftValues(Map values) {
+    final sanitized = <String, Object?>{};
+    for (final entry in values.entries) {
+      final key = entry.key;
+      if (key is! String || key.trim().isEmpty || _looksLikeSecret(key)) {
+        continue;
+      }
+      sanitized[key] = _sanitizeDraftValue(entry.value);
+    }
+    return sanitized;
+  }
+
+  static Object? _sanitizeDraftValue(Object? value) {
+    if (value is Map) return _sanitizeDraftValues(value);
+    if (value is List) {
+      return value.map(_sanitizeDraftValue).toList(growable: false);
+    }
+    return value;
+  }
+
+  static Map<String, Object?> _freezeDraftValues(
+    Map<String, Object?> values,
+  ) =>
+      Map<String, Object?>.unmodifiable({
+        for (final entry in values.entries)
+          entry.key: _freezeDraftValue(entry.value),
+      });
+
+  static Object? _freezeDraftValue(Object? value) {
+    if (value is Map) {
+      return Map<Object?, Object?>.unmodifiable({
+        for (final entry in value.entries)
+          entry.key: _freezeDraftValue(entry.value),
+      });
+    }
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_freezeDraftValue));
+    }
+    return value;
   }
 
   static bool _looksLikeSecret(String id) {
@@ -642,6 +780,7 @@ class ObservationDraft {
       if (key.isEmpty || values.containsKey(key)) return null;
       values[key] = entry.value;
     }
+    final sanitizedValues = ObservationDraftStore._sanitizeDraftValues(values);
 
     final accountRaw = map['accountKey'];
     if (accountRaw != null && accountRaw is! String) return null;
@@ -649,7 +788,7 @@ class ObservationDraft {
     return ObservationDraft(
       stationId: stationId,
       formType: formType,
-      values: Map.unmodifiable(values),
+      values: ObservationDraftStore._freezeDraftValues(sanitizedValues),
       savedAt: savedAt.toUtc(),
       accountKey: (accountKey == null || accountKey.isEmpty) ? null : accountKey,
     );

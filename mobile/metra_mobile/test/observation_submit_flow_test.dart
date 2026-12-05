@@ -11,6 +11,23 @@ import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
+class _SharedMemorySecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 class _FailWhenEmptyDraftSnapshotSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
   bool rejectedEmptySnapshot = false;
@@ -32,7 +49,7 @@ class _FailWhenEmptyDraftSnapshotSecureBackend implements MetraLocalSecureBacken
   Future<void> delete(String key) async => values.remove(key);
 }
 
-class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
+class _FailOnSecondWriteSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
   int writes = 0;
 
@@ -42,8 +59,32 @@ class _FailOnThirdWriteSecureBackend implements MetraLocalSecureBackend {
   @override
   Future<void> write(String key, String value) async {
     writes++;
-    if (writes == 3) {
+    if (writes == 2) {
       throw StateError('simulated identity retirement failure');
+    }
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+class _BlockIdentityRetirementSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = {};
+  final Completer<void> retirementStarted = Completer<void>();
+  final Completer<void> allowRetirement = Completer<void>();
+  int writes = 0;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    writes++;
+    if (writes == 2) {
+      retirementStarted.complete();
+      await allowRetirement.future;
+      throw StateError('simulated retry identity retirement failure');
     }
     values[key] = value;
   }
@@ -526,6 +567,69 @@ void main() {
     expect(restoredA.idempotencyKey, isNot(restoredB.idempotencyKey));
   });
 
+  test('account switch while acquiring token aborts before validation', () async {
+    final tokenRequested = Completer<void>();
+    final tokenGate = Completer<String?>();
+    var validationCalls = 0;
+    var submitCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () {
+        if (!tokenRequested.isCompleted) tokenRequested.complete();
+        return tokenGate.future;
+      },
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          validationCalls++;
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          submitCalls++;
+          return http.Response(
+            jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: {'temp': 25},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await tokenRequested.future;
+    drafts.setActiveAccountKey('account-B');
+    tokenGate.complete('token-account-B');
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(validationCalls, 0);
+    expect(submitCalls, 0);
+    drafts.setActiveAccountKey('account-A');
+    expect(drafts.hasDraft(stationId, 'hourly'), isTrue);
+    drafts.setActiveAccountKey('account-B');
+    expect(drafts.hasDraft(stationId, 'hourly'), isFalse);
+    api.close();
+  });
+
   test('account switch during validation aborts before submission', () async {
     final validationStarted = Completer<void>();
     final validationGate = Completer<http.Response>();
@@ -859,7 +963,7 @@ void main() {
   test(
     'accepted submit retains draft when durable identity retirement fails',
     () async {
-    final backend = _FailOnThirdWriteSecureBackend();
+    final backend = _FailOnSecondWriteSecureBackend();
     final identities = ObservationSubmissionIdentityStore(
       secureStore: MetraLocalSecureStore.forTesting(backend: backend),
     );
@@ -968,6 +1072,173 @@ void main() {
     expect(retry.idempotencyKey, submittedIdempotencyKey);
     api.close();
   });
+  test(
+    'accepted submit preserves a newer draft edited while the request is pending',
+    () async {
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      )..setActiveAccountKey('test-account');
+      await drafts.ensureLoaded();
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      );
+      final submitStarted = Completer<void>();
+      final allowSubmitResponse = Completer<void>();
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          submitStarted.complete();
+          await allowSubmitResponse.future;
+          return http.Response(
+            jsonEncode({'id': 'obs-newer-draft', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 19},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        await submitStarted.future;
+        drafts.save(
+          stationId: stationId,
+          formType: 'hourly',
+          values: const {'temp': 21},
+        );
+        await drafts.flush();
+        allowSubmitResponse.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 21);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': {'temp': 19},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'test-account',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(retry.idempotencyKey, isNotEmpty);
+      } finally {
+        if (!allowSubmitResponse.isCompleted) {
+          allowSubmitResponse.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
+  test(
+    'accepted submit preserves a newer draft written by another store instance',
+    () async {
+      final backend = _SharedMemorySecureBackend();
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('test-account');
+      final externalWriter = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      )..setActiveAccountKey('test-account');
+      await Future.wait([drafts.ensureLoaded(), externalWriter.ensureLoaded()]);
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      );
+      final submitStarted = Completer<void>();
+      final allowSubmitResponse = Completer<void>();
+      String? submittedKey;
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedKey =
+              (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+          submitStarted.complete();
+          await allowSubmitResponse.future;
+          return http.Response(
+            jsonEncode({'id': 'obs-cross-store-draft', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 19},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        await submitStarted.future;
+        externalWriter.save(
+          stationId: stationId,
+          formType: 'hourly',
+          values: const {'temp': 26},
+        );
+        await externalWriter.flush();
+        allowSubmitResponse.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 26);
+        expect(externalWriter.get(stationId, 'hourly')?.values['temp'], 26);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': const {'temp': 19},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'test-account',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(submittedKey, isNotEmpty);
+        expect(retry.idempotencyKey, submittedKey);
+      } finally {
+        if (!allowSubmitResponse.isCompleted) {
+          allowSubmitResponse.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
   test('concurrent identical submits share one durable idempotency key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
@@ -1085,5 +1356,89 @@ void main() {
       }
     },
   );
+
+  test(
+    'identity retirement failure restores accepted draft to original account after account switch',
+    () async {
+      final identityBackend = _BlockIdentityRetirementSecureBackend();
+      final identities = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: identityBackend),
+      );
+      final drafts = ObservationDraftStore.forTesting(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      )..setActiveAccountKey('account-A');
+      await drafts.ensureLoaded();
+
+      String? submittedKey;
+      final api = clientWith((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedKey =
+              (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+          return http.Response(
+            jsonEncode({'id': 'obs-account-restore', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      try {
+        final flow = ObservationSubmitFlow(
+          api: api,
+          draftStore: drafts,
+          identityStore: identities,
+        );
+        final pending = flow.validateAndSubmit(
+          formType: 'hourly',
+          stationId: stationId,
+          values: const {'temp': 29},
+          successMessageAr: 'تم',
+          validationFallbackAr: 'فشل',
+        );
+
+        // Wait until the server has accepted the observation and retry-key
+        // retirement is blocked, then switch accounts before forcing failure.
+        await identityBackend.retirementStarted.future;
+        drafts.setActiveAccountKey('account-B');
+        identityBackend.allowRetirement.complete();
+
+        final outcome = await pending;
+        expect(outcome.succeeded, isTrue);
+        expect(outcome.clearedDraft, isFalse);
+        expect(submittedKey, isNotEmpty);
+
+        drafts.setActiveAccountKey('account-A');
+        expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
+        drafts.setActiveAccountKey('account-B');
+        expect(drafts.hasDraft(stationId, 'hourly'), isFalse);
+
+        final fingerprint = jsonEncode({
+          'formType': 'hourly',
+          'stationId': stationId,
+          'values': const {'temp': 29},
+        });
+        final retry = await identities.getOrCreate(
+          accountScope: 'account-A',
+          fingerprint: fingerprint,
+          formType: 'hourly',
+          stationId: stationId,
+        );
+        expect(retry.idempotencyKey, submittedKey);
+      } finally {
+        if (!identityBackend.allowRetirement.isCompleted) {
+          identityBackend.allowRetirement.complete();
+        }
+        api.close();
+      }
+    },
+  );
+
 
 }
