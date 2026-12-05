@@ -888,6 +888,7 @@ void main() {
         backend: _FailingSecureBackend(),
       ),
     )..setActiveAccountKey('test-account');
+    await drafts.ensureLoaded();
     final flow = ObservationSubmitFlow(api: api, draftStore: drafts);
     final outcome = await flow.validateAndSubmit(
       formType: 'hourly',
@@ -1364,8 +1365,9 @@ void main() {
       final identities = ObservationSubmissionIdentityStore(
         secureStore: MetraLocalSecureStore.forTesting(backend: identityBackend),
       );
+      final draftBackend = _SharedMemorySecureBackend();
       final drafts = ObservationDraftStore.forTesting(
-        secureStore: MetraLocalSecureStore.forTesting(),
+        secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
       )..setActiveAccountKey('account-A');
       await drafts.ensureLoaded();
 
