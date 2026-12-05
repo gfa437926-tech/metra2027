@@ -61,7 +61,11 @@ export class MetraSessionService {
     if (this.stopAuthListener) return;
     this.stopAuthListener = this.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       if (!session?.user?.id) {
+        const hadAuthenticatedUser = this.isAuthenticated();
         this.clearSession();
+        if (hadAuthenticatedUser) {
+          queueMicrotask(() => void this.router.navigateByUrl('/login'));
+        }
         return;
       }
 
