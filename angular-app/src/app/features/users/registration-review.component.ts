@@ -256,6 +256,10 @@ export class RegistrationReviewComponent implements OnInit {
       this.stationUsers = [];
       this.assignableRoles = [];
       this.canManageAssignments = false;
+      this.targetUserId = '';
+      this.assignmentRole = '';
+      this.assignmentReason = '';
+      this.assignmentValidTo = '';
       this.busyRequestId = null;
       this.loadingQueue = false;
       this.assignmentBusy = false;
