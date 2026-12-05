@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { ObservationApiService, ObservationQueueItem } from '../../core/api/observation-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
   standalone: true,
@@ -27,7 +27,7 @@ import { ObservationApiService, ObservationQueueItem } from '../../core/api/obse
       </section>
       <section class="notice" *ngIf="api.isConfigured && !stationId">
         <i class="fa-solid fa-location-dot"></i>
-        <div><strong>يلزم تحديد المحطة</strong><p>افتح شاشة المراجعة مع معرّف المحطة: <code>?stationId=UUID</code>. لا يتم افتراض محطة أو اختيارها تلقائياً.</p></div>
+        <div><strong>يلزم اختيار محطة نشطة</strong><p>اختر المحطة من محدد المحطات في القائمة الجانبية. لا يتم قبول معرّف محطة من عنوان الصفحة أو افتراض محطة تلقائياً.</p></div>
       </section>
       <section class="notice error" *ngIf="error" role="alert">
         <i class="fa-solid fa-circle-exclamation"></i><div><strong>تعذر تحميل قائمة المراجعة</strong><p>{{ error }}</p></div>
@@ -97,8 +97,9 @@ import { ObservationApiService, ObservationQueueItem } from '../../core/api/obse
 })
 export class ObservationWorkflowComponent implements OnInit {
   readonly api = inject(ObservationApiService);
-  private readonly route = inject(ActivatedRoute);
+  readonly session = inject(MetraSessionService);
   stationId = '';
+  private loadRequestGeneration = 0;
   rows: ObservationQueueItem[] = [];
   loading = false;
   busyId: string | null = null;
@@ -107,49 +108,85 @@ export class ObservationWorkflowComponent implements OnInit {
   returnTarget: ObservationQueueItem | null = null;
   returnNote = '';
 
-  ngOnInit(): void {
-    this.route.queryParamMap.subscribe(params => {
-      this.stationId = params.get('stationId')?.trim() ?? '';
+  constructor() {
+    effect(() => {
+      const nextStationId = this.session.activeStationId() ?? '';
+      if (nextStationId === this.stationId) return;
+      this.stationId = nextStationId;
       this.rows = [];
       this.error = '';
-      if (this.stationId && this.api.isConfigured) void this.load();
+      this.feedback = '';
+      this.busyId = null;
+      this.returnTarget = null;
+      this.returnNote = '';
+      if (nextStationId && this.api.isConfigured) void this.load();
     });
   }
 
+  ngOnInit(): void {}
+
   async load(): Promise<void> {
-    if (!this.stationId || !this.api.isConfigured || this.loading) return;
+    const stationId = this.session.activeStationId();
+    if (!stationId || !this.api.isConfigured) {
+      this.rows = [];
+      return;
+    }
+
+    const requestId = ++this.loadRequestGeneration;
+    const sessionGeneration = this.session.getGeneration();
+    this.stationId = stationId;
     this.loading = true;
     this.error = '';
     try {
-      this.rows = await this.api.getReviewQueue(this.stationId, 100);
+      const rows = await this.api.getReviewQueue(stationId, 100);
+      if (requestId !== this.loadRequestGeneration ||
+          !this.session.isGenerationCurrent(sessionGeneration) ||
+          this.session.activeStationId() !== stationId) return;
+      this.rows = rows;
     } catch (error: unknown) {
-      this.error = this.errorMessage(error);
-      this.rows = [];
+      if (requestId === this.loadRequestGeneration &&
+          this.session.isGenerationCurrent(sessionGeneration) &&
+          this.session.activeStationId() === stationId) {
+        this.error = this.errorMessage(error);
+        this.rows = [];
+      }
     } finally {
-      this.loading = false;
+      if (requestId === this.loadRequestGeneration) this.loading = false;
     }
   }
 
   async decide(row: ObservationQueueItem, decision: 'approve' | 'return_for_correction', note = ''): Promise<void> {
     if (this.busyId) return;
+    const stationId = this.session.activeStationId();
+    if (!stationId || !this.api.isConfigured) {
+      this.error = 'اختر محطة نشطة وتأكد من إعداد الاتصال قبل اتخاذ القرار.';
+      return;
+    }
     if (decision === 'return_for_correction' && !note.trim()) {
       this.returnTarget = row;
       this.returnNote = '';
       return;
     }
+    const sessionGeneration = this.session.getGeneration();
     this.busyId = row.id;
     this.error = '';
     this.feedback = '';
     try {
-      await this.api.decide(this.stationId, row.id, decision, note);
+      await this.api.decide(stationId, row.id, decision, note);
+      if (!this.session.isGenerationCurrent(sessionGeneration) ||
+          this.session.activeStationId() !== stationId) return;
       this.returnTarget = null;
       this.returnNote = '';
       await this.load();
-      this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+        this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
+      }
     } catch (error: unknown) {
-      this.error = this.errorMessage(error);
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.busyId = null;
+      if (this.session.isGenerationCurrent(sessionGeneration)) this.busyId = null;
     }
   }
 
