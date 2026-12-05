@@ -94,7 +94,29 @@ class ObservationFieldCatalogsLocal {
     MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-015', id: 'includeStatus', label: 'حالة', kind: MetraFieldKind.boolean),
   ];
 
-  static const List<MetraObservationField> faulttelecom = [];
+  static const List<MetraObservationField> faulttelecom = [
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-001', id: 'phoneType', label: 'هاتف', kind: MetraFieldKind.choice, required: true, choices: ['ثابت', 'محمول', 'لاسلكي', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-002', id: 'phoneBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-003', id: 'problemType', label: 'نوع عطل', kind: MetraFieldKind.choice, required: true, choices: ['انقطاع', 'ضعف إشارة', 'عطل جهاز', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-004', id: 'description', label: 'وصف', kind: MetraFieldKind.multiline, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-005', id: 'urgent', label: 'عاجل', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-006', id: 'towerType', label: 'برج', kind: MetraFieldKind.choice, required: true, choices: ['اتصالات', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-007', id: 'towerHeight', label: 'ارتفاع برج', kind: MetraFieldKind.decimal, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-008', id: 'satelliteType', label: 'قمر', kind: MetraFieldKind.choice, required: true, choices: ['VSAT', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-009', id: 'satelliteBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-010', id: 'faxType', label: 'فاكس', kind: MetraFieldKind.choice, required: true, choices: ['عادي', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-011', id: 'faxBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-012', id: 'computerType', label: 'حاسوب', kind: MetraFieldKind.choice, required: true, choices: ['مكتبي', 'خادم', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-013', id: 'computerBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-014', id: 'laptopType', label: 'لابتوب', kind: MetraFieldKind.choice, required: true, choices: ['محمول', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-015', id: 'laptopBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-016', id: 'printerType', label: 'طابعة', kind: MetraFieldKind.choice, required: true, choices: ['ليزر', 'نافثة', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-017', id: 'printerBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-018', id: 'networkType', label: 'شبكة', kind: MetraFieldKind.choice, required: true, choices: ['سلكي', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-019', id: 'networkBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-020', id: 'wifiType', label: 'واي فاي', kind: MetraFieldKind.choice, required: true, choices: ['نقطة وصول', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_TELECOM-021', id: 'wifiBrand', label: 'علامة', kind: MetraFieldKind.text, required: true),
+  ];
 
   static const List<MetraObservationField> faultit = [
     MetraObservationField(catalogId: 'FLD-FAULT_IT-001', id: 'reporterName', label: 'مقدم البلاغ', kind: MetraFieldKind.text, required: true),
