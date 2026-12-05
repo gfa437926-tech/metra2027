@@ -70,7 +70,8 @@ export class MetraSessionService {
       }
 
       if (this._user()?.userId !== session.user.id) {
-        this.invalidateStationContext();
+        // Remove the previous account from the UI before resolving the new identity.
+        this.clearSession();
         // Supabase advises deferring follow-up auth calls out of its auth callback.
         queueMicrotask(() => void this.initialize());
       }
