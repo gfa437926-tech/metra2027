@@ -173,13 +173,16 @@ void main() {
     expect(validationResponse.isCompleted, isFalse);
 
     updateParent(() => selectedStation = nextStationId);
-    await tester.pumpAndSettle();
+    // Validation is still pending; avoid settling against its loading state.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     validationResponse.complete(
       http.Response('{"isValid":true,"issues":[]}', 200),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
 
     expect(submitCalls, 0);
     expect(ObservationDraftStore.instance.get(stationId, 'hourly'), isNotNull);
@@ -595,7 +598,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       // A late response from the previous station must not clear its draft,
       // display success in the new station, or mutate the newly selected form.

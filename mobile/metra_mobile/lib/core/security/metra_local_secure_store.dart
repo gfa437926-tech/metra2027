@@ -105,8 +105,8 @@ class _SharedPreferencesTestBackend implements MetraLocalSecureBackend {
 class MetraLocalSecureStore {
   MetraLocalSecureStore._(
     this._backend, {
-    bool allowLegacyPreferencesMigration = true,
-  }) : _allowLegacyPreferencesMigration = allowLegacyPreferencesMigration;
+    this._allowLegacyPreferencesMigration = true,
+  });
 
   static MetraLocalSecureStore _instance =
       MetraLocalSecureStore._(_PlatformSecureBackend());
