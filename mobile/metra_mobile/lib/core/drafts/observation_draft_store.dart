@@ -99,11 +99,11 @@ class ObservationDraftStore extends ChangeNotifier {
                 );
                 final rawDraftValues =
                     value is Map ? value['values'] : null;
+                var needsRewrite = false;
                 if (rawDraftValues is Map) {
                   try {
-                    if (jsonEncode(rawDraftValues) != jsonEncode(draft.values)) {
-                      _dirtyKeys.add(mapKey);
-                    }
+                    needsRewrite =
+                        jsonEncode(rawDraftValues) != jsonEncode(draft.values);
                   } catch (_) {
                     _diskTrusted = false;
                     lastPersistError =
@@ -113,7 +113,11 @@ class ObservationDraftStore extends ChangeNotifier {
                 final clearBefore = _pendingClearAllBefore;
                 if (clearBefore != null && !draft.savedAt.isAfter(clearBefore)) {
                   _dirtyKeys.add(mapKey);
-                } else if (!_dirtyKeys.contains(mapKey)) {
+                } else {
+                  // Keep sanitized values available while marking their
+                  // persisted representation for rewrite. Otherwise flush
+                  // treats the dirty record as a tombstone and deletes it.
+                  if (needsRewrite) _dirtyKeys.add(mapKey);
                   _drafts[mapKey] = draft;
                 }
               } else {

@@ -37,7 +37,10 @@ void main() {
 
   test('legacy plaintext is removed only after protected readback verifies', () async {
     final backend = MemorySecureBackend();
-    final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final vault = MetraLocalSecureStore.forTesting(
+      backend: backend,
+      allowLegacyPreferencesMigration: true,
+    );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('legacy.payload', '{"temperature":18}');
 
@@ -53,7 +56,10 @@ void main() {
 
   test('failed protected write preserves legacy value and throws', () async {
     final backend = MemorySecureBackend()..failWrites = true;
-    final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final vault = MetraLocalSecureStore.forTesting(
+      backend: backend,
+      allowLegacyPreferencesMigration: true,
+    );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('legacy.payload', '{"sensitive":"value"}');
 
@@ -69,7 +75,10 @@ void main() {
 
   test('unverified protected migration never returns legacy plaintext', () async {
     final backend = MemorySecureBackend()..returnCorruptReadback = true;
-    final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final vault = MetraLocalSecureStore.forTesting(
+      backend: backend,
+      allowLegacyPreferencesMigration: true,
+    );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('legacy.payload', '{"sensitive":"value"}');
 
@@ -85,7 +94,10 @@ void main() {
 
   test('protected read failure never falls back to legacy plaintext', () async {
     final backend = MemorySecureBackend()..failReads = true;
-    final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final vault = MetraLocalSecureStore.forTesting(
+      backend: backend,
+      allowLegacyPreferencesMigration: true,
+    );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('legacy.payload', '{"sensitive":"must-remain-protected"}');
 
@@ -101,9 +113,28 @@ void main() {
     expect(backend.values, isEmpty);
   });
 
-  test('protected values are read before any legacy plaintext fallback', () async {
+  test('explicit test backend does not import unrelated legacy preferences', () async {
     final backend = MemorySecureBackend();
     final vault = MetraLocalSecureStore.forTesting(backend: backend);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('legacy.payload', '{"unrelated":"value"}');
+
+    final value = await vault.read(
+      key: 'secure.payload',
+      legacyPreferencesKey: 'legacy.payload',
+    );
+
+    expect(value, isNull);
+    expect(backend.values, isEmpty);
+    expect(prefs.getString('legacy.payload'), '{"unrelated":"value"}');
+  });
+
+  test('protected values are read before any legacy plaintext fallback', async {
+    final backend = MemorySecureBackend();
+    final vault = MetraLocalSecureStore.forTesting(
+      backend: backend,
+      allowLegacyPreferencesMigration: true,
+    );
     backend.values['secure.payload'] = '{"encrypted":"opaque-to-caller"}';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('legacy.payload', '{"plaintext":"must-not-win"}');

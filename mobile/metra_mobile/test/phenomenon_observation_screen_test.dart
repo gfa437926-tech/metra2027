@@ -251,7 +251,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       drafts.setActiveAccountKey('account-A');
       expect(
@@ -331,7 +332,10 @@ void main() {
       await submitStarted.future;
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // The old request is still pending; do not wait for its progress
+      // indicator to settle while rebuilding the new station form.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),
@@ -350,7 +354,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),

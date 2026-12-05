@@ -276,7 +276,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       // The late accepted response belongs to the old station context. It
       // must not clear drafts, show success, or mutate the newly selected form.
@@ -476,7 +477,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       drafts.setActiveAccountKey('account-A');
       expect(

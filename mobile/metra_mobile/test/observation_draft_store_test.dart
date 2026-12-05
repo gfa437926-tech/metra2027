@@ -4,8 +4,11 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
 void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
-  setUp(() {
-    ObservationDraftStore.instance.clearAll();
+  setUp(() async {
+    final drafts = ObservationDraftStore.instance;
+    drafts.setActiveAccountKey(null);
+    drafts.clearAll(persist: true);
+    await drafts.flush();
   });
 
   test('saves and restores draft per station and form type', () {
