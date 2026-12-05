@@ -67,9 +67,10 @@ jobs:
       - run: flutter analyze
       - name: Run Flutter tests with per-test and process-level timeouts
         timeout-minutes: 36
+        # concurrency=1: shared draft/identity singletons are not safe across parallel files.
         # The process watchdog complements the Actions step timeout: it terminates
         # a wedged Flutter test process even if the runner stops reporting step progress.
-        run: timeout --signal=TERM --kill-after=30s 35m flutter test --reporter expanded --timeout 2m
+        run: timeout --signal=TERM --kill-after=30s 35m flutter test --concurrency=1 --reporter expanded --timeout 2m
       - run: flutter build web --release
       # The repository intentionally keeps generated platform runners out of source control.
       # Generate the Android runner in the ephemeral CI workspace, as documented in the mobile README.
