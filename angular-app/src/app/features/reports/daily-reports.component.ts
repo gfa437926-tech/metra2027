@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
 import { ObservationApiService } from '../../core/api/observation-api.service';
 import { MetraSessionService } from '../../core/session/metra-session.service';
 
@@ -90,6 +90,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
 export class DailyReportsComponent {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
+  @ViewChild('dailyForm') private dailyForm?: ElementRef<HTMLFormElement>;
   saving = false;
   private pendingFingerprint = '';
   private pendingIdempotencyKey = '';
@@ -103,6 +104,10 @@ export class DailyReportsComponent {
       this.previews = [];
       this.issues = [];
       this.message = '';
+      this.noDataFields.clear();
+      this.reportPreview = '';
+      this.whatsAppUrl = '';
+      this.dailyForm?.nativeElement.reset();
     });
   }
 
