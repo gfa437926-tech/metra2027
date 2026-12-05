@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
 import { ObservationApiService } from '../../core/api/observation-api.service';
 import { MetraSessionService } from '../../core/session/metra-session.service';
 
@@ -140,6 +140,7 @@ interface HourlyPreview {
 export class HourlyReportsComponent {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
+  @ViewChild('hourlyForm') private hourlyForm?: ElementRef<HTMLFormElement>;
   saving = false;
   private pendingFingerprint = '';
   private pendingIdempotencyKey = '';
@@ -153,6 +154,8 @@ export class HourlyReportsComponent {
       this.previews = [];
       this.issues = [];
       this.message = '';
+      this.selectedHour = '';
+      this.hourlyForm?.nativeElement.reset();
     });
   }
 
