@@ -76,7 +76,24 @@ class ObservationFieldCatalogsLocal {
     MetraObservationField(catalogId: 'FLD-SOIL-007', id: 'responsibilityAgreement', label: 'إقرار', kind: MetraFieldKind.boolean, required: true),
   ];
 
-  static const List<MetraObservationField> faultequipment = [];
+  static const List<MetraObservationField> faultequipment = [
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-001', id: 'failureType', label: 'نوع العطل', kind: MetraFieldKind.choice, required: true, choices: ['ميزان حرارة', 'بارومتر', 'أنيمومتر', 'هيجرومتر', 'مقياس مطر', 'أخرى']),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-002', id: 'failureDescription', label: 'وصف', kind: MetraFieldKind.multiline, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-003', id: 'failureSeverity', label: 'شدة', kind: MetraFieldKind.choice, required: true, choices: ['منخفضة', 'متوسطة', 'عالية', 'حرجة']),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-004', id: 'failureImage', label: 'صورة', kind: MetraFieldKind.file),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-005', id: 'urgentRepair', label: 'عاجل', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-006', id: 'manualMeasurementType', label: 'نوع مقياس', kind: MetraFieldKind.text),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-007', id: 'manualMeasurementProblem', label: 'مشكلة', kind: MetraFieldKind.choice, required: true, choices: ['لا يوجد', 'عطل جزئي', 'عطل كلي']),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-008', id: 'manualMeasurementDescription', label: 'وصف قياس', kind: MetraFieldKind.multiline, required: true),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-009', id: 'manualMeasurementDate', label: 'وقت', kind: MetraFieldKind.datetime, required: true, unit: 'hour'),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-010', id: 'manualMeasurementSeverity', label: 'شدة', kind: MetraFieldKind.choice, required: true, choices: ['منخفضة', 'متوسطة', 'عالية', 'حرجة']),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-011', id: 'manualMeasurementImage', label: 'صورة', kind: MetraFieldKind.file),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-012', id: 'manualMeasurementUrgent', label: 'عاجل', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-013', id: 'includeDetails', label: 'تفاصيل', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-014', id: 'includeContact', label: 'اتصال', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-FAULT_EQUIPMENT-015', id: 'includeStatus', label: 'حالة', kind: MetraFieldKind.boolean),
+  ];
+
   static const List<MetraObservationField> faulttelecom = [];
 
   static const List<MetraObservationField> faultit = [
