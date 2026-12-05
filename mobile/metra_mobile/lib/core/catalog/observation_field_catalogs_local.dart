@@ -29,12 +29,12 @@ class ObservationFieldCatalogsLocal {
     MetraObservationField(catalogId: 'FLD-AGRICULTURAL-022', id: 'avgSoilTemp50cm', label: 'تربة 50سم', kind: MetraFieldKind.text, unit: '°C'),
     MetraObservationField(catalogId: 'FLD-AGRICULTURAL-023', id: 'fieldSoilTemp5cm', label: 'تربة حقل 5سم', kind: MetraFieldKind.text, unit: '°C'),
     MetraObservationField(catalogId: 'FLD-AGRICULTURAL-024', id: 'fieldSoilTemp10cm', label: 'تربة حقل 10سم', kind: MetraFieldKind.text, unit: '°C'),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-025', id: 'fieldSoilTemp20cm', label: 'تربة حقل 20سم', kind: MetraFieldKind.text, unit: '°C'),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-026', id: 'leafWetness', label: 'بلل الأوراق', kind: MetraFieldKind.text),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-027', id: 'cropStage', label: 'مرحلة المحصول', kind: MetraFieldKind.text),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-028', id: 'pestNotes', label: 'آفات', kind: MetraFieldKind.multiline),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-029', id: 'observerNotes', label: 'ملاحظات', kind: MetraFieldKind.multiline),
-    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-030', id: 'observationDate', label: 'تاريخ الرصد', kind: MetraFieldKind.date, required: true),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-025', id: 'logEvaporation', label: 'تبخر السجل', kind: MetraFieldKind.text, unit: 'mm'),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-026', id: 'dew', label: 'ندى', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-027', id: 'fog', label: 'ضباب', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-028', id: 'hail', label: 'برد', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-029', id: 'sandstorm', label: 'عاصفة رملية', kind: MetraFieldKind.boolean),
+    MetraObservationField(catalogId: 'FLD-AGRICULTURAL-030', id: 'observerNotes', label: 'ملاحظات', kind: MetraFieldKind.multiline),
     MetraObservationField(catalogId: 'FLD-AGRICULTURAL-031', id: 'responsibilityAgreement', label: 'إقرار', kind: MetraFieldKind.boolean, required: true),
   ];
 
