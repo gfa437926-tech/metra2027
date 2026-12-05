@@ -1,0 +1,70 @@
+import { TestBed } from '@angular/core/testing';
+import { MetraSessionService } from './metra-session.service';
+import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { ObservationApiService } from '../api/observation-api.service';
+import { Router } from '@angular/router';
+
+describe('MetraSessionService', () => {
+  let service: MetraSessionService;
+  let authMock: jasmine.SpyObj<SupabaseAuthService>;
+  let apiMock: jasmine.SpyObj<ObservationApiService>;
+  let routerMock: jasmine.SpyObj<Router>;
+
+  beforeEach(() => {
+    authMock = jasmine.createSpyObj('SupabaseAuthService', ['getCurrentUserEmail', 'signOut', 'isConfigured']);
+    apiMock = jasmine.createSpyObj('ObservationApiService', ['isConfigured', 'getAllStations']);
+    routerMock = jasmine.createSpyObj('Router', ['navigateByUrl']);
+
+    Object.defineProperty(authMock, 'isConfigured', { get: () => true });
+    Object.defineProperty(apiMock, 'isConfigured', { get: () => false });
+
+    TestBed.configureTestingModule({
+      providers: [
+        MetraSessionService,
+        { provide: SupabaseAuthService, useValue: authMock },
+        { provide: ObservationApiService, useValue: apiMock },
+        { provide: Router, useValue: routerMock }
+      ]
+    });
+
+    service = TestBed.inject(MetraSessionService);
+  });
+
+  it('should start with no user and no active station (Fail Closed)', () => {
+    expect(service.user()).toBeNull();
+    expect(service.activeStation().station).toBeNull();
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(service.hasPermission('any')).toBeFalse();
+  });
+
+  it('should increment generation when setting active station (data isolation)', () => {
+    const genBefore = service.getGeneration();
+    service.setActiveStation(null);
+    expect(service.getGeneration()).toBe(genBefore + 1);
+  });
+
+  it('should clear all state on clearSession', () => {
+    service.setActiveStation({
+      id: '00000000-0000-4000-8000-000000000001',
+      local_station_code: 'TST',
+      wmo_station_id: null,
+      name_ar: 'محطة تجريبية',
+      name_en: 'Test',
+      station_type: 'classic',
+      operational_status: 'active',
+      approval_status: 'approved',
+      is_demo: false,
+      elevation_m: null,
+      station_coordinates: []
+    });
+    service.clearSession();
+    expect(service.user()).toBeNull();
+    expect(service.activeStation().station).toBeNull();
+    expect(service.stations().length).toBe(0);
+  });
+
+  it('should never grant permission that was not returned by the server', () => {
+    expect(service.hasPermission('observations.submit')).toBeFalse();
+    expect(service.hasAnyPermission('admin', 'review')).toBeFalse();
+  });
+});
