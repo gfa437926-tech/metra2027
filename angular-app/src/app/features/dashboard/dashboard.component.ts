@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 interface DashboardCard {
   title: string;
@@ -53,7 +54,7 @@ interface DashboardCard {
           <h3>نشرة الظواهر الجوية الخطرة</h3>
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
-        <button class="btn phenomena-button" type="button" (click)="showPending('نشرة الظواهر الجوية')">
+        <button class="btn phenomena-button" type="button" (click)="router.navigateByUrl('/phenomena/input')">
           <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
         </button>
       </section>
@@ -173,10 +174,22 @@ interface DashboardCard {
     @media(max-width:700px){.cards-grid{grid-template-columns:1fr}.logo-header{padding:22px 14px}.logo-icon{font-size:3.2rem}.user-welcome{padding:22px 18px}.welcome-actions{width:100%}.welcome-actions button{flex:1;justify-content:center}.weather-phenomena-card{grid-template-columns:1fr;text-align:center;padding:24px}.phenomena-icon{font-size:3.2rem}.phenomena-button{width:100%}.section-title{font-size:1.35rem}.dashboard-card{min-height:285px}}
   `]
 })
-export class DashboardComponent implements OnInit {
-  userName = 'مستخدم النظام';
-  userRole = '';
-  stationName = '';
+export class DashboardComponent {
+  readonly session = inject(MetraSessionService);
+  private readonly router = inject(Router);
+
+  get userName(): string {
+    return this.session.user()?.displayName || this.session.user()?.email || 'مستخدم النظام';
+  }
+
+  // Roles stay undisclosed until an approved server authority contract is connected.
+  get userRole(): string {
+    return '';
+  }
+
+  get stationName(): string {
+    return this.session.activeStationName() ?? '';
+  }
   greetingTime = this.getGreetingTime();
   toastMessage = '';
 
@@ -206,52 +219,22 @@ export class DashboardComponent implements OnInit {
 
   managementCards: DashboardCard[] = [];
 
-  constructor(private readonly router: Router) {}
 
-  ngOnInit(): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      const raw = localStorage.getItem('currentUser');
-      if (!raw) return;
-      const user = JSON.parse(raw) as Record<string, string>;
-      this.userName = [user['first_name'], user['last_name']].filter(Boolean).join(' ') || this.userName;
-      this.userRole = user['role'] || user['jobTitle'] || '';
-      this.stationName = user['station'] || '';
-      this.setManagementCards();
-    } catch {
-      this.showPending('بيانات المستخدم');
-    }
-  }
 
   refreshDashboard(): void {
     this.greetingTime = this.getGreetingTime();
-    this.showPending('تم تحديث لوحة التحكم');
+    this.showPending('بيانات لوحة التحكم المباشرة غير موصولة بعد');
   }
 
-  logout(): void {
-    if (typeof localStorage !== 'undefined' && window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
-      localStorage.removeItem('currentUser');
-      this.userName = 'مستخدم النظام';
-      this.userRole = '';
-      this.stationName = '';
-      this.managementCards = [];
-      this.showPending('تم تسجيل الخروج من هذه الجلسة المحلية');
+  async logout(): Promise<void> {
+    if (window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
+      await this.session.signOut();
     }
   }
 
   showPending(name: string): void {
     this.toastMessage = name.includes('تحديث') || name.includes('تسجيل الخروج') ? name : `${name} قيد النقل إلى النسخة الجديدة`;
     window.setTimeout(() => this.toastMessage = '', 3500);
-  }
-
-  private setManagementCards(): void {
-    if (this.userRole === 'رئيس محطة') {
-      this.managementCards = [{ title: 'إدارة المحطة', icon: 'fa-solid fa-user-tie', description: 'لوحة تحكم رئيس المحطة لإدارة المستخدمين والتقارير والعمليات', colorClass: 'card-management', iconColor: '#9b59b6', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير مركز') {
-      this.managementCards = [{ title: 'إدارة المركز', icon: 'fa-solid fa-user-gear', description: 'لوحة تحكم مدير المركز للمتابعة والإشراف والتقارير الشاملة', colorClass: 'card-management', iconColor: '#8e44ad', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير النظام') {
-      this.managementCards = [{ title: 'لوحة المدير العام', icon: 'fa-solid fa-crown', description: 'لوحة التحكم الشاملة لمدير النظام والإحصائيات والتقارير الإدارية', colorClass: 'card-management', iconColor: '#f1c40f', buttonClass: 'btn-warning', actionLabel: 'فتح اللوحة' }];
-    }
   }
 
   private getGreetingTime(): string {
