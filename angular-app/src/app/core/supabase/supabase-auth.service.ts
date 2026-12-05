@@ -1,6 +1,16 @@
 import { Injectable } from '@angular/core';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import {
+  AuthChangeEvent,
+  Session,
+  createClient,
+  SupabaseClient
+} from '@supabase/supabase-js';
 import { isSupabaseConfigured, metraConfig } from './supabase.config';
+
+export interface MetraAuthIdentity {
+  id: string;
+  email: string;
+}
 
 /** Owns the browser-safe Supabase client. Only the public anon key is accepted. */
 @Injectable({ providedIn: 'root' })
@@ -29,11 +39,16 @@ export class SupabaseAuthService {
     if (error) throw new Error('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وحالة الحساب.');
   }
 
-  async getCurrentUserEmail(): Promise<string | null> {
+  async getCurrentUser(): Promise<MetraAuthIdentity | null> {
     if (!this.client) return null;
     const { data, error } = await this.client.auth.getUser();
     if (error) throw new Error('تعذر التحقق من المستخدم الحالي.');
-    return data.user?.email ?? null;
+    const user = data.user;
+    return user?.id && user.email ? { id: user.id, email: user.email } : null;
+  }
+
+  async getCurrentUserEmail(): Promise<string | null> {
+    return (await this.getCurrentUser())?.email ?? null;
   }
 
   async getAccessToken(): Promise<string | null> {
@@ -41,6 +56,14 @@ export class SupabaseAuthService {
     const { data, error } = await this.client.auth.getSession();
     if (error) throw new Error('تعذر قراءة جلسة الدخول الحالية.');
     return data.session?.access_token ?? null;
+  }
+
+  onAuthStateChange(
+    listener: (event: AuthChangeEvent, session: Session | null) => void
+  ): () => void {
+    if (!this.client) return () => undefined;
+    const { data } = this.client.auth.onAuthStateChange(listener);
+    return () => data.subscription.unsubscribe();
   }
 
   async signOut(): Promise<void> {
