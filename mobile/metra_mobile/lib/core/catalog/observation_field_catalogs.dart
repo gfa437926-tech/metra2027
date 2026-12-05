@@ -1,4 +1,5 @@
 import '../widgets/metra_observation_form.dart';
+import 'observation_field_catalogs_local.dart';
 
 /// Flutter definitions mapped to the approved 174-row catalogue in PR #53.
 /// Server-aligned bounds for daily/hourly match DailyObservationValidator
@@ -84,12 +85,18 @@ class ObservationFieldCatalogs {
     MetraObservationField(catalogId: 'FLD-DAILY-032', id: 'responsibilityAgreement', label: 'أقر بصحة بيانات الرصد', kind: MetraFieldKind.boolean, required: true),
   ];
 
-  /// Local-only catalogues — no server submit until contracts are approved.
-  static const List<MetraObservationField> agricultural = [];
-  static const List<MetraObservationField> hourlyclimate = [];
-  static const List<MetraObservationField> rainfall = [];
-  static const List<MetraObservationField> soil = [];
-  static const List<MetraObservationField> faultequipment = [];
-  static const List<MetraObservationField> faulttelecom = [];
-  static const List<MetraObservationField> faultit = [];
+  static const List<MetraObservationField> agricultural =
+      ObservationFieldCatalogsLocal.agricultural;
+  static const List<MetraObservationField> hourlyclimate =
+      ObservationFieldCatalogsLocal.hourlyclimate;
+  static const List<MetraObservationField> rainfall =
+      ObservationFieldCatalogsLocal.rainfall;
+  static const List<MetraObservationField> soil =
+      ObservationFieldCatalogsLocal.soil;
+  static const List<MetraObservationField> faultequipment =
+      ObservationFieldCatalogsLocal.faultequipment;
+  static const List<MetraObservationField> faulttelecom =
+      ObservationFieldCatalogsLocal.faulttelecom;
+  static const List<MetraObservationField> faultit =
+      ObservationFieldCatalogsLocal.faultit;
 }
