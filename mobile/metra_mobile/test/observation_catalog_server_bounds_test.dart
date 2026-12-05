@@ -9,7 +9,7 @@ void main() {
   MetraObservationField field(List<MetraObservationField> catalog, String id) =>
       catalog.firstWhere((f) => f.id == id);
 
-  test('daily minHumidity maximum matches server ^\\d{2}$ domain (0-99)', () {
+  test('daily minHumidity maximum matches server two-digit domain (0-99)', () {
     final f = field(ObservationFieldCatalogs.daily, 'minHumidity');
     expect(f.kind, MetraFieldKind.integer);
     expect(f.minimum, 0);
@@ -36,7 +36,11 @@ void main() {
     for (final id in ['cover12', 'cover123', 'pressureShape']) {
       final f = field(ObservationFieldCatalogs.hourly, id);
       expect(f.kind, MetraFieldKind.choice, reason: id);
-      expect(f.choices, ['0', '1', '2', '3', '4', '5', '6', '7', '8'], reason: id);
+      expect(
+        f.choices,
+        ['0', '1', '2', '3', '4', '5', '6', '7', '8'],
+        reason: id,
+      );
     }
   });
 }
