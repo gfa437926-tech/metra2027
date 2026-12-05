@@ -69,7 +69,8 @@ export class MetraSessionService {
         return;
       }
 
-      if (this._user()?.userId !== session.user.id) {
+      const currentUserId = this._user()?.userId;
+      if (currentUserId && currentUserId !== session.user.id) {
         // Remove the previous account from the UI before resolving the new identity.
         this.clearSession();
         // Supabase advises deferring follow-up auth calls out of its auth callback.
