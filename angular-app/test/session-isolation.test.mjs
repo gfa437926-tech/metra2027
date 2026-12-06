@@ -724,6 +724,44 @@ test('hourly conditional required fields are derived from the submitted UTC hour
 });
 
 
+test('daily and hourly successful submit responses cannot clear a draft or mutate UI after account or station scope changes', () => {
+  for (const [source, method] of [[daily, 'async submitToServer('], [hourly, 'async submit(']]) {
+    const start = source.indexOf(method);
+    const end = source.indexOf('\n  private ', start);
+    const body = source.slice(start, end < 0 ? source.length : end);
+    const response = body.indexOf('await this.api.submitObservationForUser');
+    const scopeGuard = body.indexOf('!this.session.isGenerationCurrent(sessionGeneration)');
+    const draftRemoval = body.indexOf('this.draftStore.remove(draftScope)');
+    const previewMutation = body.indexOf('this.previews.');
+    const formReset = body.indexOf('form.reset()');
+    assert.ok(response >= 0 && scopeGuard > response, 'scope must be checked after the server response');
+    assert.ok(draftRemoval > scopeGuard, 'draft removal must happen only after the scope guard');
+    assert.ok(previewMutation > scopeGuard, 'submitted preview must be added only after the scope guard');
+    assert.ok(formReset > scopeGuard, 'form must be reset only after the scope guard');
+    assert.match(body, /this\.session\.activeStationId\(\) !== stationId/);
+    assert.match(body, /this\.session\.user\(\)\?\.userId !== accountId/);
+  }
+});
+
+test('late daily and hourly submission failures cannot overwrite the next account or station feedback', () => {
+  for (const source of [daily, hourly]) {
+    const start = source.indexOf('async submit');
+    const end = source.indexOf('\n  private ', start);
+    const body = source.slice(start, end < 0 ? source.length : end);
+    assert.match(body, /catch \(error\)[\s\S]*?this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+    assert.match(body, /this\.session\.activeStationId\(\) === stationId/);
+    assert.match(body, /this\.session\.user\(\)\?\.userId === accountId/);
+    assert.match(body, /finally \{[\s\S]*?if \(this\.session\.isGenerationCurrent\(sessionGeneration\)\) this\.saving = false;/);
+  }
+});
+
+test('daily and hourly retry identities include the captured account, station, observation time and immutable payload snapshot', () => {
+  assert.match(daily, /JSON\.stringify\(\{ accountId, stationId, observationType: 'daily', observedAt, payload \}\)/);
+  assert.match(hourly, /JSON\.stringify\(\{ accountId, stationId, observationType: 'hourly', observedAt, payload \}\)/);
+  assert.match(daily, /const idempotencyKey = this\.submissionIdentities\.getOrCreate\(fingerprint\)/);
+  assert.match(hourly, /const idempotencyKey = this\.submissionIdentities\.getOrCreate\(fingerprint\)/);
+});
+
 test('daily 06 UTC and 18 UTC variants fail closed until the server validator supports their reduced field set', () => {
   const start = daily.indexOf('async submitToServer(');
   const end = daily.indexOf('\n  submit(event:', start);
