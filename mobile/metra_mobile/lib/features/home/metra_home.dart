@@ -19,7 +19,6 @@ import '../admin/station_administration_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
-import '../stations/station_administration_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
