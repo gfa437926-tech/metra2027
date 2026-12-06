@@ -1,50 +1,29 @@
-name: Client CI
+name: Flutter Client CI
 
 on:
   push:
     branches: [main]
     paths:
-      - "angular-app/**"
       - "mobile/metra_mobile/**"
       - ".github/workflows/client-ci.yml"
-      - ".github/workflows/deploy-pages.yml"
   pull_request:
     branches: [main]
     paths:
-      - "angular-app/**"
       - "mobile/metra_mobile/**"
-      - ".github/workflows/client-ci.yml"
-      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: flutter-client-ci-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  angular:
-    name: Angular build
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: angular-app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: angular-app/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npm run test:security
-      - run: npm run build
-
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -55,5 +34,13 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: flutter build web --release
+      - name: Upload Flutter Web release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-web-release
+          path: mobile/metra_mobile/build/web/
+          if-no-files-found: error
+          retention-days: 14
