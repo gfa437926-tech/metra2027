@@ -16,6 +16,7 @@ const soil = read('../src/app/features/soil/soil-temperature.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
+const authorityApi = read('../src/app/core/api/authority-access-api.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
   const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
@@ -409,4 +410,27 @@ test('observation drafts reject nested credential fields before browser storage'
 test('rejecting a credential-bearing draft removes the prior snapshot for that scope', () => {
   const save = draftStore.slice(draftStore.indexOf('save<T>'), draftStore.indexOf('load<T>'));
   assert.match(save, /if \(this\.containsCredentialField\(data\)\) \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
+});
+
+test('authority API requests verify and pin the exact initiating account', () => {
+  assert.match(authorityApi, /getAccessTokenForUser\(expectedUserId\)/);
+  assert.match(authorityApi, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, expectedUserId\)/);
+  assert.doesNotMatch(authorityApi, /getAccessToken\(\)/);
+  const methods = authorityApi.match(/async (?:getAuthorities|getMembershipRoles|getPermissionOptions|requestMembership|requestPermissionGrant|getQueue|decideMembership|decidePermissionGrant|revokeMembership|revokePermissionGrant|getAudit)\(expectedUserId: string/g) ?? [];
+  assert.equal(methods.length, 11, 'every authority read and mutation must require captured user identity');
+  assert.equal((authorityApi.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 11);
+});
+
+test('authority actions do not mutate a newly selected account or authority after awaiting', () => {
+  assert.match(authority, /private async run\(action: \(userId: string, authorityId: string, isCurrent: \(\) => boolean\)/);
+  assert.match(authority, /await action\(userId, authorityId, isCurrent\)/);
+  for (const method of ['submitMembership', 'submitGrant', 'decide', 'revoke']) {
+    const start = authority.indexOf('async ' + method + '(');
+    assert.ok(start >= 0, 'missing authority action ' + method);
+    const next = authority.indexOf('\n  async ', start + 1);
+    const body = authority.slice(start, next < 0 ? authority.length : next);
+    assert.match(body, /await this\.api\.(?:requestMembership|requestPermissionGrant|decideMembership|decidePermissionGrant|revokeMembership|revokePermissionGrant)\(/);
+    assert.match(body, /if \(!isCurrent\(\)\) return/);
+  }
+  assert.match(authority, /this\.actionGeneration \+= 1;\s*this\.busy = false;\s*this\.notice = ''/);
 });
