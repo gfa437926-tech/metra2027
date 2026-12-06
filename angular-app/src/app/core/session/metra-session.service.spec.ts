@@ -92,6 +92,30 @@ describe('MetraSessionService', () => {
     expect(service.getGeneration()).toBe(genBefore + 1);
   });
 
+  it('ignores an older station-directory response when a newer refresh completes first', async () => {
+    apiConfigured = true;
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
+    apiMock.getAllStations.and.resolveTo([]);
+    await service.initialize();
+
+    const olderStation = station('00000000-0000-4000-8000-000000000001');
+    const newerStation = station('00000000-0000-4000-8000-000000000002');
+    let resolveOlder!: (value: StationDirectoryItem[]) => void;
+    let resolveNewer!: (value: StationDirectoryItem[]) => void;
+    const olderResponse = new Promise<StationDirectoryItem[]>(resolve => { resolveOlder = resolve; });
+    const newerResponse = new Promise<StationDirectoryItem[]>(resolve => { resolveNewer = resolve; });
+    apiMock.getAllStations.and.returnValues(olderResponse, newerResponse);
+
+    const olderRefresh = service.refreshStations();
+    const newerRefresh = service.refreshStations();
+    resolveNewer([newerStation]);
+    await newerRefresh;
+    resolveOlder([olderStation]);
+    await olderRefresh;
+
+    expect(service.stations().map(item => item.id)).toEqual([newerStation.id]);
+  });
+
   it('revokes the active station when the API directory becomes unavailable', async () => {
     apiConfigured = true;
     const assigned = station('00000000-0000-4000-8000-000000000001');
