@@ -722,3 +722,13 @@ test('hourly conditional required fields are derived from the submitted UTC hour
   assert.match(body, /\['00','06','12','18'\]\.includes\(submittedHour\)/);
   assert.doesNotMatch(body, /this\.isSynoptic|this\.isPrecipitationHour/);
 });
+
+
+test('daily 06 UTC and 18 UTC variants fail closed until the server validator supports their reduced field set', () => {
+  const start = daily.indexOf('async submitToServer(');
+  const end = daily.indexOf('\n  submit(event:', start);
+  const body = daily.slice(start, end);
+  assert.match(body, /if \(this\.reportType !== '24h'\)/);
+  assert.match(body, /عقد \.NET الحالي يشترط حقول نشرة 24 ساعة/);
+  assert.ok(body.indexOf("this.reportType !== '24h'") < body.indexOf('await this.api.submitObservationForUser'));
+});
