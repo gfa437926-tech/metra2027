@@ -22,24 +22,44 @@ public sealed class ObservationSubmissionRequestGuardTests
     public void Accepts_a_well_formed_submission()
         => Assert.Null(ObservationSubmissionRequestGuard.GetError(ValidRequest()));
 
-    [Fact]
-    public void Rejects_missing_or_padded_idempotency_key()
-    {
-        Assert.Equal("invalid_idempotency_key",
-            ObservationSubmissionRequestGuard.GetError(ValidRequest(key: null)));
-        Assert.Equal("invalid_idempotency_key",
-            ObservationSubmissionRequestGuard.GetError(ValidRequest(key: " req-001 ")));
-    }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(" req-001")]
+    [InlineData("req-001 ")]
+    public void Rejects_missing_or_padded_idempotency_key(string? key)
+        => Assert.Equal("invalid_idempotency_key",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(key: key)));
 
     [Fact]
-    public void Rejects_unknown_observation_type()
+    public void Rejects_idempotency_key_over_128_characters()
+        => Assert.Equal("invalid_idempotency_key",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(key: new string('x', 129))));
+
+    [Theory]
+    [InlineData("climate")]
+    [InlineData("Hourly")]
+    [InlineData("")]
+    public void Rejects_unknown_observation_type(string? type)
         => Assert.Equal("invalid_observation_type",
-            ObservationSubmissionRequestGuard.GetError(ValidRequest(type: "climate")));
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(type: type)));
+
+    [Theory]
+    [InlineData("[1,2,3]")]
+    [InlineData("\"plain text\"")]
+    [InlineData("null")]
+    public void Rejects_non_object_payload(string payload)
+        => Assert.Equal("invalid_observation_payload",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
 
     [Fact]
-    public void Rejects_non_object_payload()
-        => Assert.Equal("invalid_observation_payload",
-            ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: "[1,2,3]")));
+    public void Rejects_payload_larger_than_64_kib()
+    {
+        var payload = JsonSerializer.Serialize(new { notes = new string('x', 65_000) });
+        Assert.Equal("invalid_observation_payload",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
+    }
 
     [Fact]
     public void Rejects_missing_observation_time()
@@ -50,4 +70,9 @@ public sealed class ObservationSubmissionRequestGuardTests
         Assert.Equal("invalid_observation_payload",
             ObservationSubmissionRequestGuard.GetError(request));
     }
+
+    [Fact]
+    public void Rejects_missing_request()
+        => Assert.Equal("invalid_idempotency_key",
+            ObservationSubmissionRequestGuard.GetError(null));
 }
