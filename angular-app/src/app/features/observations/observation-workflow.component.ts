@@ -205,7 +205,9 @@ export class ObservationWorkflowComponent {
         this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
       }
     } catch (error: unknown) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) &&
+          this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
       }
     } finally {
