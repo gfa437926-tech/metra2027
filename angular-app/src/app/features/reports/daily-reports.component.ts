@@ -143,6 +143,8 @@ export class DailyReportsComponent {
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
+      const stationSelect = form.querySelector<HTMLSelectElement>('select[name="stationId"]');
+      if (stationSelect) stationSelect.value = stationId;
     } catch (error) {
       if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
