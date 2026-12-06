@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
 import { ObservationApiService } from '../../core/api/observation-api.service';
 import { MetraSessionService } from '../../core/session/metra-session.service';
+import { ObservationSubmissionIdentityService } from '../../core/session/observation-submission-identity.service';
 
 type HourlyStatus = 'draft' | 'submitted';
 interface HourlyPreview {
@@ -140,10 +141,10 @@ interface HourlyPreview {
 export class HourlyReportsComponent {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
+  private readonly submissionIdentities = inject(ObservationSubmissionIdentityService);
   @ViewChild('hourlyForm') private hourlyForm?: ElementRef<HTMLFormElement>;
   saving = false;
-  // Keep independent retry identities when accounts, stations, or payloads interleave.
-  private readonly pendingIdempotencyKeys = new Map<string, string>();
+
 
   constructor() {
     let lastGeneration = this.session.getGeneration();
@@ -358,11 +359,7 @@ export class HourlyReportsComponent {
     const payload = { stationName: station.name_ar, utcHour: hour, values: payloadValues };
     const observedAt = new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString();
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'hourly', observedAt, payload });
-    let idempotencyKey = this.pendingIdempotencyKeys.get(fingerprint);
-    if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      this.pendingIdempotencyKeys.set(fingerprint, idempotencyKey);
-    }
+    const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
     this.saving = true;
     try {
       const result = await this.api.submitObservationForUser(stationId, {
@@ -377,7 +374,7 @@ export class HourlyReportsComponent {
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
       if (!this.session.isGenerationCurrent(sessionGeneration) ||
           this.session.activeStationId() !== stationId || this.session.user()?.userId !== accountId) return;
-      this.pendingIdempotencyKeys.delete(fingerprint);
+      this.submissionIdentities.retire(fingerprint);
       this.previews.unshift({
         reference: id,
         date: values['observationDate'] ?? this.today,
