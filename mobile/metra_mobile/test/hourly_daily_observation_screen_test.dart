@@ -849,4 +849,105 @@ void main() {
     expect(validateCalls, greaterThanOrEqualTo(1));
     api.close();
   });
+
+  testWidgets(
+    'new account can submit while previous account request remains pending',
+    (tester) async {
+      final drafts = ObservationDraftStore.instance;
+      final accountAValues = _validValues(ObservationFieldCatalogs.hourly);
+      final accountBValues = Map<String, Object?>.from(accountAValues)
+        ..['dryTemp'] = 35.0;
+      drafts.setActiveAccountKey('account-A');
+      drafts.save(stationId: stationId, formType: 'hourly', values: accountAValues);
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-B');
+      drafts.save(stationId: stationId, formType: 'hourly', values: accountBValues);
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-A');
+
+      final firstSubmitStarted = Completer<void>();
+      final firstSubmitResponse = Completer<http.Response>();
+      final secondSubmitStarted = Completer<void>();
+      var submitCalls = 0;
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/hourly/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          if (submitCalls == 1) {
+            firstSubmitStarted.complete();
+            return firstSubmitResponse.future;
+          }
+          if (submitCalls == 2) {
+            secondSubmitStarted.complete();
+            return http.Response(
+              '{"id":"accepted-account-b","status":"submitted"}',
+              201,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+        }
+        return http.Response('{}', 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HourlyObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final submitKey = find.byKey(const Key('metra-observation-submit'));
+      await tester.ensureVisible(submitKey);
+      await tester.tap(submitKey);
+      await tester.pump();
+      await firstSubmitStarted.future;
+
+      drafts.setActiveAccountKey('account-B');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.controller.text == '35',
+        ),
+        findsOneWidget,
+      );
+      final accountBButton = tester.widget<FilledButton>(submitKey);
+      expect(accountBButton.onPressed, isNotNull);
+      await tester.ensureVisible(submitKey);
+      await tester.tap(submitKey);
+      await tester.pump();
+      await secondSubmitStarted.future;
+      expect(submitCalls, 2);
+
+      firstSubmitResponse.complete(
+        http.Response(
+          '{"id":"accepted-account-a","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      drafts.setActiveAccountKey('account-A');
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
+          accountAValues['dryTemp']);
+      drafts.setActiveAccountKey('account-B');
+      expect(drafts.get(stationId, 'hourly'), isNull);
+      expect(
+        find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
+        findsOneWidget,
+      );
+      api.close();
+    },
+  );
+
 }
