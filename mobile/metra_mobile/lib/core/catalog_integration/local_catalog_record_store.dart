@@ -173,9 +173,9 @@ class LocalCatalogRecordStore extends ChangeNotifier {
       for (final id in dirtyIds)
         if (_byId.containsKey(id)) id: _byId[id]!,
     };
-    // All instances sharing the protected store must serialize read/merge/write.
-    // An instance-local queue plus a whole-map snapshot can silently erase
-    // records written by another store instance in the same isolate.
+    // Serialize instances in this Dart isolate that share the same backing
+    // store. This prevents stale whole-map snapshots from erasing one another's
+    // writes; it is not a cross-isolate or cross-process locking mechanism.
     final write = _globalPersistTail.then((_) async {
       await ensureLoaded();
       if (!_diskTrusted || generation != _writeGeneration) return;
