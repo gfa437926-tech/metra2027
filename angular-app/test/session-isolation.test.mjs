@@ -587,7 +587,7 @@ const monthly = read('../src/app/features/reports/monthly-reports.component.ts')
 const annual = read('../src/app/features/reports/annual-reports.component.ts');
 
 test('monthly report refuses contradictory day, month, and year filters', () => {
-  assert.match(monthly, /if \(this\.date\)[\s\S]*?const \[dateYear,dateMonth\]=this\.date\.split\('-'\)/);
+  assert.match(monthly, /if\s*\(\s*this\.date\s*\)[\s\S]*?const\s+\[dateYear,dateMonth\]\s*=\s*this\.date\.split\('-'\)/);
   assert.match(monthly, /this\.year&&this\.year!==dateYear/);
   assert.match(monthly, /this\.month&&this\.month!==dateMonth/);
   assert.match(monthly, /تاريخ اليوم المحدد لا يطابق السنة المختارة/);
