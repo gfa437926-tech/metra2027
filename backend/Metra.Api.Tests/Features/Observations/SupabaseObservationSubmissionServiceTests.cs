@@ -217,6 +217,54 @@ public sealed class SupabaseObservationSubmissionServiceTests
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenResult.StatusCode);
     }
 
+
+    [Fact]
+    public async Task Decision_service_network_failure_fails_closed_as_service_unavailable()
+    {
+        var service = new SupabaseObservationDecisionService(
+            new TestHttpClientFactory(new StubHandler(_ =>
+                throw new HttpRequestException("simulated decision upstream outage"))),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = SupabaseUrl,
+                ["Supabase:ServiceRoleKey"] = ServiceKey
+            }).Build());
+
+        var result = await service.DecideAsync(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.False(result.Succeeded);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Decision_service_without_server_configuration_does_not_call_upstream()
+    {
+        var upstreamCalls = 0;
+        var service = new SupabaseObservationDecisionService(
+            new TestHttpClientFactory(new StubHandler(_ =>
+            {
+                upstreamCalls++;
+                return Ok();
+            })),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = SupabaseUrl,
+                ["Supabase:ServiceRoleKey"] = " "
+            }).Build());
+
+        var result = await service.DecideAsync(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+
+        Assert.False(result.IsConfigured);
+        Assert.False(result.Succeeded);
+        Assert.Equal(0, upstreamCalls);
+    }
+
     private static HttpResponseMessage Ok(string json = "{\"accepted\":true}") =>
         new(HttpStatusCode.OK)
         {
