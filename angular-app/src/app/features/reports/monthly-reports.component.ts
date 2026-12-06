@@ -37,6 +37,14 @@ export class MonthlyReportsComponent {
  readonly years=Array.from({length:25},(_,i)=>String(new Date().getFullYear()-i));
  readonly months=[{v:'01',n:'يناير'},{v:'02',n:'فبراير'},{v:'03',n:'مارس'},{v:'04',n:'أبريل'},{v:'05',n:'مايو'},{v:'06',n:'يونيو'},{v:'07',n:'يوليو'},{v:'08',n:'أغسطس'},{v:'09',n:'سبتمبر'},{v:'10',n:'أكتوبر'},{v:'11',n:'نوفمبر'},{v:'12',n:'ديسمبر'}];
  readonly metrics=['متوسط الحرارة','أعلى حرارة','أدنى حرارة','مجموع الأمطار','معدل الرطوبة','متوسط سرعة الرياح','عدد أيام المطر','عدد أيام الصقيع'];
- search(){this.periodLabel=[this.station||'جميع المحطات',this.date||[this.month,this.year].filter(Boolean).join('/')||'جميع الفترات'].join(' · ');this.message='لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد.';}
+ search(){
+  if(this.date){
+   const [dateYear,dateMonth]=this.date.split('-');
+   if(this.year&&this.year!==dateYear){this.message='تاريخ اليوم المحدد لا يطابق السنة المختارة؛ صحح أحد الخيارين.';return;}
+   if(this.month&&this.month!==dateMonth){this.message='تاريخ اليوم المحدد لا يطابق الشهر المختار؛ صحح أحد الخيارين.';return;}
+  }
+  this.periodLabel=[this.station||'جميع المحطات',this.date||[this.month,this.year].filter(Boolean).join('/')||'جميع الفترات'].join(' · ');
+  this.message='لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد.';
+ }
  reset(){this.station='';this.year='';this.month='';this.date='';this.periodLabel='لم يتم تنفيذ البحث';this.message='اختر معايير البحث ثم اضغط تطبيق الفلاتر.';}
 }
