@@ -136,6 +136,16 @@ class ObservationSubmitFlow {
           'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
         );
       }
+      final retainedDraft = _drafts.get(stationId, formType);
+      if (retainedDraft == null) {
+        return ObservationSubmitOutcome.failure(
+          'تعذر استعادة لقطة المسودة المحفوظة؛ لم يتم إرسال الرصد.',
+        );
+      }
+      // Compare deletion against the exact sanitized snapshot persisted by
+      // the store, not the caller's potentially mutable/unsanitized map.
+      final retainedDraftValues =
+          Map<String, Object?>.unmodifiable(retainedDraft.values);
       if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
           'تغيّر الحساب أو سياق المحطة أثناء العملية؛ أُوقف الإرسال وحُفظت المسودة للحساب الأصلي.',
@@ -225,7 +235,7 @@ class ObservationSubmitFlow {
         stationId,
         formType,
         accountKey: accountAtStart,
-        expectedValues: values,
+        expectedValues: retainedDraftValues,
       );
       if (!draftCleared) {
         return ObservationSubmitOutcome.success(
