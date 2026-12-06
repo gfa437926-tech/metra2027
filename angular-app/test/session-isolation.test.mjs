@@ -421,6 +421,15 @@ test('authority API requests verify and pin the exact initiating account', () =>
   assert.equal((authorityApi.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 11);
 });
 
+test('a stale authority action completion cannot erase feedback from a newer action', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
+  const start = authority.indexOf('private async run(');
+  const end = authority.indexOf('\n  private message(', start);
+  const body = authority.slice(start, end);
+  assert.match(body, /if \(!isCurrent\(\)\) return;\s*await this\.loadCurrentView\(\)/);
+  assert.doesNotMatch(body, /if \(!isCurrent\(\)\) \{[\s\S]*?this\.notice = ''[\s\S]*?this\.error = ''/);
+});
+
 test('clearing the selected authority invalidates pending authority reads and clears prior data', () => {
   const authority = read('../src/app/features/users/authority-access.component.ts');
   const start = authority.indexOf('async loadAuthorityData(): Promise<void>');
