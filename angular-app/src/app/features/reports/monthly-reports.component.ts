@@ -40,8 +40,8 @@ export class MonthlyReportsComponent {
  search(){
   if(this.date){
    const [dateYear,dateMonth]=this.date.split('-');
-   if(this.year&&this.year!==dateYear){this.message='تاريخ اليوم المحدد لا يطابق السنة المختارة؛ صحح أحد الخيارين.';return;}
-   if(this.month&&this.month!==dateMonth){this.message='تاريخ اليوم المحدد لا يطابق الشهر المختار؛ صحح أحد الخيارين.';return;}
+   if(this.year&&this.year!==dateYear){this.periodLabel='معايير غير متطابقة';this.message='تاريخ اليوم المحدد لا يطابق السنة المختارة؛ صحح أحد الخيارين.';return;}
+   if(this.month&&this.month!==dateMonth){this.periodLabel='معايير غير متطابقة';this.message='تاريخ اليوم المحدد لا يطابق الشهر المختار؛ صحح أحد الخيارين.';return;}
   }
   this.periodLabel=[this.station||'جميع المحطات',this.date||[this.month,this.year].filter(Boolean).join('/')||'جميع الفترات'].join(' · ');
   this.message='لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد.';
