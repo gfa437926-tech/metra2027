@@ -132,19 +132,27 @@ export class ObservationWorkflowComponent {
 
     const requestId = ++this.loadRequestGeneration;
     const sessionGeneration = this.session.getGeneration();
+    const expectedUserId = this.session.user()?.userId;
+    if (!expectedUserId) {
+      this.rows = [];
+      this.error = 'انتهت جلسة الدخول. أعد تسجيل الدخول لعرض قائمة المراجعة.';
+      return;
+    }
     this.stationId = stationId;
     this.loading = true;
     this.error = '';
     try {
-      const rows = await this.api.getReviewQueue(stationId, 100);
+      const rows = await this.api.getReviewQueueForUser(stationId, expectedUserId, 100);
       if (requestId !== this.loadRequestGeneration ||
           !this.session.isGenerationCurrent(sessionGeneration) ||
-          this.session.activeStationId() !== stationId) return;
+          this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.rows = rows;
     } catch (error: unknown) {
       if (requestId === this.loadRequestGeneration &&
           this.session.isGenerationCurrent(sessionGeneration) &&
-          this.session.activeStationId() === stationId) {
+          this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
         this.rows = [];
       }
