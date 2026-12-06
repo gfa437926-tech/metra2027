@@ -56,24 +56,24 @@ export class ObservationApiService {
     return isApiConfigured() && this.auth.isConfigured;
   }
 
-  async getStations(limit = 250, offset = 0): Promise<StationDirectoryItem[]> {
+  async getStations(expectedUserId: string, limit = 250, offset = 0): Promise<StationDirectoryItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 500 ||
+    if (!expectedUserId.trim() || !Number.isInteger(limit) || limit < 1 || limit > 500 ||
         !Number.isInteger(offset) || offset < 0) {
       throw new Error('قيم ترقيم صفحات دليل المحطات غير صالحة.');
     }
-    const requestAuth = await this.authContext();
+    const requestAuth = await this.authContext(expectedUserId);
     const params = new HttpParams().set('limit', String(limit)).set('offset', String(offset));
     return firstValueFrom(this.http.get<StationDirectoryItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations`, { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
-  async getAllStations(pageSize = 500): Promise<StationDirectoryItem[]> {
+  async getAllStations(expectedUserId: string, pageSize = 500): Promise<StationDirectoryItem[]> {
     const stations: StationDirectoryItem[] = [];
     let offset = 0;
     while (true) {
-      const page = await this.getStations(pageSize, offset);
+      const page = await this.getStations(expectedUserId, pageSize, offset);
       stations.push(...page);
       if (page.length < pageSize) return stations;
       offset += page.length;
