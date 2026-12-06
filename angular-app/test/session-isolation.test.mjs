@@ -359,3 +359,10 @@ test('soil observation drafts are persisted only for the active account and stat
 test('oversized scoped drafts are removed instead of being retried on every restore', () => {
   assert.match(draftStore, /if \(!raw\) return null;[\s\S]*?byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(key\)/);
 });
+
+test('a station removed from the refreshed server directory is revoked and invalidates pending work', () => {
+  assert.match(session, /const allowedStations = stations\.filter\(station => !station\.is_demo\)/);
+  assert.match(session, /const refreshedStation = allowedStations\.find\(station => station\.id === activeStation\.station\?\.id\)/);
+  assert.match(session, /if \(!refreshedStation\) \{\s*this\.setActiveStation\(null\)/);
+  assert.match(session, /this\.setActiveStation\(null\)/);
+});
