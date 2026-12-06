@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using Metra.Api.Security;
 
@@ -167,7 +168,7 @@ public static class ObservationSubmissionRequestGuard
         if (request.ObservedAt is null ||
             request.Payload is null ||
             request.Payload.Value.ValueKind != JsonValueKind.Object ||
-            request.Payload.Value.GetRawText().Length > 65536)
+            Encoding.UTF8.GetByteCount(request.Payload.Value.GetRawText()) > 65536)
             return "invalid_observation_payload";
 
         return null;
