@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
  standalone:true,imports:[CommonModule],
@@ -9,7 +10,7 @@ import { CommonModule } from '@angular/common';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>لا توجد حالياً خدمة قراءة مرتبطة بمصدر البيانات؛ لذلك لا يتم احتساب أو اختلاق أي قيم مناخية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-sliders"></i> إعداد التقرير</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations;track s){<option [value]="s">{{s}}</option>}</select></label>
+    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations();track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
     <label>السنة الأساسية<select (change)="year=$any($event.target).value"><option value="">اختر السنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
     <label>نوع التقرير<select (change)="onTypeChange($any($event.target).value)"><option value="summary">ملخص سنوي</option><option value="comparison">مقارنة سنوات</option><option value="extremes">القيم القصوى والدنيا</option><option value="completeness">اكتمال السجلات</option></select></label>
     <label *ngIf="type==='comparison'">سنة المقارنة<select (change)="compareYear=$any($event.target).value"><option value="">اختر سنة المقارنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
@@ -25,8 +26,9 @@ import { CommonModule } from '@angular/common';
  `]
 })
 export class AnnualReportsComponent {
+ readonly session=inject(MetraSessionService);
  station='';year='';compareYear='';type='summary';message='اختر معايير التقرير ثم اضغط إعداد التقرير.';
- readonly stations:string[]=[];
+ get stations(){return this.session.stations();}
  readonly years=Array.from({length:30},(_,i)=>String(new Date().getFullYear()-i));
  readonly months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
  readonly metrics=['متوسط الحرارة السنوي','أعلى درجة حرارة','أدنى درجة حرارة','إجمالي الأمطار','أكثر الشهور مطراً','عدد أيام المطر','عدد أيام الصقيع','اكتمال النشرات'];
