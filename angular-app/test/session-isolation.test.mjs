@@ -8,6 +8,7 @@ const auth = read('../src/app/core/supabase/supabase-auth.service.ts');
 const interceptor = read('../src/app/core/session/auth-expiry.interceptor.ts');
 const workflow = read('../src/app/features/observations/observation-workflow.component.ts');
 const registration = read('../src/app/features/users/registration-review.component.ts');
+const phenomenaInput = read('../src/app/features/phenomena/phenomena-input.component.ts');
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
@@ -214,4 +215,27 @@ test('registration decisions and assignment mutations are bound to the initiatin
     assert.match(body, /const expectedUserId = this\.session\.user\(\)\?\.userId/);
     assert.match(body, /this\.session\.user\(\)\?\.userId !== expectedUserId|this\.session\.user\(\)\?\.userId === expectedUserId/);
   }
+});
+
+
+test('completed weather phenomena submit through the existing API with the server validation contract', () => {
+  assert.match(phenomenaInput, /submitObservationForUser\(stationId/);
+  assert.match(phenomenaInput, /observationType: 'phenomenon'/);
+  assert.match(phenomenaInput, /phenomenonType: item\.phenomenon_type/);
+  assert.match(phenomenaInput, /phenomenonDate: item\.phenomenon_date/);
+  assert.match(phenomenaInput, /startTime: item\.start_time/);
+  assert.match(phenomenaInput, /endTime: item\.end_time/);
+  assert.match(phenomenaInput, /responsibilityAgreement: true/);
+  assert.match(phenomenaInput, /submissionIdentities\.getOrCreate\(fingerprint\)/);
+  assert.match(phenomenaInput, /this\.session\.isGenerationCurrent\(item\.capturedGeneration\)/);
+  assert.match(phenomenaInput, /this\.session\.user\(\)\?\.userId !== accountId/);
+  assert.match(phenomenaInput, /this\.session\.activeStationId\(\) !== stationId/);
+  assert.match(phenomenaInput, /item\.end_time < item\.start_time/);
+});
+
+test('phenomenon local records and reset actions are isolated by captured account and station', () => {
+  assert.match(phenomenaInput, /get scopedPhenomena\(\)/);
+  assert.match(phenomenaInput, /p\.capturedAccountId === accountId && p\.capturedStationId === stationId/);
+  assert.match(phenomenaInput, /this\.phenomena = this\.phenomena\.filter\(item => !scoped\.includes\(item\)\)/);
+  assert.match(phenomenaInput, /item\.submissionState === 'unknown'/);
 });
