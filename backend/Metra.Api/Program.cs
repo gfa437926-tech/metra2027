@@ -18,7 +18,12 @@ builder.Services.AddProblemDetails();
 // Bound every server-side Supabase request. A stalled dependency must not
 // hold an API request or authorization decision open for HttpClient's 100s default.
 static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
-    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
+    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8))
+        // Supabase service-role credentials must never be forwarded to a redirect target.
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
 
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));
