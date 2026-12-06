@@ -153,7 +153,20 @@ export class MetraSessionService {
     try {
       const stations = await this.observationApi.getAllStations();
       if (requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
-      this._stations.set(stations.filter(station => !station.is_demo));
+      const allowedStations = stations.filter(station => !station.is_demo);
+      this._stations.set(allowedStations);
+
+      // A refreshed server directory is authoritative: revoke a station that
+      // is no longer assigned/approved and invalidate its pending requests.
+      const activeStation = this._activeStation();
+      if (activeStation.station) {
+        const refreshedStation = allowedStations.find(station => station.id === activeStation.station?.id);
+        if (!refreshedStation) {
+          this.setActiveStation(null);
+        } else {
+          this._activeStation.set({ station: refreshedStation, loadedAt: activeStation.loadedAt });
+        }
+      }
     } catch (error: unknown) {
       if (requestGeneration === this._requestGeneration() && userId === this._user()?.userId) {
         this._error.set(error instanceof Error ? error.message : 'تعذر تحميل دليل المحطات');
