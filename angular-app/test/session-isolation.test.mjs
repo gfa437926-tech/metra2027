@@ -582,3 +582,22 @@ test('dashboard features without an implemented route are explicitly marked as p
   assert.ok(dashboard.includes('(click)="showPending(card.title)"'));
   assert.ok(dashboard.includes('قيد النقل إلى النسخة الجديدة'));
 });
+
+const monthly = read('../src/app/features/reports/monthly-reports.component.ts');
+const annual = read('../src/app/features/reports/annual-reports.component.ts');
+
+test('monthly report refuses contradictory day, month, and year filters', () => {
+  assert.match(monthly, /if \(this\.date\)[\s\S]*?const \[dateYear,dateMonth\]=this\.date\.split\('-'\)/);
+  assert.match(monthly, /this\.year&&this\.year!==dateYear/);
+  assert.match(monthly, /this\.month&&this\.month!==dateMonth/);
+  assert.match(monthly, /تاريخ اليوم المحدد لا يطابق السنة المختارة/);
+  assert.match(monthly, /تاريخ اليوم المحدد لا يطابق الشهر المختار/);
+  assert.match(monthly, /لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد/);
+});
+
+test('annual comparison requires two distinct explicitly selected years and never fabricates results', () => {
+  assert.match(annual, /if\(!this\.year\)/);
+  assert.match(annual, /this\.type==='comparison'&&\(!this\.compareYear\|\|this\.compareYear===this\.year\)/);
+  assert.match(annual, /لا يمكن حساب النتائج قبل توصيل مصدر البيانات/);
+  assert.match(annual, /readonly stations:string\[\]=\[\]/);
+});
