@@ -711,3 +711,14 @@ test('daily and hourly submissions flatten validator fields and send a JSON bool
   assert.doesNotMatch(daily, /const payload = \{[^;]*\bvalues\s*\}/);
   assert.doesNotMatch(hourly, /const payload = \{[^;]*\bvalues:\s*payloadValues/);
 });
+
+
+test('hourly conditional required fields are derived from the submitted UTC hour snapshot', () => {
+  const start = hourly.indexOf('async submit(');
+  const end = hourly.indexOf('\n  private label(', start);
+  const body = hourly.slice(start, end);
+  assert.match(body, /const submittedHour = values\['utcTime'\] \?\? ''/);
+  assert.match(body, /\['00','03','06','09','12','15','18','21'\]\.includes\(submittedHour\)/);
+  assert.match(body, /\['00','06','12','18'\]\.includes\(submittedHour\)/);
+  assert.doesNotMatch(body, /this\.isSynoptic|this\.isPrecipitationHour/);
+});
