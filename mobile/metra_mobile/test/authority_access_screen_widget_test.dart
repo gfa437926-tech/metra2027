@@ -49,10 +49,8 @@ void main() {
     expect(find.text('اعتماد'), findsNothing);
     client.close();
   });
-}
 
-
-testWidgets('late authority decision cannot replace the newly selected authority queue', (tester) async {
+  testWidgets('late authority decision cannot replace the newly selected authority queue', (tester) async {
   final decision = Completer<http.Response>();
   final requests = <http.Request>[];
   final client = MetraApiClient(
@@ -110,3 +108,4 @@ testWidgets('late authority decision cannot replace the newly selected authority
   expect(find.text('تم إرسال قرار الاعتماد إلى الخادم.'), findsNothing);
   client.close();
 });
+}
