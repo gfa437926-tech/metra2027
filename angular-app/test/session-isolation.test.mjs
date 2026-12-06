@@ -543,3 +543,14 @@ test('dashboard landing route requires authentication like the other operational
   assert.match(routes, /path: 'login',[\s\S]*?loadComponent:/);
   assert.match(routes, /path: 'register',[\s\S]*?loadComponent:/);
 });
+
+
+test('every operational route is guarded and only login and registration remain public', () => {
+  const routeEntries = [...routes.matchAll(/\{\s*path:\s*'([^']*)'([\s\S]*?)\n\s*\}/g)];
+  assert.ok(routeEntries.length >= 14, 'expected the complete operational route table');
+  for (const [, path, body] of routeEntries) {
+    if (path === 'login' || path === 'register' || path === '**') continue;
+    assert.match(body, /canActivate:\s*\[requireAuthenticatedUser\]/, 'route must be protected: ' + path);
+  }
+  assert.match(routes, /\{\s*path:\s*'\*\*',\s*redirectTo:\s*''\s*\}/);
+});
