@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/api_config.dart';
+import 'package:metra_mobile/api_config.dart';
 
 void main() {
   group('METRA API origin configuration', () {
