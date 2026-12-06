@@ -77,7 +77,9 @@ class ObservationSubmissionIdentityStore {
               (scopeParts[0] as String).isEmpty ||
               scopeParts[0] != (scopeParts[0] as String).trim() ||
               scopeParts[1] is! String ||
-              (scopeParts[1] as String).trim().isEmpty) {
+              (scopeParts[1] as String).trim().isEmpty ||
+              scopeParts[1] != (scopeParts[1] as String).trim() ||
+              jsonEncode(scopeParts) != entry.key) {
             throw const FormatException('Invalid submission identity scope');
           }
           final value = Map<String, dynamic>.from(entry.value as Map);
