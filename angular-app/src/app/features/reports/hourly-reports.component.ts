@@ -356,7 +356,8 @@ export class HourlyReportsComponent {
     const payloadValues = { ...values };
     delete payloadValues['stationId'];
     const hour = values['utcTime'] ?? this.selectedHour;
-    const payload = { stationName: station.name_ar, utcHour: hour, values: payloadValues };
+    const stationName = station.name_ar || station.name_en || station.local_station_code || station.id;
+    const payload = { stationName, utcHour: hour, values: payloadValues };
     const observedAt = new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString();
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'hourly', observedAt, payload });
     const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
