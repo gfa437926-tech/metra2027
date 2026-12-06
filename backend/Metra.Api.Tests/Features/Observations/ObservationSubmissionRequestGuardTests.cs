@@ -62,6 +62,14 @@ public sealed class ObservationSubmissionRequestGuardTests
     }
 
     [Fact]
+    public void Accepts_payload_at_exactly_64_kib()
+    {
+        var payload = "{\\"notes\\":\\"" + new string('x', 65_536 - 12) + "\\"}";
+        Assert.Equal(65_536, System.Text.Encoding.UTF8.GetByteCount(payload));
+        Assert.Null(ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
+    }
+
+    [Fact]
     public void Rejects_payload_whose_utf8_size_exceeds_64_kib_even_when_character_count_does_not()
     {
         var payload = "{\"notes\":\"" + new string('é', 33_000) + "\"}";
