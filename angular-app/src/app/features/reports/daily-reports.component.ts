@@ -92,6 +92,8 @@ export class DailyReportsComponent {
   readonly session = inject(MetraSessionService);
   selectedStationId = this.session.activeStationId() ?? '';
   saving = false;
+  private pendingSubmissionFingerprint: string | null = null;
+  private pendingSubmissionIdempotencyKey: string | null = null;
 
   get stations(): StationDirectoryItem[] { return this.session.stations(); }
   get stationsLoading(): boolean { return this.session.loading(); }
@@ -121,12 +123,14 @@ export class DailyReportsComponent {
     const stationId = this.selectedStationId;
     const generation = this.session.getGeneration();
     const payload = { reportType: this.reportType, stationName, observerName: values['observer'] ?? '', values };
+    const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
+    const idempotencyKey = this.idempotencyKeyFor(JSON.stringify({ generation, stationId, observedAt, payload }));
     this.saving = true;
     try {
       const result = await this.api.submitObservation(stationId, {
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         observationType: 'daily',
-        observedAt: new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString(),
+        observedAt,
         payload,
         submit: true
       });
@@ -134,6 +138,8 @@ export class DailyReportsComponent {
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
+      this.pendingSubmissionFingerprint = null;
+      this.pendingSubmissionIdempotencyKey = null;
       this.previews.unshift({ reference: id, date: values['currentDate'] ?? this.today,
         reportType: this.reportType, station: stationName, status: 'submitted', values });
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
@@ -336,6 +342,14 @@ export class DailyReportsComponent {
   }
   private clearPreview(): void { this.reportPreview='';this.whatsAppUrl=''; }
   
+  private idempotencyKeyFor(fingerprint: string): string {
+    if (this.pendingSubmissionFingerprint !== fingerprint || !this.pendingSubmissionIdempotencyKey) {
+      this.pendingSubmissionFingerprint = fingerprint;
+      this.pendingSubmissionIdempotencyKey = crypto.randomUUID();
+    }
+    return this.pendingSubmissionIdempotencyKey;
+  }
+
   private label(key: string): string {
     const labels: Record<string,string> = {minTemp:'الحرارة الصغرى',maxTemp:'الحرارة العظمى',precipitation:'الهطول',snowThickness:'سماكة الثلوج',evaporation:'التبخر',sunshineDuration:'مدة سطوع الشمس',sunshinePercentage:'نسبة سطوع الشمس',maxGustSpeed:'سرعة هبات الرياح',maxGustDirection:'اتجاه الهبات',maxGustTime:'وقت الهبات القصوى',maxHumidity:'الرطوبة العظمى',maxHumidityTime:'وقت الرطوبة العظمى',minHumidity:'الرطوبة الصغرى',minHumidityTime:'وقت الرطوبة الصغرى'};
     return labels[key] ?? key;
