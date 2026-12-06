@@ -83,4 +83,48 @@ void main() {
     expect(requests, 0);
     client.close();
   });
+  test('station administration reads users, registration queue and audit only for selected station', () async {
+    final paths = <String>[];
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'admin-token',
+      client: MockClient((request) async {
+        paths.add(request.url.path);
+        return http.Response(jsonEncode([
+          {'id': requestId, 'status': 'pending'}
+        ]), 200);
+      }),
+    );
+
+    final users = await client.getStationUsers(stationId);
+    final requests = await client.getStationRegistrationRequests(stationId);
+    final audit = await client.getStationAuditLog(stationId);
+
+    expect(users.single['status'], 'pending');
+    expect(requests.single['id'], requestId);
+    expect(audit.single['id'], requestId);
+    expect(paths, [
+      '/api/v1/stations/$stationId/users',
+      '/api/v1/stations/$stationId/registration-requests',
+      '/api/v1/stations/$stationId/audit-log',
+    ]);
+    client.close();
+  });
+
+  test('station administration remains server-authorized when a read is forbidden', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'observer-token',
+      client: MockClient((request) async => http.Response('{"error":"forbidden"}', 403)),
+    );
+
+    await expectLater(
+      client.getStationUsers(stationId),
+      throwsA(
+        isA<MetraApiException>().having((error) => error.statusCode, 'statusCode', 403),
+      ),
+    );
+    client.close();
+  });
+
 }
