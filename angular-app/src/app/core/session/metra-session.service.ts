@@ -157,7 +157,7 @@ export class MetraSessionService {
     const requestGeneration = this._requestGeneration();
     const userId = this._user()!.userId;
     try {
-      const stations = await this.observationApi.getAllStations();
+      const stations = await this.observationApi.getAllStations(userId);
       if (directoryGeneration !== this.stationDirectoryGeneration ||
           requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
       const allowedStations = stations.filter(station => !station.is_demo);
