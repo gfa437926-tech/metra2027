@@ -6,6 +6,7 @@ import '../observations/local_catalog_records_screen.dart';
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
 import '../../core/catalog_integration/local_catalog_observation_repository.dart';
+import '../../core/widgets/metra_observation_form.dart';
 import '../../core/drafts/observation_draft_store.dart';
 import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../../core/notifications/local_notification_store.dart';
@@ -74,6 +75,7 @@ class _MetraHomeState extends State<MetraHome> {
         : _ObservationWorkspace(
             api: widget.api,
             stationId: _selectedStationId!,
+            accountKey: widget.userId,
           ),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
@@ -108,10 +110,12 @@ class _ObservationWorkspace extends StatelessWidget {
   const _ObservationWorkspace({
     required this.api,
     required this.stationId,
+    required this.accountKey,
   });
 
   final MetraApiClient api;
   final String stationId;
+  final String? accountKey;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
@@ -130,7 +134,7 @@ class _ObservationWorkspace extends StatelessWidget {
             Expanded(
               child: TabBarView(
                 children: [
-                  _LocalCatalogWorkspace(stationId: stationId),
+                  _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
                 ],
               ),
@@ -141,9 +145,13 @@ class _ObservationWorkspace extends StatelessWidget {
 }
 
 class _LocalCatalogWorkspace extends StatefulWidget {
-  const _LocalCatalogWorkspace({required this.stationId});
+  const _LocalCatalogWorkspace({
+    required this.stationId,
+    required this.accountKey,
+  });
 
   final String stationId;
+  final String? accountKey;
 
   @override
   State<_LocalCatalogWorkspace> createState() => _LocalCatalogWorkspaceState();
@@ -162,18 +170,33 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
         CatalogFormType.faultIt => ObservationFieldCatalogs.faultit,
       };
 
-  Future<void> _openRecords() => Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => LocalCatalogRecordsScreen(
-            stationId: widget.stationId,
-            formType: _selected.code,
-            titleAr: _selected.arabicTitle,
+  Future<void> _openRecords() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LocalCatalogRecordsScreen(
+          stationId: widget.stationId,
+          formType: _selected.code,
+          titleAr: _selected.arabicTitle,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = widget.accountKey?.trim() ?? '';
+    if (account.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'تعذر تحديد هوية الحساب؛ تم إيقاف النماذج والسجلات المحلية لحماية عزل البيانات.',
+            textAlign: TextAlign.center,
           ),
         ),
       );
-
-  @override
-  Widget build(BuildContext context) => Column(
+    }
+    return Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -221,6 +244,7 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
           ),
         ],
       );
+  }
 }
 
 class _HomeOverview extends StatelessWidget {
