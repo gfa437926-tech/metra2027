@@ -147,6 +147,50 @@ void main() {
     )), completion(isNull));
   });
 
+  test('stale store cannot delete a newer draft written by another instance',
+      () async {
+    final backend = _MemorySecureBackend();
+    final staleStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+
+    staleStore.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 18},
+    );
+    await staleStore.flush();
+    final submittedDraft = staleStore.get('station-1', 'hourly')!;
+
+    final newerWriter = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await newerWriter.ensureLoaded();
+    newerWriter.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 31},
+    );
+    await newerWriter.flush();
+
+    // staleStore still holds the submitted snapshot, but the durable record
+    // was replaced by another store after its initial read.
+    final cleared = await staleStore.clearForAccountAndFlush(
+      'station-1',
+      'hourly',
+      accountKey: 'account-a',
+      expectedDraft: submittedDraft,
+    );
+
+    expect(cleared, isFalse);
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await restored.ensureLoaded();
+    expect(restored.get('station-1', 'hourly')?.values['temperature'], 31);
+  });
+
   test('late accepted submit cannot clear a newer draft snapshot', () async {
     final backend = _MemorySecureBackend();
     final store = ObservationDraftStore.forTesting(
