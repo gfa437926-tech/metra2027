@@ -56,8 +56,12 @@ class ObservationDraftStore extends ChangeNotifier {
   Future<void> flush() => _persist();
 
   void setActiveAccountKey(String? key) {
-    final next = key?.trim();
-    final normalized = (next == null || next.isEmpty) ? null : next;
+    // Account identifiers are ownership boundaries, not display text. Do not
+    // trim a malformed identity into a different account's draft namespace.
+    // A padded identifier fails closed to the anonymous (non-submittable) scope.
+    final normalized = key == null || key.isEmpty
+        ? null
+        : (key == key.trim() ? key : null);
     if (_activeAccountKey == normalized) return;
     _activeAccountKey = normalized;
     notifyListeners();
