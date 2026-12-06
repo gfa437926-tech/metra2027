@@ -91,11 +91,11 @@ test('authority access data and pending actions are isolated by verified account
 
 test('registration review clears station-scoped records and invalidates late responses', () => {
   assert.match(session, /requestGeneration = this\._requestGeneration\.asReadonly\(\)/);
-  assert.match(workflow, /this\.session\.requestGeneration\(\)/);
-  assert.match(workflow, /this\.requests = \[\]/);
-  assert.match(workflow, /this\.stationUsers = \[\]/);
-  assert.match(workflow, /this\.assignableRoles = \[\]/);
-  assert.match(workflow, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+  assert.match(registration, /this\.session\.requestGeneration\(\)/);
+  assert.match(registration, /this\.requests = \[\]/);
+  assert.match(registration, /this\.stationUsers = \[\]/);
+  assert.match(registration, /this\.assignableRoles = \[\]/);
+  assert.match(registration, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
 });
 
 test('hourly and daily reports derive station scope only from the central session', () => {
