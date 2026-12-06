@@ -171,6 +171,9 @@ export class MetraSessionService {
       if (requestGeneration === this._requestGeneration() && userId === this._user()?.userId) {
         this._error.set(error instanceof Error ? error.message : 'تعذر تحميل دليل المحطات');
         this._stations.set([]);
+        // A failed refresh cannot prove the previous station assignment is
+        // still valid. Revoke the active station and invalidate its pending work.
+        this.setActiveStation(null);
       }
     }
   }
