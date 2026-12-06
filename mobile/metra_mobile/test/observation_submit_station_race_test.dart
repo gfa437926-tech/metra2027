@@ -516,4 +516,79 @@ void main() {
     api.close();
   });
 
+
+  test('station switch while access token is pending prevents validation and submit', () async {
+    final tokenRequested = Completer<void>();
+    final tokenGate = Completer<String>();
+    var stationContextCurrent = true;
+    var validationCalls = 0;
+    var submitCalls = 0;
+
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async {
+        if (!tokenRequested.isCompleted) tokenRequested.complete();
+        return tokenGate.future;
+      },
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          validationCalls++;
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          return http.Response(
+            jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: {'temperature': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+
+    await tokenRequested.future;
+    stationContextCurrent = false;
+    drafts.save(
+      stationId: stationB,
+      formType: 'hourly',
+      values: {'temperature': 19},
+    );
+    await drafts.flush();
+    tokenGate.complete('account-A-token');
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('تغيّر الحساب أو سياق المحطة'));
+    expect(validationCalls, 0);
+    expect(submitCalls, 0);
+    expect(drafts.get(stationA, 'hourly')?.values['temperature'], 28);
+    expect(drafts.get(stationB, 'hourly')?.values['temperature'], 19);
+    api.close();
+  });
+
 }
