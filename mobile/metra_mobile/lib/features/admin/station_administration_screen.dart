@@ -434,7 +434,7 @@ class _StationAdministrationScreenState
               controller: _assignReason,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'سبب الطلب (اختياري)',
+                labelText: 'سبب الطلب (مطلوب، 5 أحرف على الأقل)',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
