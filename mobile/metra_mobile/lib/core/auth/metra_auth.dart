@@ -61,8 +61,12 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
   void dispose() { _subscription?.cancel(); _api.close(); super.dispose(); }
   @override
   Widget build(BuildContext context) => _signedIn
-      ? MetraHome(api: _api, userEmail: _supabase.auth.currentUser?.email,
-          onSignOut: () => _supabase.auth.signOut())
+      ? MetraHome(
+          api: _api,
+          userId: _supabase.auth.currentUser?.id,
+          userEmail: _supabase.auth.currentUser?.email,
+          onSignOut: () => _supabase.auth.signOut(),
+        )
       : const MetraLoginScreen();
 }
 
