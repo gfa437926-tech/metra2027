@@ -159,9 +159,10 @@ export class DailyReportsComponent {
       this.submissionIdentities.retire(fingerprint);
       this.previews.unshift({ reference: id, date: values['currentDate'] ?? this.today,
         reportType: this.reportType, station: stationName, status: 'submitted', values });
-      this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
+      // resetState clears transient messages; restore the server-confirmed result afterwards.
+      this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
     } catch (error) {
       if (this.session.isGenerationCurrent(sessionGeneration) &&
           this.session.activeStationId() === stationId && this.session.user()?.userId === accountId) {
