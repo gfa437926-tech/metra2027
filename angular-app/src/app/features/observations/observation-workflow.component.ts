@@ -108,18 +108,28 @@ export class ObservationWorkflowComponent {
   returnTarget: ObservationQueueItem | null = null;
   returnNote = '';
 
+  private contextKey = '';
+
   constructor() {
     effect(() => {
       const nextStationId = this.session.activeStationId() ?? '';
-      if (nextStationId === this.stationId) return;
+      const nextUserId = this.session.user()?.userId ?? '';
+      const nextContextKey = nextUserId + ':' + nextStationId;
+      if (nextContextKey === this.contextKey) return;
+
+      // Account changes must invalidate the queue even when both accounts select
+      // the same station identifier. Never leave the previous account's rows visible.
+      this.contextKey = nextContextKey;
+      this.loadRequestGeneration += 1;
       this.stationId = nextStationId;
       this.rows = [];
+      this.loading = false;
       this.error = '';
       this.feedback = '';
       this.busyId = null;
       this.returnTarget = null;
       this.returnNote = '';
-      if (nextStationId && this.api.isConfigured) void this.load();
+      if (nextUserId && nextStationId && this.api.isConfigured) void this.load();
     });
   }
 
