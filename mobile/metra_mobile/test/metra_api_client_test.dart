@@ -192,4 +192,47 @@ void main() {
     client.close();
   });
 
+  test('API request timeout is reported as an uncertain outcome', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      requestTimeout: const Duration(milliseconds: 20),
+      client: MockClient((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      client.submitObservation(
+        stationId: stationId,
+        idempotencyKey: 'timeout-operation-key',
+        observationType: 'daily',
+        observedAt: DateTime.utc(2026, 12, 6),
+        payload: const {'temperature': 22},
+        submit: true,
+      ),
+      throwsA(isA<MetraApiException>()
+          .having((error) => error.code, 'code', 'timeout')),
+    );
+    client.close();
+  });
+
+  test('network transport errors are mapped without exposing internals', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async {
+        throw http.ClientException('socket details must not reach UI');
+      }),
+    );
+
+    await expectLater(
+      client.getReviewQueue(stationId),
+      throwsA(isA<MetraApiException>()
+          .having((error) => error.code, 'code', 'network_unavailable')),
+    );
+    client.close();
+  });
+
 }
