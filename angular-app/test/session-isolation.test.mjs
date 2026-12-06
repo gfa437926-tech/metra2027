@@ -788,3 +788,13 @@ test('daily 06 UTC and 18 UTC variants fail closed until the server validator su
   assert.match(body, /عقد \.NET الحالي يشترط حقول نشرة 24 ساعة/);
   assert.ok(body.indexOf("this.reportType !== '24h'") < body.indexOf('await this.api.submitObservationForUser'));
 });
+
+test('scoped drafts reject decorated credential field names, not only exact token keys', () => {
+  assert.match(draftStore, /password\/\.test\(key\)/);
+  assert.match(draftStore, /\(\?:access\|refresh\|id\|bearer\|session\)token/);
+  assert.match(draftStore, /authorization\/\.test\(key\)/);
+  assert.match(draftStore, /\(\?:api\|client\)key/);
+  assert.match(draftStore, /\(\?:private\|signing\)key/);
+  assert.match(draftStore, /credential\/\.test\(key\)/);
+  assert.match(draftStore, /isCredentialField\(normalizedKey\)/);
+});
