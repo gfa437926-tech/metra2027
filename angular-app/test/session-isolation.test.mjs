@@ -188,3 +188,11 @@ test('switching station clears pending review actions and stale list state', () 
   assert.match(workflow, /this\.returnTarget = null/);
   assert.match(workflow, /this\.returnNote = ''/);
 });
+
+test('review queue is cleared and reloaded when the account changes but station id stays the same', () => {
+  assert.match(workflow, /const nextUserId = this\.session\.user\(\)\?\.userId \?\? ''/);
+  assert.match(workflow, /const nextContextKey = nextUserId \+ ':' \+ nextStationId/);
+  assert.match(workflow, /this\.loadRequestGeneration \+= 1/);
+  assert.match(workflow, /this\.rows = \[\]/);
+  assert.match(workflow, /if \(nextUserId && nextStationId && this\.api\.isConfigured\) void this\.load\(\)/);
+});
