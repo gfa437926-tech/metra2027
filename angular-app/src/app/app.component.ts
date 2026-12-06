@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MetraSessionService } from './core/session/metra-session.service';
 import { StationSelectorComponent } from './core/session/station-selector.component';
 
@@ -137,14 +136,11 @@ import { StationSelectorComponent } from './core/session/station-selector.compon
 })
 export class AppComponent implements OnInit {
   readonly session = inject(MetraSessionService);
-  private readonly router = inject(Router);
   sidebarOpen = false;
 
   ngOnInit(): void {
+    this.session.watchAuthStateChanges();
     void this.session.initialize();
-    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
-      void this.session.initialize();
-    });
   }
 
   async signOut(): Promise<void> {

@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
   standalone: true,
@@ -30,6 +31,7 @@ import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
 })
 export class LoginComponent {
   readonly auth = inject(SupabaseAuthService);
+  private readonly session = inject(MetraSessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   email = '';
@@ -43,6 +45,7 @@ export class LoginComponent {
     this.error = '';
     try {
       await this.auth.signInWithPassword(this.email.trim(), this.password);
+      await this.session.initialize();
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/';
       await this.router.navigateByUrl(returnUrl.startsWith('/') && !returnUrl.startsWith('//') ? returnUrl : '/');
     } catch (error: unknown) {

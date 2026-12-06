@@ -1,0 +1,384 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const api = read('../src/app/core/api/observation-api.service.ts');
+const auth = read('../src/app/core/supabase/supabase-auth.service.ts');
+const interceptor = read('../src/app/core/session/auth-expiry.interceptor.ts');
+const workflow = read('../src/app/features/observations/observation-workflow.component.ts');
+const registration = read('../src/app/features/users/registration-review.component.ts');
+const phenomenaInput = read('../src/app/features/phenomena/phenomena-input.component.ts');
+const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
+const daily = read('../src/app/features/reports/daily-reports.component.ts');
+const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
+const soil = read('../src/app/features/soil/soil-temperature.component.ts');
+const session = read('../src/app/core/session/metra-session.service.ts');
+const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
+const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
+
+test('every authenticated API request carries its captured account context', () => {
+  const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
+  const contexts = api.match(/context: requestAuth\.context/g) ?? [];
+  assert.ok(calls.length > 0, 'expected authenticated API calls');
+  assert.equal(contexts.length, calls.length, 'each HTTP call must carry the identity context');
+  assert.match(api, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, userId\)/);
+  assert.match(api, /getAccessTokenForUser\(userId\)/);
+});
+
+test('the access token is verified for the exact captured Supabase user', () => {
+  assert.match(auth, /getUser\(token\)/);
+  assert.match(auth, /userData\.user\?\.id !== expectedUserId/);
+});
+
+test('a late 401 from an older account cannot expire the newer account session', () => {
+  assert.match(interceptor, /request\.context\.get\(METRA_EXPECTED_USER_ID\)/);
+  assert.match(interceptor, /session\.user\(\)\?\.userId === expectedUserId/);
+  assert.match(interceptor, /expectedUserId && session\.user\(\)\?\.userId === expectedUserId/);
+  assert.doesNotMatch(interceptor, /!expectedUserId \|\|/);
+});
+
+test('review queue reads and decisions are pinned to the captured account', () => {
+  assert.match(api, /async getReviewQueueForUser\(stationId: string, expectedUserId: string/);
+  assert.match(api, /async decideForUser\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
+  assert.match(workflow, /getReviewQueueForUser\(stationId, expectedUserId, 100\)/);
+  assert.match(workflow, /decideForUser\(stationId, row\.id, decision, expectedUserId, note\)/);
+});
+
+test('hourly observation submission is pinned to the account captured before awaiting', () => {
+  assert.match(hourly, /const accountId = this\.session\.user\(\)\?\.userId/);
+  assert.match(hourly, /submitObservationForUser\(stationId,[\s\S]*?\}, accountId\)/);
+  assert.match(hourly, /this\.session\.user\(\)\?\.userId !== accountId/);
+});
+
+
+test('daily observation submission is pinned to the account captured before awaiting', () => {
+  assert.ok(daily.includes('const accountId = this.session.user()?.userId'));
+  assert.ok(daily.includes('submitObservationForUser(stationId, {'));
+  assert.ok(daily.includes('}, accountId);'));
+  assert.ok(daily.includes('this.session.user()?.userId !== accountId'));
+  assert.ok(daily.indexOf('const accountId =') < daily.indexOf('await this.api.submitObservationForUser'));
+});
+
+test('hourly and daily forms release pending UI state on context switch without letting stale finally blocks unlock a newer request', () => {
+  for (const source of [hourly, daily]) {
+    assert.ok(source.includes('lastGeneration = generation;'));
+    assert.ok(source.includes('this.saving = false;'));
+    assert.ok(source.includes('if (this.session.isGenerationCurrent(sessionGeneration)) this.saving = false;'));
+  }
+});
+
+test('legacy queue and decision entry points reject malformed runtime inputs before issuing HTTP', () => {
+  assert.ok(api.includes('!Number.isInteger(limit) || limit < 1 || limit > 100'));
+  assert.equal((api.match(/decision !== 'approve' && decision !== 'return_for_correction'/g) ?? []).length, 2);
+});
+
+test('session and station switches invalidate older asynchronous work', () => {
+  assert.match(session, /this\._requestGeneration\.update\(generation => generation \+ 1\)/);
+  assert.match(session, /isGenerationCurrent\(generation: number\)/);
+  assert.match(workflow, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+});
+
+
+test('authority access data and pending actions are isolated by verified account identity', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
+  assert.match(authority, /const userId = this\.session\.user\(\)\?\.userId \?\? null/);
+  for (const property of [
+    'authorities', 'roles', 'permissions', 'queue', 'audit',
+    'selectedAuthorityId', 'targetUserId', 'membershipReason',
+    'permissionCode', 'grantReason'
+  ]) {
+    assert.match(authority, new RegExp('this\\.' + property + ' = (?:\\[\\]|\\x27\\x27)'));
+  }
+  assert.match(authority, /this\.session\.user\(\)\?\.userId !== userId/);
+  assert.match(authority, /this\.session\.user\(\)\?\.userId === userId/);
+});
+
+test('registration review clears station-scoped records and invalidates late responses', () => {
+  assert.match(session, /requestGeneration = this\._requestGeneration\.asReadonly\(\)/);
+  assert.match(registration, /this\.session\.requestGeneration\(\)/);
+  assert.match(registration, /this\.requests = \[\]/);
+  assert.match(registration, /this\.stationUsers = \[\]/);
+  assert.match(registration, /this\.assignableRoles = \[\]/);
+  assert.match(registration, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+});
+
+test('hourly and daily reports derive station scope only from the central session', () => {
+  for (const source of [hourly, daily]) {
+    assert.match(source, /this\.session\.activeStationId\(\)/);
+    assert.match(source, /this\.session\.requestGeneration\(\)/);
+    assert.match(source, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+    assert.doesNotMatch(source, /localStorage|URLSearchParams|queryParamMap/);
+  }
+});
+
+test('dashboard identity is sourced only from the verified central session', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  assert.match(dashboard, /this\.session\.user\(\)\?\.displayName/);
+  assert.match(dashboard, /this\.session\.activeStationName\(\)/);
+  assert.doesNotMatch(dashboard, /localStorage|currentUser|userRole\s*=\s*['\x22]/);
+});
+
+
+test('station selection accepts only a non-demo entry from the verified API directory', () => {
+  assert.match(session, /stations\.filter\(station => !station\.is_demo\)/);
+  assert.match(session, /this\._stations\(\)\.find\(item => item\.id === station\.id && !item\.is_demo\)/);
+  assert.match(session, /if \(this\.stopAuthListener\) return/);
+});
+
+test('only a current-account 401 expires the session; 403 remains an authorization denial', () => {
+  assert.match(interceptor, /error\.status === 401/);
+  assert.match(interceptor, /expectedUserId && session\.user\(\)\?\.userId === expectedUserId/);
+  assert.doesNotMatch(interceptor, /error\.status === 403/);
+});
+
+
+test('hourly and daily retries share in-memory identity across route changes', () => {
+  assert.match(submissionIdentity, /providedIn: 'root'/);
+  assert.match(submissionIdentity, /new Map<string, string>\(\)/);
+  assert.match(submissionIdentity, /getOrCreate\(fingerprint: string\)/);
+  assert.match(submissionIdentity, /crypto\.randomUUID\(\)/);
+  assert.match(submissionIdentity, /retire\(fingerprint: string\)/);
+  assert.doesNotMatch(submissionIdentity, /localStorage|sessionStorage/);
+  for (const source of [hourly, daily]) {
+    assert.match(source, /submissionIdentities\.getOrCreate\(fingerprint\)/);
+    assert.match(source, /submissionIdentities\.retire\(fingerprint\)/);
+    assert.match(source, /JSON\.stringify\(\{ accountId, stationId, observationType:/);
+  }
+});
+
+test('daily server confirmation survives successful form reset', () => {
+  const reset = daily.indexOf('this.resetState(form);', daily.indexOf('async submitToServer'));
+  const formReset = daily.indexOf('form.reset();', reset);
+  const confirmation = daily.indexOf("this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;", formReset);
+  assert.ok(reset >= 0 && formReset > reset && confirmation > formReset,
+    'server confirmation must be assigned after resetState clears transient messages');
+});
+
+test('daily submission preview uses the report type captured before the request awaits', () => {
+  assert.match(daily, /const submittedReportType = this\.reportType/);
+  assert.match(daily, /payload = \{ reportType: submittedReportType/);
+  assert.match(daily, /reportType: submittedReportType, station: stationName/);
+  assert.doesNotMatch(daily, /reportType: this\.reportType, station: stationName/);
+});
+
+test('daily report uses the canonical active-station display name fallback', () => {
+  assert.match(daily, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+  assert.match(session, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+});
+
+test('hourly submission uses the canonical active-station name fallback', () => {
+  assert.match(hourly, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+  assert.match(hourly, /const payload = \{ stationName, utcHour: hour, values: payloadValues \}/);
+});
+
+test('hourly server-confirmed preview retains the submitted station label', () => {
+  assert.match(hourly, /station: stationName,/);
+  assert.doesNotMatch(hourly, /station: station\.name_ar,/);
+});
+
+test('review queue responses and decisions cannot update a newly selected account or station', () => {
+  assert.match(workflow, /const requestId = \+\+this\.loadRequestGeneration/);
+  assert.match(workflow, /requestId !== this\.loadRequestGeneration \|\|[\s\S]*?activeStationId\(\) !== stationId/);
+  assert.match(workflow, /this\.session\.user\(\)\?\.userId !== expectedUserId/);
+  assert.match(workflow, /this\.session\.activeStationId\(\) !== stationId \|\|[\s\S]*?this\.session\.user\(\)\?\.userId !== expectedUserId/);
+  assert.match(workflow, /this\.session\.activeStationId\(\) === stationId &&[\s\S]*?this\.session\.user\(\)\?\.userId === expectedUserId/);
+  assert.match(workflow, /if \(this\.session\.isGenerationCurrent\(sessionGeneration\)\) this\.busyId = null/);
+});
+
+test('switching station clears pending review actions and stale list state', () => {
+  assert.match(workflow, /if \(nextContextKey === this\.contextKey\) return/);
+  assert.match(workflow, /this\.rows = \[\]/);
+  assert.match(workflow, /this\.busyId = null/);
+  assert.match(workflow, /this\.returnTarget = null/);
+  assert.match(workflow, /this\.returnNote = ''/);
+});
+
+test('review queue is cleared and reloaded when the account changes but station id stays the same', () => {
+  assert.match(workflow, /const nextUserId = this\.session\.user\(\)\?\.userId \?\? ''/);
+  assert.match(workflow, /const nextContextKey = nextUserId \+ ':' \+ nextStationId/);
+  assert.match(workflow, /this\.loadRequestGeneration \+= 1/);
+  assert.match(workflow, /this\.rows = \[\]/);
+  assert.match(workflow, /if \(nextUserId && nextStationId && this\.api\.isConfigured\) void this\.load\(\)/);
+});
+
+test('registration review queue reads are pinned to the captured account as well as station generation', () => {
+  assert.match(registration, /const expectedUserId = this\.session\.user\(\)\?\.userId/);
+  assert.match(registration, /if \(!stationId \|\| !expectedUserId \|\| !this\.api\.isConfigured\)/);
+  assert.match(registration, /this\.session\.user\(\)\?\.userId === expectedUserId/);
+});
+
+
+test('registration decisions and assignment mutations are bound to the initiating account', () => {
+  for (const method of ['decide', 'requestAssignment', 'revokeAssignment', 'decideAssignment']) {
+    const start = registration.indexOf('async ' + method + '(');
+    assert.ok(start >= 0, 'missing method ' + method);
+    const next = registration.indexOf('\n  async ', start + 1);
+    const body = registration.slice(start, next < 0 ? registration.length : next);
+    assert.match(body, /const expectedUserId = this\.session\.user\(\)\?\.userId/);
+    assert.match(body, /this\.session\.user\(\)\?\.userId !== expectedUserId|this\.session\.user\(\)\?\.userId === expectedUserId/);
+  }
+});
+
+
+test('completed weather phenomena submit through the existing API with the server validation contract', () => {
+  assert.match(phenomenaInput, /submitObservationForUser\(stationId/);
+  assert.match(phenomenaInput, /observationType: 'phenomenon'/);
+  assert.match(phenomenaInput, /phenomenonType: item\.phenomenon_type/);
+  assert.match(phenomenaInput, /phenomenonDate: item\.phenomenon_date/);
+  assert.match(phenomenaInput, /startTime: item\.start_time/);
+  assert.match(phenomenaInput, /endTime: item\.end_time/);
+  assert.match(phenomenaInput, /responsibilityAgreement: true/);
+  assert.match(phenomenaInput, /submissionIdentities\.getOrCreate\(fingerprint\)/);
+  assert.match(phenomenaInput, /submissionIdentities\.retire\(fingerprint\)/);
+  assert.match(phenomenaInput, /item\.submissionState === 'submitting'/);
+  assert.match(phenomenaInput, /item\.submissionState === 'unknown'/);
+  assert.match(phenomenaInput, /const submissionGeneration = this\.session\.getGeneration\(\)/);
+  assert.match(phenomenaInput, /this\.session\.isGenerationCurrent\(submissionGeneration\)/);
+  assert.doesNotMatch(phenomenaInput, /capturedGeneration/);
+  assert.match(phenomenaInput, /this\.session\.user\(\)\?\.userId !== accountId/);
+  assert.match(phenomenaInput, /this\.session\.activeStationId\(\) !== stationId/);
+  assert.match(phenomenaInput, /item\.end_time < item\.start_time/);
+});
+
+test('weather phenomenon timers and retry identities survive reload within their original account and station', () => {
+  assert.match(phenomenaInput, /ScopedObservationDraftStore/);
+  assert.match(phenomenaInput, /kind: 'phenomena'/);
+  assert.match(phenomenaInput, /private persistScope\(/);
+  assert.match(phenomenaInput, /private restoreCurrentScope\(/);
+  assert.match(phenomenaInput, /private pauseAndPersistLoadedScope\(/);
+  assert.match(phenomenaInput, /this\.session\.requestGeneration\(\)/);
+  assert.match(phenomenaInput, /this\.persistLoadedScope\(\)/);
+  assert.match(phenomenaInput, /idempotencyKey\?: string/);
+  assert.match(phenomenaInput, /item\.idempotencyKey \?\? this\.submissionIdentities\.getOrCreate\(fingerprint\)/);
+  assert.match(phenomenaInput, /item\.submissionState = 'unknown'/);
+  assert.match(phenomenaInput, /إعادة محاولة آمنة/);
+  assert.match(phenomenaInput, /if \(!this\.timer\) this\.timer = setInterval/);
+});
+
+test('phenomenon local records and reset actions are isolated by captured account and station', () => {
+  assert.match(phenomenaInput, /get scopedPhenomena\(\)/);
+  assert.match(phenomenaInput, /p\.capturedAccountId === accountId && p\.capturedStationId === stationId/);
+  assert.match(phenomenaInput, /this\.phenomena = this\.phenomena\.filter\(item => !scoped\.includes\(item\)\)/);
+  assert.match(phenomenaInput, /item\.submissionState === 'unknown'/);
+  assert.match(phenomenaInput, /activePhenomenon && !activePhenomenonInContext/);
+  assert.match(phenomenaInput, /\[disabled\]="!!activePhenomenon \|\| !phenomenonType\.trim\(\)"/);
+});
+
+
+test('scoped draft storage rejects incomplete scopes and encodes each identity segment in its key', () => {
+  assert.match(draftStore, /scope\.accountId\.trim\(\)\.length > 0/);
+  assert.match(draftStore, /scope\.stationId\.trim\(\)\.length > 0/);
+  assert.match(draftStore, /\^\[a-z0-9_-\]\{1,32\}\$\/i\.test\(scope\.kind\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.accountId\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.stationId\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.kind\)/);
+  assert.doesNotMatch(draftStore, /accessToken|refreshToken|password/i);
+});
+
+test('daily report drafts survive page reload within the browser tab and remain scoped to account and station', () => {
+  assert.match(draftStore, /window\.sessionStorage/);
+  assert.match(draftStore, /accountId: scope\.accountId/);
+  assert.match(draftStore, /stationId: scope\.stationId/);
+  assert.match(draftStore, /value\.accountId !== scope\.accountId/);
+  assert.match(draftStore, /value\.stationId !== scope\.stationId/);
+  assert.match(draftStore, /maxBytes = 64 \* 1024/);
+  assert.match(draftStore, /maxAgeMs = 7 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(draftStore, /Date\.parse\(value\.savedAt\) > Date\.now\(\)/);
+  assert.match(draftStore, /Date\.now\(\) - Date\.parse\(value\.savedAt\) > this\.maxAgeMs/);
+  assert.match(draftStore, /Corrupt or unreadable entries must not be retried/);
+  assert.match(draftStore, /storage\.removeItem\(this\.key\(scope\)\)/);
+  assert.match(draftStore, /isPlatformBrowser\(this\.platformId\)/);
+  assert.match(daily, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
+  assert.match(daily, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(daily, /this\.draftStore\.save<DailyDraftData>\(scope/);
+  assert.match(daily, /this\.draftStore\.remove\(draftScope\)/);
+});
+
+test('saving a daily draft does not require final submission validation or pre-accept the responsibility agreement', () => {
+  const start = daily.indexOf('  saveDraft(event: Event');
+  const end = daily.indexOf('\n  discardDraft()', start);
+  const body = daily.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(body, /reportValidity\(\)|validateValues\(|submitToServer\(/);
+  assert.match(body, /delete values\['responsibilityAgreement'\]/);
+  assert.match(daily, /agreement\.checked = false/);
+});
+
+test('switching account or station restores only the matching daily draft and never reuses another context', () => {
+  assert.match(daily, /private draftScope\(\)/);
+  assert.match(daily, /const accountId = this\.session\.user\(\)\?\.userId/);
+  assert.match(daily, /const stationId = this\.session\.activeStationId\(\)/);
+  assert.match(daily, /this\.dailyForm\?\.nativeElement\.reset\(\);[\s\S]*?queueMicrotask/);
+  assert.match(daily, /delete values\['stationId'\]/);
+  assert.match(daily, /delete values\['station'\]/);
+  assert.match(daily, /\[hidden\]="reportType !== '24h'"/);
+  assert.match(daily, /\[required\]="reportType === '24h'"/);
+  assert.doesNotMatch(daily, /\*ngIf="reportType === '24h'"/);
+});
+
+
+test('hourly drafts are saved and restored within the same account and station browser session', () => {
+  assert.match(hourly, /ScopedObservationDraftStore/);
+  assert.match(hourly, /kind: 'hourly'/);
+  assert.match(hourly, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
+  assert.match(hourly, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(hourly, /this\.draftStore\.save<HourlyDraftData>\(scope/);
+  assert.match(hourly, /this\.draftStore\.load<HourlyDraftData>\(scope\)/);
+  assert.match(hourly, /this\.draftStore\.remove\(draftScope\)/);
+  assert.match(hourly, /delete|key !== 'responsibilityAgreement'/);
+  assert.match(hourly, /this\.previews = this\.previews\.filter\(item => item\.status !== 'draft'\)/);
+});
+
+
+test('agriculture drafts no longer use a shared unscoped localStorage key', () => {
+  assert.match(agriculture, /ScopedObservationDraftStore/);
+  assert.match(agriculture, /kind: 'agriculture'/);
+  assert.match(agriculture, /this\.draftStore\.save\(scope/);
+  assert.match(agriculture, /this\.draftStore\.load</);
+  assert.match(agriculture, /this\.draftStore\.remove\(scope\)/);
+  assert.doesNotMatch(agriculture, /localStorage/);
+  assert.match(agriculture, /control\.name === 'responsibilityAgreement'/);
+  assert.match(agriculture, /agreement\.checked = false/);
+  assert.match(agriculture, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+});
+
+
+test('soil observation drafts are persisted only for the active account and station browser session', () => {
+  assert.match(soil, /ScopedObservationDraftStore/);
+  assert.match(soil, /kind: 'soil-temperature'/);
+  assert.match(soil, /this\.draftStore\.save\(scope/);
+  assert.match(soil, /this\.draftStore\.load</);
+  assert.match(soil, /this\.draftStore\.remove\(scope\)/);
+  assert.match(soil, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(soil, /agreement\.checked = false/);
+  assert.match(soil, /name !== 'responsibilityConfirmed'|key !== 'responsibilityConfirmed'/);
+});
+
+
+test('oversized scoped drafts are removed instead of being retried on every restore', () => {
+  assert.match(draftStore, /if \(!raw\) return null;[\s\S]*?byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(key\)/);
+});
+
+test('a station removed from the refreshed server directory is revoked and invalidates pending work', () => {
+  assert.match(session, /const allowedStations = stations\.filter\(station => !station\.is_demo\)/);
+  assert.match(session, /const refreshedStation = allowedStations\.find\(station => station\.id === activeStation\.station\?\.id\)/);
+  assert.match(session, /if \(!refreshedStation\) \{\s*this\.setActiveStation\(null\)/);
+  assert.match(session, /this\.setActiveStation\(null\)/);
+});
+
+test('rejecting an oversized new draft also removes the older snapshot for that exact scope', () => {
+  assert.match(draftStore, /byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
+});
+
+test('a failed station-directory refresh revokes the active station and invalidates pending work', () => {
+  const refreshFailure = session.slice(session.indexOf('async refreshStations()'), session.indexOf('  /** Only a station'));
+  assert.match(refreshFailure, /this\._stations\.set\(\[\]\)/);
+  assert.match(refreshFailure, /this\.setActiveStation\(null\)/);
+  assert.match(refreshFailure, /requestGeneration === this\._requestGeneration\(\) && userId === this\._user\(\)\?\.userId/);
+});
+
+test('a failed draft storage write removes the prior snapshot for that exact scope', () => {
+  const save = draftStore.slice(draftStore.indexOf('save<T>'), draftStore.indexOf('load<T>'));
+  assert.match(save, /catch \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
+});

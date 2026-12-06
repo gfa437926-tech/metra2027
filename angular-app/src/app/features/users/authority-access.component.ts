@@ -1,9 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AuthorityAccessApiService, AuthorityAccessKind, AuthorityAccessQueueItem,
   AuthorityAccessAuditItem, AuthorityItem, AuthorityMembershipRole, AuthorityPermissionOption
 } from '../../core/api/authority-access-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
   selector: 'metra-authority-access',
@@ -163,8 +164,13 @@ import {
     @media(max-width:760px){.request-grid{grid-template-columns:1fr}.heading{flex-direction:column}.view-switch{width:100%;flex-wrap:wrap}.view-switch button{flex:1}}
   `]
 })
-export class AuthorityAccessComponent implements OnInit {
+export class AuthorityAccessComponent {
   readonly api = inject(AuthorityAccessApiService);
+  readonly session = inject(MetraSessionService);
+  private authoritiesGeneration = 0;
+  private dataGeneration = 0;
+  private viewGeneration = 0;
+  private actionGeneration = 0;
   authorities: AuthorityItem[] = [];
   roles: AuthorityMembershipRole[] = [];
   permissions: AuthorityPermissionOption[] = [];
@@ -183,45 +189,96 @@ export class AuthorityAccessComponent implements OnInit {
   error = '';
   notice = '';
 
-  ngOnInit(): void { void this.loadAuthorities(); }
+  constructor() {
+    let previousUserId: string | null | undefined;
+    effect(() => {
+      const userId = this.session.user()?.userId ?? null;
+      if (userId === previousUserId) return;
+      previousUserId = userId;
+      this.authoritiesGeneration += 1;
+      this.dataGeneration += 1;
+      this.viewGeneration += 1;
+      this.actionGeneration += 1;
+      this.authorities = [];
+      this.roles = [];
+      this.permissions = [];
+      this.queue = [];
+      this.audit = [];
+      this.selectedAuthorityId = '';
+      this.roleCode = '';
+      this.targetUserId = '';
+      this.membershipReason = '';
+      this.permissionCode = '';
+      this.grantReason = '';
+      this.loadingAuthorities = false;
+      this.loading = false;
+      this.busy = false;
+      this.error = '';
+      this.notice = '';
+      if (userId && this.api.isConfigured) void this.loadAuthorities();
+    });
+  }
 
   async loadAuthorities(): Promise<void> {
+    const userId = this.session.user()?.userId;
+    if (!userId || !this.api.isConfigured) return;
+    const requestId = ++this.authoritiesGeneration;
     this.loadingAuthorities = true;
     this.error = '';
     try {
-      this.authorities = await this.api.getAuthorities();
-      if (this.authorities.length) {
-        this.selectedAuthorityId = this.authorities[0].id;
-        await this.loadAuthorityData();
-      }
+      const authorities = await this.api.getAuthorities();
+      if (requestId !== this.authoritiesGeneration || this.session.user()?.userId !== userId) return;
+      this.authorities = authorities;
+      this.selectedAuthorityId = authorities[0]?.id ?? '';
+      if (this.selectedAuthorityId) await this.loadAuthorityData();
     } catch (error) {
-      this.error = this.message(error, 'تعذر تحميل دليل السلطات الجوية.');
-    } finally { this.loadingAuthorities = false; }
+      if (requestId === this.authoritiesGeneration && this.session.user()?.userId === userId) {
+        this.error = this.message(error, 'تعذر تحميل دليل السلطات الجوية.');
+      }
+    } finally {
+      if (requestId === this.authoritiesGeneration && this.session.user()?.userId === userId) {
+        this.loadingAuthorities = false;
+      }
+    }
   }
 
-  async onAuthorityChanged(): Promise<void> { await this.loadAuthorityData(); }
+  async onAuthorityChanged(): Promise<void> {
+    this.notice = '';
+    await this.loadAuthorityData();
+  }
 
   async refresh(): Promise<void> {
     await this.loadAuthorityData();
   }
 
   async loadAuthorityData(): Promise<void> {
-    if (!this.selectedAuthorityId) return;
+    const authorityId = this.selectedAuthorityId;
+    const userId = this.session.user()?.userId;
+    if (!authorityId || !userId) return;
+    const requestId = ++this.dataGeneration;
     this.loading = true;
     this.error = '';
     try {
       const [roles, permissions] = await Promise.all([
-        this.api.getMembershipRoles(this.selectedAuthorityId),
-        this.api.getPermissionOptions(this.selectedAuthorityId).catch(() => [])
+        this.api.getMembershipRoles(authorityId),
+        this.api.getPermissionOptions(authorityId).catch(() => [])
       ]);
+      if (requestId !== this.dataGeneration || this.selectedAuthorityId !== authorityId ||
+          this.session.user()?.userId !== userId) return;
       this.roles = roles;
       this.permissions = permissions;
       this.roleCode = this.roles.find(role => role.is_requestable)?.role_code ?? '';
       this.permissionCode = this.permissions[0]?.permission_code ?? '';
       await this.loadCurrentView();
     } catch (error) {
-      this.error = this.message(error, 'تعذر تحميل بيانات السلطة.');
-    } finally { this.loading = false; }
+      if (requestId === this.dataGeneration && this.selectedAuthorityId === authorityId &&
+          this.session.user()?.userId === userId) {
+        this.error = this.message(error, 'تعذر تحميل بيانات السلطة.');
+      }
+    } finally {
+      if (requestId === this.dataGeneration && this.selectedAuthorityId === authorityId &&
+          this.session.user()?.userId === userId) this.loading = false;
+    }
   }
 
   async setView(view: AuthorityAccessKind | 'audit'): Promise<void> {
@@ -230,19 +287,32 @@ export class AuthorityAccessComponent implements OnInit {
   }
 
   async loadCurrentView(): Promise<void> {
-    if (!this.selectedAuthorityId) return;
+    const authorityId = this.selectedAuthorityId;
+    const userId = this.session.user()?.userId;
+    const view = this.view;
+    if (!authorityId || !userId) return;
+    const requestId = ++this.viewGeneration;
     try {
-      if (this.view === 'audit') {
-        this.audit = await this.api.getAudit(this.selectedAuthorityId);
+      if (view === 'audit') {
+        const audit = await this.api.getAudit(authorityId);
+        if (requestId !== this.viewGeneration || this.selectedAuthorityId !== authorityId ||
+            this.view !== view || this.session.user()?.userId !== userId) return;
+        this.audit = audit;
         this.queue = [];
       } else {
-        this.queue = await this.api.getQueue(this.selectedAuthorityId, this.view);
+        const queue = await this.api.getQueue(authorityId, view);
+        if (requestId !== this.viewGeneration || this.selectedAuthorityId !== authorityId ||
+            this.view !== view || this.session.user()?.userId !== userId) return;
+        this.queue = queue;
         this.audit = [];
       }
     } catch (error) {
-      this.queue = [];
-      this.audit = [];
-      this.error = this.message(error, 'تعذر تحميل القائمة؛ قد لا تتوفر صلاحية المراجعة لهذا الحساب.');
+      if (requestId === this.viewGeneration && this.selectedAuthorityId === authorityId &&
+          this.view === view && this.session.user()?.userId === userId) {
+        this.queue = [];
+        this.audit = [];
+        this.error = this.message(error, 'تعذر تحميل القائمة؛ قد لا تتوفر صلاحية المراجعة لهذا الحساب.');
+      }
     }
   }
 
@@ -307,15 +377,32 @@ export class AuthorityAccessComponent implements OnInit {
   shortId(value: string): string { return value ? `${value.slice(0, 8)}…${value.slice(-4)}` : '—'; }
 
   private async run(action: () => Promise<void>): Promise<void> {
+    const authorityId = this.selectedAuthorityId;
+    const userId = this.session.user()?.userId;
+    if (!authorityId || !userId || this.busy) return;
+    const requestId = ++this.actionGeneration;
     this.busy = true;
     this.error = '';
     this.notice = '';
+    const isCurrent = (): boolean =>
+      requestId === this.actionGeneration &&
+      this.selectedAuthorityId === authorityId &&
+      this.session.user()?.userId === userId;
     try {
       await action();
+      if (!isCurrent()) {
+        this.notice = '';
+        this.error = '';
+        return;
+      }
       await this.loadCurrentView();
     } catch (error) {
-      this.error = this.message(error, 'تعذر تنفيذ العملية؛ تحقّق من صلاحيات الحساب والسلطة المحددة.');
-    } finally { this.busy = false; }
+      if (isCurrent()) {
+        this.error = this.message(error, 'تعذر تنفيذ العملية؛ تحقّق من صلاحيات الحساب والسلطة المحددة.');
+      }
+    } finally {
+      if (isCurrent()) this.busy = false;
+    }
   }
 
   private message(error: unknown, fallback: string): string {
