@@ -76,7 +76,12 @@ class ObservationSubmissionIdentityStore {
           final observedAt = observedAtRaw is String
               ? DateTime.tryParse(observedAtRaw)
               : null;
-          if (key is! String || key.isEmpty || observedAt == null) {
+          if (key is! String ||
+              key.isEmpty ||
+              key != key.trim() ||
+              key.length > 128 ||
+              key.contains(RegExp(r'[\\x00-\\x1F\\x7F]')) ||
+              observedAt == null) {
             throw const FormatException('Incomplete submission identity');
           }
           _entries[entry.key as String] = ObservationSubmissionIdentity(
