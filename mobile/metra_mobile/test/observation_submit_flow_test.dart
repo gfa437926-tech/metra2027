@@ -904,6 +904,55 @@ void main() {
     api.close();
   });
 
+  test('account switch while resolving token aborts before validation', () async {
+    SharedPreferences.setMockInitialValues({});
+    final token = Completer<String?>();
+    final tokenRequested = Completer<void>();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-a');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    var requests = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () {
+        if (!tokenRequested.isCompleted) tokenRequested.complete();
+        return token.future;
+      },
+      client: MockClient((_) async {
+        requests++;
+        return http.Response(jsonEncode({'isValid': true, 'issues': []}), 200);
+      }),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 27},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'تعذر التحقق',
+    );
+    await tokenRequested.future;
+    drafts.setActiveAccountKey('account-b');
+    token.complete('account-a-token');
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(requests, 0);
+    expect(drafts.activeAccountKey, 'account-b');
+    drafts.setActiveAccountKey('account-a');
+    expect(drafts.get(stationId, 'hourly')?.values['temp'], 27);
+    api.close();
+  });
+
   test(
     'station context switch during pending submit preserves retry identity',
     () async {
