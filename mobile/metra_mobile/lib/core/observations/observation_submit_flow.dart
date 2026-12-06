@@ -142,10 +142,6 @@ class ObservationSubmitFlow {
           'تعذر استعادة لقطة المسودة المحفوظة؛ لم يتم إرسال الرصد.',
         );
       }
-      // Compare deletion against the exact sanitized snapshot persisted by
-      // the store, not the caller's potentially mutable/unsanitized map.
-      final retainedDraftValues =
-          Map<String, Object?>.unmodifiable(retainedDraft.values);
       if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
           'تغيّر الحساب أو سياق المحطة أثناء العملية؛ أُوقف الإرسال وحُفظت المسودة للحساب الأصلي.',
@@ -235,7 +231,7 @@ class ObservationSubmitFlow {
         stationId,
         formType,
         accountKey: accountAtStart,
-        expectedValues: retainedDraftValues,
+        expectedDraft: retainedDraft,
       );
       if (!draftCleared) {
         return ObservationSubmitOutcome.success(
