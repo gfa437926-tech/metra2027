@@ -274,7 +274,7 @@ test('daily report drafts survive page reload within the browser tab and remain 
   assert.match(draftStore, /value\.stationId !== scope\.stationId/);
   assert.match(draftStore, /maxBytes = 64 \* 1024/);
   assert.match(draftStore, /isPlatformBrowser\(this\.platformId\)/);
-  assert.match(daily, /ngAfterViewInit\(\): void \{ this\.restoreDraft\(\); \}/);
+  assert.match(daily, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
   assert.match(daily, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
   assert.match(daily, /this\.draftStore\.save<DailyDraftData>\(scope/);
   assert.match(daily, /this\.draftStore\.remove\(draftScope\)/);
@@ -303,7 +303,7 @@ test('switching account or station restores only the matching daily draft and ne
 test('hourly drafts are saved and restored within the same account and station browser session', () => {
   assert.match(hourly, /ScopedObservationDraftStore/);
   assert.match(hourly, /kind: 'hourly'/);
-  assert.match(hourly, /ngAfterViewInit\(\): void \{ this\.restoreDraft\(\); \}/);
+  assert.match(hourly, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
   assert.match(hourly, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
   assert.match(hourly, /this\.draftStore\.save<HourlyDraftData>\(scope/);
   assert.match(hourly, /this\.draftStore\.load<HourlyDraftData>\(scope\)/);
