@@ -32,6 +32,14 @@ public sealed class ObservationSubmissionRequestGuardTests
         => Assert.Equal("invalid_idempotency_key",
             ObservationSubmissionRequestGuard.GetError(ValidRequest(key: key)));
 
+    [Theory]
+    [InlineData("request\\nkey")]
+    [InlineData("request\\rkey")]
+    [InlineData("request\\tkey")]
+    public void Rejects_idempotency_keys_containing_control_characters(string key)
+        => Assert.Equal("invalid_idempotency_key",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(key: key)));
+
     [Fact]
     public void Accepts_idempotency_key_at_exactly_128_characters()
         => Assert.Null(ObservationSubmissionRequestGuard.GetError(
