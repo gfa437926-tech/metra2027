@@ -11,8 +11,9 @@ export const authExpiryInterceptor: HttpInterceptorFn = (request, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {
         const expectedUserId = request.context.get(METRA_EXPECTED_USER_ID);
-        // A late 401 from account A must never expire account B's newer session.
-        if (!expectedUserId || session.user()?.userId === expectedUserId) {
+        // Only a request explicitly bound to the current account may expire that session.
+        // Missing identity context fails closed and cannot invalidate an unrelated session.
+        if (expectedUserId && session.user()?.userId === expectedUserId) {
           void session.handleSessionExpired();
         }
       }
