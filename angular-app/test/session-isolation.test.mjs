@@ -422,6 +422,7 @@ test('authority API requests verify and pin the exact initiating account', () =>
 });
 
 test('authority actions do not mutate a newly selected account or authority after awaiting', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
   assert.match(authority, /private async run\(action: \(userId: string, authorityId: string, isCurrent: \(\) => boolean\)/);
   assert.match(authority, /await action\(userId, authorityId, isCurrent\)/);
   for (const method of ['submitMembership', 'submitGrant', 'decide', 'revoke']) {
