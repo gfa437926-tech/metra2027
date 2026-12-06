@@ -257,15 +257,18 @@ export class AuthorityAccessComponent {
   async loadAuthorityData(): Promise<void> {
     const authorityId = this.selectedAuthorityId;
     const userId = this.session.user()?.userId;
-    if (!authorityId || !userId) return;
     const requestId = ++this.dataGeneration;
     this.viewGeneration += 1;
     this.roles = [];
     this.permissions = [];
     this.queue = [];
     this.audit = [];
-    this.loading = true;
     this.error = '';
+    if (!authorityId || !userId) {
+      this.loading = false;
+      return;
+    }
+    this.loading = true;
     try {
       const [roles, permissions] = await Promise.all([
         this.api.getMembershipRoles(userId, authorityId),
