@@ -23,6 +23,7 @@ const stationDirectoryApi = read('../src/app/core/api/station-user-directory-api
 const stationAuditApi = read('../src/app/core/api/station-audit-api.service.ts');
 const registrationReviewApi = read('../src/app/core/api/registration-review-api.service.ts');
 const registrationEntry = read('../src/app/features/auth/registration.component.ts');
+const routes = read('../src/app/app.routes.ts');
 
 test('every authenticated API request carries its captured account context', () => {
   const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
@@ -534,4 +535,11 @@ test('submission retry fingerprints are bounded in memory and refreshed on reuse
   assert.match(submissionIdentity, /this\.identities\.size > this\.maxEntries/);
   assert.match(submissionIdentity, /this\.identities\.keys\(\)\.next\(\)\.value/);
   assert.match(submissionIdentity, /this\.identities\.delete\(oldestFingerprint\)/);
+});
+
+
+test('dashboard landing route requires authentication like the other operational screens', () => {
+  assert.match(routes, /path: '',\\s*canActivate: \\[requireAuthenticatedUser\\]/);
+  assert.match(routes, /path: 'login',[\\s\\S]*?loadComponent:/);
+  assert.match(routes, /path: 'register',[\\s\\S]*?loadComponent:/);
 });
