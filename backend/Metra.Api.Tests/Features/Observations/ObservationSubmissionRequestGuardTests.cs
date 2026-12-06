@@ -99,3 +99,62 @@ public sealed class ObservationSubmissionRequestGuardTests
         => Assert.Equal("invalid_idempotency_key",
             ObservationSubmissionRequestGuard.GetError(null));
 }
+
+
+public sealed class ObservationDecisionRequestGuardTests
+{
+    [Theory]
+    [InlineData("approve", null)]
+    [InlineData("approve", "reviewed")]
+    [InlineData("return_for_correction", "missing required measurements")]
+    public void Accepts_supported_decisions_with_valid_notes(string decision, string? note)
+        => Assert.Null(ObservationDecisionRequestGuard.GetError(
+            new ObservationDecisionRequest(decision, note)));
+
+    [Fact]
+    public void Rejects_missing_request()
+        => Assert.Equal("invalid_observation_decision",
+            ObservationDecisionRequestGuard.GetError(null));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("reject")]
+    [InlineData("APPROVE")]
+    [InlineData(" approve")]
+    public void Rejects_unsupported_decision(string? decision)
+        => Assert.Equal("invalid_observation_decision",
+            ObservationDecisionRequestGuard.GetError(
+                new ObservationDecisionRequest(decision, null)));
+
+    [Fact]
+    public void Requires_a_reason_when_returning_for_correction()
+    {
+        Assert.Equal("decision_note_required",
+            ObservationDecisionRequestGuard.GetError(
+                new ObservationDecisionRequest("return_for_correction", null)));
+        Assert.Equal("decision_note_required",
+            ObservationDecisionRequestGuard.GetError(
+                new ObservationDecisionRequest("return_for_correction", "  ")));
+    }
+
+    [Fact]
+    public void Rejects_notes_over_2000_characters()
+        => Assert.Equal("decision_note_too_long",
+            ObservationDecisionRequestGuard.GetError(
+                new ObservationDecisionRequest("approve", new string('x', 2001))));
+
+    [Fact]
+    public void Accepts_note_at_exactly_2000_characters()
+        => Assert.Null(ObservationDecisionRequestGuard.GetError(
+            new ObservationDecisionRequest("approve", new string('x', 2000))));
+
+    [Theory]
+    [InlineData(" reviewed")]
+    [InlineData("reviewed ")]
+    [InlineData("  reviewed  ")]
+    public void Rejects_padded_notes(string note)
+        => Assert.Equal("invalid_decision_note",
+            ObservationDecisionRequestGuard.GetError(
+                new ObservationDecisionRequest("approve", note)));
+}
