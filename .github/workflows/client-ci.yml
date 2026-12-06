@@ -11,8 +11,6 @@ on:
       - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/flutter-web-release.yml"
   pull_request:
-    # Include the protected fix/* integration branches used as PR bases.
-    # Otherwise feature PRs targeting the current quality-gate branch skip Flutter CI.
     branches: [main, 'implementation/**', 'fix/**']
     paths:
       - "angular-app/**"
@@ -26,9 +24,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep push and pull_request validation independent so paired GitHub events
-  # cannot cancel one another. Within each event type, cancel obsolete commits
-  # so a stale Flutter run cannot block validation of the latest PR head.
   group: client-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
@@ -52,7 +47,7 @@ jobs:
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -66,19 +61,15 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - name: Run Flutter tests with per-test and process-level timeouts
-        timeout-minutes: 36
-        # concurrency=1: shared draft/identity singletons are not safe across parallel files.
-        # The process watchdog complements the Actions step timeout: it terminates
-        # a wedged Flutter test process even if the runner stops reporting step progress.
-        run: timeout --signal=TERM --kill-after=30s 35m flutter test --concurrency=1 --reporter expanded --timeout 2m
+        timeout-minutes: 52
+        # concurrency=1 protects shared ObservationDraftStore / identity singletons.
+        # Sequential suite is slower (~30-45m); keep process budget above that window.
+        run: timeout --signal=TERM --kill-after=30s 50m flutter test --concurrency=1 --reporter expanded --timeout 90s
       - run: flutter build web --release
-      # The repository intentionally keeps generated platform runners out of source control.
-      # Generate the Android runner in the ephemeral CI workspace, as documented in the mobile README.
       - name: Generate Android platform runner
         run: flutter create --platforms=android .
       - name: Disable Android app backups for protected local storage
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
-      # This is an unsigned CI validation APK, not a store-ready signed release.
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
@@ -89,7 +80,6 @@ jobs:
             mobile/metra_mobile/pubspec.lock
           if-no-files-found: error
           retention-days: 14
-
 
   ios:
     name: Flutter iOS build (unsigned validation)
@@ -107,7 +97,6 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      # The complete Flutter test suite runs once in the Linux job. Keep this job focused on iOS packaging.
       - name: Generate iOS platform runner
         run: flutter create --platforms=ios .
       - name: Build unsigned iOS application
