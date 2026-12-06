@@ -237,15 +237,19 @@ class MetraApiClient {
     String? accessToken,
   }) async {
     _requireUuid(stationId, 'invalid_station_id');
-    if (idempotencyKey.trim().isEmpty || idempotencyKey.length > 200 ||
+    if (idempotencyKey.trim().isEmpty || idempotencyKey.length > 128 ||
         idempotencyKey != idempotencyKey.trim()) {
       throw const MetraApiException(400, 'invalid_idempotency_key');
     }
-    if (observationType.trim().isEmpty || observationType.length > 64) {
-      throw const MetraApiException(400, 'invalid_observation_type');
+    if (!const {'hourly', 'daily', 'phenomenon'}.contains(observationType)) {
+      throw const MetraApiException(400, 'unsupported_observation_type');
     }
-    // Snapshot payload before crossing the asynchronous token/network boundary.
-    final frozenPayload = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+    // Snapshot and bound the object before crossing the asynchronous token/network boundary.
+    final encodedPayload = jsonEncode(payload);
+    if (encodedPayload.length > 65536) {
+      throw const MetraApiException(413, 'observation_payload_too_large');
+    }
+    final frozenPayload = jsonDecode(encodedPayload) as Map<String, dynamic>;
     await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
       accessToken: accessToken,
       body: {'idempotencyKey': idempotencyKey, 'observationType': observationType,
@@ -348,7 +352,7 @@ class MetraApiClient {
     }
     final uri = _baseUri!.resolve(path);
     final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer $token'});
+      'Accept': 'application/json', 'Authorization': 'Bearer ${token.trim()}'});
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
