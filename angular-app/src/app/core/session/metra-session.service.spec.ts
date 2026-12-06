@@ -225,6 +225,18 @@ describe('MetraSessionService', () => {
     expect(service.error()).toBe('forbidden');
   });
 
+  it('clears identity but preserves the bootstrap failure for the user', async () => {
+    authMock.getCurrentUserEmail.and.returnValue(Promise.reject(new Error('identity provider unavailable')));
+
+    await service.initialize();
+
+    expect(service.user()).toBeNull();
+    expect(service.activeStation().station).toBeNull();
+    expect(service.stations()).toEqual([]);
+    expect(service.loading()).toBeFalse();
+    expect(service.error()).toBe('identity provider unavailable');
+  });
+
   it('should never grant permission that was not returned by the server', () => {
     expect(service.hasPermission('observations.submit')).toBeFalse();
     expect(service.hasAnyPermission('admin', 'review')).toBeFalse();
