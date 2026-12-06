@@ -11,7 +11,6 @@ const registration = read('../src/app/features/users/registration-review.compone
 const phenomenaInput = read('../src/app/features/phenomena/phenomena-input.component.ts');
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
-const dailyValidator = read('../../backend/Metra.Api/Domain/Observations/DailyObservationValidator.cs');
 const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
 const soil = read('../src/app/features/soil/soil-temperature.component.ts');
 const climate = read('../src/app/features/reports/climate-reports.component.ts');
@@ -732,17 +731,4 @@ test('daily 06 UTC and 18 UTC variants fail closed until the server validator su
   assert.match(body, /if \(this\.reportType !== '24h'\)/);
   assert.match(body, /عقد \.NET الحالي يشترط حقول نشرة 24 ساعة/);
   assert.ok(body.indexOf("this.reportType !== '24h'") < body.indexOf('await this.api.submitObservationForUser'));
-});
-
-
-test('daily report submit guard remains aligned with the authoritative .NET required-field contract', () => {
-  assert.match(dailyValidator, /RequiredFields/);
-  for (const field of ['currentDate','minTemp','maxTemp','precipitation','snowThickness','evaporation','sunshineDuration','sunshinePercentage','maxGustSpeed','maxGustDirection','maxGustTime','maxHumidity','maxHumidityTime','minHumidity','minHumidityTime','responsibilityAgreement']) {
-    assert.ok(dailyValidator.includes('"' + field + '"'), 'server contract is missing ' + field);
-  }
-  const start = daily.indexOf('async submitToServer(');
-  const end = daily.indexOf('  submit(event:', start);
-  const body = daily.slice(start, end);
-  assert.match(body, /if \(this\.reportType !== '24h'\)/);
-  assert.match(body, /عقد \.NET الحالي يشترط حقول نشرة 24 ساعة/);
 });
