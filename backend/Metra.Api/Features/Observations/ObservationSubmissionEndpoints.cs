@@ -114,6 +114,11 @@ public static class ObservationSubmissionEndpoints
                 if (validationError is not null)
                     return Results.BadRequest(new { error = validationError });
 
+                var domainValidationError =
+                    ObservationSubmissionDomainValidator.GetError(request);
+                if (domainValidationError is not null)
+                    return Results.BadRequest(new { error = domainValidationError });
+
                 if (!submission.IsConfigured)
                     return Results.Problem(
                         title: "Observation service unavailable",
