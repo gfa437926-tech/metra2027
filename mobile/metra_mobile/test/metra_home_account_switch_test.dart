@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/home/metra_home.dart';
+import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
+import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 void main() {
   testWidgets('account switch clears the previously selected station context',
@@ -40,6 +42,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-a')),
+      findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is ForecastCentreScreen &&
+      widget.key == const ValueKey('forecast-centre:account-a')),
+      findsOneWidget);
     expect(find.text('إدارة المحطة'), findsOneWidget);
     expect(find.text('الإشعارات'), findsOneWidget);
 
@@ -71,6 +81,14 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-b')),
+      findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is ForecastCentreScreen &&
+      widget.key == const ValueKey('forecast-centre:account-b')),
+      findsOneWidget);
     await tester.tap(find.text('الرصد').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
