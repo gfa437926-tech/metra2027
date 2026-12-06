@@ -565,12 +565,12 @@ test('the rainfall dashboard card navigates to its implemented protected report 
 test('every dashboard card destination resolves to a declared Angular route', () => {
   const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
   const routePaths = new Set(
-    [...routes.matchAll(/path:\\s*'([^']*)'/g)].map(([, routePath]) => routePath)
+    [...routes.matchAll(/path:\s*'([^']*)'/g)].map(([, routePath]) => routePath)
   );
-  const cardPaths = [...dashboard.matchAll(/path:\\s*'([^']+)'/g)].map(([, cardPath]) => cardPath);
+  const cardPaths = [...dashboard.matchAll(/path:\s*'([^']+)'/g)].map(([, cardPath]) => cardPath);
   assert.ok(cardPaths.length >= 6, 'expected linked dashboard cards');
   for (const cardPath of cardPaths) {
-    const normalized = cardPath.replace(/^\\//, '');
+    const normalized = cardPath.replace(/^\//, '');
     assert.ok(routePaths.has(normalized), 'dashboard card points to an undeclared route: ' + cardPath);
   }
 });
