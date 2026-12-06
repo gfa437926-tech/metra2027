@@ -441,4 +441,30 @@ void main() {
     expect(requests, 0);
     client.close();
   });
+  test('authenticated requests never follow redirects', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'redirect-sensitive-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('', 302, headers: {
+          'location': 'https://attacker.example/collect',
+        });
+      }),
+    );
+
+    await expectLater(
+      client.getRegistrationRoles(),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.statusCode,
+        'statusCode',
+        302,
+      )),
+    );
+    expect(captured.followRedirects, isFalse);
+    expect(captured.headers['Authorization'], 'Bearer redirect-sensitive-token');
+    client.close();
+  });
+
 }
