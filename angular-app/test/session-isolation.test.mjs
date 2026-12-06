@@ -630,6 +630,13 @@ test('annual report filter changes invalidate stale criteria and station summari
   assert.match(annual, /get selectedStationLabel\(\)\{return this\.stations\.find\(item=>item\.id===this\.station\)\?\.name_ar/);
 });
 
+test('monthly and annual report filters reset when the authenticated account or station scope changes', () => {
+  for (const source of [monthly, annual]) {
+    assert.match(source, /private lastSessionGeneration=this\.session\.getGeneration\(\)/);
+    assert.match(source, /constructor\(\)\{effect\(\(\)=>\{const generation=this\.session\.requestGeneration\(\);if\(generation===this\.lastSessionGeneration\)return;this\.lastSessionGeneration=generation;this\.reset\(\);\}\);\}/);
+  }
+});
+
 test('monthly and annual station filters use only the authenticated server directory', () => {
   for (const source of [monthly, annual]) {
     assert.match(source, /inject\(MetraSessionService\)/);
