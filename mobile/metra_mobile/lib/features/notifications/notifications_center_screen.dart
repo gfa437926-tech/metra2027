@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/notifications/local_notification_item.dart';
 import '../../core/notifications/local_notification_store.dart';
