@@ -103,6 +103,9 @@ class ObservationSubmissionIdentityStore {
     await _ensureLoaded();
   }
 
+  bool _isCanonicalScopeValue(String value) =>
+      value.isNotEmpty && value == value.trim();
+
   String _entryKey({
     required String accountScope,
     required String fingerprint,
@@ -116,6 +119,14 @@ class ObservationSubmissionIdentityStore {
     required String stationId,
   }) =>
       _serialized(() async {
+        if (!_isCanonicalScopeValue(accountScope) ||
+            !_isCanonicalScopeValue(fingerprint) ||
+            !_isCanonicalScopeValue(formType) ||
+            !_isCanonicalScopeValue(stationId)) {
+          throw ArgumentError(
+            'Account, fingerprint, form type, and station must be non-empty.',
+          );
+        }
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
@@ -156,6 +167,12 @@ class ObservationSubmissionIdentityStore {
     required String fingerprint,
   }) =>
       _serialized(() async {
+        if (!_isCanonicalScopeValue(accountScope) ||
+            !_isCanonicalScopeValue(fingerprint)) {
+          throw ArgumentError(
+            'Account and fingerprint must be non-empty.',
+          );
+        }
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }

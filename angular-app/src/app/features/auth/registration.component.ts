@@ -48,9 +48,9 @@ import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
         } @else if (status.account_state) {
           <section class="status-panel">
             <span class="status-label">حالة حساب METRA</span>
-            <h2>{{ statusLabel(status.account_state ?? '') }}</h2>
+            <h2>{{ statusLabel(status.account_state) }}</h2>
             <p>{{ statusDescription(status) }}</p>
-            @if (status.submitted_at) { <small>تاريخ تقديم الطلب: {{ formatDate(status.submitted_at ?? '') }}</small> }
+            @if (status.submitted_at) { <small>تاريخ تقديم الطلب: {{ formatDate(status.submitted_at) }}</small> }
             @if (status.review_note || status.state_reason) {
               <div class="review-note"><strong>ملاحظة المراجعة</strong><p>{{ status.review_note || status.state_reason }}</p></div>
             }
@@ -118,7 +118,7 @@ export class RegistrationComponent implements OnInit {
   readonly api = inject(RegistrationSubmissionApiService);
   private readonly stationsApi = inject(ObservationApiService);
 
-  readonly termsVersion = 'metra-terms-2026-11';
+  readonly termsVersion = 'metra-terms-2026-11' as const;
   mode: 'account' | 'profile' = 'account';
   email = '';
   password = '';
@@ -144,6 +144,8 @@ export class RegistrationComponent implements OnInit {
   needsEmailConfirmation = false;
   error = '';
   notice = '';
+  private lastSubmissionFingerprint = '';
+  private submissionIdempotencyKey = '';
 
   get canSubmit(): boolean {
     return Boolean(
@@ -217,7 +219,7 @@ export class RegistrationComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
-      await this.api.submit({
+      const submission = {
         firstName: this.firstName.trim(),
         fatherName: this.fatherName.trim(),
         lastName: this.lastName.trim(),
@@ -225,7 +227,26 @@ export class RegistrationComponent implements OnInit {
         roleCode: this.roleCode,
         stationId: this.stationId,
         termsVersion: this.termsVersion,
-        idempotencyKey: crypto.randomUUID()
+        idempotencyKey: ''
+      };
+      // Reuse the same key when retrying an identical request after an
+      // ambiguous network failure; mint a new key only when its payload changes.
+      const fingerprint = JSON.stringify({
+        firstName: submission.firstName,
+        fatherName: submission.fatherName,
+        lastName: submission.lastName,
+        phone: submission.phone,
+        roleCode: submission.roleCode,
+        stationId: submission.stationId,
+        termsVersion: submission.termsVersion
+      });
+      if (fingerprint !== this.lastSubmissionFingerprint || !this.submissionIdempotencyKey) {
+        this.lastSubmissionFingerprint = fingerprint;
+        this.submissionIdempotencyKey = crypto.randomUUID();
+      }
+      await this.api.submit({
+        ...submission,
+        idempotencyKey: this.submissionIdempotencyKey
       });
       this.notice = 'تم استلام طلب الانضمام. سيظل الحساب قيد المراجعة حتى اكتمال مرحلتي الاعتماد.';
       this.status = await this.api.getMyStatus();

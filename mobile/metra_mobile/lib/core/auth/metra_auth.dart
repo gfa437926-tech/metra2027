@@ -67,7 +67,9 @@ class MetraSecureSessionStorage extends LocalStorage {
   }
 }
 
-bool get isMetraSupabaseConfigured => metraSupabaseUrl.startsWith('https://') && metraSupabasePublishableKey.isNotEmpty;
+bool get isMetraSupabaseConfigured =>
+    ApiConfig.isValidSupabaseUrl(metraSupabaseUrl) &&
+    ApiConfig.isValidSupabasePublishableKey(metraSupabasePublishableKey);
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
 
 class MetraAuthGate extends StatefulWidget {

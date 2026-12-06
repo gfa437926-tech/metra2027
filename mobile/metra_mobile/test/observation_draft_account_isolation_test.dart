@@ -142,4 +142,67 @@ void main() {
     expect(afterRestart.get('station-shared', 'hourly'), isNull);
   });
 
+  test('empty save removes a persisted draft written by another store instance', () async {
+    SharedPreferences.setMockInitialValues({});
+    // Load the second store before the writer creates the persisted row.
+    final staleStore = ObservationDraftStore.forTesting();
+    staleStore.setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+    expect(staleStore.hasDraft('station-race', 'hourly'), isFalse);
+
+    final writer = ObservationDraftStore.forTesting();
+    await writer.ensureLoaded();
+    writer.setActiveAccountKey('account-a');
+    writer.save(
+      stationId: 'station-race',
+      formType: 'hourly',
+      values: const {'temperature': 18},
+    );
+    await writer.flush();
+
+    // Empty save is a scoped clear. It must still reconcile the persisted
+    // snapshot even though no in-memory entry was removed.
+    staleStore.save(
+      stationId: 'station-race',
+      formType: 'hourly',
+      values: const {},
+    );
+    await staleStore.flush();
+
+    final reloaded = ObservationDraftStore.forTesting();
+    reloaded.setActiveAccountKey('account-a');
+    await reloaded.ensureLoaded();
+    expect(reloaded.hasDraft('station-race', 'hourly'), isFalse);
+  });
+
+  test('account clear removes a draft written after this store loaded', () async {
+    SharedPreferences.setMockInitialValues({});
+    final staleStore = ObservationDraftStore.forTesting();
+    staleStore.setActiveAccountKey('account-a');
+    await staleStore.ensureLoaded();
+    expect(staleStore.hasDraft('station-clear-race', 'hourly'), isFalse);
+
+    final writer = ObservationDraftStore.forTesting();
+    writer.setActiveAccountKey('account-a');
+    await writer.ensureLoaded();
+    writer.save(
+      stationId: 'station-clear-race',
+      formType: 'hourly',
+      values: const {'temperature': 21},
+    );
+    await writer.flush();
+
+    staleStore.clearForAccount(
+      'station-clear-race',
+      'hourly',
+      accountKey: 'account-a',
+    );
+    await staleStore.flush();
+
+    final reloaded = ObservationDraftStore.forTesting();
+    reloaded.setActiveAccountKey('account-a');
+    await reloaded.ensureLoaded();
+    expect(reloaded.hasDraft('station-clear-race', 'hourly'), isFalse);
+  });
+
 }

@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { SupabaseAuthService } from '../../core/supabase/supabase-auth.service';
 
 interface DashboardCard {
   title: string;
@@ -53,9 +54,9 @@ interface DashboardCard {
           <h3>نشرة الظواهر الجوية الخطرة</h3>
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
-        <button class="btn phenomena-button" type="button" (click)="showPending('نشرة الظواهر الجوية')">
-          <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
-        </button>
+        <a class="btn phenomena-button" [routerLink]="'/phenomena/input'">
+          <i class="fa-solid fa-eye"></i> فتح المعاينة المحلية
+        </a>
       </section>
 
       <section class="card-section">
@@ -125,9 +126,9 @@ interface DashboardCard {
             <i class="fa-solid fa-chart-line"></i> {{ card.actionLabel }}
           </a>
         } @else {
-          <button class="card-btn" [class]="card.buttonClass" type="button" (click)="showPending(card.title)">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i> {{ card.actionLabel }}
-          </button>
+          <span class="card-btn card-unavailable" [class]="card.buttonClass" aria-disabled="true">
+            <i class="fa-solid fa-lock"></i> غير متاح حالياً
+          </span>
         }
       </article>
     </ng-template>
@@ -183,7 +184,7 @@ export class DashboardComponent implements OnInit {
   readonly basicReports: DashboardCard[] = [
     { title: 'النشرات الساعية', icon: 'fa-regular fa-clock', description: 'إرسال وعرض التقارير الساعية لبيانات الطقس مثل الحرارة والرطوبة والرياح', path: '/reports/hourly', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
     { title: 'النشرات اليومية', icon: 'fa-regular fa-calendar-days', description: 'التقارير اليومية الشاملة لبيانات الطقس والإحصائيات اليومية', path: '/reports/daily', colorClass: 'card-report', iconColor: '#2980b9', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
-    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
+    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', path: '/reports/rainfall', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
   ];
 
   readonly climateCards: DashboardCard[] = [
@@ -206,52 +207,45 @@ export class DashboardComponent implements OnInit {
 
   managementCards: DashboardCard[] = [];
 
+  private readonly auth = inject(SupabaseAuthService);
+
   constructor(private readonly router: Router) {}
 
-  ngOnInit(): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      const raw = localStorage.getItem('currentUser');
-      if (!raw) return;
-      const user = JSON.parse(raw) as Record<string, string>;
-      this.userName = [user['first_name'], user['last_name']].filter(Boolean).join(' ') || this.userName;
-      this.userRole = user['role'] || user['jobTitle'] || '';
-      this.stationName = user['station'] || '';
-      this.setManagementCards();
-    } catch {
-      this.showPending('بيانات المستخدم');
-    }
+  async ngOnInit(): Promise<void> {
+    await this.refreshDashboard();
   }
 
-  refreshDashboard(): void {
+  async refreshDashboard(): Promise<void> {
     this.greetingTime = this.getGreetingTime();
-    this.showPending('تم تحديث لوحة التحكم');
-  }
-
-  logout(): void {
-    if (typeof localStorage !== 'undefined' && window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
-      localStorage.removeItem('currentUser');
-      this.userName = 'مستخدم النظام';
+    try {
+      const email = await this.auth.getCurrentUserEmail();
+      if (!email) {
+        await this.router.navigateByUrl('/login');
+        return;
+      }
+      this.userName = email;
       this.userRole = '';
       this.stationName = '';
       this.managementCards = [];
-      this.showPending('تم تسجيل الخروج من هذه الجلسة المحلية');
+    } catch {
+      this.showNotice('تعذر التحقق من جلسة الدخول؛ يرجى تسجيل الدخول مجدداً');
+      await this.router.navigateByUrl('/login');
     }
   }
 
-  showPending(name: string): void {
-    this.toastMessage = name.includes('تحديث') || name.includes('تسجيل الخروج') ? name : `${name} قيد النقل إلى النسخة الجديدة`;
+  async logout(): Promise<void> {
+    if (!window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) return;
+    try {
+      await this.auth.signOut();
+      await this.router.navigateByUrl('/login');
+    } catch {
+      this.showNotice('تعذر تأكيد تسجيل الخروج من مزود الهوية؛ بقيت الجلسة كما هي');
+    }
+  }
+
+  showNotice(message: string): void {
+    this.toastMessage = message;
     window.setTimeout(() => this.toastMessage = '', 3500);
-  }
-
-  private setManagementCards(): void {
-    if (this.userRole === 'رئيس محطة') {
-      this.managementCards = [{ title: 'إدارة المحطة', icon: 'fa-solid fa-user-tie', description: 'لوحة تحكم رئيس المحطة لإدارة المستخدمين والتقارير والعمليات', colorClass: 'card-management', iconColor: '#9b59b6', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير مركز') {
-      this.managementCards = [{ title: 'إدارة المركز', icon: 'fa-solid fa-user-gear', description: 'لوحة تحكم مدير المركز للمتابعة والإشراف والتقارير الشاملة', colorClass: 'card-management', iconColor: '#8e44ad', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير النظام') {
-      this.managementCards = [{ title: 'لوحة المدير العام', icon: 'fa-solid fa-crown', description: 'لوحة التحكم الشاملة لمدير النظام والإحصائيات والتقارير الإدارية', colorClass: 'card-management', iconColor: '#f1c40f', buttonClass: 'btn-warning', actionLabel: 'فتح اللوحة' }];
-    }
   }
 
   private getGreetingTime(): string {

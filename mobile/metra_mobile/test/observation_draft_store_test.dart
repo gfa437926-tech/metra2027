@@ -4,8 +4,11 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
 void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
-  setUp(() {
-    ObservationDraftStore.instance.clearAll();
+  setUp(() async {
+    final drafts = ObservationDraftStore.instance;
+    drafts.setActiveAccountKey(null);
+    drafts.clearAll(persist: true);
+    await drafts.flush();
   });
 
   test('saves and restores draft per station and form type', () {
@@ -104,6 +107,74 @@ void main() {
     expect(draft.values.containsKey('jwt_token'), isFalse);
     expect(draft.values.containsKey('bearer_header'), isFalse);
     expect(draft.values.containsKey('private_key'), isFalse);
+  });
+
+  test('nested secret fields are removed from maps and lists', () {
+    ObservationDraftStore.instance.save(
+      stationId: 'st-nested-secret',
+      formType: 'hourly',
+      values: {
+        'temperature': 17,
+        'metadata': {
+          'quality': 'verified',
+          'access_token': 'do-not-store',
+          'nested': [
+            {'note': 'keep', 'refresh_token': 'do-not-store-either'},
+          ],
+        },
+        'samples': [
+          {'value': 4, 'authorization': 'private'},
+        ],
+      },
+    );
+
+    final values = ObservationDraftStore.instance
+        .get('st-nested-secret', 'hourly')!.values;
+    expect(values['temperature'], 17);
+    final metadata = values['metadata'] as Map;
+    expect(metadata['quality'], 'verified');
+    expect(metadata.containsKey('access_token'), isFalse);
+    final nested = metadata['nested'] as List;
+    expect((nested.single as Map)['note'], 'keep');
+    expect((nested.single as Map).containsKey('refresh_token'), isFalse);
+    expect((values['samples'] as List).single, {'value': 4});
+
+    expect(() => metadata['quality'] = 'tampered', throwsUnsupportedError);
+    expect(() => nested.add({'note': 'tampered'}), throwsUnsupportedError);
+    expect(
+      () => (nested.single as Map)['note'] = 'tampered',
+      throwsUnsupportedError,
+    );
+    expect(metadata['quality'], 'verified');
+    expect((nested.single as Map)['note'], 'keep');
+  });
+
+  test('parsed drafts freeze the top-level map and nested collections', () {
+    final parsed = ObservationDraft.tryParse({
+      'stationId': 'station-parse',
+      'formType': 'hourly',
+      'savedAt': DateTime.utc(2026, 12, 5).toIso8601String(),
+      'values': {
+        'temperature': 14,
+        'metadata': {
+          'quality': 'checked',
+          'samples': [
+            {'value': 14},
+          ],
+        },
+      },
+    });
+
+    expect(parsed, isNotNull);
+    expect(
+      () => parsed!.values['temperature'] = 99,
+      throwsUnsupportedError,
+    );
+    final metadata = parsed!.values['metadata'] as Map;
+    expect(() => metadata['quality'] = 'changed', throwsUnsupportedError);
+    final samples = metadata['samples'] as List;
+    expect(() => samples.add({'value': 99}), throwsUnsupportedError);
+    expect((samples.single as Map)['value'], 14);
   });
 
   test('formTypesWithDrafts returns only non-empty types for station', () {

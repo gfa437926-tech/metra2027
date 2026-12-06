@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Stations;
 
@@ -37,8 +38,7 @@ public sealed class SupabaseStationDirectoryService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public Task<JsonElement?> GetStationsAsync(
@@ -107,11 +107,13 @@ public sealed class SupabaseStationDirectoryService(
         CancellationToken cancellationToken)
     {
         if (!IsConfigured || stationIds.Count > MaximumAssignments ||
-            authorityIds.Count > MaximumAssignments)
+            authorityIds.Count > MaximumAssignments ||
+            stationIds.Any(id => id == Guid.Empty) ||
+            authorityIds.Any(id => id == Guid.Empty))
             return null;
 
-        var ids = stationIds.Where(id => id != Guid.Empty).Distinct().ToArray();
-        var authorities = authorityIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        var ids = stationIds.Distinct().ToArray();
+        var authorities = authorityIds.Distinct().ToArray();
         if (ids.Length == 0 && authorities.Length == 0)
             return JsonDocument.Parse("[]").RootElement.Clone();
 
@@ -126,9 +128,6 @@ public sealed class SupabaseStationDirectoryService(
             : "or=" + Uri.EscapeDataString("(" + string.Join(",", filters) + ")");
         var rows = new List<JsonElement>();
 
-        // Read the catalogue in bounded pages, then probe one row beyond the
-        // cap. An exact 10,000-row scope is valid; only a non-empty probe means
-        // the result exceeds the supported maximum.
         for (var offset = 0; offset <= MaximumCatalogueRows; offset += PageSize)
         {
             var pageLimit = offset == MaximumCatalogueRows ? 1 : PageSize;
@@ -194,17 +193,19 @@ public sealed class SupabaseStationDirectoryService(
         "select=id,owner_authority_id,local_station_code,wmo_station_id,name_ar,name_en,station_type," +
         "operational_status,approval_status,is_demo,elevation_m,station_coordinates(latitude,longitude,coordinate_source,accuracy_m)";
 
-    private static IReadOnlyList<Guid> ReadGuidColumn(JsonElement rows, string property)
+    private static IReadOnlyList<Guid>? ReadGuidColumn(JsonElement rows, string property)
     {
         var ids = new HashSet<Guid>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (row.ValueKind == JsonValueKind.Object &&
-                row.TryGetProperty(property, out var value) &&
-                value.ValueKind == JsonValueKind.String &&
-                Guid.TryParse(value.GetString(), out var id) &&
-                id != Guid.Empty)
-                ids.Add(id);
+            if (row.ValueKind != JsonValueKind.Object ||
+                !row.TryGetProperty(property, out var value) ||
+                value.ValueKind != JsonValueKind.String ||
+                !Guid.TryParse(value.GetString(), out var id) ||
+                id == Guid.Empty)
+                return null;
+
+            ids.Add(id);
         }
 
         return ids.ToArray();

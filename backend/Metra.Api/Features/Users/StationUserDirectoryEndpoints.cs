@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Users;
 
@@ -18,8 +19,7 @@ public sealed class SupabaseStationUserDirectoryService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public async Task<JsonElement?> GetUsersAsync(Guid stationId, int limit, CancellationToken cancellationToken)

@@ -151,6 +151,14 @@ class ObservationSubmitFlow {
           'انتهت الجلسة؛ سجّل الدخول مجدداً قبل إرسال الرصد.',
         );
       }
+      // Token acquisition is asynchronous too. Re-check the captured owner
+      // before sending even the validation payload, which may contain private
+      // observation values, under a newly selected account's token.
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء استعادة الجلسة؛ لم يتم إرسال الرصد.',
+        );
+      }
 
       final validation = await api.validateObservation(
         observationType: formType,
@@ -242,10 +250,11 @@ class ObservationSubmitFlow {
       } catch (_) {
         // Keep the original retry identity and restore the accepted payload
         // as a draft when possible. The server has already accepted it.
-        _drafts.save(
+        _drafts.saveForAccount(
           stationId: stationId,
           formType: formType,
           values: values,
+          accountKey: accountAtStart,
         );
         await _drafts.flush();
         return ObservationSubmitOutcome.success(

@@ -103,7 +103,10 @@ class _SharedPreferencesTestBackend implements MetraLocalSecureBackend {
 /// written and read back the exact value. If protection fails, the operation
 /// throws and callers must not silently fall back to plaintext.
 class MetraLocalSecureStore {
-  MetraLocalSecureStore._(this._backend);
+  MetraLocalSecureStore._(
+    this._backend, {
+    this._allowLegacyPreferencesMigration = true,
+  });
 
   static MetraLocalSecureStore _instance =
       MetraLocalSecureStore._(_PlatformSecureBackend());
@@ -117,12 +120,19 @@ class MetraLocalSecureStore {
 
   factory MetraLocalSecureStore.forTesting({
     MetraLocalSecureBackend? backend,
-  }) =>
-      MetraLocalSecureStore._(
-        backend ?? _SharedPreferencesTestBackend(),
-      );
+    bool? allowLegacyPreferencesMigration,
+  }) {
+    return MetraLocalSecureStore._(
+      backend ?? _SharedPreferencesTestBackend(),
+      // Explicit backends are hermetic by default. Migration tests opt in;
+      // the default SharedPreferences adapter retains its migration path.
+      allowLegacyPreferencesMigration:
+          allowLegacyPreferencesMigration ?? backend == null,
+    );
+  }
 
   final MetraLocalSecureBackend _backend;
+  final bool _allowLegacyPreferencesMigration;
 
   Future<String?> read({
     required String key,
@@ -131,7 +141,9 @@ class MetraLocalSecureStore {
     final protectedValue = await _backend.read(key);
     if (protectedValue != null) return protectedValue;
 
-    if (legacyPreferencesKey == null) return null;
+    if (legacyPreferencesKey == null || !_allowLegacyPreferencesMigration) {
+      return null;
+    }
     final preferences = await SharedPreferences.getInstance();
     final legacyValue = preferences.getString(legacyPreferencesKey);
     if (legacyValue == null) return null;
