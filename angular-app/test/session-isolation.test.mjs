@@ -354,3 +354,8 @@ test('soil observation drafts are persisted only for the active account and stat
   assert.match(soil, /agreement\.checked = false/);
   assert.match(soil, /name !== 'responsibilityConfirmed'|key !== 'responsibilityConfirmed'/);
 });
+
+
+test('oversized scoped drafts are removed instead of being retried on every restore', () => {
+  assert.match(draftStore, /if \(!raw\) return null;[\s\S]*?byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(key\)/);
+});
