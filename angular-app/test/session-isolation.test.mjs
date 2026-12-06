@@ -615,5 +615,17 @@ test('annual comparison requires two distinct explicitly selected years and neve
   assert.match(annual, /if\(!this\.year\)/);
   assert.match(annual, /this\.type==='comparison'&&\(!this\.compareYear\|\|this\.compareYear===this\.year\)/);
   assert.match(annual, /لا يمكن حساب النتائج قبل توصيل مصدر البيانات/);
-  assert.match(annual, /readonly stations:string\[\]=\[\]/);
+  assert.match(annual, /get stations\(\)\{return this\.session\.stations\(\);\}/);
+});
+
+test('monthly and annual station filters use only the authenticated server directory', () => {
+  for (const source of [monthly, annual]) {
+    assert.match(source, /inject\(MetraSessionService\)/);
+    assert.match(source, /get stations\(\)\{return this\.session\.stations\(\);\}/);
+    assert.match(source, /@for\(s of stations\(\);track s\.id\)/);
+    assert.match(source, /\[value\]=\"s\.id\"/);
+    assert.match(source, /s\.name_ar \|\| s\.name_en \|\| s\.local_station_code \|\| s\.id/);
+  }
+  assert.match(session, /readonly stations = this\._stations\.asReadonly\(\)/);
+  assert.match(session, /const allowedStations = stations\.filter\(station => !station\.is_demo\)/);
 });
