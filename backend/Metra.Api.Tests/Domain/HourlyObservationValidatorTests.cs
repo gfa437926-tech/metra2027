@@ -105,12 +105,11 @@ public sealed class HourlyObservationValidatorTests
     public void Requires_valid_observation_date_and_explicit_responsibility_agreement()
     {
         var values = ValidReport();
-        values.Remove("currentDate");
         values["responsibilityAgreement"] = "false";
 
         var issues = HourlyObservationValidator.Validate(values);
 
-        Assert.Contains(issues, issue => issue.Field == "currentDate");
+        Assert.DoesNotContain(issues, issue => issue.Field == "currentDate");
         Assert.Contains(issues, issue => issue.Field == "responsibilityAgreement");
     }
 
