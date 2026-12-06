@@ -142,3 +142,11 @@ test('hourly and daily retries share in-memory identity across route changes', (
     assert.match(source, /JSON\.stringify\(\{ accountId, stationId, observationType:/);
   }
 });
+
+test('daily server confirmation survives successful form reset', () => {
+  const reset = daily.indexOf('this.resetState(form);', daily.indexOf('async submitToServer'));
+  const formReset = daily.indexOf('form.reset();', reset);
+  const confirmation = daily.indexOf("this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;", formReset);
+  assert.ok(reset >= 0 && formReset > reset && confirmation > formReset,
+    'server confirmation must be assigned after resetState clears transient messages');
+});
