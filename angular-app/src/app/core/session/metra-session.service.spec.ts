@@ -161,6 +161,25 @@ describe('MetraSessionService', () => {
     expect(service.isAuthenticated()).toBeTrue();
   });
 
+
+  it('clears a station immediately when the refreshed server directory no longer grants it', async () => {
+    apiConfigured = true;
+    const assigned = station('00000000-0000-4000-8000-000000000001');
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
+    apiMock.getAllStations.and.resolveTo([assigned]);
+
+    await service.initialize();
+    service.setActiveStation(assigned);
+    const generationBeforeRefresh = service.getGeneration();
+
+    apiMock.getAllStations.and.resolveTo([]);
+    await service.refreshStations();
+
+    expect(service.activeStation().station).toBeNull();
+    expect(service.stations()).toEqual([]);
+    expect(service.getGeneration()).toBeGreaterThan(generationBeforeRefresh);
+  });
+
   it('registers the auth state listener only once', () => {
     service.watchAuthStateChanges();
     service.watchAuthStateChanges();
