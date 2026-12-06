@@ -421,6 +421,17 @@ test('authority API requests verify and pin the exact initiating account', () =>
   assert.equal((authorityApi.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 11);
 });
 
+test('clearing the selected authority invalidates pending authority reads and clears prior data', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
+  const start = authority.indexOf('async loadAuthorityData(): Promise<void>');
+  const end = authority.indexOf('\n  async setView(', start);
+  const body = authority.slice(start, end);
+  assert.match(body, /const requestId = \+\+this\.dataGeneration/);
+  assert.match(body, /this\.viewGeneration \+= 1/);
+  assert.match(body, /this\.roles = \[\];[\s\S]*?this\.permissions = \[\];[\s\S]*?this\.queue = \[\];[\s\S]*?this\.audit = \[\]/);
+  assert.match(body, /if \(!authorityId \|\| !userId\) \{\s*this\.loading = false;\s*return;/);
+});
+
 test('authority actions do not mutate a newly selected account or authority after awaiting', () => {
   const authority = read('../src/app/features/users/authority-access.component.ts');
   assert.match(authority, /private async run\(action: \(userId: string, authorityId: string, isCurrent: \(\) => boolean\)/);
