@@ -358,7 +358,7 @@ class _InformationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
     child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
-      child: _StatusCard(icon: icon, title: title, description: message, action: action))));
+      child: _StatusCard(icon: icon, title: title, description: message))));
 }
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.icon, required this.title, required this.description, this.action});
