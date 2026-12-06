@@ -1,0 +1,152 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Metra.Api.Features.Observations;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace Metra.Api.Tests.Features.Observations;
+
+public sealed class SupabaseObservationSubmissionServiceTests
+{
+    private const string SupabaseUrl = "https://metra-test.supabase.co";
+    private const string ServiceKey = "server-only-service-role-test-key";
+
+    private static SupabaseObservationSubmissionService CreateService(
+        HttpMessageHandler handler,
+        string? url = SupabaseUrl,
+        string? key = ServiceKey)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = url,
+                ["Supabase:ServiceRoleKey"] = key
+            })
+            .Build();
+        return new SupabaseObservationSubmissionService(
+            new TestHttpClientFactory(handler), configuration);
+    }
+
+    private static ObservationSubmissionRequest ValidRequest()
+    {
+        using var payload = JsonDocument.Parse("{\"temperature\":24}");
+        return new ObservationSubmissionRequest(
+            "hourly-station-001", "hourly",
+            DateTimeOffset.Parse("2026-12-01T10:00:00Z"),
+            payload.RootElement.Clone(), true);
+    }
+
+    [Fact]
+    public void IsConfigured_requires_https_and_a_non_empty_server_key()
+    {
+        Assert.True(CreateService(new StubHandler(_ => Ok()), url: SupabaseUrl, key: ServiceKey).IsConfigured);
+        Assert.False(CreateService(new StubHandler(_ => Ok()), url: "http://metra-test.supabase.co", key: ServiceKey).IsConfigured);
+        Assert.False(CreateService(new StubHandler(_ => Ok()), url: SupabaseUrl, key: " ").IsConfigured);
+        Assert.False(CreateService(new StubHandler(_ => Ok()), url: "not-a-url", key: ServiceKey).IsConfigured);
+    }
+
+    [Fact]
+    public async Task Submit_sends_user_station_and_payload_to_the_server_rpc()
+    {
+        HttpRequestMessage? captured = null;
+        var service = CreateService(new StubHandler(request =>
+        {
+            captured = request;
+            return Ok("{\"accepted\":true}");
+        }));
+
+        var userId = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        var stationId = Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+        var result = await service.SubmitAsync(userId, stationId, ValidRequest(), CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.True(result.Succeeded);
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.NotNull(captured);
+        Assert.Equal(
+            $"{SupabaseUrl}/rest/v1/rpc/metra_submit_observation",
+            captured!.RequestUri!.ToString());
+        Assert.Equal("Bearer", captured.Headers.Authorization!.Scheme);
+        Assert.Equal(ServiceKey, captured.Headers.Authorization.Parameter);
+        Assert.Contains(captured.Headers.GetValues("apikey"), value => value == ServiceKey);
+
+        using var body = JsonDocument.Parse(await captured.Content!.ReadAsStringAsync());
+        Assert.Equal(userId, body.RootElement.GetProperty("p_user_id").GetGuid());
+        Assert.Equal(stationId, body.RootElement.GetProperty("p_station_id").GetGuid());
+        Assert.Equal("hourly-station-001", body.RootElement.GetProperty("p_idempotency_key").GetString());
+        Assert.True(body.RootElement.GetProperty("p_submit").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Forbidden_database_response_is_returned_as_a_failed_outcome()
+    {
+        var service = CreateService(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.Forbidden)
+            {
+                Content = new StringContent("permission denied")
+            }));
+
+        var result = await service.SubmitAsync(
+            Guid.NewGuid(), Guid.NewGuid(), ValidRequest(), CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.False(result.Succeeded);
+        Assert.Equal(HttpStatusCode.Forbidden, result.StatusCode);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Malformed_success_body_fails_closed_as_service_unavailable()
+    {
+        var service = CreateService(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("not-json", Encoding.UTF8, "application/json")
+            }));
+
+        var result = await service.SubmitAsync(
+            Guid.NewGuid(), Guid.NewGuid(), ValidRequest(), CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.False(result.Succeeded);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Network_failure_fails_closed_as_service_unavailable()
+    {
+        var service = CreateService(new StubHandler(_ =>
+            throw new HttpRequestException("simulated upstream outage")));
+
+        var result = await service.SubmitAsync(
+            Guid.NewGuid(), Guid.NewGuid(), ValidRequest(), CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.False(result.Succeeded);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, result.StatusCode);
+        Assert.Null(result.Data);
+    }
+
+    private static HttpResponseMessage Ok(string json = "{\"accepted\":true}") =>
+        new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+    private sealed class StubHandler(
+        Func<HttpRequestMessage, HttpResponseMessage> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(send(request));
+    }
+
+    private sealed class TestHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+}
