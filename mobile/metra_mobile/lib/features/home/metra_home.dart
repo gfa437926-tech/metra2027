@@ -16,7 +16,6 @@ import '../../core/notifications/local_notification_store.dart';
 import '../../core/preferences/notification_preferences_store.dart';
 import '../notifications/notifications_center_screen.dart';
 import '../stations/station_directory_screen.dart';
-import '../notifications/notifications_center_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
