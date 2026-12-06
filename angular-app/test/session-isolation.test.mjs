@@ -662,3 +662,13 @@ test('monthly and annual station filters use only the authenticated server direc
   assert.match(session, /readonly stations = this\._stations\.asReadonly\(\)/);
   assert.match(session, /const allowedStations = stations\.filter\(station => !station\.is_demo\)/);
 });
+
+test('annual report generation revalidates station, year, report type, and comparison year at the action boundary', () => {
+  assert.match(annual, /if\(this\.station&&!this\.stations\.some\(item=>item\.id===this\.station\)\)/);
+  assert.match(annual, /if\(this\.year&&!this\.years\.includes\(this\.year\)\)/);
+  assert.match(annual, /const allowedTypes=\['summary','comparison','extremes','completeness'\]/);
+  assert.match(annual, /if\(!allowedTypes\.includes\(this\.type\)\)/);
+  assert.match(annual, /!this\.years\.includes\(this\.compareYear\)/);
+  assert.match(annual, /تم تجاهل سنة المقارنة لأنها لا تنطبق على نوع التقرير المحدد/);
+  assert.match(annual, /لا يمكن حساب النتائج قبل توصيل مصدر البيانات/);
+});
