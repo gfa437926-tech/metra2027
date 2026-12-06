@@ -105,7 +105,12 @@ export class ScopedObservationDraftStore {
   private containsCredentialField(value: unknown): boolean {
     const pending: unknown[] = [value];
     const visited = new WeakSet<object>();
-    const credentialField = /^(?:access[_-]?token|refresh[_-]?token|id[_-]?token|password|authorization|bearer[_-]?token|api[_-]?key|client[_-]?secret|secret|cookie|set-cookie)$/i;
+    const credentialFields = new Set([
+      'accesstoken', 'refreshtoken', 'idtoken', 'password', 'authorization',
+      'authorizationheader', 'bearertoken', 'apikey', 'clientsecret', 'secret',
+      'cookie', 'setcookie', 'sessiontoken', 'privatekey', 'signingkey',
+      'credential', 'credentials'
+    ]);
 
     while (pending.length > 0) {
       const current = pending.pop();
@@ -114,7 +119,10 @@ export class ScopedObservationDraftStore {
       visited.add(current);
 
       for (const [key, child] of Object.entries(current)) {
-        if (credentialField.test(key)) return true;
+        // Normalize separators and camelCase so equivalent credential names
+        // cannot bypass the guard (for example access_token vs accessToken).
+        const normalizedKey = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+        if (credentialFields.has(normalizedKey)) return true;
         if (child && typeof child === 'object') pending.push(child);
       }
     }
