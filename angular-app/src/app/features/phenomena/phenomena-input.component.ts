@@ -210,7 +210,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     });
   }
   get filterInfo(): string {
-    const labels: Record<string, string> = { all: 'جاري عرض جميع الظواهر في سجل المعاينة المحلي', active: 'جاري عرض الظواهر النشطة', ended: 'جاري عرض الظواهر المنتهية', my: 'يتطلب عرض ظواهري تسجيل الدخول وربط هوية المستخدم', today: 'جاري عرض ظواهر اليوم' };
+    const labels: Record<string, string> = { all: 'جاري عرض سجلات الحساب والمحطة الحالية؛ السجلات غير المرسلة محلية فقط', active: 'جاري عرض الظواهر النشطة في سياق الحساب والمحطة الحاليين', ended: 'جاري عرض الظواهر المنتهية في سياق الحساب والمحطة الحاليين', my: 'جاري عرض الظواهر التي بدأها المستخدم الحالي', today: 'جاري عرض ظواهر اليوم حسب تاريخ UTC' };
     return labels[this.activeFilter];
   }
 
