@@ -273,6 +273,9 @@ test('daily report drafts survive page reload within the browser tab and remain 
   assert.match(draftStore, /value\.accountId !== scope\.accountId/);
   assert.match(draftStore, /value\.stationId !== scope\.stationId/);
   assert.match(draftStore, /maxBytes = 64 \* 1024/);
+  assert.match(draftStore, /maxAgeMs = 7 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(draftStore, /Date\.parse\(value\.savedAt\) > Date\.now\(\)/);
+  assert.match(draftStore, /Date\.now\(\) - Date\.parse\(value\.savedAt\) > this\.maxAgeMs/);
   assert.match(draftStore, /isPlatformBrowser\(this\.platformId\)/);
   assert.match(daily, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
   assert.match(daily, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
