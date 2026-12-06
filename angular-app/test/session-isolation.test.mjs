@@ -496,7 +496,12 @@ test('observation API exposes no account-unpinned submit, review-read or decisio
     'every account-scoped observation operation must verify the initiating user');
 });
 
-test('observation draft save rejects arrays because restore accepts only object records', () => {\n  assert.match(draftStore, /typeof data !== 'object' \\|\\| Array\\.isArray\\(data\\)/);\n  assert.match(draftStore, /!value\\.data \\|\\| typeof value\\.data !== 'object' \\|\\| Array\\.isArray\\(value\\.data\\)/);\n});\n\ntest('station pagination rejects oversized, malformed, duplicate, and unsafe pages', () => {
+test('observation draft save rejects arrays because restore accepts only object records', () => {
+  assert.match(draftStore, /typeof data !== 'object' \|\| Array\.isArray\(data\)/);
+  assert.match(draftStore, /!value\.data \|\| typeof value\.data !== 'object' \|\| Array\.isArray\(value\.data\)/);
+});
+
+test('station pagination rejects oversized, malformed, duplicate, and unsafe pages', () => {
   assert.match(api, /if \(page\.length > pageSize\)/);
   assert.match(api, /const seenStationIds = new Set<string>\(\)/);
   assert.match(api, /seenStationIds\.has\(station\.id\)/);
