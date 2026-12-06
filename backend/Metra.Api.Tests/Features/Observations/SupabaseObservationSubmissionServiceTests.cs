@@ -138,6 +138,85 @@ public sealed class SupabaseObservationSubmissionServiceTests
         Assert.Null(result.Data);
     }
 
+
+    [Fact]
+    public async Task Decision_service_posts_to_the_decision_rpc_with_server_credentials()
+    {
+        string? capturedUri = null;
+        string? capturedBody = null;
+        string? capturedAuthorization = null;
+        var service = new SupabaseObservationDecisionService(
+            new TestHttpClientFactory(new StubHandler(request =>
+            {
+                capturedUri = request.RequestUri!.ToString();
+                capturedBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                capturedAuthorization = request.Headers.Authorization?.ToString();
+                return Ok("{\\"decision\\":\\"approved\\"}");
+            })),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = SupabaseUrl,
+                ["Supabase:ServiceRoleKey"] = ServiceKey
+            }).Build());
+
+        var userId = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        var stationId = Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+        var observationId = Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+        var result = await service.DecideAsync(
+            userId, stationId, observationId,
+            new ObservationDecisionRequest("approve", "verified"),
+            CancellationToken.None);
+
+        Assert.True(result.IsConfigured);
+        Assert.True(result.Succeeded);
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.Equal($"{SupabaseUrl}/rest/v1/rpc/metra_decide_observation", capturedUri);
+        Assert.Equal($"Bearer {ServiceKey}", capturedAuthorization);
+        using var body = JsonDocument.Parse(capturedBody!);
+        Assert.Equal(userId, body.RootElement.GetProperty("p_user_id").GetGuid());
+        Assert.Equal(stationId, body.RootElement.GetProperty("p_station_id").GetGuid());
+        Assert.Equal(observationId, body.RootElement.GetProperty("p_observation_id").GetGuid());
+        Assert.Equal("approve", body.RootElement.GetProperty("p_decision").GetString());
+        Assert.Equal("verified", body.RootElement.GetProperty("p_note").GetString());
+    }
+
+    [Fact]
+    public async Task Decision_service_does_not_report_success_for_malformed_or_failed_upstream_responses()
+    {
+        var malformed = new SupabaseObservationDecisionService(
+            new TestHttpClientFactory(new StubHandler(_ =>
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("not-json", Encoding.UTF8, "application/json")
+                })),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = SupabaseUrl,
+                ["Supabase:ServiceRoleKey"] = ServiceKey
+            }).Build());
+
+        var malformedResult = await malformed.DecideAsync(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+        Assert.False(malformedResult.Succeeded);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, malformedResult.StatusCode);
+
+        var forbidden = new SupabaseObservationDecisionService(
+            new TestHttpClientFactory(new StubHandler(_ =>
+                new HttpResponseMessage(HttpStatusCode.Forbidden))),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = SupabaseUrl,
+                ["Supabase:ServiceRoleKey"] = ServiceKey
+            }).Build());
+
+        var forbiddenResult = await forbidden.DecideAsync(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            new ObservationDecisionRequest("approve", null), CancellationToken.None);
+        Assert.False(forbiddenResult.Succeeded);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResult.StatusCode);
+    }
+
     private static HttpResponseMessage Ok(string json = "{\"accepted\":true}") =>
         new(HttpStatusCode.OK)
         {
