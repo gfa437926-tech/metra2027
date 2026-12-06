@@ -153,4 +153,48 @@ void main() {
     );
   });
 
+  test('source deduplication is account-scoped and generated IDs are unique', () async {
+    final backend = _MemorySecureBackend();
+    final accountA = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    final accountB = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-b');
+    await Future.wait([accountA.ensureLoaded(), accountB.ensureLoaded()]);
+
+    accountA.add(
+      titleAr: 'حدث الحساب الأول',
+      bodyAr: 'مصدر مشترك',
+      category: 'observation',
+      sourceKey: 'station:7:observation:42',
+    );
+    accountA.add(
+      titleAr: 'تكرار الحساب الأول',
+      bodyAr: 'يجب تجاهله',
+      category: 'observation',
+      sourceKey: 'station:7:observation:42',
+    );
+    accountB.add(
+      titleAr: 'حدث الحساب الثاني',
+      bodyAr: 'المصدر نفسه في حساب آخر',
+      category: 'observation',
+      sourceKey: 'station:7:observation:42',
+    );
+    await Future.wait([
+      accountA.flushForTesting(),
+      accountB.flushForTesting(),
+    ]);
+
+    final rows = (jsonDecode(
+      backend.values['metra2027.local_notifications.v1']!,
+    ) as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+    expect(rows, hasLength(2));
+    expect(rows.map((row) => row['id']).toSet(), hasLength(2));
+    expect(rows.map((row) => row['accountKey']).toSet(),
+        containsAll(['account-a', 'account-b']));
+  });
+
 }
