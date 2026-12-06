@@ -126,3 +126,15 @@ test('only a current-account 401 expires the session; 403 remains an authorizati
   assert.match(interceptor, /expectedUserId && session\.user\(\)\?\.userId === expectedUserId/);
   assert.doesNotMatch(interceptor, /error\.status === 403/);
 });
+
+
+test('hourly and daily retries retain independent idempotency keys for interleaved payloads', () => {
+  for (const source of [hourly, daily]) {
+    assert.match(source, /pendingIdempotencyKeys = new Map<string, string>\(\)/);
+    assert.match(source, /pendingIdempotencyKeys\.get\(fingerprint\)/);
+    assert.match(source, /pendingIdempotencyKeys\.set\(fingerprint, idempotencyKey\)/);
+    assert.match(source, /pendingIdempotencyKeys\.delete\(fingerprint\)/);
+    assert.match(source, /JSON\.stringify\(\{ accountId, stationId, observationType:/);
+    assert.doesNotMatch(source, /pendingFingerprint|pendingIdempotencyKey(?!s)/);
+  }
+});
