@@ -119,6 +119,26 @@ export class ObservationApiService {
     ));
   }
 
+  async decideForUser(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string, note?: string): Promise<unknown> {
+    if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
+    if (!this.isUuid(stationId) || !this.isUuid(observationId)) throw new Error('معرّف المحطة أو النشرة غير صالح.');
+    if (!expectedUserId.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
+    if (decision === 'return_for_correction' && !note?.trim()) {
+      throw new Error('يجب إدخال سبب الإرجاع قبل إعادة النشرة للتصحيح.');
+    }
+    if (note && note.length > 2000) throw new Error('سبب القرار يتجاوز الحد المسموح (2000 حرف).');
+
+    // Pin the exact verified token to the account captured by the UI before
+    // any asynchronous boundary. A later account switch cannot retarget this mutation.
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return firstValueFrom(this.http.post(
+      `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations/${encodeURIComponent(observationId)}/decision`,
+      { decision, note: note ?? null },
+      { headers }
+    ));
+  }
+
   async decide(stationId: string, observationId: string, decision: ObservationDecision, note?: string): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || !this.isUuid(observationId)) throw new Error('معرّف المحطة أو النشرة غير صالح.');
