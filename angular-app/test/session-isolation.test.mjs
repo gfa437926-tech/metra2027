@@ -554,3 +554,10 @@ test('every operational route is guarded and only login and registration remain 
   }
   assert.match(routes, /\{\s*path:\s*'\*\*',\s*redirectTo:\s*''\s*\}/);
 });
+
+
+test('the rainfall dashboard card navigates to its implemented protected report screen', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  assert.match(dashboard, /title: 'النشرات المطرية'[\s\S]*?path: '\/reports\/rainfall'/);
+  assert.match(routes, /path: 'reports\/rainfall',\s*canActivate: \[requireAuthenticatedUser\]/);
+});
