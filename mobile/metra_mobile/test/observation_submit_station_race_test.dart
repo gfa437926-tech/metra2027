@@ -200,4 +200,102 @@ void main() {
     api.close();
   });
 
+  test('payload mutation during pending validation cannot change persisted draft or submitted payload', () async {
+    final validationStarted = Completer<void>();
+    final validationGate = Completer<http.Response>();
+    final submitStarted = Completer<void>();
+    Map<String, dynamic>? validationBody;
+    Map<String, dynamic>? submittedBody;
+
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'account-A-token',
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          validationBody = jsonDecode(request.body) as Map<String, dynamic>;
+          validationStarted.complete();
+          return validationGate.future;
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submittedBody = jsonDecode(request.body) as Map<String, dynamic>;
+          submitStarted.complete();
+          return http.Response('upstream unavailable', 503);
+        }
+        return http.Response('not found', 404);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+    final nested = <String, Object?>{'label': 'original'};
+    final samples = <Object?>[1, 2];
+    final sourceValues = <String, Object?>{
+      'temperature': 28,
+      'metadata': <String, Object?>{'sensor': nested},
+      'samples': samples,
+    };
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: sourceValues,
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await validationStarted.future;
+
+    // Simulate editing the form while the validation response is delayed.
+    sourceValues['temperature'] = 99;
+    nested['label'] = 'mutated';
+    samples[0] = 99;
+    validationGate.complete(http.Response(
+      jsonEncode({'isValid': true, 'issues': <Object>[]}),
+      200,
+    ));
+
+    await submitStarted.future;
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(validationBody!['values']['temperature'], '28');
+    expect(submittedBody!['payload']['temperature'], 28);
+    expect(
+      submittedBody!['payload']['metadata']['sensor']['label'],
+      'original',
+    );
+    expect(submittedBody!['payload']['samples'], [1, 2]);
+    expect(drafts.get(stationA, 'hourly')!.values['temperature'], 28);
+    expect(
+      (drafts.get(stationA, 'hourly')!.values['metadata'] as Map)['sensor']['label'],
+      'original',
+    );
+
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationA,
+      'values': {
+        'temperature': 28,
+        'metadata': {'sensor': {'label': 'original'}},
+        'samples': [1, 2],
+      },
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'account-A',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationA,
+    );
+    expect(retry.idempotencyKey, submittedBody!['idempotencyKey']);
+    api.close();
+  });
+
 }
