@@ -61,7 +61,7 @@ test('hourly and daily forms release pending UI state on context switch without 
 });
 
 test('legacy queue and decision entry points reject malformed runtime inputs before issuing HTTP', () => {
-  assert.match(api, /!Number\\.isInteger\\(limit\\) \\|\\| limit < 1 \\|\\| limit > 100/);
+  assert.ok(api.includes('!Number.isInteger(limit) || limit < 1 || limit > 100'));
   assert.equal((api.match(/decision !== 'approve' && decision !== 'return_for_correction'/g) ?? []).length, 2);
 });
 
