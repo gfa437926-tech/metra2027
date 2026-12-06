@@ -263,6 +263,8 @@ export class AuthorityAccessComponent {
     this.permissions = [];
     this.queue = [];
     this.audit = [];
+    this.roleCode = '';
+    this.permissionCode = '';
     this.error = '';
     if (!authorityId || !userId) {
       this.loading = false;
