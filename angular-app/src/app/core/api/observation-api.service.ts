@@ -79,6 +79,39 @@ export class ObservationApiService {
     }
   }
 
+  async submitObservationForUser(stationId: string, submission: ObservationSubmission, expectedUserId: string): Promise<unknown> {
+    if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
+    if (!this.isUuid(stationId) || !expectedUserId.trim()) {
+      throw new Error('يجب اختيار محطة وهوية مستخدم صحيحتين قبل إرسال النشرة.');
+    }
+    if (!submission.idempotencyKey.trim() || submission.idempotencyKey.length > 128) {
+      throw new Error('مفتاح منع التكرار غير صالح.');
+    }
+    if (!['daily', 'hourly', 'phenomenon'].includes(submission.observationType)) {
+      throw new Error('نوع النشرة غير مدعوم.');
+    }
+    if (!Number.isFinite(Date.parse(submission.observedAt)) ||
+        !submission.payload || Array.isArray(submission.payload) ||
+        typeof submission.payload !== 'object') {
+      throw new Error('تاريخ الرصد أو محتوى النشرة غير صالح.');
+    }
+
+    // Verify and pin the exact token to the account captured before submission.
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return firstValueFrom(this.http.post(
+      `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
+      {
+        idempotencyKey: submission.idempotencyKey,
+        observationType: submission.observationType,
+        observedAt: submission.observedAt,
+        payload: submission.payload,
+        submit: submission.submit
+      },
+      { headers }
+    ));
+  }
+
   async submitObservation(stationId: string, submission: ObservationSubmission): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId)) throw new Error('يجب اختيار محطة ذات معرّف صحيح قبل إرسال النشرة.');
