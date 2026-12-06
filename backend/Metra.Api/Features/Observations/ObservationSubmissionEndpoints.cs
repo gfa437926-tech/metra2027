@@ -114,6 +114,8 @@ public static class ObservationSubmissionRequestGuard
     }
 }
 
+public sealed record ValidationResponse(bool IsValid, IReadOnlyList<object> Issues);
+
 public static class ObservationSubmissionEndpoints
 {
     public static IEndpointRouteBuilder MapObservationSubmissionEndpoints(
@@ -136,11 +138,6 @@ public static class ObservationSubmissionEndpoints
                 if (bodyError is not null)
                     return Results.BadRequest(new { error = bodyError });
 
-                if (!submission.IsConfigured)
-                    return Results.Problem(
-                        title: "Observation service unavailable",
-                        statusCode: StatusCodes.Status503ServiceUnavailable);
-
                 if (!authorization.IsConfigured)
                     return Results.Problem(
                         title: "Authorization service unavailable",
@@ -151,26 +148,33 @@ public static class ObservationSubmissionEndpoints
                 if (!canCreate)
                     return Results.Forbid();
 
-                var domainError = ObservationSubmissionDomainValidator.Validate(request!);
-                if (domainError is not null)
-                    return Results.BadRequest(new { error = domainError });
+                // Domain validation is fail-closed: validate the exact payload again on
+                // the server instead of trusting the client's separate validate call.
+                var domainIssues = ObservationSubmissionDomainValidator.Validate(request!);
+                if (domainIssues.Count > 0)
+                    return Results.UnprocessableEntity(new ValidationResponse(false, domainIssues));
 
-                var outcome = await submission.SubmitAsync(
+                if (!submission.IsConfigured)
+                    return Results.Problem(
+                        title: "Observation service unavailable",
+                        statusCode: StatusCodes.Status503ServiceUnavailable);
+
+                var result = await submission.SubmitAsync(
                     userId, stationId, request!, cancellationToken);
-                if (!outcome.Succeeded)
+                if (!result.Succeeded)
                 {
-                    if (outcome.StatusCode == HttpStatusCode.Conflict)
-                        return Results.Conflict(new { error = "observation_idempotency_conflict" });
-                    if (outcome.StatusCode == HttpStatusCode.BadRequest)
-                        return Results.BadRequest(new { error = "observation_rejected" });
-                    if (outcome.StatusCode == HttpStatusCode.Forbidden)
+                    if (result.StatusCode == HttpStatusCode.Conflict)
+                        return Results.Conflict(new { error = "idempotency_conflict" });
+                    if (result.StatusCode == HttpStatusCode.Forbidden)
                         return Results.Forbid();
+                    if (result.StatusCode == HttpStatusCode.BadRequest)
+                        return Results.BadRequest(new { error = "observation_rejected" });
                     return Results.Problem(
                         title: "Observation persistence unavailable",
                         statusCode: StatusCodes.Status503ServiceUnavailable);
                 }
 
-                return Results.Json(outcome.Data, statusCode: StatusCodes.Status201Created);
+                return Results.Json(result.Data, statusCode: StatusCodes.Status201Created);
             })
             .WithTags("Observations")
             .WithName("SubmitStationObservation");
@@ -208,7 +212,7 @@ public sealed class SupabaseObservationDecisionService(
             ObservationDecisionRequestGuard.GetError(request) is not null)
             return new(IsConfigured, false, HttpStatusCode.BadRequest, null);
 
-        if(!IsConfigured) return new(false,false,null,null);
+        if (!IsConfigured) return new(false, false, null, null);
 
         var client = clients.CreateClient(nameof(SupabaseObservationDecisionService));
         using var message = new HttpRequestMessage(
@@ -244,11 +248,15 @@ public static class ObservationDecisionRequestGuard
 {
     public static string? GetError(ObservationDecisionRequest? request)
     {
-        if (request is null) return "invalid_body";
-        if (request.Decision is not ("approved" or "returned_for_correction"))
-            return "invalid_decision";
-        if (request.Note is not null && request.Note.Length > 2000)
-            return "invalid_note";
+        if (request is null || request.Decision is not ("approve" or "return_for_correction"))
+            return "invalid_observation_decision";
+        if (request.Note is { Length: > 2000 })
+            return "decision_note_too_long";
+        if (request.Decision == "return_for_correction" &&
+            string.IsNullOrWhiteSpace(request.Note))
+            return "decision_note_required";
+        if (request.Note is not null && request.Note != request.Note.Trim())
+            return "invalid_decision_note";
         return null;
     }
 }
@@ -259,41 +267,37 @@ public static class ObservationDecisionEndpoints
     {
         endpoints.MapPost("/api/v1/stations/{stationId:guid}/observations/{observationId:guid}/decision",
             async (Guid stationId, Guid observationId, ObservationDecisionRequest? request,
-                HttpContext http, IStationAuthorizationService authorization,
-                IObservationDecisionService service, CancellationToken cancellationToken) =>
-        {
-            if (!Guid.TryParse(http.User.FindFirstValue("sub"), out var userId))
-                return Results.Unauthorized();
-
-            var err = ObservationDecisionRequestGuard.GetError(request);
-            if (err is not null) return Results.BadRequest(new { error = err });
-
-            if (!authorization.IsConfigured)
-                return Results.Problem(title: "Authorization service unavailable", statusCode: 503);
-            if(!service.IsConfigured) return Results.Problem(title: "Observation service unavailable", statusCode: 503);
-
-            var permission = request!.Decision == "approved"
-                ? "observation.approve"
-                : "observation.return_for_correction";
-            if (!await authorization.HasStationPermissionAsync(userId, stationId, permission, cancellationToken))
-                return Results.Forbid();
-
-            var outcome = await service.DecideAsync(userId, stationId, observationId, request, cancellationToken);
-            if (!outcome.Succeeded)
+                HttpContext http, IObservationDecisionService service,
+                IStationAuthorizationService authorization, CancellationToken ct) =>
             {
-                if (outcome.StatusCode == HttpStatusCode.Conflict)
-                    return Results.Conflict(new { error = "observation_decision_conflict" });
-                if (outcome.StatusCode == HttpStatusCode.NotFound) return Results.NotFound();
-                if (outcome.StatusCode == HttpStatusCode.Forbidden) return Results.Forbid();
-                if (outcome.StatusCode == HttpStatusCode.BadRequest)
-                    return Results.BadRequest(new { error = "observation_decision_rejected" });
-                return Results.Problem(title: "Observation decision unavailable", statusCode: 503);
-            }
-            return Results.Ok(outcome.Data);
-        })
-        .WithTags("Observations")
-        .WithName("DecideStationObservation");
-
+                if (!Guid.TryParse(http.User.FindFirstValue("sub"), out var userId))
+                    return Results.Unauthorized();
+                var validationError = ObservationDecisionRequestGuard.GetError(request);
+                if (validationError is not null)
+                    return Results.BadRequest(new { error = validationError });
+                if (!authorization.IsConfigured)
+                    return Results.Problem(title: "Authorization service unavailable", statusCode: 503);
+                var requiredPermission = request!.Decision == "approve"
+                    ? "observation.approve"
+                    : "observation.return_for_correction";
+                var allowed = await authorization.HasStationPermissionAsync(
+                    userId, stationId, requiredPermission, ct);
+                if (!allowed) return Results.Forbid();
+                if (!service.IsConfigured)
+                    return Results.Problem(title: "Observation service unavailable", statusCode: 503);
+                var result = await service.DecideAsync(userId, stationId, observationId, request!, ct);
+                if (!result.Succeeded)
+                {
+                    if (result.StatusCode == HttpStatusCode.Forbidden) return Results.Forbid();
+                    if (result.StatusCode == HttpStatusCode.NotFound) return Results.NotFound();
+                    if (result.StatusCode == HttpStatusCode.BadRequest || result.StatusCode == HttpStatusCode.Conflict)
+                        return Results.Conflict(new { error = "observation_decision_rejected" });
+                    return Results.Problem(title: "Observation decision unavailable", statusCode: 503);
+                }
+                return Results.Ok(result.Data);
+            })
+            .WithTags("Observations")
+            .WithName("DecideStationObservation");
         return endpoints;
     }
 }
