@@ -10,14 +10,14 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>لا توجد حالياً خدمة قراءة مرتبطة بمصدر البيانات؛ لذلك لا يتم احتساب أو اختلاق أي قيم مناخية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-sliders"></i> إعداد التقرير</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
-    <label>السنة الأساسية<select (change)="year=$any($event.target).value"><option value="">اختر السنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
+    <label>المحطة<select (change)="onStationChange($any($event.target).value)"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
+    <label>السنة الأساسية<select (change)="onYearChange($any($event.target).value)"><option value="">اختر السنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
     <label>نوع التقرير<select (change)="onTypeChange($any($event.target).value)"><option value="summary">ملخص سنوي</option><option value="comparison">مقارنة سنوات</option><option value="extremes">القيم القصوى والدنيا</option><option value="completeness">اكتمال السجلات</option></select></label>
-    <label *ngIf="type==='comparison'">سنة المقارنة<select (change)="compareYear=$any($event.target).value"><option value="">اختر سنة المقارنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
+    <label *ngIf="type==='comparison'">سنة المقارنة<select (change)="onCompareYearChange($any($event.target).value)"><option value="">اختر سنة المقارنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
    </div>
    <div class="actions"><button class="primary" (click)="generate()"><i class="fa-solid fa-chart-line"></i> إعداد التقرير</button><button class="secondary" (click)="reset()">إعادة تعيين</button></div>
   </section>
-  <section class="stats"><article><i class="fa-solid fa-location-dot"></i><span>المحطة</span><strong>{{station||'جميع المحطات'}}</strong></article><article><i class="fa-regular fa-calendar"></i><span>السنة</span><strong>{{year||'—'}}</strong></article><article><i class="fa-solid fa-file-circle-check"></i><span>نوع التقرير</span><strong>{{typeLabel}}</strong></article><article><i class="fa-solid fa-database"></i><span>حالة البيانات</span><strong class="pending">غير مربوط</strong></article></section>
+  <section class="stats"><article><i class="fa-solid fa-location-dot"></i><span>المحطة</span><strong>{{selectedStationLabel}}</strong></article><article><i class="fa-regular fa-calendar"></i><span>السنة</span><strong>{{year||'—'}}</strong></article><article><i class="fa-solid fa-file-circle-check"></i><span>نوع التقرير</span><strong>{{typeLabel}}</strong></article><article><i class="fa-solid fa-database"></i><span>حالة البيانات</span><strong class="pending">غير مربوط</strong></article></section>
   <section class="panel"><h2><i class="fa-solid fa-chart-column"></i> مؤشرات السنة</h2><div class="metrics">@for(m of metrics;track m){<div><span>{{m}}</span><b>—</b><small>{{unitFor(m)}}</small></div>}</div><div class="empty"><i class="fa-regular fa-folder-open"></i><strong>{{message}}</strong><small>ستظهر النتائج بعد ربط API واعتماد طريقة حساب المؤشرات.</small></div></section>
   <section class="panel"><h2><i class="fa-solid fa-table"></i> الملخص حسب الشهر</h2><div class="table-wrap"><table><thead><tr><th>الشهر</th><th>متوسط الحرارة</th><th>أعلى حرارة</th><th>أدنى حرارة</th><th>الأمطار</th><th>أيام المطر</th><th>اكتمال البيانات</th></tr></thead><tbody>@for(m of months;track m){<tr><td>{{m}}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>}</tbody></table></div></section>
  </div>`,
@@ -29,11 +29,16 @@ export class AnnualReportsComponent {
  readonly session=inject(MetraSessionService);
  station='';year='';compareYear='';type='summary';message='اختر معايير التقرير ثم اضغط إعداد التقرير.';
  get stations(){return this.session.stations();}
+ get selectedStationLabel(){return this.stations.find(item=>item.id===this.station)?.name_ar||this.stations.find(item=>item.id===this.station)?.name_en||this.stations.find(item=>item.id===this.station)?.local_station_code||'جميع المحطات';}
  readonly years=Array.from({length:30},(_,i)=>String(new Date().getFullYear()-i));
  readonly months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
  readonly metrics=['متوسط الحرارة السنوي','أعلى درجة حرارة','أدنى درجة حرارة','إجمالي الأمطار','أكثر الشهور مطراً','عدد أيام المطر','عدد أيام الصقيع','اكتمال النشرات'];
  get typeLabel(){return ({summary:'ملخص سنوي',comparison:'مقارنة سنوات',extremes:'القيم القصوى والدنيا',completeness:'اكتمال السجلات'} as Record<string,string>)[this.type];}
- onTypeChange(value:string){const allowed=['summary','comparison','extremes','completeness'];this.type=allowed.includes(value)?value:'summary';if(this.type!=='comparison')this.compareYear='';}
+ onTypeChange(value:string){const allowed=['summary','comparison','extremes','completeness'];this.type=allowed.includes(value)?value:'summary';if(this.type!=='comparison')this.compareYear='';this.invalidateReport();}
+ onStationChange(value:string){this.station=this.stations.some(item=>item.id===value)?value:'';this.invalidateReport();}
+ onYearChange(value:string){this.year=this.years.includes(value)?value:'';this.invalidateReport();}
+ onCompareYearChange(value:string){this.compareYear=this.years.includes(value)?value:'';this.invalidateReport();}
+ invalidateReport(){this.message='تم تعديل معايير التقرير؛ أعد إعداد التقرير لتحديث الحالة.';}
  unitFor(metric:string){return metric.includes('حرارة')?'°م':metric.includes('أمطار')?'ملم':metric.includes('اكتمال')?'%':'—';}
  generate(){if(!this.year){this.message='يرجى اختيار السنة أولاً.';return;}if(this.type==='comparison'&&(!this.compareYear||this.compareYear===this.year)){this.message='اختر سنة مقارنة مختلفة عن السنة الأساسية.';return;}this.message='تم تجهيز معايير التقرير محلياً؛ لا يمكن حساب النتائج قبل توصيل مصدر البيانات.';}
  reset(){this.station='';this.year='';this.compareYear='';this.type='summary';this.message='اختر معايير التقرير ثم اضغط إعداد التقرير.';}
