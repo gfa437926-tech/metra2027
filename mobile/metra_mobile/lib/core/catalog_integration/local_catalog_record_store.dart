@@ -38,7 +38,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   bool _loaded = false;
   bool _loading = false;
   Future<LocalCatalogLoadReport>? _loadFuture;
-  Future<void> _persistTail = Future<void>.value();
+  static Future<void> _globalPersistTail = Future<void>.value();
   final Set<String> _dirtyIds = <String>{};
   bool _diskTrusted = true;
   int _lastSkippedCorrupt = 0;
@@ -168,13 +168,54 @@ class LocalCatalogRecordStore extends ChangeNotifier {
 
   Future<void> _persist() {
     final generation = ++_writeGeneration;
-    final write = _persistTail.then((_) async {
+    final dirtyIds = Set<String>.of(_dirtyIds);
+    final dirtyRecords = <String, LocalCatalogRecord>{
+      for (final id in dirtyIds)
+        if (_byId.containsKey(id)) id: _byId[id]!,
+    };
+    // All instances sharing the protected store must serialize read/merge/write.
+    // An instance-local queue plus a whole-map snapshot can silently erase
+    // records written by another store instance in the same isolate.
+    final write = _globalPersistTail.then((_) async {
       await ensureLoaded();
       if (!_diskTrusted || generation != _writeGeneration) return;
       try {
-        final payload =
-            _byId.values.map((r) => r.toJson()).toList(growable: false);
+        final raw = await _secureStore.read(key: _prefsKey);
+        final merged = <String, LocalCatalogRecord>{};
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          final persistedRows = decoded is List
+              ? decoded
+              : decoded is Map
+                  ? <Object?>[decoded]
+                  : throw const FormatException('Invalid local catalogue snapshot');
+          for (final row in persistedRows) {
+            final record = LocalCatalogRecord.tryParse(row);
+            if (record == null) {
+              throw const FormatException('Invalid local catalogue record');
+            }
+            final previous = merged[record.id];
+            if (previous != null && previous.accountKey != record.accountKey) {
+              throw const FormatException('Conflicting local catalogue ownership');
+            }
+            merged[record.id] = record;
+          }
+        }
+        for (final id in dirtyIds) {
+          final replacement = dirtyRecords[id];
+          if (replacement == null) {
+            merged.remove(id);
+          } else {
+            final persisted = merged[id];
+            if (persisted != null &&
+                persisted.accountKey != replacement.accountKey) {
+              throw const FormatException('Local catalogue ownership changed');
+            }
+            merged[id] = replacement;
+          }
+        }
         if (generation != _writeGeneration) return;
+        final payload = merged.values.map((record) => record.toJson()).toList(growable: false);
         await _secureStore.write(key: _prefsKey, value: jsonEncode(payload));
         if (generation != _writeGeneration) return;
         await _secureStore.write(
@@ -186,7 +227,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
           }),
         );
         if (generation != _writeGeneration) return;
-        _dirtyIds.clear();
+        _dirtyIds.removeAll(dirtyIds);
         _diskTrusted = true;
         if (lastPersistError != null) {
           lastPersistError = null;
@@ -194,12 +235,13 @@ class LocalCatalogRecordStore extends ChangeNotifier {
         }
       } catch (_) {
         if (generation != _writeGeneration) return;
+        _diskTrusted = false;
         lastPersistError =
             'تعذر حفظ السجلات المحلية على الجهاز. تبقى متاحة لهذه الجلسة فقط.';
         notifyListeners();
       }
     });
-    _persistTail = write.catchError((_) {});
+    _globalPersistTail = write.catchError((_) {});
     return write;
   }
 
