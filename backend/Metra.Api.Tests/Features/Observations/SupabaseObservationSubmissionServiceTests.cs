@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Metra.Api.Features.Observations;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Http;
 using Xunit;
 
 namespace Metra.Api.Tests.Features.Observations;
