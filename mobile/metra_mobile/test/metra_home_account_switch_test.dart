@@ -32,6 +32,8 @@ void main() {
             200,
           )),
     );
+    addTearDown(api.close);
+
     await tester.pumpWidget(MaterialApp(
       home: MetraHome(api: api, userId: 'account-a'),
     ));
