@@ -137,7 +137,7 @@ class _ObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
         child: Column(
           children: [
             const Material(
@@ -147,7 +147,6 @@ class _ObservationWorkspace extends StatelessWidget {
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
                   Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
-                  Tab(icon: Icon(Icons.admin_panel_settings_outlined), text: 'إدارة المحطة'),
                   Tab(icon: Icon(Icons.science_outlined), text: 'CLIMATOL'),
                 ],
               ),
@@ -158,7 +157,6 @@ class _ObservationWorkspace extends StatelessWidget {
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
-                  StationAdministrationScreen(api: api, stationId: stationId),
                   ClimatolWorkspaceScreen(stationId: stationId),
                 ],
               ),
