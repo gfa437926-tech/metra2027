@@ -72,3 +72,43 @@ test('session and station switches invalidate older asynchronous work', () => {
   assert.match(session, /isGenerationCurrent\(generation: number\)/);
   assert.match(workflow, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
 });
+
+
+test('authority access data and pending actions are isolated by verified account identity', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
+  assert.match(authority, /const userId = this\.session\.user\(\)\?\.userId \?\? null/);
+  for (const property of [
+    'authorities', 'roles', 'permissions', 'queue', 'audit',
+    'selectedAuthorityId', 'targetUserId', 'membershipReason',
+    'permissionCode', 'grantReason'
+  ]) {
+    assert.match(authority, new RegExp('this\\.' + property + ' = (?:\\[\\]|\\x27\\x27)'));
+  }
+  assert.match(authority, /this\.session\.user\(\)\?\.userId !== userId/);
+  assert.match(authority, /this\.session\.user\(\)\?\.userId === userId/);
+});
+
+test('registration review clears station-scoped records and invalidates late responses', () => {
+  assert.match(session, /requestGeneration = this\._requestGeneration\.asReadonly\(\)/);
+  assert.match(workflow, /this\.session\.requestGeneration\(\)/);
+  assert.match(workflow, /this\.requests = \[\]/);
+  assert.match(workflow, /this\.stationUsers = \[\]/);
+  assert.match(workflow, /this\.assignableRoles = \[\]/);
+  assert.match(workflow, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+});
+
+test('hourly and daily reports derive station scope only from the central session', () => {
+  for (const source of [hourly, daily]) {
+    assert.match(source, /this\.session\.activeStationId\(\)/);
+    assert.match(source, /this\.session\.requestGeneration\(\)/);
+    assert.match(source, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+    assert.doesNotMatch(source, /localStorage|URLSearchParams|queryParamMap/);
+  }
+});
+
+test('dashboard identity is sourced only from the verified central session', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  assert.match(dashboard, /this\.session\.user\(\)\?\.displayName/);
+  assert.match(dashboard, /this\.session\.activeStationName\(\)/);
+  assert.doesNotMatch(dashboard, /localStorage|currentUser|userRole\s*=\s*['\x22]/);
+});
