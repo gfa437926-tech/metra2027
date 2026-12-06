@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Stations;
 
@@ -37,8 +38,7 @@ public sealed class SupabaseStationDirectoryService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public Task<JsonElement?> GetStationsAsync(
@@ -112,9 +112,6 @@ public sealed class SupabaseStationDirectoryService(
             authorityIds.Any(id => id == Guid.Empty))
             return null;
 
-        // These identifiers define an authorization boundary. Reject a corrupt
-        // scope instead of silently dropping invalid entries and querying a
-        // narrower scope that could be mistaken for a complete result.
         var ids = stationIds.Distinct().ToArray();
         var authorities = authorityIds.Distinct().ToArray();
         if (ids.Length == 0 && authorities.Length == 0)
@@ -131,9 +128,6 @@ public sealed class SupabaseStationDirectoryService(
             : "or=" + Uri.EscapeDataString("(" + string.Join(",", filters) + ")");
         var rows = new List<JsonElement>();
 
-        // Read the catalogue in bounded pages, then probe one row beyond the
-        // cap. An exact 10,000-row scope is valid; only a non-empty probe means
-        // the result exceeds the supported maximum.
         for (var offset = 0; offset <= MaximumCatalogueRows; offset += PageSize)
         {
             var pageLimit = offset == MaximumCatalogueRows ? 1 : PageSize;
@@ -204,8 +198,6 @@ public sealed class SupabaseStationDirectoryService(
         var ids = new HashSet<Guid>();
         foreach (var row in rows.EnumerateArray())
         {
-            // Scope data is an authorization input. Never turn a malformed row
-            // into a smaller, apparently valid scope by silently skipping it.
             if (row.ValueKind != JsonValueKind.Object ||
                 !row.TryGetProperty(property, out var value) ||
                 value.ValueKind != JsonValueKind.String ||
