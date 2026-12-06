@@ -16,7 +16,7 @@ describe('MetraSessionService', () => {
     routerMock = jasmine.createSpyObj('Router', ['navigateByUrl']);
 
     Object.defineProperty(authMock, 'isConfigured', { get: () => true });
-    Object.defineProperty(apiMock, 'isConfigured', { get: () => false });
+    Object.defineProperty(apiMock, 'isConfigured', { get: () => true });
 
     TestBed.configureTestingModule({
       providers: [
@@ -78,6 +78,33 @@ describe('MetraSessionService', () => {
     expect(service.isAuthenticated()).toBeFalse();
     expect(service.activeStation().station).toBeNull();
     expect(service.loading()).toBeFalse();
+  });
+
+  it('discards a station directory response after the active station changes', async () => {
+    let resolveStations!: (stations: any[]) => void;
+    apiMock.getAllStations.and.returnValue(
+      new Promise((resolve) => { resolveStations = resolve; })
+    );
+
+    const pendingRefresh = service.refreshStations();
+    service.setActiveStation({
+      id: '00000000-0000-4000-8000-000000000002',
+      local_station_code: 'NEW',
+      wmo_station_id: null,
+      name_ar: 'محطة جديدة',
+      name_en: 'New station',
+      station_type: 'classic',
+      operational_status: 'active',
+      approval_status: 'approved',
+      is_demo: false,
+      elevation_m: null,
+      station_coordinates: []
+    });
+    resolveStations([]);
+    await pendingRefresh;
+
+    expect(service.activeStationId()).toBe('00000000-0000-4000-8000-000000000002');
+    expect(service.stations()).toEqual([]);
   });
 
   it('should never grant permission that was not returned by the server', () => {
