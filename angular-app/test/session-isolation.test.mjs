@@ -695,3 +695,11 @@ test('rainfall preview validates the submitted time and date controls rather tha
   assert.match(rainfall, /إرسال النشرة — غير متاح في المعاينة/);
   assert.doesNotMatch(rainfall, /this\.localTime\.split\(': '\)/);
 });
+
+
+test('a late review-decision error cannot update feedback after the initiating account changes', () => {
+  const start = workflow.indexOf('async decide(');
+  const end = workflow.indexOf('\n  async confirmReturn(', start);
+  const body = workflow.slice(start, end);
+  assert.match(body, /catch \(error: unknown\) \{[\s\S]*?this\.session\.isGenerationCurrent\(sessionGeneration\)[\s\S]*?this\.session\.activeStationId\(\) === stationId[\s\S]*?this\.session\.user\(\)\?\.userId === expectedUserId[\s\S]*?this\.error = this\.errorMessage\(error\)/);
+});
