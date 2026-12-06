@@ -132,6 +132,7 @@ export class MetraSessionService {
         await this.refreshStations();
       } else {
         this._stations.set([]);
+        this.setActiveStation(null);
       }
     } catch (error: unknown) {
       if (generation !== this.initializationGeneration) return;
@@ -145,6 +146,8 @@ export class MetraSessionService {
   async refreshStations(): Promise<void> {
     if (!this.observationApi.isConfigured || !this._user()?.userId) {
       this._stations.set([]);
+      // Without a verified directory, no previously selected station remains trusted.
+      this.setActiveStation(null);
       return;
     }
 
