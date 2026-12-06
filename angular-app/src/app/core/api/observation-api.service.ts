@@ -157,7 +157,9 @@ export class ObservationApiService {
 
   async getReviewQueue(stationId: string, limit = 50): Promise<ObservationQueueItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    if (!this.isUuid(stationId) || limit < 1 || limit > 100) throw new Error('معرّف المحطة أو حد النتائج غير صالح.');
+    if (!this.isUuid(stationId) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('معرّف المحطة أو حد النتائج غير صالح.');
+    }
     const requestAuth = await this.authContext();
     const params = new HttpParams().set('limit', String(limit));
     return firstValueFrom(this.http.get<ObservationQueueItem[]>(
@@ -169,6 +171,7 @@ export class ObservationApiService {
   async decideForUser(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string, note?: string): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || !this.isUuid(observationId)) throw new Error('معرّف المحطة أو النشرة غير صالح.');
+    if (decision !== 'approve' && decision !== 'return_for_correction') throw new Error('قرار مراجعة النشرة غير مدعوم.');
     if (!expectedUserId.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
     if (decision === 'return_for_correction' && !note?.trim()) {
       throw new Error('يجب إدخال سبب الإرجاع قبل إعادة النشرة للتصحيح.');
