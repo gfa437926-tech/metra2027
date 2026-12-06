@@ -703,3 +703,11 @@ test('a late review-decision error cannot update feedback after the initiating a
   const body = workflow.slice(start, end);
   assert.match(body, /catch \(error: unknown\) \{[\s\S]*?this\.session\.isGenerationCurrent\(sessionGeneration\)[\s\S]*?this\.session\.activeStationId\(\) === stationId[\s\S]*?this\.session\.user\(\)\?\.userId === expectedUserId[\s\S]*?this\.error = this\.errorMessage\(error\)/);
 });
+
+
+test('daily and hourly submissions flatten validator fields and send a JSON boolean acknowledgement', () => {
+  assert.match(daily, /const payload = \{[\s\S]*?\.\.\.values,[\s\S]*?responsibilityAgreement: values\['responsibilityAgreement'\] === 'on'/);
+  assert.match(hourly, /const payload = \{[\s\S]*?\.\.\.payloadValues,[\s\S]*?responsibilityAgreement: payloadValues\['responsibilityAgreement'\] === 'on'/);
+  assert.doesNotMatch(daily, /const payload = \{[^;]*\bvalues\s*\}/);
+  assert.doesNotMatch(hourly, /const payload = \{[^;]*\bvalues:\s*payloadValues/);
+});
