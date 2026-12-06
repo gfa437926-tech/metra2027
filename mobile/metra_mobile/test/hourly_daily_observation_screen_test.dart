@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/errors/metra_error_presenter.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
@@ -609,10 +610,10 @@ void main() {
       fail('expected MetraApiException');
     } on MetraApiException catch (error) {
       expect(error.statusCode, 403);
-      expect(error.displayMessage, isNot(contains('403')));
-      expect(error.displayMessage, isNot(contains('forbidden')));
+      expect(MetraErrorPresenter.submitMessage(error), isNot(contains('403')));
+      expect(MetraErrorPresenter.submitMessage(error), isNot(contains('forbidden')));
       expect(
-        error.displayMessage,
+        MetraErrorPresenter.submitMessage(error),
         anyOf(contains('صلاحية'), contains('جلسة'), contains('الدخول')),
       );
     }
@@ -634,7 +635,7 @@ void main() {
     } on MetraApiException catch (error) {
       expect(error.statusCode, 409);
       expect(
-        error.displayMessage,
+        MetraErrorPresenter.submitMessage(error),
         anyOf(contains('تعارض'), contains('مسبقاً'), contains('مُرسلة')),
       );
     }
