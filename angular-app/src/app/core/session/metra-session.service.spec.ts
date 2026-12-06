@@ -63,6 +63,23 @@ describe('MetraSessionService', () => {
     expect(service.stations().length).toBe(0);
   });
 
+  it('does not restore a stale session when bootstrap finishes after logout', async () => {
+    let resolveEmail!: (email: string | null) => void;
+    authMock.getCurrentUserEmail.and.returnValue(
+      new Promise<string | null>((resolve) => { resolveEmail = resolve; })
+    );
+
+    const pendingInitialization = service.initialize();
+    service.clearSession();
+    resolveEmail('stale-user@example.test');
+    await pendingInitialization;
+
+    expect(service.user()).toBeNull();
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(service.activeStation().station).toBeNull();
+    expect(service.loading()).toBeFalse();
+  });
+
   it('should never grant permission that was not returned by the server', () => {
     expect(service.hasPermission('observations.submit')).toBeFalse();
     expect(service.hasAnyPermission('admin', 'review')).toBeFalse();
