@@ -401,4 +401,36 @@ void main() {
     expect(backend.values['metra2027.observation_submission_identities.v1'], original);
   });
 
+  test('stored retry keys with padding or control characters fail closed', () async {
+    for (final invalidKey in [' padded-key ', 'bad\nkey', 'bad\u0000key']) {
+      final backend = _MemorySecureBackend();
+      backend.values['metra2027.observation_submission_identities.v1'] =
+          jsonEncode({
+        '["account-a","payload-1"]': {
+          'idempotencyKey': invalidKey,
+          'observedAt': '2026-12-06T00:00:00.000Z',
+        },
+      });
+      final store = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final original =
+          backend.values['metra2027.observation_submission_identities.v1'];
+
+      await expectLater(
+        store.getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'payload-1',
+          formType: 'hourly',
+          stationId: 'station-a',
+        ),
+        throwsFormatException,
+      );
+      expect(
+        backend.values['metra2027.observation_submission_identities.v1'],
+        original,
+      );
+    }
+  });
+
 }
