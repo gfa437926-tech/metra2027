@@ -141,9 +141,12 @@ class ObservationDraftStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist({Set<String> forceDirtyKeys = const <String>{}}) async {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
+    // A newer delete transaction must not be lost if an earlier queued save
+    // already removed the same key from _dirtyKeys while it was completing.
+    _dirtyKeys.addAll(forceDirtyKeys);
     if (!_diskTrusted ||
         (_dirtyKeys.isEmpty && _pendingStationClears.isEmpty)) {
       return;
@@ -375,7 +378,7 @@ class ObservationDraftStore extends ChangeNotifier {
       notifyListeners();
     }
 
-    await _persist();
+    await _persist(forceDirtyKeys: {key});
     var clearedDurably =
         isPersistenceHealthy && !_drafts.containsKey(key);
 
