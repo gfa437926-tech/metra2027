@@ -618,6 +618,18 @@ test('annual comparison requires two distinct explicitly selected years and neve
   assert.match(annual, /get stations\(\)\{return this\.session\.stations\(\);\}/);
 });
 
+test('annual report filter changes invalidate stale criteria and station summaries use directory names', () => {
+  assert.match(annual, /onStationChange\(\$any\(\$event\.target\)\.value\)/);
+  assert.match(annual, /onYearChange\(\$any\(\$event\.target\)\.value\)/);
+  assert.match(annual, /onCompareYearChange\(\$any\(\$event\.target\)\.value\)/);
+  assert.match(annual, /onStationChange\(value:string\)\{this\.station=this\.stations\.some\(item=>item\.id===value\)\?value:'';this\.invalidateReport\(\);\}/);
+  assert.match(annual, /onYearChange\(value:string\)\{this\.year=this\.years\.includes\(value\)\?value:'';this\.invalidateReport\(\);\}/);
+  assert.match(annual, /onCompareYearChange\(value:string\)\{this\.compareYear=this\.years\.includes\(value\)\?value:'';this\.invalidateReport\(\);\}/);
+  assert.match(annual, /this\.message='تم تعديل معايير التقرير؛ أعد إعداد التقرير لتحديث الحالة\.'/);
+  assert.match(annual, /\{\{selectedStationLabel\}\}/);
+  assert.match(annual, /get selectedStationLabel\(\)\{return this\.stations\.find\(item=>item\.id===this\.station\)\?\.name_ar/);
+});
+
 test('monthly and annual station filters use only the authenticated server directory', () => {
   for (const source of [monthly, annual]) {
     assert.match(source, /inject\(MetraSessionService\)/);
