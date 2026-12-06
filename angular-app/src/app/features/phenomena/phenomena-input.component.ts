@@ -323,9 +323,8 @@ export class PhenomenaInputComponent implements OnDestroy {
       item.submissionState = 'failed';
       return;
     }
-    if (!this.session.isGenerationCurrent(item.capturedGeneration) ||
-        this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
-      item.submissionError = 'تغير الحساب أو المحطة منذ بدء الظاهرة؛ أُوقف الإرسال لحماية عزل البيانات.';
+    if (this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
+      item.submissionError = 'الحساب أو المحطة الحالية لا يطابقان السياق الذي بدأ فيه الرصد؛ أُوقف الإرسال لحماية عزل البيانات.';
       item.submissionState = 'failed';
       return;
     }
