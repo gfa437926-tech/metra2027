@@ -150,8 +150,8 @@ export class ObservationApiService {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
-  private async authContext(expectedUserId?: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
-    const userId = expectedUserId ?? (await this.auth.getCurrentUser())?.id;
+  private async authContext(expectedUserId: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
+    const userId = expectedUserId;
     if (!userId) throw new Error('يجب تسجيل الدخول قبل الوصول إلى بيانات المحطات.');
     const token = await this.auth.getAccessTokenForUser(userId);
     return {
