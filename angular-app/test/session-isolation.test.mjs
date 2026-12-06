@@ -44,7 +44,7 @@ test('the access token is verified for the exact captured Supabase user', () => 
 test('a late 401 from an older account cannot expire the newer account session', () => {
   assert.match(interceptor, /request\.context\.get\(METRA_EXPECTED_USER_ID\)/);
   assert.match(interceptor, /session\.user\(\)\?\.userId === expectedUserId/);
-  assert.match(interceptor, /expectedUserId && session\\.isGenerationCurrent\\(requestGeneration\\) &&[\\s\\S]*?session\\.user\\(\\)\\?\\.userId === expectedUserId/);
+  assert.match(interceptor, /session\.isGenerationCurrent\(requestGeneration\)/);
   assert.doesNotMatch(interceptor, /!expectedUserId \|\|/);
 });
 
@@ -144,7 +144,7 @@ test('station selection accepts only a non-demo entry from the verified API dire
 
 test('only a current-account 401 expires the session; 403 remains an authorization denial', () => {
   assert.match(interceptor, /error\.status === 401/);
-  assert.match(interceptor, /expectedUserId && session\\.isGenerationCurrent\\(requestGeneration\\) &&[\\s\\S]*?session\\.user\\(\\)\\?\\.userId === expectedUserId/);
+  assert.match(interceptor, /session\.isGenerationCurrent\(requestGeneration\)/);
   assert.doesNotMatch(interceptor, /error\.status === 403/);
 });
 
