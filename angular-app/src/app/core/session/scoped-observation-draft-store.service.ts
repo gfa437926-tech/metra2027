@@ -30,10 +30,13 @@ export class ScopedObservationDraftStore {
 
   save<T>(scope: ObservationDraftScope, data: T): boolean {
     const storage = this.storage();
-    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object' ||
-        this.containsCredentialField(data)) return false;
+    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object') return false;
 
     try {
+      if (this.containsCredentialField(data)) {
+        try { storage.removeItem(this.key(scope)); } catch { /* fail closed */ }
+        return false;
+      }
       const envelope: StoredDraft<T> = {
         version: 1,
         accountId: scope.accountId,
