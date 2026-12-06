@@ -241,6 +241,21 @@ test('completed weather phenomena submit through the existing API with the serve
   assert.match(phenomenaInput, /item\.end_time < item\.start_time/);
 });
 
+test('weather phenomenon timers and retry identities survive reload within their original account and station', () => {
+  assert.match(phenomenaInput, /ScopedObservationDraftStore/);
+  assert.match(phenomenaInput, /kind: 'phenomena'/);
+  assert.match(phenomenaInput, /private persistScope\(/);
+  assert.match(phenomenaInput, /private restoreCurrentScope\(/);
+  assert.match(phenomenaInput, /private pauseAndPersistLoadedScope\(/);
+  assert.match(phenomenaInput, /this\.session\.requestGeneration\(\)/);
+  assert.match(phenomenaInput, /this\.persistLoadedScope\(\)/);
+  assert.match(phenomenaInput, /idempotencyKey\?: string/);
+  assert.match(phenomenaInput, /item\.idempotencyKey \?\? this\.submissionIdentities\.getOrCreate\(fingerprint\)/);
+  assert.match(phenomenaInput, /item\.submissionState = 'unknown'/);
+  assert.match(phenomenaInput, /إعادة محاولة آمنة/);
+  assert.match(phenomenaInput, /if \(!this\.timer\) this\.timer = setInterval/);
+});
+
 test('phenomenon local records and reset actions are isolated by captured account and station', () => {
   assert.match(phenomenaInput, /get scopedPhenomena\(\)/);
   assert.match(phenomenaInput, /p\.capturedAccountId === accountId && p\.capturedStationId === stationId/);
