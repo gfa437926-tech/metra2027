@@ -49,6 +49,13 @@ Use actual protected deployment values in CI. The example values above are place
 - API and Supabase client configuration are validated before the authenticated application is opened.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
 
+## Additional hardening in the current PR
+
+- Pending-submit account-switch and station-switch regression tests preserve the original account/station draft and retry identity when a response arrives after the active context changes.
+- The .NET submission request guard measures the 64 KiB payload ceiling in UTF-8 bytes and has regression cases for the exact boundary and multibyte payloads.
+- Named privileged Supabase HTTP clients disable automatic redirects so service-role credentials are not forwarded to a redirect destination.
+- These latest changes are committed on the PR branch; their current CI run must complete successfully before treating the new regression coverage as verified.
+
 ## Not yet a production release
 
 The following are release blockers, not assumed completed:
