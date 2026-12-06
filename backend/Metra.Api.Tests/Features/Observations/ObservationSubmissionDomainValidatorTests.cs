@@ -6,7 +6,8 @@ namespace Metra.Api.Tests.Features.Observations;
 
 public sealed class ObservationSubmissionDomainValidatorTests
 {
-    private static ObservationSubmissionRequest Request(string type, object payload)
+    private static ObservationSubmissionRequest Request(
+        string type, object payload, bool submit = true)
     {
         var json = JsonSerializer.Serialize(payload);
         using var document = JsonDocument.Parse(json);
@@ -15,7 +16,7 @@ public sealed class ObservationSubmissionDomainValidatorTests
             type,
             DateTimeOffset.Parse("2026-12-06T12:00:00Z"),
             document.RootElement.Clone(),
-            true);
+            submit);
     }
 
     private static Dictionary<string, object?> ValidHourly() => new()
@@ -81,6 +82,17 @@ public sealed class ObservationSubmissionDomainValidatorTests
         };
 
         Assert.Null(ObservationSubmissionDomainValidator.GetError(Request(type, payload)));
+    }
+
+    [Fact]
+    public void Allows_incomplete_server_draft_until_explicit_submit()
+    {
+        var request = Request(
+            "daily",
+            new Dictionary<string, object?> { ["currentDate"] = "2026-12-06" },
+            submit: false);
+
+        Assert.Null(ObservationSubmissionDomainValidator.GetError(request));
     }
 
     [Fact]
