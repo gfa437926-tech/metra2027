@@ -179,7 +179,7 @@ export class RainfallReportsComponent {
     const timeValid = timeMatch && totalMinutes >= 510 && totalMinutes <= 570;
     const dateValid = /^\\d{4}-\\d{2}-\\d{2}$/.test(date.value) &&
       Number.isFinite(Date.parse(date.value)) &&
-      new Date(date.value + 'T00:00:00').toISOString().slice(0, 10) === date.value &&
+      new Date(date.value + 'T00:00:00.000Z').toISOString().slice(0, 10) === date.value &&
       date.value >= this.minDate && date.value <= this.currentDate;
     date.setCustomValidity(dateValid ? '' : 'يرجى تحديد تاريخ صحيح خلال اليوم أو اليوم السابق');
     if (time) time.setCustomValidity(timeValid ? '' : 'وقت النشرة يجب أن يكون بين 08:30 و 09:30 صباحاً');
