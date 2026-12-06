@@ -56,7 +56,7 @@ public sealed class ObservationSubmissionRequestGuardTests
     [Fact]
     public void Rejects_payload_larger_than_64_kib()
     {
-        var payload = JsonSerializer.Serialize(new { notes = new string('x', 65_000) });
+        var payload = JsonSerializer.Serialize(new { notes = new string('x', 66_000) });
         Assert.Equal("invalid_observation_payload",
             ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
     }
