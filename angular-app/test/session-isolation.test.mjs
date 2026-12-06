@@ -13,6 +13,7 @@ const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
+const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
   const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
@@ -245,4 +246,38 @@ test('phenomenon local records and reset actions are isolated by captured accoun
   assert.match(phenomenaInput, /item\.submissionState === 'unknown'/);
   assert.match(phenomenaInput, /activePhenomenon && !activePhenomenonInContext/);
   assert.match(phenomenaInput, /\[disabled\]="!!activePhenomenon \|\| !phenomenonType\.trim\(\)"/);
+});
+
+
+test('daily report drafts survive page reload within the browser tab and remain scoped to account and station', () => {
+  assert.match(draftStore, /window\.sessionStorage/);
+  assert.match(draftStore, /accountId: scope\.accountId/);
+  assert.match(draftStore, /stationId: scope\.stationId/);
+  assert.match(draftStore, /value\.accountId !== scope\.accountId/);
+  assert.match(draftStore, /value\.stationId !== scope\.stationId/);
+  assert.match(draftStore, /maxBytes = 64 \* 1024/);
+  assert.match(draftStore, /isPlatformBrowser\(this\.platformId\)/);
+  assert.match(daily, /ngAfterViewInit\(\): void \{ this\.restoreDraft\(\); \}/);
+  assert.match(daily, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(daily, /this\.draftStore\.save<DailyDraftData>\(scope/);
+  assert.match(daily, /this\.draftStore\.remove\(draftScope\)/);
+});
+
+test('saving a daily draft does not require final submission validation or pre-accept the responsibility agreement', () => {
+  const start = daily.indexOf('  saveDraft(event: Event');
+  const end = daily.indexOf('\n  discardDraft()', start);
+  const body = daily.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(body, /reportValidity\(\)|validateValues\(|submitToServer\(/);
+  assert.match(body, /delete values\['responsibilityAgreement'\]/);
+  assert.match(daily, /agreement\.checked = false/);
+});
+
+test('switching account or station restores only the matching daily draft and never reuses another context', () => {
+  assert.match(daily, /private draftScope\(\)/);
+  assert.match(daily, /const accountId = this\.session\.user\(\)\?\.userId/);
+  assert.match(daily, /const stationId = this\.session\.activeStationId\(\)/);
+  assert.match(daily, /this\.dailyForm\?\.nativeElement\.reset\(\);[\s\S]*?queueMicrotask/);
+  assert.match(daily, /delete values\['stationId'\]/);
+  assert.match(daily, /delete values\['station'\]/);
 });
