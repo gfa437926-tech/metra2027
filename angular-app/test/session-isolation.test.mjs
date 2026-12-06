@@ -238,4 +238,6 @@ test('phenomenon local records and reset actions are isolated by captured accoun
   assert.match(phenomenaInput, /p\.capturedAccountId === accountId && p\.capturedStationId === stationId/);
   assert.match(phenomenaInput, /this\.phenomena = this\.phenomena\.filter\(item => !scoped\.includes\(item\)\)/);
   assert.match(phenomenaInput, /item\.submissionState === 'unknown'/);
+  assert.match(phenomenaInput, /activePhenomenon && !activePhenomenonInContext/);
+  assert.match(phenomenaInput, /\[disabled\]="!!activePhenomenon \|\| !phenomenonType\.trim\(\)"/);
 });
