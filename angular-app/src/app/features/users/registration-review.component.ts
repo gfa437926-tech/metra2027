@@ -405,7 +405,8 @@ export class RegistrationReviewComponent implements OnInit {
         validFrom: new Date(this.assignmentValidFrom).toISOString(),
         validTo: this.assignmentValidTo ? new Date(this.assignmentValidTo).toISOString() : null
       });
-      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId) return;
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إنشاء طلب التكليف بحالة معلّقة. يجب أن يعتمد مراجع آخر الطلب قبل تفعيله.';
       this.targetUserId = '';
       this.assignmentRole = '';
@@ -413,11 +414,12 @@ export class RegistrationReviewComponent implements OnInit {
       this.assignmentValidTo = '';
       await this.loadQueue();
     } catch (error) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
       }
     } finally {
-      if (this.session.isGenerationCurrent(sessionGeneration)) this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 
@@ -436,36 +438,41 @@ export class RegistrationReviewComponent implements OnInit {
     this.notice = '';
     try {
       await this.assignmentApi.revoke(stationId, user.assignment_id, reason.trim());
-      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId) return;
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إلغاء التكليف وتسجيل القرار في سجل التدقيق.';
       await this.loadQueue();
     } catch (error) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
       }
     } finally {
-      if (this.session.isGenerationCurrent(sessionGeneration)) this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 
   async decideAssignment(user: StationUserItem, decision: 'approve' | 'reject', note: string): Promise<void> {
     const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
     const sessionGeneration = this.session.getGeneration();
-    if (this.assignmentBusy || !stationId) return;
+    if (this.assignmentBusy || !stationId || !expectedUserId) return;
     this.assignmentBusy = true;
     this.error = '';
     this.notice = '';
     try {
       await this.assignmentApi.decide(stationId, user.assignment_id, decision, note);
-      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId) return;
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = decision === 'approve' ? 'تم اعتماد التكليف.' : 'تم رفض التكليف.';
       await this.loadQueue();
     } catch (error) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
       }
     } finally {
-      if (this.session.isGenerationCurrent(sessionGeneration)) this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 
