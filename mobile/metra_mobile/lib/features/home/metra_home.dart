@@ -144,6 +144,7 @@ class _MetraHomeState extends State<MetraHome> {
 
 class _ObservationWorkspace extends StatelessWidget {
   const _ObservationWorkspace({
+    super.key,
     required this.api,
     required this.stationId,
     required this.accountKey,
