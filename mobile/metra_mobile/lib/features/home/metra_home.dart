@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
+import '../observations/catalog_observation_screen.dart';
+import '../observations/local_catalog_records_screen.dart';
+import '../../core/catalog/observation_field_catalogs.dart';
+import '../../core/catalog_integration/catalog_form_type.dart';
+import '../../core/catalog_integration/local_catalog_observation_repository.dart';
+import '../../core/drafts/observation_draft_store.dart';
+import '../../core/catalog_integration/local_catalog_record_store.dart';
+import '../../core/notifications/local_notification_store.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
@@ -9,16 +17,47 @@ const _navy = Color(0xFF061B4A);
 const _blue = Color(0xFF087CF0);
 
 class MetraHome extends StatefulWidget {
-  const MetraHome({super.key, required this.api, this.onSignOut, this.userEmail});
+  const MetraHome({
+    super.key,
+    required this.api,
+    this.onSignOut,
+    this.userEmail,
+    this.userId,
+  });
   final MetraApiClient api;
   final Future<void> Function()? onSignOut;
   final String? userEmail;
+  final String? userId;
   @override
   State<MetraHome> createState() => _MetraHomeState();
 }
 class _MetraHomeState extends State<MetraHome> {
   int _index = 0;
   String? _selectedStationId;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyAccountScope(widget.userId);
+  }
+
+  @override
+  void didUpdateWidget(covariant MetraHome oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) {
+      _applyAccountScope(widget.userId);
+    }
+  }
+
+  void _applyAccountScope(String? userId) {
+    final accountKey = userId?.trim();
+    final scopedAccount = accountKey == null || accountKey.isEmpty
+        ? null
+        : accountKey;
+    ObservationDraftStore.instance.setActiveAccountKey(scopedAccount);
+    LocalCatalogRecordStore.instance.setActiveAccountKey(scopedAccount);
+    LocalNotificationStore.instance.setActiveAccountKey(scopedAccount);
+  }
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -27,9 +66,15 @@ class _MetraHomeState extends State<MetraHome> {
         onStationSelected: (id) => setState(() => _selectedStationId = id)),
       ForecastCentreScreen(api: widget.api),
       _selectedStationId == null
-        ? const _InformationPage(icon: Icons.fact_check_outlined, title: 'مراجعة الرصدات',
-            message: 'اختر محطة أولاً من دليل المحطات. سيطبّق الخادم صلاحيات حسابك على المحطة والعمليات المتاحة.')
-        : ObservationReviewScreen(api: widget.api, stationId: _selectedStationId!),
+        ? const _InformationPage(
+            icon: Icons.fact_check_outlined,
+            title: 'الرصد',
+            message: 'اختر محطة أولاً من دليل المحطات لفتح نماذج الرصد والسجلات المحلية ومراجعة الرصدات المعتمدة.',
+          )
+        : _ObservationWorkspace(
+            api: widget.api,
+            stationId: _selectedStationId!,
+          ),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
       _InformationPage(icon: Icons.settings_outlined, title: 'إعدادات الحساب',
@@ -58,6 +103,126 @@ class _MetraHomeState extends State<MetraHome> {
     ));
   }
 }
+
+class _ObservationWorkspace extends StatelessWidget {
+  const _ObservationWorkspace({
+    required this.api,
+    required this.stationId,
+  });
+
+  final MetraApiClient api;
+  final String stationId;
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Column(
+          children: [
+            const Material(
+              color: Colors.white,
+              child: TabBar(
+                tabs: [
+                  Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
+                  Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _LocalCatalogWorkspace(stationId: stationId),
+                  ObservationReviewScreen(api: api, stationId: stationId),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _LocalCatalogWorkspace extends StatefulWidget {
+  const _LocalCatalogWorkspace({required this.stationId});
+
+  final String stationId;
+
+  @override
+  State<_LocalCatalogWorkspace> createState() => _LocalCatalogWorkspaceState();
+}
+
+class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
+  CatalogFormType _selected = CatalogFormType.rainfall;
+
+  List<MetraObservationField> _fields(CatalogFormType type) => switch (type) {
+        CatalogFormType.agricultural => ObservationFieldCatalogs.agricultural,
+        CatalogFormType.hourlyClimate => ObservationFieldCatalogs.hourlyclimate,
+        CatalogFormType.rainfall => ObservationFieldCatalogs.rainfall,
+        CatalogFormType.soil => ObservationFieldCatalogs.soil,
+        CatalogFormType.faultEquipment => ObservationFieldCatalogs.faultequipment,
+        CatalogFormType.faultTelecom => ObservationFieldCatalogs.faulttelecom,
+        CatalogFormType.faultIt => ObservationFieldCatalogs.faultit,
+      };
+
+  Future<void> _openRecords() => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => LocalCatalogRecordsScreen(
+            stationId: widget.stationId,
+            formType: _selected.code,
+            titleAr: _selected.arabicTitle,
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<CatalogFormType>(
+                    value: _selected,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'نوع النموذج',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: CatalogFormType.values
+                        .map((type) => DropdownMenuItem(
+                              value: type,
+                              child: Text(type.arabicTitle),
+                            ))
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _selected = value);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'السجلات المحفوظة محلياً',
+                  onPressed: _openRecords,
+                  icon: const Icon(Icons.folder_open_outlined),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: CatalogObservationScreen(
+              key: ValueKey('${widget.stationId}-${_selected.code}'),
+              title: _selected.arabicTitle,
+              fields: _fields(_selected),
+              formCode: _selected.code,
+              stationId: widget.stationId,
+              formType: _selected,
+              repository: LocalCatalogObservationRepository(),
+            ),
+          ),
+        ],
+      );
+}
+
 class _HomeOverview extends StatelessWidget {
   const _HomeOverview({required this.onOpenStations});
   final VoidCallback onOpenStations;
