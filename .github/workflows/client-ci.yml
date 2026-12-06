@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.ref }}-${{ github.sha }}
+  group: client-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
