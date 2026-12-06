@@ -227,6 +227,269 @@ class MetraApiClient {
       body: {'decision': decision, 'note': note});
   }
 
+  Future<List<Map<String, dynamic>>> getRegistrationRoles() =>
+      _getJsonRecords('/api/v1/registration-roles', 'invalid_registration_roles');
+
+  Future<Map<String, dynamic>> getMyRegistrationStatus() async {
+    final response = await _send('GET', '/api/v1/account/registration-status');
+    return _decodeJsonObject(response, 'invalid_registration_status');
+  }
+
+  Future<Map<String, dynamic>> submitRegistrationRequest({
+    required String firstName,
+    required String fatherName,
+    required String lastName,
+    String? phone,
+    required String roleCode,
+    required String stationId,
+    required String idempotencyKey,
+  }) async {
+    _requireUuid(stationId, 'invalid_registration_station');
+    for (final value in [firstName, fatherName, lastName]) {
+      final text = value.trim();
+      if (text.isEmpty || text.length > 120 ||
+          text.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        throw const MetraApiException(400, 'invalid_registration_name');
+      }
+    }
+    final normalizedPhone = phone?.trim();
+    if (normalizedPhone != null &&
+        (normalizedPhone.length > 40 ||
+            normalizedPhone.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
+      throw const MetraApiException(400, 'invalid_registration_phone');
+    }
+    final role = roleCode.trim();
+    if (role.isEmpty || role.length > 128 ||
+        role.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_registration_role');
+    }
+    final key = idempotencyKey.trim();
+    if (key.isEmpty || key.length > 128 || key != idempotencyKey ||
+        key.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_registration_idempotency_key');
+    }
+    final response = await _send('POST', '/api/v1/registration-requests', body: {
+      'firstName': firstName.trim(),
+      'fatherName': fatherName.trim(),
+      'lastName': lastName.trim(),
+      if (normalizedPhone != null && normalizedPhone.isNotEmpty)
+        'phone': normalizedPhone,
+      'roleCode': role,
+      'stationId': stationId,
+      'termsVersion': 'metra-terms-2026-11',
+      'idempotencyKey': key,
+    });
+    return _decodeJsonObject(response, 'invalid_registration_submission_response');
+  }
+
+  Future<List<Map<String, dynamic>>> getStationRegistrationRequests(
+    String stationId, {int limit = 50}
+  ) {
+    _requireUuid(stationId, 'invalid_station_id');
+    if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
+    return _getJsonRecords(
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/registration-requests?limit=$limit',
+      'invalid_station_registration_queue',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getStationAuditLog(
+    String stationId, {int limit = 100}
+  ) {
+    _requireUuid(stationId, 'invalid_station_id');
+    if (limit < 1 || limit > 250) throw const MetraApiException(400, 'invalid_limit');
+    return _getJsonRecords(
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/audit-log?limit=$limit',
+      'invalid_station_audit_log',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getStationAssignableRoles(String stationId) {
+    _requireUuid(stationId, 'invalid_station_id');
+    return _getJsonRecords(
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/assignable-roles',
+      'invalid_assignable_roles',
+    );
+  }
+
+  Future<void> requestStationAssignment({
+    required String stationId,
+    required String userId,
+    required String roleCode,
+    required String reason,
+    DateTime? validFrom,
+    DateTime? validTo,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(userId, 'invalid_user_id');
+    final role = roleCode.trim();
+    if (role != 'observer' && role != 'station_auditor') {
+      throw const MetraApiException(400, 'station_role_not_assignable');
+    }
+    final note = reason.trim();
+    if (note.length < 5 || note.length > 2000 ||
+        note.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_assignment_reason');
+    }
+    final start = (validFrom ?? DateTime.now()).toUtc();
+    if (validTo != null && !validTo.toUtc().isAfter(start)) {
+      throw const MetraApiException(400, 'invalid_assignment_validity');
+    }
+    await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/assignments',
+      body: {
+        'userId': userId,
+        'roleCode': role,
+        'reason': note,
+        'validFrom': start.toIso8601String(),
+        if (validTo != null) 'validTo': validTo.toUtc().toIso8601String(),
+      },
+    );
+  }
+
+  Future<void> decideStationAssignment({
+    required String stationId,
+    required String assignmentId,
+    required String decision,
+    String? note,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(assignmentId, 'invalid_assignment_id');
+    if (decision != 'approve' && decision != 'reject') {
+      throw const MetraApiException(400, 'invalid_assignment_decision');
+    }
+    final reason = note?.trim();
+    if (decision == 'reject' && (reason == null || reason.isEmpty)) {
+      throw const MetraApiException(400, 'assignment_rejection_reason_required');
+    }
+    if (reason != null && (reason.length > 2000 ||
+        reason.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
+      throw const MetraApiException(400, 'invalid_assignment_note');
+    }
+    await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/assignments/${Uri.encodeComponent(assignmentId)}/decision',
+      body: {'decision': decision, if (reason != null) 'note': reason},
+    );
+  }
+
+  Future<void> revokeStationAssignment({
+    required String stationId,
+    required String assignmentId,
+    required String reason,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(assignmentId, 'invalid_assignment_id');
+    final note = reason.trim();
+    if (note.length < 5 || note.length > 2000 ||
+        note.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_assignment_revocation_reason');
+    }
+    await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/assignments/${Uri.encodeComponent(assignmentId)}/revoke',
+      body: {'reason': note},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAuthorities() =>
+      _getJsonRecords('/api/v1/authorities', 'invalid_authority_catalogue');
+
+  Future<List<Map<String, dynamic>>> getAuthorityMembershipRoles(String authorityId) {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    return _getJsonRecords(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/membership-roles',
+      'invalid_authority_membership_roles',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAuthorityPermissionOptions(String authorityId) {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    return _getJsonRecords(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-options',
+      'invalid_authority_permission_options',
+    );
+  }
+
+  static const authorityAccessKinds = {
+    'membership', 'permission_grant', 'membership_active', 'permission_grant_active'
+  };
+
+  Future<List<Map<String, dynamic>>> getAuthorityAccessQueue(
+    String authorityId, {required String kind, int limit = 50}
+  ) {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    if (!authorityAccessKinds.contains(kind) || limit < 1 || limit > 100) {
+      throw const MetraApiException(400, 'invalid_authority_access_queue');
+    }
+    return _getJsonRecords(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/access-queue?kind=${Uri.encodeQueryComponent(kind)}&limit=$limit',
+      'invalid_authority_access_queue',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAuthorityAccessAudit(
+    String authorityId, {int limit = 50}
+  ) {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
+    return _getJsonRecords(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/access-audit?limit=$limit',
+      'invalid_authority_access_audit',
+    );
+  }
+
+  Future<void> decideAuthorityMembership({
+    required String authorityId,
+    required String membershipId,
+    required String decision,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(membershipId, 'invalid_membership_id');
+    await _decideAuthorityAccess(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/memberships/${Uri.encodeComponent(membershipId)}/decision',
+      decision,
+      reason,
+    );
+  }
+
+  Future<void> decideAuthorityPermissionGrant({
+    required String authorityId,
+    required String grantId,
+    required String decision,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(grantId, 'invalid_grant_id');
+    await _decideAuthorityAccess(
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-grants/${Uri.encodeComponent(grantId)}/decision',
+      decision,
+      reason,
+    );
+  }
+
+  Future<void> _decideAuthorityAccess(
+    String path,
+    String decision,
+    String reason,
+  ) async {
+    final normalizedDecision = decision.trim();
+    final normalizedReason = reason.trim();
+    if (normalizedDecision != 'approve' && normalizedDecision != 'reject') {
+      throw const MetraApiException(400, 'invalid_authority_decision');
+    }
+    if (normalizedReason.length < 5 || normalizedReason.length > 2000 ||
+        normalizedReason.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'authority_decision_reason_required');
+    }
+    await _send('POST', path, body: {
+      'decision': normalizedDecision,
+      'reason': normalizedReason,
+    });
+  }
+
   Future<void> submitObservation({
     required String stationId,
     required String idempotencyKey,
@@ -348,6 +611,32 @@ class MetraApiClient {
       throw const MetraApiException(401, 'authentication_required');
     }
     return normalized;
+  }
+
+  Future<List<Map<String, dynamic>>> _getJsonRecords(
+    String path,
+    String errorCode,
+  ) async {
+    final response = await _send('GET', path);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) throw FormatException(errorCode);
+    return decoded.map((item) {
+      if (item is! Map || item.keys.any((key) => key is! String)) {
+        throw FormatException(errorCode);
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
+  Map<String, dynamic> _decodeJsonObject(http.Response response, String errorCode) {
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final value = decoded is List
+        ? (decoded.length == 1 ? decoded.first : null)
+        : decoded;
+    if (value is! Map || value.keys.any((key) => key is! String)) {
+      throw FormatException(errorCode);
+    }
+    return Map<String, dynamic>.from(value);
   }
 
   Future<http.Response> _send(String method, String path, {
