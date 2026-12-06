@@ -90,7 +90,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
 export class DailyReportsComponent {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
-  selectedStationId = this.session.activeStationId() ?? '';
+  get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
   saving = false;
   private pendingSubmissionFingerprint: string | null = null;
   private pendingSubmissionIdempotencyKey: string | null = null;
@@ -103,7 +103,6 @@ export class DailyReportsComponent {
     return this.session.stations().find(station => station.id === this.selectedStationId)?.name_ar ?? '';
   }
   setStation(value: string): void {
-    this.selectedStationId = value;
     const station = this.session.stations().find(item => item.id === value) ?? null;
     this.session.setActiveStation(station);
   }
@@ -145,7 +144,7 @@ export class DailyReportsComponent {
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
-      this.selectedStationId = '';
+      this.session.setActiveStation(null);
     } catch (error) {
       if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
