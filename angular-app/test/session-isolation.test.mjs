@@ -377,3 +377,8 @@ test('a failed station-directory refresh revokes the active station and invalida
   assert.match(refreshFailure, /this\.setActiveStation\(null\)/);
   assert.match(refreshFailure, /requestGeneration === this\._requestGeneration\(\) && userId === this\._user\(\)\?\.userId/);
 });
+
+test('a failed draft storage write removes the prior snapshot for that exact scope', () => {
+  const save = draftStore.slice(draftStore.indexOf('save<T>'), draftStore.indexOf('load<T>'));
+  assert.match(save, /catch \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
+});
