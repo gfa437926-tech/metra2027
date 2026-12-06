@@ -172,3 +172,19 @@ test('hourly server-confirmed preview retains the submitted station label', () =
   assert.match(hourly, /station: stationName,/);
   assert.doesNotMatch(hourly, /station: station\.name_ar,/);
 });
+
+test('review queue responses and decisions cannot update a newly selected account or station', () => {
+  assert.match(workflow, /const requestId = \+\+this\.loadRequestGeneration/);
+  assert.match(workflow, /requestId !== this\.loadRequestGeneration \|\|[\s\S]*?activeStationId\(\) !== stationId/);
+  assert.match(workflow, /this\.session\.user\(\)\?\.userId !== expectedUserId/);
+  assert.match(workflow, /if \(this\.session\.isGenerationCurrent\(sessionGeneration\) && this\.session\.activeStationId\(\) === stationId\)/);
+  assert.match(workflow, /if \(this\.session\.isGenerationCurrent\(sessionGeneration\)\) this\.busyId = null/);
+});
+
+test('switching station clears pending review actions and stale list state', () => {
+  assert.match(workflow, /if \(nextStationId === this\.stationId\) return/);
+  assert.match(workflow, /this\.rows = \[\]/);
+  assert.match(workflow, /this\.busyId = null/);
+  assert.match(workflow, /this\.returnTarget = null/);
+  assert.match(workflow, /this\.returnNote = ''/);
+});
