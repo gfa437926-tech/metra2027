@@ -11,7 +11,7 @@ const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
-  const calls = api.match(/this\.http\.(?:get|post)\(/g) ?? [];
+  const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
   const contexts = api.match(/context: requestAuth\.context/g) ?? [];
   assert.ok(calls.length > 0, 'expected authenticated API calls');
   assert.equal(contexts.length, calls.length, 'each HTTP call must carry the identity context');
@@ -30,8 +30,8 @@ test('a late 401 from an older account cannot expire the newer account session',
 });
 
 test('review queue reads and decisions are pinned to the captured account', () => {
-  assert.match(api, /getReviewQueueForUser\(stationId, expectedUserId/);
-  assert.match(api, /decideForUser\(stationId, observationId, decision, expectedUserId/);
+  assert.match(api, /async getReviewQueueForUser\(stationId: string, expectedUserId: string/);
+  assert.match(api, /async decideForUser\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
   assert.match(workflow, /getReviewQueueForUser\(stationId, expectedUserId, 100\)/);
   assert.match(workflow, /decideForUser\(stationId, row\.id, decision, expectedUserId, note\)/);
 });
