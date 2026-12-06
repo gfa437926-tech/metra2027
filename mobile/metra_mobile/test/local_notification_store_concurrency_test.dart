@@ -131,4 +131,26 @@ void main() {
     expect(restored.items, hasLength(100));
     expect(restored.items.any((item) => item.titleAr == 'إشعار 0'), isFalse);
   });
+  test('malformed notification snapshot is preserved and never overwritten', () async {
+    final backend = _MemorySecureBackend()
+      ..values['metra2027.local_notifications.v1'] = '{invalid-json';
+    final store = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+
+    await store.ensureLoaded();
+    store.add(
+      titleAr: 'إشعار جديد',
+      bodyAr: 'لا يجوز استبدال اللقطة التالفة',
+      category: 'system',
+    );
+    await store.flushForTesting();
+
+    expect(store.lastPersistError, isNotNull);
+    expect(
+      backend.values['metra2027.local_notifications.v1'],
+      '{invalid-json',
+    );
+  });
+
 }
