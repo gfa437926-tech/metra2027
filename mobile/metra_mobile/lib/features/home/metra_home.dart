@@ -94,7 +94,16 @@ class _MetraHomeState extends State<MetraHome> {
       const NotificationsCenterScreen(),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
-      StationAdministrationScreen(api: widget.api, stationId: _selectedStationId),
+      _selectedStationId == null
+          ? const _InformationPage(
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'إدارة المحطة',
+              message: 'اختر محطة من دليل المحطات أولاً لعرض أدوات الإدارة. يحدد الخادم الصلاحيات المتاحة لحسابك.',
+            )
+          : StationAdministrationScreen(
+              api: widget.api,
+              stationId: _selectedStationId!,
+            ),
       SystemSettingsScreen(
         userEmail: widget.userEmail,
         onSignOut: widget.onSignOut,
