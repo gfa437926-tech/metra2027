@@ -181,10 +181,11 @@ export class PhenomenaInputComponent implements OnDestroy {
     const accountId = this.session.user()?.userId;
     return accountId ? this.scopedPhenomena.filter(p => p.capturedAccountId === accountId && p.phenomenon_status === 'نشطة').length : 0;
   }
-  get todayCount(): number { const today = this.localDate(); return this.scopedPhenomena.filter(p => p.phenomenon_date === today).length; }
+  get todayCount(): number { const today = new Date().toISOString().slice(0, 10); return this.scopedPhenomena.filter(p => p.phenomenon_date === today).length; }
   get statusText(): string {
-    if (!this.activePhenomenonInContext) return 'لا توجد ظاهرة نشطة حالياً في هذا الحساب والمحطة';
-    return this.isPaused ? `تم إيقاف تسجيل الظاهرة مؤقتاً: ${this.activePhenomenonInContext.phenomenon_type}` : `جاري تسجيل الظاهرة: ${this.activePhenomenonInContext.phenomenon_type}`;
+    const active = this.activePhenomenonInContext;
+    if (!active) return 'لا توجد ظاهرة نشطة حالياً في هذا الحساب والمحطة';
+    return this.isPaused ? `تم إيقاف تسجيل الظاهرة مؤقتاً: ${active.phenomenon_type}` : `جاري تسجيل الظاهرة: ${active.phenomenon_type}`;
   }
   get statusDetails(): string {
     if (!this.activePhenomenonInContext) return 'قم ببدء ظاهرة جديدة';
@@ -198,7 +199,7 @@ export class PhenomenaInputComponent implements OnDestroy {
         case 'active': return p.phenomenon_status === 'نشطة';
         case 'ended': return p.phenomenon_status === 'منتهية';
         case 'my': return !!accountId && p.capturedAccountId === accountId;
-        case 'today': return p.phenomenon_date === this.localDate();
+        case 'today': return p.phenomenon_date === new Date().toISOString().slice(0, 10);
         default: return true;
       }
     });
@@ -280,12 +281,13 @@ export class PhenomenaInputComponent implements OnDestroy {
     this.updateDuration();
   }
   stopPhenomenon(): void {
-    if (!this.activePhenomenonInContext) return;
+    const active = this.activePhenomenonInContext;
+    if (!active) return;
     const now = new Date();
     const local = this.localTime();
     const elapsed = this.accumulatedDurationMs + (this.isPaused ? 0 : now.getTime() - this.startedAt);
     const ended: LocalPhenomenon = {
-      ...this.activePhenomenon,
+      ...active,
       end_time: now.toISOString().slice(11, 19),
       end_time_local: local,
       phenomenon_duration: this.formatDuration(elapsed),
