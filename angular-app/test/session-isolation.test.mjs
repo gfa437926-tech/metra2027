@@ -430,6 +430,13 @@ test('a stale authority action completion cannot erase feedback from a newer act
   assert.doesNotMatch(body, /if \(!isCurrent\(\)\) \{[\s\S]*?this\.notice = ''[\s\S]*?this\.error = ''/);
 });
 
+test('authority scope changes clear role and permission selections before loading', () => {
+  const authority = read('../src/app/features/users/authority-access.component.ts');
+  const start = authority.indexOf('async loadAuthorityData(): Promise<void>');
+  const end = authority.indexOf('\n  async setView(', start);
+  const body = authority.slice(start, end);
+  assert.match(body, /this\.roles = \[\];[\s\S]*?this\.permissions = \[\];[\s\S]*?this\.roleCode = '';[\s\S]*?this\.permissionCode = '';/);
+});
 test('clearing the selected authority invalidates pending authority reads and clears prior data', () => {
   const authority = read('../src/app/features/users/authority-access.component.ts');
   const start = authority.indexOf('async loadAuthorityData(): Promise<void>');
