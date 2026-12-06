@@ -104,7 +104,7 @@ export class ScopedObservationDraftStore {
   private containsCredentialField(value: unknown): boolean {
     const pending: unknown[] = [value];
     const visited = new WeakSet<object>();
-    const credentialField = /^(?:access[_-]?token|refresh[_-]?token|password|authorization|bearer[_-]?token)$/i;
+    const credentialField = /^(?:access[_-]?token|refresh[_-]?token|id[_-]?token|password|authorization|bearer[_-]?token|api[_-]?key|client[_-]?secret|secret|cookie|set-cookie)$/i;
 
     while (pending.length > 0) {
       const current = pending.pop();
