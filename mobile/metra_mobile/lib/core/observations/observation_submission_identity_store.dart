@@ -70,6 +70,16 @@ class ObservationSubmissionIdentityStore {
           if (entry.key is! String || entry.value is! Map) {
             throw const FormatException('Invalid submission identity entry');
           }
+          final scopeParts = jsonDecode(entry.key as String);
+          if (scopeParts is! List ||
+              scopeParts.length != 2 ||
+              scopeParts[0] is! String ||
+              (scopeParts[0] as String).isEmpty ||
+              scopeParts[0] != (scopeParts[0] as String).trim() ||
+              scopeParts[1] is! String ||
+              (scopeParts[1] as String).trim().isEmpty) {
+            throw const FormatException('Invalid submission identity scope');
+          }
           final value = Map<String, dynamic>.from(entry.value as Map);
           final key = value['idempotencyKey'];
           final observedAtRaw = value['observedAt'];
