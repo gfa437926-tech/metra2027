@@ -28,6 +28,8 @@ test('the access token is verified for the exact captured Supabase user', () => 
 test('a late 401 from an older account cannot expire the newer account session', () => {
   assert.match(interceptor, /request\.context\.get\(METRA_EXPECTED_USER_ID\)/);
   assert.match(interceptor, /session\.user\(\)\?\.userId === expectedUserId/);
+  assert.match(interceptor, /expectedUserId && session\.user\(\)\?\.userId === expectedUserId/);
+  assert.doesNotMatch(interceptor, /!expectedUserId \|\|/);
 });
 
 test('review queue reads and decisions are pinned to the captured account', () => {
