@@ -116,7 +116,8 @@ export class DailyReportsComponent {
   get apiReady(): boolean { return this.api.isConfigured; }
   get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
   get selectedStationName(): string {
-    return this.session.stations().find(station => station.id === this.selectedStationId && !station.is_demo)?.name_ar ?? '';
+    const station = this.session.stations().find(item => item.id === this.selectedStationId && !item.is_demo);
+    return station ? (station.name_ar || station.name_en || station.local_station_code || station.id) : '';
   }
 
   async submitToServer(event: Event, form: HTMLFormElement): Promise<void> {
