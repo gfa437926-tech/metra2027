@@ -28,29 +28,34 @@ class MetraErrorPresenter {
 
   /// Status-aware mapping for [MetraApiException].
   static String forApiException(MetraApiException error) {
-    if (error.userMessage != null && error.userMessage!.trim().isNotEmpty) {
-      return error.userMessage!.trim();
-    }
-    // Prefer specialized code messages only when the switch has a concrete mapping
-    // (not the generic fallback). Unknown server codes still use status-based text.
-    if (error.code != 'request_failed' && error.code.isNotEmpty) {
-      final specialized = error.displayMessage;
-      const genericFallback =
-          'تعذر إتمام العملية. أعد المحاولة أو تواصل مع الدعم.';
-      if (specialized != genericFallback) {
-        return specialized;
-      }
-    }
+    final specialized = switch (error.code) {
+      'api_not_configured' => 'عنوان خدمة METRA غير مضبوط. راجع إعدادات الاتصال.',
+      'authentication_required' => 'انتهت الجلسة أو يلزم تسجيل الدخول مجدداً.',
+      'invalid_station_id' => 'معرف المحطة غير صالح.',
+      'invalid_observation_id' => 'معرف الرصدة غير صالح.',
+      'invalid_idempotency_key' => 'مفتاح العملية غير صالح؛ احتفظ بالمسودة واطلب المساعدة.',
+      'unsupported_observation_type' => 'نوع الرصد غير مدعوم للإرسال.',
+      'unsupported_observation_validation' => 'نوع الرصد غير مدعوم للتحقق.',
+      'network_unavailable' => 'تعذر الاتصال بالخادم. احتُفظ بالمسودة ويمكن إعادة المحاولة.',
+      'timeout' => 'انتهت مهلة الطلب، ولا يمكن الجزم إن كان الخادم قد قبله. احتفظ بالمسودة وأعد المحاولة بالعملية نفسها لتجنب التكرار.',
+      'invalid_limit' || 'invalid_pagination' => 'معاملات التصفح غير صالحة.',
+      'invalid_observation_decision' => 'قرار المراجعة غير مدعوم.',
+      'decision_note_required' => 'يجب إدخال سبب الإرجاع للتصحيح.',
+      'registration_rejection_reason_required' => 'يجب إدخال سبب رفض طلب التسجيل.',
+      _ => null,
+    };
+    if (specialized != null) return specialized;
 
     return switch (error.statusCode) {
       400 || 422 => 'البيانات المرسلة غير صالحة. راجع الحقول وأعد المحاولة.',
       401 => 'انتهت الجلسة أو يلزم تسجيل الدخول مجدداً.',
       403 => 'لا تملك صلاحية تنفيذ هذه العملية.',
       404 => 'المورد المطلوب غير موجود أو لم يعد متاحاً.',
+      408 => 'انتهت مهلة الطلب؛ احتفظ بالمسودة وأعد المحاولة بنفس مفتاح العملية.',
       409 => 'تعارض في الطلب. قد تكون العملية نُفذت مسبقاً.',
       429 => 'تم تجاوز حد الطلبات. انتظر قليلاً ثم أعد المحاولة.',
-      >= 500 => 'حدث خطأ في الخادم. حاول لاحقاً أو أبلغ الدعم.',
-      _ => error.displayMessage,
+      >= 500 => 'حدث خطأ في الخادم. احتفظ بالمسودة وحاول لاحقاً.',
+      _ => 'تعذر إتمام العملية. أعد المحاولة أو تواصل مع الدعم.',
     };
   }
 
