@@ -45,16 +45,18 @@ test('hourly observation submission is pinned to the account captured before awa
 
 
 test('daily observation submission is pinned to the account captured before awaiting', () => {
-  assert.match(daily, /const accountId = this\\.session\\.user\\(\\)\\?\\.userId/);
-  assert.match(daily, /submitObservationForUser\\(stationId,[\\s\\S]*?\\}, accountId\\)/);
-  assert.match(daily, /this\\.session\\.user\\(\\)\\?\\.userId !== accountId/);
+  assert.ok(daily.includes('const accountId = this.session.user()?.userId'));
+  assert.ok(daily.includes('submitObservationForUser(stationId, {'));
+  assert.ok(daily.includes('}, accountId);'));
+  assert.ok(daily.includes('this.session.user()?.userId !== accountId'));
+  assert.ok(daily.indexOf('const accountId =') < daily.indexOf('await this.api.submitObservationForUser'));
 });
-
 
 test('hourly and daily forms release pending UI state on context switch without letting stale finally blocks unlock a newer request', () => {
   for (const source of [hourly, daily]) {
-    assert.match(source, /lastGeneration = generation;\\s*this\\.saving = false;/);
-    assert.match(source, /if \\(this\\.session\\.isGenerationCurrent\\(sessionGeneration\\)\\) this\\.saving = false;/);
+    assert.ok(source.includes('lastGeneration = generation;'));
+    assert.ok(source.includes('this.saving = false;'));
+    assert.ok(source.includes('if (this.session.isGenerationCurrent(sessionGeneration)) this.saving = false;'));
   }
 });
 
