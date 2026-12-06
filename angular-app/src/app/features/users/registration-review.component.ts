@@ -294,7 +294,8 @@ export class RegistrationReviewComponent implements OnInit {
 
   async loadQueue(): Promise<void> {
     const stationId = this.session.activeStationId();
-    if (!stationId || !this.api.isConfigured) {
+    const expectedUserId = this.session.user()?.userId;
+    if (!stationId || !expectedUserId || !this.api.isConfigured) {
       this.loadRequestGeneration += 1;
       this.requests = [];
       this.auditEvents = [];
@@ -309,7 +310,8 @@ export class RegistrationReviewComponent implements OnInit {
     const isCurrent = (): boolean =>
       requestId === this.loadRequestGeneration &&
       this.session.isGenerationCurrent(sessionGeneration) &&
-      this.session.activeStationId() === stationId;
+      this.session.activeStationId() === stationId &&
+      this.session.user()?.userId === expectedUserId;
 
     this.loadingQueue = true;
     this.error = '';
