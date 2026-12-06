@@ -226,7 +226,7 @@ export class AuthorityAccessComponent {
     this.loadingAuthorities = true;
     this.error = '';
     try {
-      const authorities = await this.api.getAuthorities();
+      const authorities = await this.api.getAuthorities(userId);
       if (requestId !== this.authoritiesGeneration || this.session.user()?.userId !== userId) return;
       this.authorities = authorities;
       this.selectedAuthorityId = authorities[0]?.id ?? '';
@@ -243,7 +243,10 @@ export class AuthorityAccessComponent {
   }
 
   async onAuthorityChanged(): Promise<void> {
+    this.actionGeneration += 1;
+    this.busy = false;
     this.notice = '';
+    this.error = '';
     await this.loadAuthorityData();
   }
 
@@ -256,12 +259,17 @@ export class AuthorityAccessComponent {
     const userId = this.session.user()?.userId;
     if (!authorityId || !userId) return;
     const requestId = ++this.dataGeneration;
+    this.viewGeneration += 1;
+    this.roles = [];
+    this.permissions = [];
+    this.queue = [];
+    this.audit = [];
     this.loading = true;
     this.error = '';
     try {
       const [roles, permissions] = await Promise.all([
-        this.api.getMembershipRoles(authorityId),
-        this.api.getPermissionOptions(authorityId).catch(() => [])
+        this.api.getMembershipRoles(userId, authorityId),
+        this.api.getPermissionOptions(userId, authorityId).catch(() => [])
       ]);
       if (requestId !== this.dataGeneration || this.selectedAuthorityId !== authorityId ||
           this.session.user()?.userId !== userId) return;
@@ -283,6 +291,8 @@ export class AuthorityAccessComponent {
 
   async setView(view: AuthorityAccessKind | 'audit'): Promise<void> {
     this.view = view;
+    this.queue = [];
+    this.audit = [];
     await this.loadCurrentView();
   }
 
@@ -294,13 +304,13 @@ export class AuthorityAccessComponent {
     const requestId = ++this.viewGeneration;
     try {
       if (view === 'audit') {
-        const audit = await this.api.getAudit(authorityId);
+        const audit = await this.api.getAudit(userId, authorityId);
         if (requestId !== this.viewGeneration || this.selectedAuthorityId !== authorityId ||
             this.view !== view || this.session.user()?.userId !== userId) return;
         this.audit = audit;
         this.queue = [];
       } else {
-        const queue = await this.api.getQueue(authorityId, view);
+        const queue = await this.api.getQueue(userId, authorityId, view);
         if (requestId !== this.viewGeneration || this.selectedAuthorityId !== authorityId ||
             this.view !== view || this.session.user()?.userId !== userId) return;
         this.queue = queue;
@@ -318,9 +328,12 @@ export class AuthorityAccessComponent {
 
   async submitMembership(): Promise<void> {
     if (!this.selectedAuthorityId || !this.roleCode || this.membershipReason.trim().length < 5) return;
-    await this.run(async () => {
-      await this.api.requestMembership(this.selectedAuthorityId, this.roleCode,
-        this.membershipReason.trim(), this.targetUserId.trim() || undefined);
+    await this.run(async (userId, authorityId, isCurrent) => {
+      const roleCode = this.roleCode;
+      const reason = this.membershipReason.trim();
+      const targetUserId = this.targetUserId.trim() || undefined;
+      await this.api.requestMembership(userId, authorityId, roleCode, reason, targetUserId);
+      if (!isCurrent()) return;
       this.membershipReason = '';
       this.targetUserId = '';
       this.notice = 'تم إرسال طلب العضوية للمراجعة.';
@@ -329,8 +342,11 @@ export class AuthorityAccessComponent {
 
   async submitGrant(): Promise<void> {
     if (!this.selectedAuthorityId || !this.permissionCode || this.grantReason.trim().length < 5) return;
-    await this.run(async () => {
-      await this.api.requestPermissionGrant(this.selectedAuthorityId, this.permissionCode, this.grantReason.trim());
+    await this.run(async (userId, authorityId, isCurrent) => {
+      const permissionCode = this.permissionCode;
+      const reason = this.grantReason.trim();
+      await this.api.requestPermissionGrant(userId, authorityId, permissionCode, reason);
+      if (!isCurrent()) return;
       this.grantReason = '';
       this.notice = 'تم إرسال طلب المنحة للمراجعة.';
     });
@@ -339,11 +355,13 @@ export class AuthorityAccessComponent {
   async decide(item: AuthorityAccessQueueItem, decision: 'approve' | 'reject', reason: string): Promise<void> {
     if (!this.selectedAuthorityId || reason.trim().length < 5) return;
     if (this.view !== 'membership' && this.view !== 'permission_grant') return;
-    await this.run(async () => {
-      if (this.view === 'membership')
-        await this.api.decideMembership(this.selectedAuthorityId, item.id, decision, reason.trim());
+    const view = this.view;
+    await this.run(async (userId, authorityId, isCurrent) => {
+      if (view === 'membership')
+        await this.api.decideMembership(userId, authorityId, item.id, decision, reason.trim());
       else
-        await this.api.decidePermissionGrant(this.selectedAuthorityId, item.id, decision, reason.trim());
+        await this.api.decidePermissionGrant(userId, authorityId, item.id, decision, reason.trim());
+      if (!isCurrent()) return;
       this.notice = decision === 'approve' ? 'تم اعتماد الطلب.' : 'تم رفض الطلب.';
     });
   }
@@ -352,11 +370,13 @@ export class AuthorityAccessComponent {
   async revoke(item: AuthorityAccessQueueItem, reason: string): Promise<void> {
     if (!this.selectedAuthorityId || reason.trim().length < 5) return;
     if (this.view !== 'membership_active' && this.view !== 'permission_grant_active') return;
-    await this.run(async () => {
-      if (this.view === 'membership_active')
-        await this.api.revokeMembership(this.selectedAuthorityId, item.id, reason.trim());
+    const view = this.view;
+    await this.run(async (userId, authorityId, isCurrent) => {
+      if (view === 'membership_active')
+        await this.api.revokeMembership(userId, authorityId, item.id, reason.trim());
       else
-        await this.api.revokePermissionGrant(this.selectedAuthorityId, item.id, reason.trim());
+        await this.api.revokePermissionGrant(userId, authorityId, item.id, reason.trim());
+      if (!isCurrent()) return;
       this.notice = 'تم إلغاء الصلاحية وتسجيل الحدث في سجل التدقيق.';
     });
   }
@@ -376,7 +396,7 @@ export class AuthorityAccessComponent {
 
   shortId(value: string): string { return value ? `${value.slice(0, 8)}…${value.slice(-4)}` : '—'; }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  private async run(action: (userId: string, authorityId: string, isCurrent: () => boolean) => Promise<void>): Promise<void> {
     const authorityId = this.selectedAuthorityId;
     const userId = this.session.user()?.userId;
     if (!authorityId || !userId || this.busy) return;
@@ -389,7 +409,7 @@ export class AuthorityAccessComponent {
       this.selectedAuthorityId === authorityId &&
       this.session.user()?.userId === userId;
     try {
-      await action();
+      await action(userId, authorityId, isCurrent);
       if (!isCurrent()) {
         this.notice = '';
         this.error = '';
