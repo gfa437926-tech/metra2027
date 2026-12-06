@@ -41,6 +41,11 @@ interface LocalPhenomenon {
         <div><strong>تسجيل الظاهرة ثم إرسالها للمراجعة</strong><p>يُسجّل المؤقت محلياً أثناء استمرار الظاهرة. بعد إنهائها يمكنك إرسال سجلها المكتمل عبر واجهة الرصد المعتمدة؛ يتطلب ذلك جلسة موثّقة ومحطة مخوّلة وإقرار صحة البيانات. لا يُعدّ السجل محفوظاً حتى يؤكد الخادم ذلك.</p></div>
       </section>
 
+      <section class="warning" *ngIf="activePhenomenon && !activePhenomenonInContext">
+        <i class="fa-solid fa-lock"></i>
+        <div><strong>يوجد مؤقت مرتبط بسياق آخر</strong><p>لا يمكن عرض تفاصيله أو إنهاؤه من الحساب أو المحطة الحالية. ارجع إلى الحساب والمحطة اللذين بدأ فيهما التسجيل قبل المتابعة.</p></div>
+      </section>
+
       <section class="stats">
         <article><strong id="totalPhenomena">{{ scopedPhenomena.length }}</strong><span>إجمالي الظواهر</span></article>
         <article><strong id="activePhenomena">{{ activeCount }}</strong><span>ظواهر نشطة</span></article>
@@ -62,7 +67,7 @@ interface LocalPhenomenon {
         </div>
 
         <div class="controls">
-          <div><button id="startBtn" class="start" type="button" (click)="startPhenomenon()" [disabled]="!!activePhenomenonInContext || !phenomenonType.trim()"><i class="fa-solid fa-play-circle"></i> بدء الظاهرة</button><small>بدء تسجيل المؤقت وربط السجل بالحساب والمحطة الحاليين</small></div>
+          <div><button id="startBtn" class="start" type="button" (click)="startPhenomenon()" [disabled]="!!activePhenomenon || !phenomenonType.trim()"><i class="fa-solid fa-play-circle"></i> بدء الظاهرة</button><small>بدء تسجيل المؤقت وربط السجل بالحساب والمحطة الحاليين</small></div>
           <div><button id="pauseBtn" class="pause" type="button" (click)="togglePause()" [disabled]="!activePhenomenonInContext"><i [class]="isPaused ? 'fa-solid fa-play-circle' : 'fa-solid fa-pause-circle'"></i> {{ isPaused ? 'استئناف' : 'إيقاف مؤقت' }}</button><small>توقف مؤقت في التسجيل</small></div>
           <div><button id="stopBtn" class="stop" type="button" (click)="stopPhenomenon()" [disabled]="!activePhenomenonInContext"><i class="fa-solid fa-stop-circle"></i> إنهاء الظاهرة</button><small>إنهاء المؤقت ثم إرسال السجل المكتمل</small></div>
         </div>
