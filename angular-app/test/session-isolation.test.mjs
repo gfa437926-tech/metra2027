@@ -592,6 +592,8 @@ test('monthly report refuses contradictory day, month, and year filters', () => 
   assert.match(monthly, /this\.month&&this\.month!==dateMonth/);
   assert.match(monthly, /تاريخ اليوم المحدد لا يطابق السنة المختارة/);
   assert.match(monthly, /تاريخ اليوم المحدد لا يطابق الشهر المختار/);
+  assert.equal((monthly.match(/this\.periodLabel='معايير غير متطابقة'/g) ?? []).length, 2,
+    'a rejected filter must not leave the previous period label visible');
   assert.match(monthly, /لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد/);
 });
 
