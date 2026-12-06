@@ -654,8 +654,14 @@ class MetraApiClient {
       throw const MetraApiException(401, 'authentication_required');
     }
     final uri = _baseUri!.resolve(path);
-    final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer ${token.trim()}'});
+    final request = http.Request(method, uri)
+      // Never forward a bearer token through an HTTP redirect. Redirects are
+      // treated as non-success responses by the status check below.
+      ..followRedirects = false
+      ..headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer ${token.trim()}',
+      });
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
