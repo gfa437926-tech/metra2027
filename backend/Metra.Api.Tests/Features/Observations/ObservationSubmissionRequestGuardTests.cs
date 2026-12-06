@@ -101,7 +101,7 @@ public sealed class ObservationSubmissionRequestGuardTests
 }
 
 
-public sealed class ObservationDecisionRequestGuardTests
+public sealed class ObservationDecisionRequestGuardBoundaryTests
 {
     [Theory]
     [InlineData("approve", null)]
