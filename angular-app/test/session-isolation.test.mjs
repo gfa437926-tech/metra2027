@@ -14,6 +14,7 @@ const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
 const soil = read('../src/app/features/soil/soil-temperature.component.ts');
 const climate = read('../src/app/features/reports/climate-reports.component.ts');
+const rainfall = read('../src/app/features/reports/rainfall-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
@@ -681,4 +682,15 @@ test('climate preview cannot represent a local simulation as a server submission
   assert.match(climate, /لم تُرسل أي بيانات إلى الخادم/);
   assert.doesNotMatch(climate, /status:'draft'\|'submitted'/);
   assert.doesNotMatch(climate, /بانتظار المراجعة/);
+});
+
+test('rainfall preview validates the submitted time and date controls rather than stale component state', () => {
+  assert.match(rainfall, /const timeValue = time\?\.value \?\? ''/);
+  assert.match(rainfall, /const timeMatch = \/\^\(\?:\[01\]\\\\d\|2\[0-3\]\):\[0-5\]\\\\d\$\//);
+  assert.match(rainfall, /totalMinutes >= 510 && totalMinutes <= 570/);
+  assert.match(rainfall, /const dateValid = \/\^\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\$\//);
+  assert.match(rainfall, /this\.utcTime = `\$\{String\(\(hours \+ 21\) % 24\)/);
+  assert.match(rainfall, /\$\{timeValue\}/);
+  assert.match(rainfall, /إرسال النشرة — غير متاح في المعاينة/);
+  assert.doesNotMatch(rainfall, /this\.localTime\.split\(': '\)/);
 });
