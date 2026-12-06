@@ -10,7 +10,7 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>لا توجد حالياً خدمة قراءة مرتبطة بمصدر البيانات؛ لذلك لا يتم احتساب أو اختلاق أي قيم مناخية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-sliders"></i> إعداد التقرير</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations();track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
+    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
     <label>السنة الأساسية<select (change)="year=$any($event.target).value"><option value="">اختر السنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
     <label>نوع التقرير<select (change)="onTypeChange($any($event.target).value)"><option value="summary">ملخص سنوي</option><option value="comparison">مقارنة سنوات</option><option value="extremes">القيم القصوى والدنيا</option><option value="completeness">اكتمال السجلات</option></select></label>
     <label *ngIf="type==='comparison'">سنة المقارنة<select (change)="compareYear=$any($event.target).value"><option value="">اختر سنة المقارنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
