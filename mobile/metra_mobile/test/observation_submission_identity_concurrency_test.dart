@@ -365,4 +365,40 @@ void main() {
     expect(backend.values, isEmpty);
   });
 
+  test('syntactically valid snapshot with oversized retry key fails closed without overwrite', () async {
+    final backend = _MemorySecureBackend();
+    backend.values['metra2027.observation_submission_identities.v1'] =
+        jsonEncode({
+      '["account-a","payload-1"]': {
+        'idempotencyKey': 'x' * 129,
+        'observedAt': '2026-12-06T00:00:00.000Z',
+      },
+    });
+    final store = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    final original = backend.values['metra2027.observation_submission_identities.v1'];
+
+    await expectLater(
+      store.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-1',
+        formType: 'hourly',
+        stationId: 'station-a',
+      ),
+      throwsFormatException,
+    );
+    expect(backend.values['metra2027.observation_submission_identities.v1'], original);
+    await expectLater(
+      store.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-1',
+        formType: 'hourly',
+        stationId: 'station-a',
+      ),
+      throwsStateError,
+    );
+    expect(backend.values['metra2027.observation_submission_identities.v1'], original);
+  });
+
 }
