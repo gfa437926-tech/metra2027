@@ -168,10 +168,40 @@ public static class ObservationSubmissionRequestGuard
         if (request.ObservedAt is null ||
             request.Payload is null ||
             request.Payload.Value.ValueKind != JsonValueKind.Object ||
-            Encoding.UTF8.GetByteCount(request.Payload.Value.GetRawText()) > 65536)
+            Encoding.UTF8.GetByteCount(request.Payload.Value.GetRawText()) > 65536 ||
+            HasDuplicateProperties(request.Payload.Value))
             return "invalid_observation_payload";
 
         return null;
+    }
+
+    // Reject duplicate keys at every nesting level. Different JSON consumers can
+    // otherwise select different occurrences (first-wins vs last-wins), making
+    // the validated value differ from the persisted value.
+    private static bool HasDuplicateProperties(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (!names.Add(property.Name) || HasDuplicateProperties(property.Value))
+                        return true;
+                }
+                return false;
+            }
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    if (HasDuplicateProperties(item))
+                        return true;
+                }
+                return false;
+            default:
+                return false;
+        }
     }
 }
 
