@@ -69,6 +69,12 @@ export class MetraSessionService {
     // changes also advance this generation and make this result stale.
     this._requestGeneration.update(g => g + 1);
     const generation = this._requestGeneration();
+    // Clear the previous identity's station-scoped context immediately. A
+    // different account must never see the previous account's station list
+    // while the new identity lookup is pending.
+    this._user.set(null);
+    this._activeStation.set({ station: null, loadedAt: null });
+    this._stations.set([]);
     this._loading.set(true);
     this._error.set(null);
     try {
