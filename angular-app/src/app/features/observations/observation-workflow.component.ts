@@ -95,7 +95,7 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
     @media(max-width:700px){header,.card-heading{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:1fr}.card{padding:14px}table,thead,tbody,tr,td{display:block}thead{display:none}tbody tr{border:1px solid #e8edf0;border-radius:9px;margin-bottom:12px;padding:7px}td{display:flex;justify-content:space-between;gap:10px;white-space:normal;overflow-wrap:anywhere;padding:8px 5px}td:before{content:attr(data-label);font-weight:700;color:#77838c}.actions{justify-content:flex-start}.empty{display:block}.empty:before{display:none}}
   `]
 })
-export class ObservationWorkflowComponent implements OnInit {
+export class ObservationWorkflowComponent {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
   stationId = '';
