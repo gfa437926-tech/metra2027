@@ -586,6 +586,13 @@ test('dashboard features without an implemented route are explicitly marked as p
 const monthly = read('../src/app/features/reports/monthly-reports.component.ts');
 const annual = read('../src/app/features/reports/annual-reports.component.ts');
 
+test('editing any monthly report filter invalidates the previously applied criteria label', () => {
+  for (const field of ['station', 'year', 'month', 'date']) {
+    assert.ok(monthly.includes(`${field}=$any($event.target).value;invalidateSearch()`), 'missing invalidation for ' + field);
+  }
+  assert.match(monthly, /invalidateSearch\(\)\{this\.periodLabel='لم يتم تنفيذ البحث';this\.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة\.'/);
+});
+
 test('monthly report refuses contradictory day, month, and year filters', () => {
   assert.match(monthly, /if\s*\(\s*this\.date\s*\)[\s\S]*?const\s+\[dateYear,dateMonth\]\s*=\s*this\.date\.split\('-'\)/);
   assert.match(monthly, /this\.year&&this\.year!==dateYear/);
