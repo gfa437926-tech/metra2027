@@ -8,6 +8,7 @@ const auth = read('../src/app/core/supabase/supabase-auth.service.ts');
 const interceptor = read('../src/app/core/session/auth-expiry.interceptor.ts');
 const workflow = read('../src/app/features/observations/observation-workflow.component.ts');
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
+const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
@@ -40,6 +41,13 @@ test('hourly observation submission is pinned to the account captured before awa
   assert.match(hourly, /const accountId = this\.session\.user\(\)\?\.userId/);
   assert.match(hourly, /submitObservationForUser\(stationId,[\s\S]*?\}, accountId\)/);
   assert.match(hourly, /this\.session\.user\(\)\?\.userId !== accountId/);
+});
+
+
+test('daily observation submission is pinned to the account captured before awaiting', () => {
+  assert.match(daily, /const accountId = this\\.session\\.user\\(\\)\\?\\.userId/);
+  assert.match(daily, /submitObservationForUser\\(stationId,[\\s\\S]*?\\}, accountId\\)/);
+  assert.match(daily, /this\\.session\\.user\\(\\)\\?\\.userId !== accountId/);
 });
 
 test('session and station switches invalidate older asynchronous work', () => {
