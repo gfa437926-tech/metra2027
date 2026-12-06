@@ -462,3 +462,12 @@ test('authority actions do not mutate a newly selected account or authority afte
   }
   assert.match(authority, /this\.actionGeneration \+= 1;\s*this\.busy = false;\s*this\.notice = ''/);
 });
+
+test('observation API exposes no account-unpinned submit, review-read or decision methods', () => {
+  assert.match(api, /async submitObservationForUser\\(stationId: string, submission: ObservationSubmission, expectedUserId: string/);
+  assert.match(api, /async getReviewQueueForUser\\(stationId: string, expectedUserId: string/);
+  assert.match(api, /async decideForUser\\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
+  assert.doesNotMatch(api, /async (?:submitObservation|getReviewQueue|decide)\\(/);
+  assert.equal((api.match(/this\\.authContext\\(expectedUserId\\)/g) ?? []).length, 3,
+    'every account-scoped observation operation must verify the initiating user');
+});
