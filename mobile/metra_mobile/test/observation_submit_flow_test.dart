@@ -11,18 +11,21 @@ import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
-class _FailWhenEmptyDraftSnapshotSecureBackend implements MetraLocalSecureBackend {
+class _FailOnDraftDeletionWriteSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
-  bool rejectedEmptySnapshot = false;
+  int writes = 0;
+  bool rejectedDeletionWrite = false;
 
   @override
   Future<String?> read(String key) async => values[key];
 
   @override
   Future<void> write(String key, String value) async {
-    final decoded = jsonDecode(value);
-    if (decoded is Map && decoded.isEmpty) {
-      rejectedEmptySnapshot = true;
+    writes++;
+    // The first write persists the draft. Reject the following transaction,
+    // which is the attempted durable deletion after server acceptance.
+    if (writes == 2) {
+      rejectedDeletionWrite = true;
       throw StateError('simulated durable draft deletion failure');
     }
     values[key] = value;
@@ -1021,7 +1024,7 @@ void main() {
   test(
     'accepted submit keeps retry identity when draft deletion is not durable',
     () async {
-      final draftBackend = _FailWhenEmptyDraftSnapshotSecureBackend();
+      final draftBackend = _FailOnDraftDeletionWriteSecureBackend();
       final drafts = ObservationDraftStore.forTesting(
         secureStore: MetraLocalSecureStore.forTesting(backend: draftBackend),
       )..setActiveAccountKey('test-account');
@@ -1065,7 +1068,7 @@ void main() {
 
         expect(outcome.succeeded, isTrue);
         expect(outcome.clearedDraft, isFalse);
-        expect(draftBackend.rejectedEmptySnapshot, isTrue);
+        expect(draftBackend.rejectedDeletionWrite, isTrue);
         expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
         expect(submittedKey, isNotEmpty);
         final fingerprint = jsonEncode({
