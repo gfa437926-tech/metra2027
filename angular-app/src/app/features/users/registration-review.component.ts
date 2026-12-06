@@ -383,7 +383,7 @@ export class RegistrationReviewComponent implements OnInit {
         this.error = this.errorMessage(error);
       }
     } finally {
-      if (this.session.isGenerationCurrent(sessionGeneration)) this.busyRequestId = null;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.busyRequestId = null;
     }
   }
 
