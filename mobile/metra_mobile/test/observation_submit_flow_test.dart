@@ -1022,6 +1022,162 @@ void main() {
     expect(retry.idempotencyKey, submittedIdempotencyKey);
     api.close();
   });
+  test('newer draft edits made during submit are never cleared', () async {
+    SharedPreferences.setMockInitialValues({});
+    final submitStarted = Completer<void>();
+    final submitResponse = Completer<http.Response>();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('test-account');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    String? submittedKey;
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submittedKey =
+            (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+        if (!submitStarted.isCompleted) submitStarted.complete();
+        return submitResponse.future;
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 29},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await submitStarted.future;
+    drafts.save(
+      stationId: stationId,
+      formType: 'hourly',
+      values: const {'temp': 30},
+    );
+    await drafts.flush();
+    submitResponse.complete(
+      http.Response(
+        jsonEncode({'id': 'accepted-original', 'status': 'submitted'}),
+        200,
+      ),
+    );
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isTrue);
+    expect(outcome.clearedDraft, isFalse);
+    expect(drafts.get(stationId, 'hourly')?.values['temp'], 30);
+    final originalFingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationId,
+      'values': {'temp': 29},
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'test-account',
+      fingerprint: originalFingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(retry.idempotencyKey, submittedKey);
+    api.close();
+  });
+
+  test('client timeout keeps the original idempotency key for retry', () async {
+    SharedPreferences.setMockInitialValues({});
+    final firstSubmitResponse = Completer<http.Response>();
+    final firstSubmitStarted = Completer<void>();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('test-account');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final submitKeys = <String>[];
+    var submitCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      requestTimeout: const Duration(milliseconds: 20),
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/observations')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submitKeys.add(
+            (body['idempotency_key'] ?? body['idempotencyKey']).toString(),
+          );
+          submitCalls++;
+          if (submitCalls == 1) {
+            firstSubmitStarted.complete();
+            return firstSubmitResponse.future;
+          }
+          return http.Response(
+            jsonEncode({'id': 'accepted-on-retry', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final first = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    await firstSubmitStarted.future;
+    final firstOutcome = await first;
+    expect(firstOutcome.succeeded, isFalse);
+    expect(firstOutcome.messageAr, contains('لا يمكن الجزم'));
+    expect(drafts.get(stationId, 'hourly')?.values['temp'], 28);
+    // Simulate the server completing after the client has timed out.
+    firstSubmitResponse.complete(
+      http.Response(
+        jsonEncode({'id': 'accepted-after-timeout', 'status': 'submitted'}),
+        200,
+      ),
+    );
+
+    final retryOutcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    expect(retryOutcome.succeeded, isTrue);
+    expect(retryOutcome.clearedDraft, isTrue);
+    expect(submitKeys, hasLength(2));
+    expect(submitKeys[1], submitKeys[0]);
+    api.close();
+  });
+
   test('concurrent identical submits share one durable idempotency key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
