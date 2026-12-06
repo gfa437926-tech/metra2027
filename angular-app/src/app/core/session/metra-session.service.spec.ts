@@ -63,6 +63,26 @@ describe('MetraSessionService', () => {
     expect(service.stations().length).toBe(0);
   });
 
+  it('keeps the newest account when an older bootstrap resolves last', async () => {
+    let resolveOld!: (email: string | null) => void;
+    let resolveNew!: (email: string | null) => void;
+    authMock.getCurrentUserEmail.and.returnValues(
+      new Promise<string | null>((resolve) => { resolveOld = resolve; }),
+      new Promise<string | null>((resolve) => { resolveNew = resolve; })
+    );
+    apiMock.getAllStations.and.returnValue(Promise.resolve([]));
+
+    const oldInitialization = service.initialize();
+    const newInitialization = service.initialize();
+    resolveNew('new-user@example.test');
+    await newInitialization;
+    resolveOld('old-user@example.test');
+    await oldInitialization;
+
+    expect(service.user()?.email).toBe('new-user@example.test');
+    expect(service.isAuthenticated()).toBeTrue();
+  });
+
   it('does not restore a stale session when bootstrap finishes after logout', async () => {
     let resolveEmail!: (email: string | null) => void;
     authMock.getCurrentUserEmail.and.returnValue(
