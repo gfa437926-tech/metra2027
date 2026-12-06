@@ -82,7 +82,8 @@ export class ScopedObservationDraftStore {
           !Number.isFinite(Date.parse(value.savedAt)) ||
           Date.parse(value.savedAt) > Date.now() ||
           Date.now() - Date.parse(value.savedAt) > this.maxAgeMs ||
-          !value.data || typeof value.data !== 'object' || Array.isArray(value.data)) {
+          !value.data || typeof value.data !== 'object' || Array.isArray(value.data) ||
+          this.containsCredentialField(value.data)) {
         storage.removeItem(key);
         return null;
       }
