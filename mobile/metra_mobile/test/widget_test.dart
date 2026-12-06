@@ -167,6 +167,7 @@ void main() {
       isTrue,
     );
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('1200.0 م'),
       300,
@@ -174,7 +175,6 @@ void main() {
     );
     expect(find.text('1200.0 م'), findsOneWidget);
     expect(find.text('المسافة من المرجع'), findsWidgets);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
     api.close();
   });
 
