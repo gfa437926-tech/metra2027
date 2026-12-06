@@ -7,6 +7,7 @@ const api = read('../src/app/core/api/observation-api.service.ts');
 const auth = read('../src/app/core/supabase/supabase-auth.service.ts');
 const interceptor = read('../src/app/core/session/auth-expiry.interceptor.ts');
 const workflow = read('../src/app/features/observations/observation-workflow.component.ts');
+const registration = read('../src/app/features/users/registration-review.component.ts');
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
