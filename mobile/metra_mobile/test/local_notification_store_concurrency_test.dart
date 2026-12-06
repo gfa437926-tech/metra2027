@@ -197,4 +197,34 @@ void main() {
         containsAll(['account-a', 'account-b']));
   });
 
+
+  test('padded persisted account scope is rejected without rewriting snapshot',
+      () async {
+    final backend = _MemorySecureBackend();
+    final original = jsonEncode([
+      {
+        'id': 'n-1',
+        'titleAr': 'إشعار',
+        'bodyAr': 'نطاق حساب غير صالح',
+        'createdAt': DateTime.utc(2026, 12, 6).toIso8601String(),
+        'category': 'system',
+        'accountKey': ' account-a ',
+      }
+    ]);
+    backend.values['metra2027.local_notifications.v1'] = original;
+    final store = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+
+    await store.ensureLoaded();
+    store.add(
+      titleAr: 'إشعار جديد',
+      bodyAr: 'يجب عدم الكتابة فوق اللقطة غير الموثوقة',
+      category: 'system',
+    );
+    await store.flushForTesting();
+
+    expect(store.lastPersistError, isNotNull);
+    expect(backend.values['metra2027.local_notifications.v1'], original);
+  });
 }
