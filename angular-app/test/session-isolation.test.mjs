@@ -274,7 +274,7 @@ test('scoped draft storage rejects incomplete scopes and encodes each identity s
   assert.match(draftStore, /encodeURIComponent\(scope\.accountId\)/);
   assert.match(draftStore, /encodeURIComponent\(scope\.stationId\)/);
   assert.match(draftStore, /encodeURIComponent\(scope\.kind\)/);
-  assert.doesNotMatch(draftStore, /accessToken|refreshToken|password/i);
+  assert.match(draftStore, /containsCredentialField\(data\)/);
 });
 
 test('daily report drafts survive page reload within the browser tab and remain scoped to account and station', () => {
