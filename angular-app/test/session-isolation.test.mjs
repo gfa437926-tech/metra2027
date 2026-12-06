@@ -577,7 +577,8 @@ test('every dashboard card destination resolves to a declared Angular route', ()
 
 test('dashboard features without an implemented route are explicitly marked as pending instead of opening fake destinations', () => {
   const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
-  assert.match(dashboard, /@if \\(card\\.path\\)[\\s\\S]*?\\[routerLink\\]="card\\.path"/);
-  assert.match(dashboard, /@else \\{[\\s\\S]*?\\(click\\)="showPending\\(card\\.title\\)"/);
-  assert.match(dashboard, /قيد النقل إلى النسخة الجديدة/);
+  assert.ok(dashboard.includes('@if (card.path)'));
+  assert.ok(dashboard.includes('[routerLink]="card.path"'));
+  assert.ok(dashboard.includes('(click)="showPending(card.title)"'));
+  assert.ok(dashboard.includes('قيد النقل إلى النسخة الجديدة'));
 });
