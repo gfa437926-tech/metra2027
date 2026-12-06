@@ -196,3 +196,9 @@ test('review queue is cleared and reloaded when the account changes but station 
   assert.match(workflow, /this\.rows = \[\]/);
   assert.match(workflow, /if \(nextUserId && nextStationId && this\.api\.isConfigured\) void this\.load\(\)/);
 });
+
+test('registration review queue reads are pinned to the captured account as well as station generation', () => {
+  assert.match(registration, /const expectedUserId = this\.session\.user\(\)\?\.userId/);
+  assert.match(registration, /if \(!stationId \|\| !expectedUserId \|\| !this\.api\.isConfigured\)/);
+  assert.match(registration, /this\.session\.user\(\)\?\.userId === expectedUserId/);
+});
