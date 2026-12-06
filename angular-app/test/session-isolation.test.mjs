@@ -50,6 +50,14 @@ test('daily observation submission is pinned to the account captured before awai
   assert.match(daily, /this\\.session\\.user\\(\\)\\?\\.userId !== accountId/);
 });
 
+
+test('hourly and daily forms release pending UI state on context switch without letting stale finally blocks unlock a newer request', () => {
+  for (const source of [hourly, daily]) {
+    assert.match(source, /lastGeneration = generation;\\s*this\\.saving = false;/);
+    assert.match(source, /if \\(this\\.session\\.isGenerationCurrent\\(sessionGeneration\\)\\) this\\.saving = false;/);
+  }
+});
+
 test('session and station switches invalidate older asynchronous work', () => {
   assert.match(session, /this\._requestGeneration\.update\(generation => generation \+ 1\)/);
   assert.match(session, /isGenerationCurrent\(generation: number\)/);
