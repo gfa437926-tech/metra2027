@@ -10,7 +10,7 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>مصدر البيانات غير مربوط حالياً. لن تُعرض أرقام أو سجلات افتراضية على أنها بيانات رصد حقيقية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-filter"></i> معايير البحث والتصنيف</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations();track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
+    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
     <label>السنة<select (change)="year=$any($event.target).value;invalidateSearch()"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
     <label>الشهر<select (change)="month=$any($event.target).value;invalidateSearch()"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
     <label>اليوم<input type="date" [value]="date" (change)="date=$any($event.target).value;invalidateSearch()"></label>
