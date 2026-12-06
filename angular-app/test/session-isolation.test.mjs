@@ -389,3 +389,11 @@ test('station scope is revoked whenever the API directory is unavailable', () =>
   assert.match(refresh, /this\._stations\.set\(\[\]\);[\s\S]*?this\.setActiveStation\(null\)/);
   assert.match(session, /if \(this\.observationApi\.isConfigured\) \{[\s\S]*?await this\.refreshStations\(\);[\s\S]*?\} else \{[\s\S]*?this\._stations\.set\(\[\]\);[\s\S]*?this\.setActiveStation\(null\);/);
 });
+
+test('out-of-order station directory refreshes cannot overwrite the newest server response', () => {
+  assert.match(session, /private stationDirectoryGeneration = 0/);
+  assert.match(session, /const directoryGeneration = \+\+this\.stationDirectoryGeneration/);
+  assert.match(session, /directoryGeneration !== this\.stationDirectoryGeneration/);
+  assert.match(session, /directoryGeneration === this\.stationDirectoryGeneration/);
+  assert.match(session, /this\.stationDirectoryGeneration \+= 1/);
+});
