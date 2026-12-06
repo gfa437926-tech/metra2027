@@ -195,11 +195,13 @@ export class ObservationWorkflowComponent {
     try {
       await this.api.decideForUser(stationId, row.id, decision, expectedUserId, note);
       if (!this.session.isGenerationCurrent(sessionGeneration) ||
-          this.session.activeStationId() !== stationId) return;
+          this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.returnTarget = null;
       this.returnNote = '';
       await this.load();
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
       }
     } catch (error: unknown) {
