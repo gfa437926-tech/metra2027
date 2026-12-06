@@ -370,7 +370,7 @@ void main() {
     backend.values['metra2027.observation_submission_identities.v1'] =
         jsonEncode({
       '["account-a","payload-1"]': {
-        'idempotencyKey': 'x' * 129,
+        'idempotencyKey': List.filled(129, 'x').join(),
         'observedAt': '2026-12-06T00:00:00.000Z',
       },
     });
