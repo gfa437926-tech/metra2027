@@ -1,0 +1,151 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemorySecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('separate store instances preserve concurrent account-scoped drafts',
+      () async {
+    final backend = _MemorySecureBackend();
+    final first = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    final second = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-b');
+
+    await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
+
+    first.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 21},
+    );
+    second.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 29},
+    );
+    await Future.wait([first.flush(), second.flush()]);
+
+    final accountA = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    final accountB = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-b');
+    await Future.wait([accountA.ensureLoaded(), accountB.ensureLoaded()]);
+
+    expect(accountA.get('station-1', 'hourly')?.values['temperature'], 21);
+    expect(accountB.get('station-1', 'hourly')?.values['temperature'], 29);
+    expect(accountA.draftCount, 1);
+    expect(accountB.draftCount, 1);
+  });
+
+  test('station clear removes matching rows from the latest durable snapshot',
+      () async {
+    final backend = _MemorySecureBackend();
+    final clearingStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    final writingStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+
+    await Future.wait([
+      clearingStore.ensureLoaded(),
+      writingStore.ensureLoaded(),
+    ]);
+
+    writingStore.save(
+      stationId: 'station-to-clear',
+      formType: 'daily',
+      values: const {'rainfall': 4},
+    );
+    writingStore.save(
+      stationId: 'station-to-keep',
+      formType: 'daily',
+      values: const {'rainfall': 8},
+    );
+    await writingStore.flush();
+
+    // clearingStore loaded before the other instance wrote either record.
+    clearingStore.clearStation('station-to-clear');
+    await clearingStore.flush();
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await restored.ensureLoaded();
+
+    expect(restored.get('station-to-clear', 'daily'), isNull);
+    expect(restored.get('station-to-keep', 'daily')?.values['rainfall'], 8);
+  });
+
+  test('late accepted submit cannot clear a newer draft snapshot', () async {
+    final backend = _MemorySecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+
+    store.save(
+      stationId: 'station-1',
+      formType: 'phenomenon',
+      values: const {'phenomenonType': 'fog'},
+    );
+    await store.flush();
+    final submittedDraft = store.get('station-1', 'phenomenon')!;
+
+    store.save(
+      stationId: 'station-1',
+      formType: 'phenomenon',
+      values: const {'phenomenonType': 'dust-storm'},
+    );
+    await store.flush();
+
+    final cleared = await store.clearForAccountAndFlush(
+      'station-1',
+      'phenomenon',
+      accountKey: 'account-a',
+      expectedDraft: submittedDraft,
+    );
+
+    expect(cleared, isFalse);
+    expect(
+      store.get('station-1', 'phenomenon')?.values['phenomenonType'],
+      'dust-storm',
+    );
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await restored.ensureLoaded();
+    expect(
+      restored.get('station-1', 'phenomenon')?.values['phenomenonType'],
+      'dust-storm',
+    );
+  });
+}
