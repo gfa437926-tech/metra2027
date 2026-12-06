@@ -70,6 +70,8 @@ class _StationAdministrationScreenState
     Map<String, dynamic> request,
     String decision,
   ) async {
+    final stationId = widget.stationId;
+    if (stationId == null || stationId.trim().isEmpty) return;
     final requestId = request['request_id'] ?? request['id'];
     if (requestId is! String || requestId.isEmpty) {
       _showMessage('تعذر تحديد معرّف طلب التسجيل؛ لم يتم إرسال أي إجراء.');
@@ -109,11 +111,11 @@ class _StationAdministrationScreenState
       ),
     );
     noteController.dispose();
-    if (note == null || !mounted) return;
+    if (note == null || !mounted || widget.stationId != stationId) return;
 
     try {
       await widget.api.decideStationRegistrationRequest(
-        stationId: widget.stationId!,
+        stationId: stationId,
         requestId: requestId,
         decision: decision,
         note: note.isEmpty ? null : note,
