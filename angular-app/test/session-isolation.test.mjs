@@ -370,3 +370,10 @@ test('a station removed from the refreshed server directory is revoked and inval
 test('rejecting an oversized new draft also removes the older snapshot for that exact scope', () => {
   assert.match(draftStore, /byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
 });
+
+test('a failed station-directory refresh revokes the active station and invalidates pending work', () => {
+  const refreshFailure = session.slice(session.indexOf('async refreshStations()'), session.indexOf('  /** Only a station'));
+  assert.match(refreshFailure, /this\._stations\.set\(\[\]\)/);
+  assert.match(refreshFailure, /this\.setActiveStation\(null\)/);
+  assert.match(refreshFailure, /requestGeneration === this\._requestGeneration\(\) && userId === this\._user\(\)\?\.userId/);
+});
