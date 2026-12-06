@@ -433,4 +433,42 @@ void main() {
     }
   });
 
+  test('malformed persisted scope keys fail closed without rewriting snapshot', () async {
+    for (final invalidScopeKey in [
+      'not-json',
+      jsonEncode(['account-a']),
+      jsonEncode([' account-a ', 'payload-1']),
+      jsonEncode(['account-a', '   ']),
+      jsonEncode(['account-a', 'payload-1', 'extra']),
+    ]) {
+      final backend = _MemorySecureBackend();
+      backend.values['metra2027.observation_submission_identities.v1'] =
+          jsonEncode({
+        invalidScopeKey: {
+          'idempotencyKey': 'hourly-station-a-123',
+          'observedAt': '2026-12-06T00:00:00.000Z',
+        },
+      });
+      final store = ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+      );
+      final original =
+          backend.values['metra2027.observation_submission_identities.v1'];
+
+      await expectLater(
+        store.getOrCreate(
+          accountScope: 'account-a',
+          fingerprint: 'payload-1',
+          formType: 'hourly',
+          stationId: 'station-a',
+        ),
+        throwsFormatException,
+      );
+      expect(
+        backend.values['metra2027.observation_submission_identities.v1'],
+        original,
+      );
+    }
+  });
+
 }
