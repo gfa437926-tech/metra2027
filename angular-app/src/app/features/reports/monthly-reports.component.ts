@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MetraSessionService } from '../../core/session/metra-session.service';
 
@@ -34,6 +34,8 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
 })
 export class MonthlyReportsComponent {
  readonly session=inject(MetraSessionService);
+ private lastSessionGeneration=this.session.getGeneration();
+ constructor(){effect(()=>{const generation=this.session.requestGeneration();if(generation===this.lastSessionGeneration)return;this.lastSessionGeneration=generation;this.reset();});}
  station='';year='';month='';date='';message='اختر معايير البحث ثم اضغط تطبيق الفلاتر.';periodLabel='لم يتم تنفيذ البحث';
  get stations(){return this.session.stations();}
  readonly years=Array.from({length:25},(_,i)=>String(new Date().getFullYear()-i));
