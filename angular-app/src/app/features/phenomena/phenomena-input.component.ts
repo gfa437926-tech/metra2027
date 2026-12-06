@@ -376,9 +376,12 @@ export class PhenomenaInputComponent implements OnDestroy {
     if (this.isPaused) {
       this.startedAt = Date.now();
       this.isPaused = false;
+      if (!this.timer) this.timer = setInterval(() => this.updateDuration(), 1000);
     } else {
       this.accumulatedDurationMs += Date.now() - this.startedAt;
       this.isPaused = true;
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
     }
     this.showNotification(this.isPaused ? 'تم إيقاف تسجيل الظاهرة مؤقتاً' : 'تم استئناف تسجيل الظاهرة', this.isPaused ? 'warning' : 'info');
     this.updateDuration();
@@ -491,7 +494,7 @@ export class PhenomenaInputComponent implements OnDestroy {
       case 'submitted': return 'محفوظ في الخادم';
       case 'submitting': return 'جارٍ الإرسال إلى الخادم';
       case 'failed': return 'لم يؤكد الخادم الحفظ';
-      case 'unknown': return 'نتيجة الإرسال غير مؤكدة؛ يلزم التحقق من قائمة المراجعة';
+      case 'unknown': return 'النتيجة غير مؤكدة؛ أعد المحاولة بالمفتاح نفسه لمنع التكرار';
       default: return 'محلي — لم يُرسل بعد';
     }
   }
