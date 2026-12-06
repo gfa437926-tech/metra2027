@@ -368,22 +368,29 @@ export class RegistrationReviewComponent implements OnInit {
     const expectedUserId = this.session.user()?.userId;
     if (!stationId || !expectedUserId) return;
     const sessionGeneration = this.session.getGeneration();
+    const requestStage = this.stage;
+    const isSameScope = (): boolean =>
+      this.session.isGenerationCurrent(sessionGeneration) &&
+      this.session.activeStationId() === stationId &&
+      this.session.user()?.userId === expectedUserId;
+    const isSameView = (): boolean => isSameScope() && this.stage === requestStage && this.viewMode === 'queue';
     this.busyRequestId = item.id;
     this.error = '';
     this.notice = '';
     try {
-      await this.api.decide(stationId, item.id, this.stage, decision, note, expectedUserId);
-      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
-          this.session.user()?.userId !== expectedUserId) return;
-      this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
+      await this.api.decide(stationId, item.id, requestStage, decision, note, expectedUserId);
+      if (!isSameScope()) return;
+      if (isSameView()) {
+        this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
+      }
+      // The decision may have completed after the operator switched to audit/users
+      // or another review stage. Refresh the currently selected view, but do not
+      // publish stale success feedback into that different view.
       await this.loadQueue();
     } catch (error) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
-          this.session.user()?.userId === expectedUserId) {
-        this.error = this.errorMessage(error);
-      }
+      if (isSameView()) this.error = this.errorMessage(error);
     } finally {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.busyRequestId = null;
+      if (isSameScope()) this.busyRequestId = null;
     }
   }
 
