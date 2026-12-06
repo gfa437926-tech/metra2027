@@ -856,7 +856,7 @@ void main() {
       final drafts = ObservationDraftStore.instance;
       final accountAValues = _validValues(ObservationFieldCatalogs.hourly);
       final accountBValues = Map<String, Object?>.from(accountAValues)
-        ..['dryTemp'] = 35.0;
+        ..['dryTemp'] = 35;
       drafts.setActiveAccountKey('account-A');
       drafts.save(stationId: stationId, formType: 'hourly', values: accountAValues);
       await drafts.flush();
