@@ -807,3 +807,17 @@ test('scoped drafts reject decorated credential field names, not only exact toke
   assert.match(draftStore, /credential\/\.test\(key\)/);
   assert.match(draftStore, /isCredentialField\(normalizedKey\)/);
 });
+
+test('scoped drafts reject non-plain objects, accessors, serialization hooks, cycles and prototype-sensitive keys', () => {
+  assert.match(draftStore, /private isSafeDraftValue\(value: unknown\)/);
+  assert.match(draftStore, /Object\.getPrototypeOf\(current\)/);
+  assert.match(draftStore, /Reflect\.ownKeys\(current\)/);
+  assert.match(draftStore, /descriptor\.enumerable/);
+  assert.match(draftStore, /hasOwnProperty\.call\(descriptor, 'value'\)/);
+  assert.match(draftStore, /key === 'toJSON'/);
+  assert.match(draftStore, /key === '__proto__'/);
+  assert.match(draftStore, /key === 'constructor'/);
+  assert.match(draftStore, /active\.has\(current\)/);
+  assert.match(draftStore, /!this\.isSafeDraftValue\(data\)/);
+  assert.match(draftStore, /!this\.isSafeDraftValue\(value\.data\)/);
+});
