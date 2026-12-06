@@ -42,6 +42,16 @@ export class AnnualReportsComponent {
  onCompareYearChange(value:string){this.compareYear=this.years.includes(value)?value:'';this.invalidateReport();}
  invalidateReport(){this.message='تم تعديل معايير التقرير؛ أعد إعداد التقرير لتحديث الحالة.';}
  unitFor(metric:string){return metric.includes('حرارة')?'°م':metric.includes('أمطار')?'ملم':metric.includes('اكتمال')?'%':'—';}
- generate(){if(!this.year){this.message='يرجى اختيار السنة أولاً.';return;}if(this.type==='comparison'&&(!this.compareYear||this.compareYear===this.year)){this.message='اختر سنة مقارنة مختلفة عن السنة الأساسية.';return;}this.message='تم تجهيز معايير التقرير محلياً؛ لا يمكن حساب النتائج قبل توصيل مصدر البيانات.';}
+ generate(){
+  if(this.station&&!this.stations.some(item=>item.id===this.station)){this.station='';this.message='المحطة المحددة لم تعد ضمن دليل المحطات المتاح لحسابك؛ اختر محطة متاحة.';return;}
+  if(this.year&&!this.years.includes(this.year)){this.year='';this.message='السنة المحددة غير صالحة؛ اختر سنة من القائمة.';return;}
+  if(!this.year){this.message='يرجى اختيار السنة أولاً.';return;}
+  const allowedTypes=['summary','comparison','extremes','completeness'];
+  if(!allowedTypes.includes(this.type)){this.type='summary';this.compareYear='';this.message='نوع التقرير غير صالح؛ أعد اختيار نوع معتمد.';return;}
+  if(this.type==='comparison'){
+   if(!this.compareYear||!this.years.includes(this.compareYear)||this.compareYear===this.year){this.compareYear='';this.message='اختر سنة مقارنة صالحة ومختلفة عن السنة الأساسية.';return;}
+  }else if(this.compareYear){this.compareYear='';this.message='تم تجاهل سنة المقارنة لأنها لا تنطبق على نوع التقرير المحدد.';return;}
+  this.message='تم تجهيز معايير التقرير محلياً؛ لا يمكن حساب النتائج قبل توصيل مصدر البيانات.';
+ }
  reset(){this.station='';this.year='';this.compareYear='';this.type='summary';this.message='اختر معايير التقرير ثم اضغط إعداد التقرير.';}
 }
