@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { MetraSessionService } from '../../core/session/metra-session.service';
+import { ScopedObservationDraftStore } from '../../core/session/scoped-observation-draft-store.service';
 
 interface AgricultureField {
   id: string;
@@ -31,7 +33,8 @@ interface AgricultureField {
           <h2>التعريف بالمحطة والراصد</h2>
           <div class="identity-note">
             <strong>تاريخ اليوم:</strong> {{ today }}
-            <p>بيانات اسم الراصد والمحطة والصفة الوظيفية غير متاحة في وضع المعاينة؛ لن تُعرض بيانات افتراضية على أنها بيانات حقيقية.</p>
+            <p>المحطة النشطة: {{ session.activeStationName() || 'لم يتم اختيار محطة' }} · الحساب: {{ session.user()?.email || 'غير مسجل' }}</p>
+            <p>المعاينة لا ترسل البيانات إلى الخادم؛ المسودة المؤقتة تُحفظ ضمن الحساب والمحطة الحاليين فقط.</p>
           </div>
           <div class="stats-note">
             <strong>إحصائيات تقارير المحطة اليوم</strong>
@@ -134,6 +137,8 @@ interface AgricultureField {
   `]
 })
 export class AgricultureComponent implements AfterViewInit {
+  readonly session = inject(MetraSessionService);
+  private readonly draftStore = inject(ScopedObservationDraftStore);
   @ViewChild('agriForm') private formRef!: ElementRef<HTMLFormElement>;
   previewText = '';
   draftStatus = '';
@@ -183,24 +188,44 @@ export class AgricultureComponent implements AfterViewInit {
   ];
 
   ngAfterViewInit(): void {
-    try {
-      const saved = localStorage.getItem('agriculturalReportDraft');
-      if (!saved) return;
-      const draft = JSON.parse(saved) as { data?: Record<string, string | boolean> };
-      if (!draft.data) return;
-      const form = this.formRef.nativeElement;
-      for (const [name, value] of Object.entries(draft.data)) {
-        const control = form.elements.namedItem(name);
-        if (control instanceof HTMLInputElement && control.type === 'checkbox') {
-          control.checked = Boolean(value);
-        } else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
-          control.value = String(value);
-        }
-      }
-      this.draftStatus = 'تم استعادة مسودة محفوظة محلياً من هذا المتصفح. لم يتم تحميلها من الخادم.';
-    } catch {
-      this.draftStatus = 'تعذر استعادة المسودة المحلية.';
+    this.restoreDraft();
+  }
+
+  constructor() {
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.previewText = '';
+      this.draftStatus = '';
+      this.formRef?.nativeElement.reset();
+      queueMicrotask(() => this.restoreDraft());
+    });
+  }
+
+  private draftScope() {
+    const accountId = this.session.user()?.userId;
+    const stationId = this.session.activeStationId();
+    return accountId && stationId ? { accountId, stationId, kind: 'agriculture' } : null;
+  }
+
+  private restoreDraft(): void {
+    const form = this.formRef?.nativeElement;
+    const scope = this.draftScope();
+    if (!form || !scope) return;
+    const draft = this.draftStore.load<{ data: Record<string, string | boolean> }>(scope);
+    if (!draft?.data) return;
+    form.reset();
+    for (const [name, value] of Object.entries(draft.data)) {
+      if (name === 'responsibilityAgreement') continue;
+      const control = form.elements.namedItem(name);
+      if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = Boolean(value);
+      else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) control.value = String(value);
     }
+    const agreement = form.elements.namedItem('responsibilityAgreement');
+    if (agreement instanceof HTMLInputElement) agreement.checked = false;
+    this.draftStatus = 'تم استعادة المسودة من جلسة المتصفح للحساب والمحطة الحاليين. أعد الإقرار قبل أي اعتماد لاحق.';
   }
 
   private field(id: string, label: string, placeholder: string, maxLength: number, pattern: string, required = false, min?: number, max?: number): AgricultureField {
@@ -219,22 +244,28 @@ export class AgricultureComponent implements AfterViewInit {
   }
 
   saveDraft(form: HTMLFormElement): void {
-    try {
-      const values: Record<string, string | boolean> = {};
-      Array.from(form.elements).forEach(control => {
-        if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
-          if (!control.name) return;
-          values[control.name] = control instanceof HTMLInputElement && control.type === 'checkbox'
-            ? control.checked
-            : control.value;
-        }
-      });
-      const draft = { data: values, savedAt: new Date().toISOString(), status: 'draft' };
-      localStorage.setItem('agriculturalReportDraft', JSON.stringify(draft));
-      this.draftStatus = 'حُفظت المسودة محلياً على هذا المتصفح فقط. لم تُرسل إلى الخادم أو قاعدة البيانات.';
-    } catch {
-      this.draftStatus = 'تعذر حفظ المسودة محلياً في هذا المتصفح.';
-    }
+    const scope = this.draftScope();
+    if (!scope) { this.draftStatus = 'سجّل الدخول واختر محطة قبل حفظ مسودة مرتبطة بسياق آمن.'; return; }
+    const values: Record<string, string | boolean> = {};
+    Array.from(form.elements).forEach(control => {
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+        if (!control.name || control.name === 'responsibilityAgreement') return;
+        values[control.name] = control instanceof HTMLInputElement && control.type === 'checkbox'
+          ? control.checked : control.value;
+      }
+    });
+    const saved = this.draftStore.save(scope, { data: values });
+    this.draftStatus = saved
+      ? 'حُفظت المسودة في جلسة المتصفح ومُقيّدة بالحساب والمحطة الحاليين؛ لم تُرسل إلى الخادم.'
+      : 'تعذر حفظ المسودة في جلسة المتصفح؛ تحقق من مساحة التخزين المتاحة.';
+  }
+
+  discardDraft(): void {
+    const scope = this.draftScope();
+    if (scope) this.draftStore.remove(scope);
+    this.previewText = '';
+    this.draftStatus = 'حُذفت المسودة الخاصة بالحساب والمحطة الحاليين.';
+    this.formRef?.nativeElement.reset();
   }
 
   formatTemperature(input: HTMLInputElement): void {
