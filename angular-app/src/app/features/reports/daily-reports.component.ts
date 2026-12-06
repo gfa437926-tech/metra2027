@@ -92,8 +92,8 @@ export class DailyReportsComponent {
   readonly session = inject(MetraSessionService);
   @ViewChild('dailyForm') private dailyForm?: ElementRef<HTMLFormElement>;
   saving = false;
-  private pendingFingerprint = '';
-  private pendingIdempotencyKey = '';
+  // Keep independent retry identities when accounts, stations, or payloads interleave.
+  private readonly pendingIdempotencyKeys = new Map<string, string>();
 
   constructor() {
     let lastGeneration = this.session.getGeneration();
@@ -140,14 +140,15 @@ export class DailyReportsComponent {
     const payload = { reportType: this.reportType, stationName, observerName: values['observer'] ?? '', values };
     const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'daily', observedAt, payload });
-    if (fingerprint !== this.pendingFingerprint) {
-      this.pendingFingerprint = fingerprint;
-      this.pendingIdempotencyKey = crypto.randomUUID();
+    let idempotencyKey = this.pendingIdempotencyKeys.get(fingerprint);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      this.pendingIdempotencyKeys.set(fingerprint, idempotencyKey);
     }
     this.saving = true;
     try {
       const result = await this.api.submitObservationForUser(stationId, {
-        idempotencyKey: this.pendingIdempotencyKey,
+        idempotencyKey,
         observationType: 'daily',
         observedAt,
         payload,
@@ -158,8 +159,7 @@ export class DailyReportsComponent {
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
       if (!this.session.isGenerationCurrent(sessionGeneration) ||
           this.session.activeStationId() !== stationId || this.session.user()?.userId !== accountId) return;
-      this.pendingFingerprint = '';
-      this.pendingIdempotencyKey = '';
+      this.pendingIdempotencyKeys.delete(fingerprint);
       this.previews.unshift({ reference: id, date: values['currentDate'] ?? this.today,
         reportType: this.reportType, station: stationName, status: 'submitted', values });
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
