@@ -170,6 +170,13 @@ export class DailyReportsComponent implements AfterViewInit {
     this.issues = [];
     this.message = '';
     if (this.saving) return;
+    // The current .NET submission contract requires all daily fields for every
+    // daily report type. The 06/18 UTC layouts intentionally hide 24h-only
+    // fields, so fail closed rather than send a request the server must reject.
+    if (this.reportType !== '24h') {
+      this.message = 'الإرسال إلى الخادم غير متاح لهذا النوع حالياً: عقد .NET الحالي يشترط حقول نشرة 24 ساعة. يمكنك حفظه كمسودة محلية حتى اعتماد عقد متوافق.';
+      return;
+    }
     if (!this.apiReady) { this.message = 'لم يتم الإرسال: إعدادات API أو Supabase غير مكتملة.'; return; }
     const stationId = this.session.activeStationId();
     const accountId = this.session.user()?.userId;
