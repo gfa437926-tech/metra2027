@@ -18,6 +18,10 @@ const submissionIdentity = read('../src/app/core/session/observation-submission-
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
 const authorityApi = read('../src/app/core/api/authority-access-api.service.ts');
 const registrationApi = read('../src/app/core/api/registration-submission-api.service.ts');
+const stationAssignmentApi = read('../src/app/core/api/station-assignment-api.service.ts');
+const stationDirectoryApi = read('../src/app/core/api/station-user-directory-api.service.ts');
+const stationAuditApi = read('../src/app/core/api/station-audit-api.service.ts');
+const registrationReviewApi = read('../src/app/core/api/registration-review-api.service.ts');
 const registrationEntry = read('../src/app/features/auth/registration.component.ts');
 
 test('every authenticated API request carries its captured account context', () => {
@@ -500,4 +504,23 @@ test('registration profile and submit requests stay pinned to the initiating acc
   assert.match(registrationApi, /getAccessTokenForUser\(expectedUserId\)/);
   assert.match(registrationApi, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, expectedUserId\)/);
   assert.equal((registrationApi.match(/context: requestAuth\.context/g) ?? []).length, 3);
+});
+
+test('station administration and registration review API operations are pinned to the captured account', () => {
+  for (const source of [stationAssignmentApi, stationDirectoryApi, stationAuditApi, registrationReviewApi]) {
+    assert.match(source, /getAccessTokenForUser\(expectedUserId\)/);
+    assert.match(source, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, expectedUserId\)/);
+    assert.doesNotMatch(source, /getAccessToken\(\)/);
+  }
+  assert.match(registrationReviewApi, /getQueue\(stationId: string, stage: RegistrationReviewStage, expectedUserId: string/);
+  assert.match(registrationReviewApi, /getAudit\(stationId: string, stage: RegistrationReviewStage, expectedUserId: string/);
+  assert.match(registrationReviewApi, /expectedUserId: string\n  \): Promise<unknown>/);
+  assert.match(registration, /getQueue\(stationId, this\.stage, expectedUserId\)/);
+  assert.match(registration, /getAudit\(stationId, this\.stage, expectedUserId\)/);
+  assert.match(registration, /getUsers\(stationId, expectedUserId\)/);
+  assert.match(registration, /getAssignableRoles\(stationId, expectedUserId\)/);
+  assert.match(registration, /this\.api\.decide\(stationId, item\.id, this\.stage, decision, note, expectedUserId\)/);
+  assert.match(registration, /this\.assignmentApi\.request\(stationId,[\s\S]*?\}, expectedUserId\)/);
+  assert.match(registration, /this\.assignmentApi\.revoke\(stationId, user\.assignment_id, reason\.trim\(\), expectedUserId\)/);
+  assert.match(registration, /this\.assignmentApi\.decide\(stationId, user\.assignment_id, decision, note, expectedUserId\)/);
 });
