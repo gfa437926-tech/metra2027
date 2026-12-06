@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MetraSessionService } from './metra-session.service';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
-import { ObservationApiService } from '../api/observation-api.service';
+import { ObservationApiService, StationDirectoryItem } from '../api/observation-api.service';
 import { Router } from '@angular/router';
 
 describe('MetraSessionService', () => {
@@ -81,9 +81,9 @@ describe('MetraSessionService', () => {
   });
 
   it('discards a station directory response after the active station changes', async () => {
-    let resolveStations!: (stations: any[]) => void;
+    let resolveStations!: (stations: StationDirectoryItem[]) => void;
     apiMock.getAllStations.and.returnValue(
-      new Promise((resolve) => { resolveStations = resolve; })
+      new Promise<StationDirectoryItem[]>((resolve) => { resolveStations = resolve; })
     );
 
     const pendingRefresh = service.refreshStations();
