@@ -97,7 +97,7 @@ export class SoilTemperatureComponent implements AfterViewInit {
   previewText = '';
   draftStatus = '';
 
-  ngAfterViewInit(): void { this.restoreDraft(); }
+  ngAfterViewInit(): void { queueMicrotask(() => this.restoreDraft()); }
 
   constructor() {
     let lastGeneration = this.session.getGeneration();
