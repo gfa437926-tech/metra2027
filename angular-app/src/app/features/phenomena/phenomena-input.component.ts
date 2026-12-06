@@ -1,9 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, effect, inject } from '@angular/core';
 import { ObservationApiService } from '../../core/api/observation-api.service';
 import { MetraSessionService } from '../../core/session/metra-session.service';
 import { ObservationSubmissionIdentityService } from '../../core/session/observation-submission-identity.service';
+import { ScopedObservationDraftStore } from '../../core/session/scoped-observation-draft-store.service';
 import { FormsModule } from '@angular/forms';
+
+interface PhenomenaDraftData {
+  phenomena: LocalPhenomenon[];
+  activeId: string | null;
+  lastEndedId: string | null;
+  elapsedMs: number;
+}
 
 interface LocalPhenomenon {
   id: string;
@@ -21,6 +29,7 @@ interface LocalPhenomenon {
   capturedStationId: string | null;
   submissionState: 'local' | 'submitting' | 'submitted' | 'failed' | 'unknown';
   serverId?: string;
+  idempotencyKey?: string;
   submissionError?: string;
 }
 
@@ -103,7 +112,7 @@ interface LocalPhenomenon {
             <p *ngIf="item.general_notes">{{ item.general_notes }}</p>
             <div class="record-submit" *ngIf="item.phenomenon_status === 'منتهية'">
               <small [class.submitted-label]="item.submissionState === 'submitted'" [class.failed-label]="item.submissionState === 'failed' || item.submissionState === 'unknown'">{{ submissionStateLabel(item) }}</small>
-              <button type="button" (click)="submitPhenomenon(item)" [disabled]="item.submissionState === 'submitting' || item.submissionState === 'submitted' || item.submissionState === 'unknown'">{{ item.submissionState === 'submitting' ? 'جارٍ الإرسال...' : item.submissionState === 'submitted' ? 'تم الحفظ' : 'إرسال للمراجعة' }}</button>
+              <button type="button" (click)="submitPhenomenon(item)" [disabled]="item.submissionState === 'submitting' || item.submissionState === 'submitted'">{{ item.submissionState === 'submitting' ? 'جارٍ الإرسال...' : item.submissionState === 'submitted' ? 'تم الحفظ' : item.submissionState === 'failed' || item.submissionState === 'unknown' ? 'إعادة محاولة آمنة' : 'إرسال للمراجعة' }}</button>
               <small *ngIf="item.submissionError" class="failed-label">{{ item.submissionError }}</small>
               <small *ngIf="item.serverId">رقم السجل: {{ item.serverId }}</small>
             </div>
@@ -132,6 +141,8 @@ export class PhenomenaInputComponent implements OnDestroy {
   readonly api = inject(ObservationApiService);
   readonly session = inject(MetraSessionService);
   readonly submissionIdentities = inject(ObservationSubmissionIdentityService);
+  private readonly draftStore = inject(ScopedObservationDraftStore);
+  private loadedScope: { accountId: string; stationId: string; kind: string } | null = null;
   phenomenonType = '';
   notes = '';
   responsibilityAgreement = false;
@@ -156,13 +167,102 @@ export class PhenomenaInputComponent implements OnDestroy {
   constructor() {
     this.updateClock();
     this.clock = setInterval(() => this.updateClock(), 1000);
+    this.restoreCurrentScope();
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.pauseAndPersistLoadedScope();
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+      this.activePhenomenon = null;
+      this.lastEnded = null;
+      this.isPaused = false;
+      this.currentDuration = '00:00:00';
+      this.startedAt = 0;
+      this.accumulatedDurationMs = 0;
+      this.restoreCurrentScope();
+    });
   }
 
   ngOnDestroy(): void {
+    this.pauseAndPersistLoadedScope();
     if (this.timer) clearInterval(this.timer);
     if (this.clock) clearInterval(this.clock);
     this.notificationTimers.forEach(timer => clearTimeout(timer));
     this.notificationTimers.clear();
+  }
+
+  private currentDraftScope() {
+    const accountId = this.session.user()?.userId;
+    const stationId = this.session.activeStationId();
+    return accountId && stationId ? { accountId, stationId, kind: 'phenomena' } : null;
+  }
+
+  private sameScope(item: LocalPhenomenon, scope: { accountId: string; stationId: string }): boolean {
+    return item.capturedAccountId === scope.accountId && item.capturedStationId === scope.stationId;
+  }
+
+  private persistScope(scope: { accountId: string; stationId: string; kind: string }): void {
+    const items = this.phenomena.filter(item => this.sameScope(item, scope));
+    const active = this.activePhenomenon && this.sameScope(this.activePhenomenon, scope) ? this.activePhenomenon : null;
+    const lastEnded = this.lastEnded && this.sameScope(this.lastEnded, scope) ? this.lastEnded : null;
+    const elapsedMs = active
+      ? this.accumulatedDurationMs + (this.isPaused ? 0 : Math.max(0, Date.now() - this.startedAt))
+      : 0;
+    this.draftStore.save<PhenomenaDraftData>(scope, {
+      phenomena: items,
+      activeId: active?.id ?? null,
+      lastEndedId: lastEnded?.id ?? null,
+      elapsedMs
+    });
+  }
+
+  private persistLoadedScope(): void {
+    if (this.loadedScope) this.persistScope(this.loadedScope);
+  }
+
+  private persistItemScope(item: LocalPhenomenon): void {
+    if (item.capturedAccountId && item.capturedStationId) {
+      this.persistScope({ accountId: item.capturedAccountId, stationId: item.capturedStationId, kind: 'phenomena' });
+    }
+  }
+
+  private pauseAndPersistLoadedScope(): void {
+    const active = this.activePhenomenon;
+    if (active && this.loadedScope && this.sameScope(active, this.loadedScope) && !this.isPaused) {
+      this.accumulatedDurationMs += Math.max(0, Date.now() - this.startedAt);
+      this.isPaused = true;
+      this.currentDuration = this.formatDuration(this.accumulatedDurationMs);
+    }
+    this.persistLoadedScope();
+  }
+
+  private restoreCurrentScope(): void {
+    const scope = this.currentDraftScope();
+    this.loadedScope = scope;
+    if (!scope) return;
+    const draft = this.draftStore.load<PhenomenaDraftData>(scope);
+    if (!draft || !Array.isArray(draft.phenomena)) return;
+    const validStates = ['local', 'submitting', 'submitted', 'failed', 'unknown'];
+    const items = draft.phenomena.filter(item => !!item &&
+      typeof item.id === 'string' && typeof item.phenomenon_type === 'string' &&
+      item.capturedAccountId === scope.accountId && item.capturedStationId === scope.stationId &&
+      ['نشطة', 'منتهية'].includes(item.phenomenon_status) && validStates.includes(item.submissionState));
+    for (const item of items) {
+      if (item.submissionState === 'submitting') {
+        item.submissionState = 'unknown';
+        item.submissionError = 'انتهت جلسة المتصفح أثناء الإرسال؛ أعد المحاولة بالمفتاح نفسه لتجنب التكرار.';
+      }
+    }
+    this.phenomena = this.phenomena.filter(item => !this.sameScope(item, scope)).concat(items);
+    this.activePhenomenon = items.find(item => item.id === draft.activeId && item.phenomenon_status === 'نشطة') ?? null;
+    this.lastEnded = items.find(item => item.id === draft.lastEndedId && item.phenomenon_status === 'منتهية') ?? null;
+    this.accumulatedDurationMs = this.activePhenomenon && Number.isFinite(draft.elapsedMs) ? Math.max(0, draft.elapsedMs) : 0;
+    this.isPaused = !!this.activePhenomenon;
+    this.currentDuration = this.activePhenomenon ? this.formatDuration(this.accumulatedDurationMs) : this.lastEnded?.phenomenon_duration || '00:00:00';
+    if (items.some(item => item.submissionState === 'unknown')) this.persistLoadedScope();
   }
 
   get scopedPhenomena(): LocalPhenomenon[] {
@@ -263,6 +363,7 @@ export class PhenomenaInputComponent implements OnDestroy {
       submissionState: 'local'
     };
     this.phenomena = [this.activePhenomenon, ...this.phenomena];
+    this.persistLoadedScope();
     this.showNotification(capturedAccountId && capturedStationId
       ? 'بدأ تسجيل الظاهرة. سيبقى محلياً حتى تنهيه وتؤكد إرساله.'
       : 'بدأت المعاينة المحلية؛ يلزم تسجيل الدخول واختيار محطة مخوّلة للإرسال.', 'info');
@@ -281,6 +382,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     }
     this.showNotification(this.isPaused ? 'تم إيقاف تسجيل الظاهرة مؤقتاً' : 'تم استئناف تسجيل الظاهرة', this.isPaused ? 'warning' : 'info');
     this.updateDuration();
+    this.persistLoadedScope();
   }
   stopPhenomenon(): void {
     const active = this.activePhenomenonInContext;
@@ -305,9 +407,10 @@ export class PhenomenaInputComponent implements OnDestroy {
     this.currentDuration = ended.phenomenon_duration;
     this.showNotification('انتهى تسجيل الظاهرة محلياً. أرسل السجل المكتمل إلى الخادم لتأكيد حفظه.', 'info');
     this.lastUpdateTime = this.currentTime;
+    this.persistLoadedScope();
   }
   async submitPhenomenon(item: LocalPhenomenon): Promise<void> {
-    if (item.phenomenon_status !== 'منتهية' || item.submissionState === 'submitting' || item.submissionState === 'submitted' || item.submissionState === 'unknown') return;
+    if (item.phenomenon_status !== 'منتهية' || item.submissionState === 'submitting' || item.submissionState === 'submitted') return;
     if (!this.responsibilityAgreement) {
       item.submissionError = 'يجب تأكيد الإقرار بصحة البيانات قبل الإرسال.';
       this.showNotification(item.submissionError, 'warning');
@@ -346,10 +449,12 @@ export class PhenomenaInputComponent implements OnDestroy {
     };
     const observedAt = item.created_at;
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'phenomenon', observedAt, payload });
-    const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
+    const idempotencyKey = item.idempotencyKey ?? this.submissionIdentities.getOrCreate(fingerprint);
+    item.idempotencyKey = idempotencyKey;
     const submissionGeneration = this.session.getGeneration();
     item.submissionState = 'submitting';
     item.submissionError = undefined;
+    this.persistItemScope(item);
     try {
       const result = await this.api.submitObservationForUser(stationId, {
         idempotencyKey, observationType: 'phenomenon', observedAt, payload, submit: true
@@ -360,16 +465,20 @@ export class PhenomenaInputComponent implements OnDestroy {
       if (!this.session.isGenerationCurrent(submissionGeneration) ||
           this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
         item.submissionState = 'unknown';
-        item.submissionError = 'وصل رد الخادم بعد تغيير السياق؛ تحقق من قائمة مراجعة المحطة قبل أي إعادة محاولة.';
+        item.submissionError = 'وصل رد الخادم بعد تغيير السياق؛ يمكن إعادة المحاولة لاحقاً بالمفتاح نفسه بعد العودة إلى الحساب والمحطة الأصليين.';
+        this.persistItemScope(item);
         return;
       }
       this.submissionIdentities.retire(fingerprint);
+      item.idempotencyKey = undefined;
       item.serverId = id;
       item.submissionState = 'submitted';
       this.showNotification('أكد الخادم حفظ الظاهرة وإرسالها للمراجعة. رقم السجل: ' + id, 'success');
+      this.persistItemScope(item);
     } catch (error) {
       item.submissionState = 'failed';
       item.submissionError = error instanceof Error ? error.message : 'تعذر تأكيد حفظ الظاهرة.';
+      this.persistItemScope(item);
       if (this.session.isGenerationCurrent(submissionGeneration) &&
           this.session.user()?.userId === accountId && this.session.activeStationId() === stationId) {
         this.showNotification('لم يتم تأكيد الحفظ؛ يمكنك إعادة المحاولة بنفس مفتاح منع التكرار. ' + item.submissionError, 'error');
@@ -391,6 +500,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     if (!this.activePhenomenon) return;
     const runningDuration = this.isPaused ? 0 : Date.now() - this.startedAt;
     this.currentDuration = this.formatDuration(this.accumulatedDurationMs + runningDuration);
+    this.persistLoadedScope();
   }
   showNotification(message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info'): void {
     const id = ++this.notificationSequence;
@@ -412,6 +522,8 @@ export class PhenomenaInputComponent implements OnDestroy {
   resetLocalSession(): void {
     const scoped = this.scopedPhenomena;
     this.phenomena = this.phenomena.filter(item => !scoped.includes(item));
+    const scope = this.currentDraftScope();
+    if (scope) this.draftStore.remove(scope);
     if (this.activePhenomenonInContext) {
       if (this.timer) clearInterval(this.timer);
       this.timer = null;
