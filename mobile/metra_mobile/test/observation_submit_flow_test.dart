@@ -1068,8 +1068,10 @@ void main() {
 
         expect(outcome.succeeded, isTrue);
         expect(outcome.clearedDraft, isFalse);
-        expect(draftBackend.rejectedDeletionWrite, isTrue);
         expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
+        expect(draftBackend.writes, 2,
+            reason: 'draft save and post-submit deletion must each persist');
+        expect(draftBackend.rejectedDeletionWrite, isTrue);
         expect(submittedKey, isNotEmpty);
         final fingerprint = jsonEncode({
           'formType': 'hourly',
