@@ -68,7 +68,8 @@ class LocalNotificationItem {
         (categoryRaw != null && categoryRaw is! String) ||
         (readRaw != null && readRaw is! bool) ||
         (sourceKeyRaw != null && sourceKeyRaw is! String) ||
-        (accountKeyRaw != null && accountKeyRaw is! String)) {
+        (accountKeyRaw != null && accountKeyRaw is! String) ||
+        (accountKeyRaw is String && accountKeyRaw != accountKeyRaw.trim())) {
       return null;
     }
 
