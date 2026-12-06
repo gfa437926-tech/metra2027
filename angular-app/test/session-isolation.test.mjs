@@ -162,3 +162,8 @@ test('daily report uses the canonical active-station display name fallback', () 
   assert.match(daily, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
   assert.match(session, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
 });
+
+test('hourly submission uses the canonical active-station name fallback', () => {
+  assert.match(hourly, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+  assert.match(hourly, /const payload = \{ stationName, utcHour: hour, values: payloadValues \}/);
+});
