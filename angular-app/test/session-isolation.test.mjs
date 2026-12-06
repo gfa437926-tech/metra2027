@@ -297,6 +297,9 @@ test('switching account or station restores only the matching daily draft and ne
   assert.match(daily, /this\.dailyForm\?\.nativeElement\.reset\(\);[\s\S]*?queueMicrotask/);
   assert.match(daily, /delete values\['stationId'\]/);
   assert.match(daily, /delete values\['station'\]/);
+  assert.match(daily, /\[hidden\]="reportType !== '24h'"/);
+  assert.match(daily, /\[required\]="reportType === '24h'"/);
+  assert.doesNotMatch(daily, /\*ngIf="reportType === '24h'"/);
 });
 
 
