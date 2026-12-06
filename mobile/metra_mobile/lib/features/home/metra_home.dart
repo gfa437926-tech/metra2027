@@ -15,6 +15,9 @@ import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../../core/notifications/local_notification_store.dart';
 import '../../core/preferences/notification_preferences_store.dart';
 import '../notifications/notifications_center_screen.dart';
+import '../admin/station_administration_screen.dart';
+import '../climatol/climatol_workspace_screen.dart';
+import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
@@ -143,6 +146,8 @@ class _ObservationWorkspace extends StatelessWidget {
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
                   Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
+                  Tab(icon: Icon(Icons.admin_panel_settings_outlined), text: 'إدارة المحطة'),
+                  Tab(icon: Icon(Icons.science_outlined), text: 'CLIMATOL'),
                 ],
               ),
             ),
@@ -152,6 +157,8 @@ class _ObservationWorkspace extends StatelessWidget {
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
+                  StationAdministrationScreen(api: api, stationId: stationId),
+                  ClimatolWorkspaceScreen(stationId: stationId),
                 ],
               ),
             ),
