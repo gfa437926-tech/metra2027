@@ -167,3 +167,8 @@ test('hourly submission uses the canonical active-station name fallback', () => 
   assert.match(hourly, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
   assert.match(hourly, /const payload = \{ stationName, utcHour: hour, values: payloadValues \}/);
 });
+
+test('hourly server-confirmed preview retains the submitted station label', () => {
+  assert.match(hourly, /station: stationName,/);
+  assert.doesNotMatch(hourly, /station: station\.name_ar,/);
+});
