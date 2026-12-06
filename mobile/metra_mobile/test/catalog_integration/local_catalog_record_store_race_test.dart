@@ -172,4 +172,44 @@ void main() {
   });
 
 
+  test('cross-instance delete removes only its target and keeps concurrent additions', () async {
+    final existing = LocalCatalogRecord(
+      id: 'record-to-delete',
+      stationId: 'station-a',
+      formType: 'rainfall',
+      values: const {'amount': 8},
+      createdAt: DateTime.utc(2026, 11, 20),
+      updatedAt: DateTime.utc(2026, 11, 20),
+    );
+    SharedPreferences.setMockInitialValues({
+      'metra2027.local_catalog_records.v1': jsonEncode([existing.toJson()]),
+    });
+    final first = LocalCatalogRecordStore.forTesting();
+    final second = LocalCatalogRecordStore.forTesting();
+    await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
+
+    expect(first.delete(existing.id), isTrue);
+    final added = second.upsert(
+      stationId: 'station-b',
+      formType: 'soil',
+      values: const {'depth': 40},
+    );
+    await Future.wait([
+      first.flushForTesting(),
+      second.flushForTesting(),
+    ]);
+
+    final prefs = await SharedPreferences.getInstance();
+    final rows = jsonDecode(
+      prefs.getString('metra2027.local_catalog_records.v1')!,
+    ) as List;
+    final ids = rows
+        .cast<Map<String, dynamic>>()
+        .map((row) => row['id'])
+        .toSet();
+    expect(ids, contains(added.id));
+    expect(ids, isNot(contains(existing.id)));
+  });
+
+
 }
