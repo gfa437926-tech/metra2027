@@ -227,4 +227,37 @@ void main() {
     expect(store.lastPersistError, isNotNull);
     expect(backend.values['metra2027.local_notifications.v1'], original);
   });
+
+  test('account switching never exposes another account notification feed',
+      () async {
+    final backend = _MemorySecureBackend();
+    final store = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+
+    store.add(
+      titleAr: 'خاص بالحساب الأول',
+      bodyAr: 'لا يظهر للحساب الثاني',
+      category: 'system',
+    );
+    expect(store.items.map((item) => item.titleAr), ['خاص بالحساب الأول']);
+    expect(store.unreadCount, 1);
+
+    store.setActiveAccountKey('account-b');
+    expect(store.items, isEmpty);
+    expect(store.unreadCount, 0);
+
+    store.add(
+      titleAr: 'خاص بالحساب الثاني',
+      bodyAr: 'لا يظهر للحساب الأول',
+      category: 'system',
+    );
+    expect(store.items.map((item) => item.titleAr), ['خاص بالحساب الثاني']);
+
+    store.setActiveAccountKey('account-a');
+    expect(store.items.map((item) => item.titleAr), ['خاص بالحساب الأول']);
+    expect(store.unreadCount, 1);
+  });
+
 }
