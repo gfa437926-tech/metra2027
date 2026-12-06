@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ObservationApiService, StationDirectoryItem } from '../../core/api/observation-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 type HourlyStatus = 'draft' | 'submitted';
 interface HourlyPreview {
@@ -138,31 +139,19 @@ interface HourlyPreview {
 })
 export class HourlyReportsComponent {
   readonly api = inject(ObservationApiService);
-  stations: StationDirectoryItem[] = [];
-  stationsLoading = false;
-  stationsError = '';
-  selectedStationId = '';
+  readonly session = inject(MetraSessionService);
+  selectedStationId = this.session.activeStationId() ?? '';
   saving = false;
 
-  constructor() { void this.loadStations(); }
-
+  get stations(): StationDirectoryItem[] { return this.session.stations(); }
+  get stationsLoading(): boolean { return this.session.loading(); }
+  get stationsError(): string { return this.session.error() ?? ''; }
   get apiReady(): boolean { return this.api.isConfigured; }
-  setStation(value: string): void { this.selectedStationId = value; }
 
-  private async loadStations(): Promise<void> {
-    if (!this.apiReady) {
-      this.stationsError = 'الاتصال الفعلي غير مهيأ: يلزم ضبط API وSupabase.';
-      return;
-    }
-    this.stationsLoading = true;
-    try {
-      this.stations = await this.api.getAllStations();
-      if (!this.stations.length) this.stationsError = 'لا توجد محطات تشغيلية متاحة في الدليل.';
-    } catch {
-      this.stationsError = 'تعذر تحميل المحطات؛ تحقق من الدخول واتصال API وصلاحيات الدليل.';
-    } finally {
-      this.stationsLoading = false;
-    }
+  setStation(value: string): void {
+    this.selectedStationId = value;
+    const station = this.session.stations().find(item => item.id === value) ?? null;
+    this.session.setActiveStation(station);
   }
 
   readonly today = this.localDate(new Date());
@@ -356,15 +345,18 @@ export class HourlyReportsComponent {
     delete payloadValues['stationId'];
     const hour = values['utcTime'] ?? this.selectedHour;
     const payload = { stationName: station.name_ar, utcHour: hour, values: payloadValues };
+    const stationId = this.selectedStationId;
+    const generation = this.session.getGeneration();
     this.saving = true;
     try {
-      const result = await this.api.submitObservation(this.selectedStationId, {
+      const result = await this.api.submitObservation(stationId, {
         idempotencyKey: crypto.randomUUID(),
         observationType: 'hourly',
         observedAt: new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString(),
         payload,
         submit: true
       });
+      if (!this.session.isGenerationCurrent(generation)) return;
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
@@ -381,6 +373,7 @@ export class HourlyReportsComponent {
       this.selectedHour = '';
       this.selectedStationId = '';
     } catch (error) {
+      if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
     } finally {
       this.saving = false;
