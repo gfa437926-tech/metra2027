@@ -151,10 +151,10 @@ class ObservationSubmitFlow {
       // Pin both validation and submission to the same authenticated session.
       // Otherwise a token refresh/account switch between requests could submit
       // the payload under a different user's credentials.
-      final accessToken = await api.accessTokenProvider();
-      if (accessToken == null || accessToken.trim().isEmpty) {
+      final accessToken = await api.requireAccessToken();
+      if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
-          'انتهت الجلسة؛ سجّل الدخول مجدداً قبل إرسال الرصد.',
+          'تغيّر الحساب أو سياق المحطة أثناء تجهيز الجلسة؛ لم يبدأ التحقق أو الإرسال.',
         );
       }
 
