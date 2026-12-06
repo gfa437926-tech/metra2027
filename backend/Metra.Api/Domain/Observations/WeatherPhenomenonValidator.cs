@@ -8,6 +8,7 @@ namespace Metra.Api.Domain.Observations;
 /// </summary>
 public static class WeatherPhenomenonValidator
 {
+    private static readonly string[] AcceptedTimeFormats = ["HH:mm:ss", "HH:mm"];
     public static IReadOnlyList<ValidationIssue> Validate(WeatherPhenomenonRequest? request)
     {
         var issues = new List<ValidationIssue>();
@@ -35,7 +36,7 @@ public static class WeatherPhenomenonValidator
 
         if (!TimeOnly.TryParseExact(
                 request.StartTime,
-                "HH:mm:ss",
+                AcceptedTimeFormats,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out _))
@@ -46,7 +47,7 @@ public static class WeatherPhenomenonValidator
         {
             if (!TimeOnly.TryParseExact(
                     request.EndTime,
-                    "HH:mm:ss",
+                    AcceptedTimeFormats,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
                     out var endTime))
@@ -55,7 +56,7 @@ public static class WeatherPhenomenonValidator
             }
             else if (TimeOnly.TryParseExact(
                          request.StartTime,
-                         "HH:mm:ss",
+                         AcceptedTimeFormats,
                          CultureInfo.InvariantCulture,
                          DateTimeStyles.None,
                          out var startTime) &&
