@@ -13,6 +13,7 @@ const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
 const soil = read('../src/app/features/soil/soil-temperature.component.ts');
+const climate = read('../src/app/features/reports/climate-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
@@ -671,4 +672,13 @@ test('annual report generation revalidates station, year, report type, and compa
   assert.match(annual, /!this\.years\.includes\(this\.compareYear\)/);
   assert.match(annual, /تم تجاهل سنة المقارنة لأنها لا تنطبق على نوع التقرير المحدد/);
   assert.match(annual, /لا يمكن حساب النتائج قبل توصيل مصدر البيانات/);
+});
+
+test('climate preview cannot represent a local simulation as a server submission', () => {
+  assert.match(climate, /status:'draft'\|'simulated'/);
+  assert.match(climate, /تمت محاكاة الإرسال محلياً/);
+  assert.match(climate, /محاكاة الإرسال — محلي فقط/);
+  assert.match(climate, /لم تُرسل أي بيانات إلى الخادم/);
+  assert.doesNotMatch(climate, /status:'draft'\|'submitted'/);
+  assert.doesNotMatch(climate, /بانتظار المراجعة/);
 });
