@@ -11,6 +11,7 @@ const registration = read('../src/app/features/users/registration-review.compone
 const phenomenaInput = read('../src/app/features/phenomena/phenomena-input.component.ts');
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
+const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
@@ -293,4 +294,17 @@ test('hourly drafts are saved and restored within the same account and station b
   assert.match(hourly, /this\.draftStore\.remove\(draftScope\)/);
   assert.match(hourly, /delete|key !== 'responsibilityAgreement'/);
   assert.match(hourly, /this\.previews = this\.previews\.filter\(item => item\.status !== 'draft'\)/);
+});
+
+
+test('agriculture drafts no longer use a shared unscoped localStorage key', () => {
+  assert.match(agriculture, /ScopedObservationDraftStore/);
+  assert.match(agriculture, /kind: 'agriculture'/);
+  assert.match(agriculture, /this\.draftStore\.save\(scope/);
+  assert.match(agriculture, /this\.draftStore\.load</);
+  assert.match(agriculture, /this\.draftStore\.remove\(scope\)/);
+  assert.doesNotMatch(agriculture, /localStorage/);
+  assert.match(agriculture, /control\.name === 'responsibilityAgreement'/);
+  assert.match(agriculture, /agreement\.checked = false/);
+  assert.match(agriculture, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
 });
