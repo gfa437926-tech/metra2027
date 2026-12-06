@@ -42,7 +42,12 @@ export class ScopedObservationDraftStore {
         data
       };
       const serialized = JSON.stringify(envelope);
-      if (new TextEncoder().encode(serialized).byteLength > this.maxBytes) return false;
+      if (new TextEncoder().encode(serialized).byteLength > this.maxBytes) {
+        // Do not leave an older snapshot that could be mistaken for the latest
+        // form after a newer save was rejected for exceeding the storage limit.
+        try { storage.removeItem(this.key(scope)); } catch { /* fail closed */ }
+        return false;
+      }
       storage.setItem(this.key(scope), serialized);
       return true;
     } catch {
