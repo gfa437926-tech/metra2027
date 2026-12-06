@@ -125,6 +125,47 @@ describe('MetraSessionService', () => {
 
     expect(service.activeStationId()).toBe('00000000-0000-4000-8000-000000000002');
     expect(service.stations()).toEqual([]);
+    expect(service.loading()).toBeFalse();
+  });
+
+  it('keeps the newest station refresh when overlapping requests resolve out of order', async () => {
+    let resolveFirst!: (stations: StationDirectoryItem[]) => void;
+    let resolveSecond!: (stations: StationDirectoryItem[]) => void;
+    apiMock.getAllStations.and.returnValues(
+      new Promise<StationDirectoryItem[]>((resolve) => { resolveFirst = resolve; }),
+      new Promise<StationDirectoryItem[]>((resolve) => { resolveSecond = resolve; })
+    );
+
+    const firstRefresh = service.refreshStations();
+    const secondRefresh = service.refreshStations();
+    const newestStation: StationDirectoryItem = {
+      id: '00000000-0000-4000-8000-000000000005',
+      local_station_code: 'LATEST',
+      wmo_station_id: null,
+      name_ar: 'المحطة الأحدث',
+      name_en: 'Latest station',
+      station_type: 'classic',
+      operational_status: 'active',
+      approval_status: 'approved',
+      is_demo: false,
+      elevation_m: null,
+      station_coordinates: []
+    };
+    const staleStation: StationDirectoryItem = {
+      ...newestStation,
+      id: '00000000-0000-4000-8000-000000000006',
+      local_station_code: 'STALE',
+      name_ar: 'محطة قديمة',
+      name_en: 'Stale station'
+    };
+
+    resolveSecond([newestStation]);
+    await secondRefresh;
+    resolveFirst([staleStation]);
+    await firstRefresh;
+
+    expect(service.stations().map(station => station.id)).toEqual([newestStation.id]);
+    expect(service.loading()).toBeFalse();
   });
 
   it('does not publish an old account station response after a newer account initializes', async () => {
