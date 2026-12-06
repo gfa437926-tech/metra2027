@@ -1115,7 +1115,7 @@ void main() {
           validationFallbackAr: 'فشل',
         );
 
-        expect(outcome.succeeded, isTrue);
+        expect(outcome.succeeded, isTrue, reason: outcome.messageAr);
         expect(outcome.clearedDraft, isFalse);
         expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
         expect(draftBackend.writes, 2,
