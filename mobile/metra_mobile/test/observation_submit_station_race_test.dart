@@ -1,0 +1,111 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
+import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
+  const stationA = '11111111-1111-4111-8111-111111111111';
+  const stationB = '22222222-2222-4222-8222-222222222222';
+
+  test('station switch while submit is pending preserves original draft and retry identity', () async {
+    final submitStarted = Completer<void>();
+    final submitGate = Completer<http.Response>();
+    var stationContextCurrent = true;
+    var submitCalls = 0;
+    String? submittedKey;
+
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'account-A-token',
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          submittedKey = (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitGate.future;
+        }
+        return http.Response('not found', 404);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: {'temperature': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+
+    await submitStarted.future;
+    stationContextCurrent = false; // The user selected station B.
+    drafts.save(
+      stationId: stationB,
+      formType: 'hourly',
+      values: {'temperature': 19},
+    );
+    await drafts.flush();
+    submitGate.complete(http.Response(
+      jsonEncode({'id': 'accepted-on-server', 'status': 'submitted'}),
+      200,
+    ));
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('تغيّر الحساب أو سياق المحطة'));
+    expect(submitCalls, 1);
+    expect(submittedKey, isNotEmpty);
+
+    drafts.setActiveAccountKey('account-A');
+    expect(drafts.get(stationA, 'hourly')?.values['temperature'], 28);
+    expect(drafts.get(stationB, 'hourly')?.values['temperature'], 19);
+
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationA,
+      'values': {'temperature': 28},
+    });
+    final retryIdentity = await identities.getOrCreate(
+      accountScope: 'account-A',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationA,
+    );
+    expect(retryIdentity.idempotencyKey, submittedKey);
+
+    api.close();
+  });
+}
