@@ -177,7 +177,8 @@ test('review queue responses and decisions cannot update a newly selected accoun
   assert.match(workflow, /const requestId = \+\+this\.loadRequestGeneration/);
   assert.match(workflow, /requestId !== this\.loadRequestGeneration \|\|[\s\S]*?activeStationId\(\) !== stationId/);
   assert.match(workflow, /this\.session\.user\(\)\?\.userId !== expectedUserId/);
-  assert.match(workflow, /this\.session\.activeStationId\(\) !== stationId \|\|[\s\S]*?this\.session\.user\(\)\?\.userId !== expectedUserId/);\n  assert.match(workflow, /this\.session\.activeStationId\(\) === stationId &&[\s\S]*?this\.session\.user\(\)\?\.userId === expectedUserId/);
+  assert.match(workflow, /this\.session\.activeStationId\(\) !== stationId \|\|[\s\S]*?this\.session\.user\(\)\?\.userId !== expectedUserId/);
+  assert.match(workflow, /this\.session\.activeStationId\(\) === stationId &&[\s\S]*?this\.session\.user\(\)\?\.userId === expectedUserId/);
   assert.match(workflow, /if \(this\.session\.isGenerationCurrent\(sessionGeneration\)\) this\.busyId = null/);
 });
 
