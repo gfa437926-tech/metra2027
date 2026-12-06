@@ -59,3 +59,10 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --release
+      - name: Upload Flutter Web release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-web-release
+          path: mobile/metra_mobile/build/web/
+          if-no-files-found: error
+          retention-days: 14
