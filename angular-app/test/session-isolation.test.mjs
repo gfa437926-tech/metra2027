@@ -491,6 +491,8 @@ test('station directory pagination is pinned to the account captured by session 
   assert.match(api, /const requestAuth = await this\.authContext\(expectedUserId\)/);
   assert.match(api, /async getAllStations\(expectedUserId: string, pageSize = 500\)/);
   assert.match(api, /this\.getStations\(expectedUserId, pageSize, offset\)/);
+  assert.match(api, /private async authContext\(expectedUserId: string\)/);
+  assert.doesNotMatch(api, /authContext\(\)/);
   assert.match(session, /const userId = this\._user\(\)!\.userId;[\s\S]*?getAllStations\(userId\)/);
 });
 
