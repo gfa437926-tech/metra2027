@@ -1,8 +1,9 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { isApiConfigured, metraConfig } from '../supabase/supabase.config';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { METRA_EXPECTED_USER_ID } from '../session/request-identity.context';
 
 export interface ObservationQueueItem {
   id: string;
@@ -61,10 +62,10 @@ export class ObservationApiService {
         !Number.isInteger(offset) || offset < 0) {
       throw new Error('قيم ترقيم صفحات دليل المحطات غير صالحة.');
     }
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authContext();
     const params = new HttpParams().set('limit', String(limit)).set('offset', String(offset));
     return firstValueFrom(this.http.get<StationDirectoryItem[]>(
-      `${metraConfig.apiBaseUrl}/api/v1/stations`, { headers, params }
+      `${metraConfig.apiBaseUrl}/api/v1/stations`, { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
@@ -97,8 +98,7 @@ export class ObservationApiService {
     }
 
     // Verify and pin the exact token to the account captured before submission.
-    const token = await this.auth.getAccessTokenForUser(expectedUserId);
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
       {
@@ -108,7 +108,7 @@ export class ObservationApiService {
         payload: submission.payload,
         submit: submission.submit
       },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -127,7 +127,7 @@ export class ObservationApiService {
       throw new Error('تاريخ الرصد أو محتوى النشرة غير صالح.');
     }
 
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authContext();
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
       {
@@ -137,7 +137,7 @@ export class ObservationApiService {
         payload: submission.payload,
         submit: submission.submit
       },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -147,23 +147,22 @@ export class ObservationApiService {
         !Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new Error('معرّف المحطة أو هوية المستخدم أو حد النتائج غير صالح.');
     }
-    const token = await this.auth.getAccessTokenForUser(expectedUserId);
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const requestAuth = await this.authContext(expectedUserId);
     const params = new HttpParams().set('limit', String(limit));
     return firstValueFrom(this.http.get<ObservationQueueItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
-      { headers, params }
+      { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
   async getReviewQueue(stationId: string, limit = 50): Promise<ObservationQueueItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || limit < 1 || limit > 100) throw new Error('معرّف المحطة أو حد النتائج غير صالح.');
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authContext();
     const params = new HttpParams().set('limit', String(limit));
     return firstValueFrom(this.http.get<ObservationQueueItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
-      { headers, params }
+      { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
@@ -178,12 +177,11 @@ export class ObservationApiService {
 
     // Pin the exact verified token to the account captured by the UI before
     // any asynchronous boundary. A later account switch cannot retarget this mutation.
-    const token = await this.auth.getAccessTokenForUser(expectedUserId);
-    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations/${encodeURIComponent(observationId)}/decision`,
       { decision, note: note ?? null },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -194,11 +192,11 @@ export class ObservationApiService {
       throw new Error('يجب إدخال سبب الإرجاع قبل إعادة النشرة للتصحيح.');
     }
     if (note && note.length > 2000) throw new Error('سبب القرار يتجاوز الحد المسموح (2000 حرف).');
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authContext();
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations/${encodeURIComponent(observationId)}/decision`,
       { decision, note: note ?? null },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -206,9 +204,13 @@ export class ObservationApiService {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
-  private async authHeaders(): Promise<HttpHeaders> {
-    const token = await this.auth.getAccessToken();
-    if (!token) throw new Error('يجب تسجيل الدخول قبل الوصول إلى بيانات المحطات.');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  private async authContext(expectedUserId?: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
+    const userId = expectedUserId ?? (await this.auth.getCurrentUser())?.id;
+    if (!userId) throw new Error('يجب تسجيل الدخول قبل الوصول إلى بيانات المحطات.');
+    const token = await this.auth.getAccessTokenForUser(userId);
+    return {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      context: new HttpContext().set(METRA_EXPECTED_USER_ID, userId)
+    };
   }
 }
