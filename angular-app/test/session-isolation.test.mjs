@@ -476,7 +476,7 @@ test('observation API exposes no account-unpinned submit, review-read or decisio
   assert.match(api, /async getReviewQueueForUser\(stationId: string, expectedUserId: string/);
   assert.match(api, /async decideForUser\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
   assert.doesNotMatch(api, /async (?:submitObservation|getReviewQueue|decide)\(/);
-  assert.equal((api.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 3,
+  assert.equal((api.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 4,
     'every account-scoped observation operation must verify the initiating user');
 });
 
