@@ -84,7 +84,7 @@ import { ScopedObservationDraftStore } from '../../core/session/scoped-observati
     input[type=text],select,textarea{width:100%;box-sizing:border-box;border:1px solid #cfc5bc;border-radius:8px;background:#fff;color:#212529;padding:11px;font:inherit}
     input:focus,select:focus,textarea:focus{outline:2px solid #a0522d55;border-color:#a0522d}
     small{font-weight:400;color:#76695f}.signs{display:flex;gap:8px}.signs button,.actions button{border:0;border-radius:7px;padding:9px 13px;cursor:pointer}.signs button{background:#f0e6dc;color:#654321}
-    .agreement{display:flex;gap:10px;align-items:flex-start;line-height:1.8}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.actions button{color:#fff}.test{background:#8b6a28}.preview{background:#8b4513}.submit{background:#777;cursor:not-allowed!important}
+    .agreement{display:flex;gap:10px;align-items:flex-start;line-height:1.8}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.actions button{color:#fff}.test{background:#8b6a28}.preview{background:#8b4513}.draft{background:#607d8b}.submit{background:#777;cursor:not-allowed!important}
     .result pre{white-space:pre-wrap;font:inherit;line-height:1.9}.result{border-color:#a0522d}
     @media(max-width:700px){.fields{grid-template-columns:1fr}.soil-page{padding:12px}.soil-header{align-items:flex-start;flex-direction:column}}
   `]
