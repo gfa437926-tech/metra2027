@@ -380,7 +380,7 @@ export class HourlyReportsComponent {
         reference: id,
         date: values['observationDate'] ?? this.today,
         hour,
-        station: station.name_ar,
+        station: stationName,
         status: 'submitted',
         values
       });
