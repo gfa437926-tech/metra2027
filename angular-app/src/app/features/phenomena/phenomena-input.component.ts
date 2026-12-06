@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, inject } from '@angular/core';
+import { ObservationApiService } from '../../core/api/observation-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
+import { ObservationSubmissionIdentityService } from '../../core/session/observation-submission-identity.service';
 import { FormsModule } from '@angular/forms';
 
 interface LocalPhenomenon {
@@ -14,6 +17,12 @@ interface LocalPhenomenon {
   phenomenon_status: 'نشطة' | 'منتهية';
   general_notes: string;
   created_at: string;
+  capturedAccountId: string | null;
+  capturedStationId: string | null;
+  capturedGeneration: number;
+  submissionState: 'local' | 'submitting' | 'submitted' | 'failed' | 'unknown';
+  serverId?: string;
+  submissionError?: string;
 }
 
 @Component({
@@ -24,12 +33,12 @@ interface LocalPhenomenon {
     <div class="page" id="mainContainer" dir="rtl">
       <header class="topbar">
         <div class="brand"><span class="brand-icon"><i class="fa-solid fa-cloud-sun-rain"></i></span><div><h1>نظام تسجيل الظواهر الجوية</h1><p>تسجيل بدء وانتهاء الظواهر الجوية ومتابعتها في الوقت الفعلي</p></div></div>
-        <div class="header-actions"><span class="preview-badge"><i class="fa-solid fa-flask"></i> معاينة محلية غير محفوظة</span><span class="identity-meta">المستخدم: <strong id="currentUser">غير مسجل</strong></span><span class="identity-meta">المحطة: <strong id="currentStation">غير محددة</strong></span><span class="identity-meta">الصفة: <strong id="currentRole">غير محددة</strong></span><span>{{ currentDate }} · {{ currentTime }}</span><button type="button" (click)="resetLocalSession()">إعادة ضبط المعاينة</button></div>
+        <div class="header-actions"><span class="preview-badge"><i class="fa-solid fa-cloud-upload-alt"></i> إرسال الخادم متاح بعد الإنهاء</span><span class="identity-meta">المستخدم: <strong id="currentUser">{{ session.user()?.displayName || session.user()?.email || 'غير مسجل' }}</strong></span><span class="identity-meta">المحطة: <strong id="currentStation">{{ session.activeStationName() || 'غير محددة' }}</strong></span><span>{{ currentDate }} · {{ currentTime }}</span><button type="button" (click)="resetLocalSession()">إعادة ضبط المعاينة</button></div>
       </header>
 
       <section class="warning">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <div><strong>تنبيه: اتصال قاعدة البيانات غير مفعّل</strong><p>يمكن تجربة المؤقت والتحكم بالظاهرة في هذه الصفحة، لكن السجلات تبقى مؤقتة داخل الصفحة ولا تُرسل إلى قاعدة البيانات أو تُشارك مع المحطة. الوقت المحلي المعروض هو وقت الجهاز. يلزم تحديد المنطقة الزمنية الرسمية للمحطة وربط API وتسجيل دخول موثّق قبل تفعيل التسجيل الفعلي.</p></div>
+        <div><strong>تسجيل الظاهرة ثم إرسالها للمراجعة</strong><p>يُسجّل المؤقت محلياً أثناء استمرار الظاهرة. بعد إنهائها يمكنك إرسال سجلها المكتمل عبر واجهة الرصد المعتمدة؛ يتطلب ذلك جلسة موثّقة ومحطة مخوّلة وإقرار صحة البيانات. لا يُعدّ السجل محفوظاً حتى يؤكد الخادم ذلك.</p></div>
       </section>
 
       <section class="stats">
@@ -48,14 +57,14 @@ interface LocalPhenomenon {
 
         <div class="field">
           <label for="phenomenonType"><i class="fa-solid fa-cloud-showers-heavy"></i> نوع الظاهرة الجوية</label>
-          <div class="input-row"><input id="phenomenonType" [(ngModel)]="phenomenonType" [disabled]="!!activePhenomenon" placeholder="اكتب وصف الظاهرة (مثال: مطر خفيف، عاصفة رعدية، ضباب...)" (keyup.enter)="startPhenomenon()"><button id="suggestBtn" type="button" class="outline" (click)="showSuggestions = !showSuggestions"><i class="fa-solid fa-lightbulb"></i> اقتراحات</button></div>
+          <div class="input-row"><input id="phenomenonType" maxlength="64" [(ngModel)]="phenomenonType" [disabled]="!!activePhenomenon" placeholder="اكتب وصف الظاهرة (مثال: مطر خفيف، عاصفة رعدية، ضباب...)" (keyup.enter)="startPhenomenon()"><button id="suggestBtn" type="button" class="outline" (click)="showSuggestions = !showSuggestions"><i class="fa-solid fa-lightbulb"></i> اقتراحات</button></div>
           <div id="suggestions" class="suggestions" *ngIf="showSuggestions"><button type="button" *ngFor="let suggestion of suggestions" (click)="chooseSuggestion(suggestion)">{{ suggestion }}</button></div>
         </div>
 
         <div class="controls">
-          <div><button id="startBtn" class="start" type="button" (click)="startPhenomenon()" [disabled]="!!activePhenomenon || !phenomenonType.trim()"><i class="fa-solid fa-play-circle"></i> بدء الظاهرة</button><small>بدء معاينة تسجيل الظاهرة محلياً</small></div>
+          <div><button id="startBtn" class="start" type="button" (click)="startPhenomenon()" [disabled]="!!activePhenomenon || !phenomenonType.trim()"><i class="fa-solid fa-play-circle"></i> بدء الظاهرة</button><small>بدء تسجيل المؤقت وربط السجل بالحساب والمحطة الحاليين</small></div>
           <div><button id="pauseBtn" class="pause" type="button" (click)="togglePause()" [disabled]="!activePhenomenon"><i [class]="isPaused ? 'fa-solid fa-play-circle' : 'fa-solid fa-pause-circle'"></i> {{ isPaused ? 'استئناف' : 'إيقاف مؤقت' }}</button><small>توقف مؤقت في التسجيل</small></div>
-          <div><button id="stopBtn" class="stop" type="button" (click)="stopPhenomenon()" [disabled]="!activePhenomenon"><i class="fa-solid fa-stop-circle"></i> إنهاء الظاهرة</button><small>تسجيل وقت انتهاء الظاهرة في المعاينة</small></div>
+          <div><button id="stopBtn" class="stop" type="button" (click)="stopPhenomenon()" [disabled]="!activePhenomenon"><i class="fa-solid fa-stop-circle"></i> إنهاء الظاهرة</button><small>إنهاء المؤقت ثم إرسال السجل المكتمل</small></div>
         </div>
 
         <div class="times">
@@ -67,7 +76,8 @@ interface LocalPhenomenon {
           <div><label><i class="fa-solid fa-stop"></i> وقت الانتهاء (محلي)</label><strong id="endTimeLocalDisplay">{{ activePhenomenon?.end_time_local || lastEnded?.end_time_local || '--:--:--' }}</strong></div>
         </div>
 
-        <div class="field"><label for="notes"><i class="fa-solid fa-comment"></i> ملاحظات إضافية</label><textarea id="notes" rows="3" [(ngModel)]="notes" placeholder="ملاحظات حول الظاهرة، شدتها، تأثيرها..."></textarea></div>
+        <div class="field"><label for="notes"><i class="fa-solid fa-comment"></i> ملاحظات إضافية</label><textarea id="notes" rows="3" maxlength="2000" [(ngModel)]="notes" placeholder="ملاحظات حول الظاهرة، شدتها، تأثيرها..."></textarea></div>
+        <label class="agreement"><input type="checkbox" [(ngModel)]="responsibilityAgreement"> أقر بصحة بيانات الرصد وأتحمل مسؤولية دقتها قبل إرسالها إلى الخادم.</label>
         <div id="notificationContainer" class="notification-container" aria-live="polite" aria-relevant="additions">
           <div class="notification" *ngFor="let notification of notifications" [class.info]="notification.type === 'info'" [class.success]="notification.type === 'success'" [class.warning]="notification.type === 'warning'" [class.error]="notification.type === 'error'" role="status">
             <span>{{ notification.message }}</span>
@@ -87,7 +97,13 @@ interface LocalPhenomenon {
             <div class="record-head"><div><h3><i class="fa-solid fa-cloud-rain"></i> {{ item.phenomenon_type }}</h3><span class="status-pill" [class.done]="item.phenomenon_status === 'منتهية'">{{ item.phenomenon_status }}</span><small>{{ item.phenomenon_date }}</small></div><strong>{{ item.phenomenon_duration || currentDurationFor(item) }}</strong></div>
             <div class="record-times"><span>وقت البدء (محلي): {{ item.start_time_local }}</span><span>وقت البدء (UTC): {{ item.start_time }}</span><span>وقت الانتهاء (محلي): {{ item.end_time_local || '--:--:--' }}</span><span>وقت الانتهاء (UTC): {{ item.end_time || '--:--:--' }}</span></div>
             <p *ngIf="item.general_notes">{{ item.general_notes }}</p>
-            <small class="local-label">سجل معاينة محلي — غير محفوظ في قاعدة البيانات</small>
+            <div class="record-submit" *ngIf="item.phenomenon_status === 'منتهية'">
+              <small [class.submitted-label]="item.submissionState === 'submitted'" [class.failed-label]="item.submissionState === 'failed' || item.submissionState === 'unknown'">{{ submissionStateLabel(item) }}</small>
+              <button type="button" (click)="submitPhenomenon(item)" [disabled]="item.submissionState === 'submitting' || item.submissionState === 'submitted'">{{ item.submissionState === 'submitting' ? 'جارٍ الإرسال...' : item.submissionState === 'submitted' ? 'تم الحفظ' : 'إرسال للمراجعة' }}</button>
+              <small *ngIf="item.submissionError" class="failed-label">{{ item.submissionError }}</small>
+              <small *ngIf="item.serverId">رقم السجل: {{ item.serverId }}</small>
+            </div>
+            <small class="local-label" *ngIf="item.submissionState !== 'submitted'">السجل محلي حتى يؤكد الخادم نجاح الإرسال</small>
           </article>
         </div>
         <ng-template #empty><div id="emptyState" class="empty"><i class="fa-solid fa-cloud"></i><h3>لا توجد ظواهر مسجلة في محطتك</h3><p>لا توجد سجلات في معاينة الجلسة الحالية. بعد ربط مصدر البيانات ستظهر ظواهر المحطة هنا.</p><button id="startFirstBtn" type="button" (click)="focusPhenomenonType()">ابدأ تسجيل أول ظاهرة</button></div></ng-template>
@@ -109,8 +125,12 @@ export class PhenomenaInputComponent implements OnDestroy {
     { value: 'my', label: 'ظواهري' },
     { value: 'today', label: 'اليوم' }
   ];
+  readonly api = inject(ObservationApiService);
+  readonly session = inject(MetraSessionService);
+  readonly submissionIdentities = inject(ObservationSubmissionIdentityService);
   phenomenonType = '';
   notes = '';
+  responsibilityAgreement = false;
   showSuggestions = false;
   phenomena: LocalPhenomenon[] = [];
   activePhenomenon: LocalPhenomenon | null = null;
@@ -142,7 +162,10 @@ export class PhenomenaInputComponent implements OnDestroy {
   }
 
   get activeCount(): number { return this.phenomena.filter(p => p.phenomenon_status === 'نشطة').length; }
-  get myActiveCount(): string { return '—'; }
+  get myActiveCount(): number {
+    const accountId = this.session.user()?.userId;
+    return accountId ? this.phenomena.filter(p => p.capturedAccountId === accountId && p.phenomenon_status === 'نشطة').length : 0;
+  }
   get todayCount(): number { const today = this.localDate(); return this.phenomena.filter(p => p.phenomenon_date === today).length; }
   get statusText(): string {
     if (!this.activePhenomenon) return 'لا توجد ظاهرة نشطة حالياً';
@@ -153,11 +176,13 @@ export class PhenomenaInputComponent implements OnDestroy {
     return this.isPaused ? 'تم تعليق احتساب المدة حتى استئناف التسجيل' : 'يتم احتساب المدة في المعاينة المحلية';
   }
   get visiblePhenomena(): LocalPhenomenon[] {
-    return this.phenomena.filter(p => {
+    const accountId = this.session.user()?.userId ?? null;
+    const stationId = this.session.activeStationId();
+    return this.phenomena.filter(p => p.capturedAccountId === accountId && p.capturedStationId === stationId).filter(p => {
       switch (this.activeFilter) {
         case 'active': return p.phenomenon_status === 'نشطة';
         case 'ended': return p.phenomenon_status === 'منتهية';
-        case 'my': return false;
+        case 'my': return !!accountId && p.capturedAccountId === accountId;
         case 'today': return p.phenomenon_date === this.localDate();
         default: return true;
       }
@@ -191,6 +216,9 @@ export class PhenomenaInputComponent implements OnDestroy {
     if (!type || this.activePhenomenon) return;
     const now = new Date();
     const local = this.localTime();
+    const capturedAccountId = this.session.user()?.userId ?? null;
+    const capturedStationId = this.session.activeStationId();
+    const capturedGeneration = this.session.getGeneration();
     this.startedAt = now.getTime();
     this.accumulatedDurationMs = 0;
     this.isPaused = false;
@@ -198,7 +226,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     this.activePhenomenon = {
       id: `local_${now.getTime()}`,
       phenomenon_type: type,
-      phenomenon_date: this.localDate(),
+      phenomenon_date: now.toISOString().slice(0, 10),
       start_time: now.toISOString().slice(11, 19),
       end_time: '',
       start_time_local: local,
@@ -206,10 +234,16 @@ export class PhenomenaInputComponent implements OnDestroy {
       phenomenon_duration: '',
       phenomenon_status: 'نشطة',
       general_notes: this.notes.trim(),
-      created_at: now.toISOString()
+      created_at: now.toISOString(),
+      capturedAccountId,
+      capturedStationId,
+      capturedGeneration,
+      submissionState: 'local'
     };
     this.phenomena = [this.activePhenomenon, ...this.phenomena];
-    this.showNotification('بدأت معاينة الظاهرة محلياً فقط؛ لم يتم إرسال أي بيانات إلى قاعدة البيانات.', 'info');
+    this.showNotification(capturedAccountId && capturedStationId
+      ? 'بدأ تسجيل الظاهرة. سيبقى محلياً حتى تنهيه وتؤكد إرساله.'
+      : 'بدأت المعاينة المحلية؛ يلزم تسجيل الدخول واختيار محطة مخوّلة للإرسال.', 'info');
     this.showSuggestions = false;
     this.lastUpdateTime = this.currentTime;
     this.timer = setInterval(() => this.updateDuration(), 1000);
@@ -246,9 +280,90 @@ export class PhenomenaInputComponent implements OnDestroy {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.currentDuration = ended.phenomenon_duration;
-    this.showNotification('انتهت المعاينة المحلية. السجل غير محفوظ في قاعدة البيانات.', 'success');
+    this.showNotification('انتهى تسجيل الظاهرة محلياً. أرسل السجل المكتمل إلى الخادم لتأكيد حفظه.', 'info');
     this.lastUpdateTime = this.currentTime;
   }
+  async submitPhenomenon(item: LocalPhenomenon): Promise<void> {
+    if (item.phenomenon_status !== 'منتهية' || item.submissionState === 'submitting' || item.submissionState === 'submitted') return;
+    if (!this.responsibilityAgreement) {
+      item.submissionError = 'يجب تأكيد الإقرار بصحة البيانات قبل الإرسال.';
+      this.showNotification(item.submissionError, 'warning');
+      return;
+    }
+    if (!this.api.isConfigured) {
+      item.submissionError = 'إعدادات API أو Supabase غير مكتملة؛ لم يتم إرسال السجل.';
+      item.submissionState = 'failed';
+      return;
+    }
+    const accountId = item.capturedAccountId;
+    const stationId = item.capturedStationId;
+    if (!accountId || !stationId) {
+      item.submissionError = 'لم يكن هناك حساب موثّق ومحطة نشطة عند بدء الظاهرة؛ لا يمكن إسنادها إلى سياق آخر.';
+      item.submissionState = 'failed';
+      return;
+    }
+    if (!this.session.isGenerationCurrent(item.capturedGeneration) ||
+        this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
+      item.submissionError = 'تغير الحساب أو المحطة منذ بدء الظاهرة؛ أُوقف الإرسال لحماية عزل البيانات.';
+      item.submissionState = 'failed';
+      return;
+    }
+    // The current server contract stores start/end times on one UTC date only.
+    if (item.end_time < item.start_time) {
+      item.submissionError = 'لا يدعم عقد الخادم الحالي ظاهرة تمتد عبر منتصف الليل في سجل واحد؛ احتفظنا بها محلياً دون إرسال غير صحيح.';
+      item.submissionState = 'failed';
+      return;
+    }
+    const payload = {
+      phenomenonType: item.phenomenon_type,
+      phenomenonDate: item.phenomenon_date,
+      startTime: item.start_time,
+      endTime: item.end_time,
+      generalNotes: item.general_notes,
+      responsibilityAgreement: true
+    };
+    const observedAt = item.created_at;
+    const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'phenomenon', observedAt, payload });
+    const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
+    item.submissionState = 'submitting';
+    item.submissionError = undefined;
+    try {
+      const result = await this.api.submitObservationForUser(stationId, {
+        idempotencyKey, observationType: 'phenomenon', observedAt, payload, submit: true
+      }, accountId);
+      const id = result && typeof result === 'object' && 'id' in result
+        ? String((result as { id: unknown }).id) : '';
+      if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف السجل المحفوظ.');
+      if (!this.session.isGenerationCurrent(item.capturedGeneration) ||
+          this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
+        item.submissionState = 'unknown';
+        item.submissionError = 'وصل رد الخادم بعد تغيير السياق؛ تحقق من قائمة مراجعة المحطة قبل أي إعادة محاولة.';
+        return;
+      }
+      this.submissionIdentities.retire(fingerprint);
+      item.serverId = id;
+      item.submissionState = 'submitted';
+      this.showNotification('أكد الخادم حفظ الظاهرة وإرسالها للمراجعة. رقم السجل: ' + id, 'success');
+    } catch (error) {
+      item.submissionState = 'failed';
+      item.submissionError = error instanceof Error ? error.message : 'تعذر تأكيد حفظ الظاهرة.';
+      if (this.session.isGenerationCurrent(item.capturedGeneration) &&
+          this.session.user()?.userId === accountId && this.session.activeStationId() === stationId) {
+        this.showNotification('لم يتم تأكيد الحفظ؛ يمكنك إعادة المحاولة بنفس مفتاح منع التكرار. ' + item.submissionError, 'error');
+      }
+    }
+  }
+
+  submissionStateLabel(item: LocalPhenomenon): string {
+    switch (item.submissionState) {
+      case 'submitted': return 'محفوظ في الخادم';
+      case 'submitting': return 'جارٍ الإرسال إلى الخادم';
+      case 'failed': return 'لم يؤكد الخادم الحفظ';
+      case 'unknown': return 'نتيجة الإرسال غير مؤكدة؛ يلزم التحقق من قائمة المراجعة';
+      default: return 'محلي — لم يُرسل بعد';
+    }
+  }
+
   private updateDuration(): void {
     if (!this.activePhenomenon) return;
     const runningDuration = this.isPaused ? 0 : Date.now() - this.startedAt;
@@ -271,6 +386,7 @@ export class PhenomenaInputComponent implements OnDestroy {
   chooseSuggestion(value: string): void { this.phenomenonType = value; this.showSuggestions = false; }
   setFilter(value: string): void { this.activeFilter = value; }
   refreshLocalView(): void { this.lastUpdateTime = this.currentTime; this.showNotification('تم تحديث عرض سجلات المعاينة المحلية. لم يتم الاتصال بقاعدة البيانات.', 'info'); }
+  refreshLocalView(): void { this.lastUpdateTime = this.currentTime; this.showNotification('تم تحديث السجلات المحلية المعروضة؛ لم يتم تحميل أرشيف الخادم في هذه الشاشة.', 'info'); }
   resetLocalSession(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -281,7 +397,8 @@ export class PhenomenaInputComponent implements OnDestroy {
     this.currentDuration = '00:00:00';
     this.startedAt = 0;
     this.accumulatedDurationMs = 0;
-    this.showNotification('تمت إعادة ضبط بيانات المعاينة المحلية.', 'info');
+    this.responsibilityAgreement = false;
+    this.showNotification('تمت إعادة ضبط السجلات المحلية غير المحفوظة.', 'info');
   }
   focusPhenomenonType(): void { document.getElementById('phenomenonType')?.focus(); }
   currentDurationFor(item: LocalPhenomenon): string {
