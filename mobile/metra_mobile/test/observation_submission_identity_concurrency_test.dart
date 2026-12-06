@@ -318,4 +318,51 @@ void main() {
     },
   );
 
+
+  test('identity creation rejects anonymous or malformed scopes before storage writes',
+      () async {
+    final backend = _MemorySecureBackend();
+    final store = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    Future<ObservationSubmissionIdentity> create({
+      String account = 'account-a',
+      String fingerprint = 'payload',
+      String type = 'hourly',
+      String station = 'station-a',
+    }) => store.getOrCreate(
+          accountScope: account,
+          fingerprint: fingerprint,
+          formType: type,
+          stationId: station,
+        );
+
+    await expectLater(create(account: ''), throwsArgumentError);
+    await expectLater(create(account: ' account-a '), throwsArgumentError);
+    await expectLater(create(fingerprint: '   '), throwsArgumentError);
+    await expectLater(create(type: 'unknown'), throwsArgumentError);
+    await expectLater(create(station: ' station-a '), throwsArgumentError);
+    expect(backend.values, isEmpty);
+  });
+
+  test('identity key exceeding server limit is rejected before persistence',
+      () async {
+    final backend = _MemorySecureBackend();
+    final store = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    await expectLater(
+      store.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-long-station',
+        formType: 'hourly',
+        stationId: List.filled(120, 's').join(),
+      ),
+      throwsArgumentError,
+    );
+    expect(backend.values, isEmpty);
+  });
+
 }
