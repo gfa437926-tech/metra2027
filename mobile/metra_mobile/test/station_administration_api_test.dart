@@ -127,4 +127,82 @@ void main() {
     client.close();
   });
 
+  test('station assignment reads and decisions use the documented station routes', () async {
+    final requests = <http.Request>[];
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'assignment-token',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode([
+          {'role_code': 'observer'}
+        ]), 200);
+      }),
+    );
+
+    final roles = await client.getStationAssignableRoles(stationId);
+    await client.requestStationAssignment(
+      stationId: stationId,
+      userId: requestId,
+      roleCode: 'observer',
+      reason: 'تغطية مناوبة الرصد',
+      validFrom: DateTime.utc(2026, 12, 1),
+    );
+    await client.decideStationAssignment(
+      stationId: stationId,
+      assignmentId: requestId,
+      decision: 'approve',
+      note: 'تم التحقق من الحاجة التشغيلية',
+    );
+    await client.revokeStationAssignment(
+      stationId: stationId,
+      assignmentId: requestId,
+      reason: 'انتهاء الحاجة التشغيلية',
+    );
+
+    expect(roles.single['role_code'], 'observer');
+    expect(requests.map((request) => request.method).toList(), [
+      'GET', 'POST', 'POST', 'POST',
+    ]);
+    expect(requests.map((request) => request.url.path).toList(), [
+      '/api/v1/stations/$stationId/assignable-roles',
+      '/api/v1/stations/$stationId/assignments',
+      '/api/v1/stations/$stationId/assignments/$requestId/decision',
+      '/api/v1/stations/$stationId/assignments/$requestId/revoke',
+    ]);
+    final createBody = jsonDecode(requests[1].body) as Map<String, dynamic>;
+    expect(createBody['userId'], requestId);
+    expect(createBody['roleCode'], 'observer');
+    expect(createBody['reason'], 'تغطية مناوبة الرصد');
+    final decisionBody = jsonDecode(requests[2].body) as Map<String, dynamic>;
+    expect(decisionBody['decision'], 'approve');
+    expect(requests.every((request) =>
+      request.headers['authorization'] == 'Bearer assignment-token'), isTrue);
+    client.close();
+  });
+
+  test('station assignment rejects unsupported roles before network access', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'assignment-token',
+      client: MockClient((request) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      client.requestStationAssignment(
+        stationId: stationId,
+        userId: requestId,
+        roleCode: 'system_admin',
+        reason: 'غير مسموح بهذا الدور',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
 }
