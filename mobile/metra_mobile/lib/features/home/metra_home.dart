@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
+import '../observations/hourly_observation_screen.dart';
+import '../observations/daily_observation_screen.dart';
+import '../observations/phenomenon_observation_screen.dart';
 import '../observations/catalog_observation_screen.dart';
 import '../observations/local_catalog_records_screen.dart';
 import '../../core/catalog/observation_field_catalogs.dart';
@@ -119,7 +122,7 @@ class _ObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
+        length: 3,
         child: Column(
           children: [
             const Material(
@@ -127,6 +130,7 @@ class _ObservationWorkspace extends StatelessWidget {
               child: TabBar(
                 tabs: [
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
+                  Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
                 ],
               ),
@@ -135,6 +139,7 @@ class _ObservationWorkspace extends StatelessWidget {
               child: TabBarView(
                 children: [
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
+                  _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
                 ],
               ),
@@ -142,6 +147,60 @@ class _ObservationWorkspace extends StatelessWidget {
           ],
         ),
       );
+}
+
+class _ServerObservationWorkspace extends StatelessWidget {
+  const _ServerObservationWorkspace({
+    required this.api,
+    required this.stationId,
+    required this.accountKey,
+  });
+
+  final MetraApiClient api;
+  final String stationId;
+  final String? accountKey;
+
+  @override
+  Widget build(BuildContext context) {
+    if (accountKey == null || accountKey!.trim().isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'تعذر تحديد الحساب النشط؛ أُوقفت نماذج الإرسال حتى استعادة جلسة موثوقة.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          const Material(
+            color: Colors.white,
+            child: TabBar(
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'ساعي'),
+                Tab(text: 'يومي'),
+                Tab(text: 'ظواهر جوية'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                HourlyObservationScreen(api: api, stationId: stationId),
+                DailyObservationScreen(api: api, stationId: stationId),
+                PhenomenonObservationScreen(api: api, stationId: stationId),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LocalCatalogWorkspace extends StatefulWidget {
