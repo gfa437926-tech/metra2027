@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const api = read('../src/app/core/api/observation-api.service.ts');
+const auth = read('../src/app/core/supabase/supabase-auth.service.ts');
+const interceptor = read('../src/app/core/session/auth-expiry.interceptor.ts');
+const workflow = read('../src/app/features/observations/observation-workflow.component.ts');
+const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
+const session = read('../src/app/core/session/metra-session.service.ts');
+
+test('every authenticated API request carries its captured account context', () => {
+  const calls = api.match(/this\.http\.(?:get|post)\(/g) ?? [];
+  const contexts = api.match(/context: requestAuth\.context/g) ?? [];
+  assert.ok(calls.length > 0, 'expected authenticated API calls');
+  assert.equal(contexts.length, calls.length, 'each HTTP call must carry the identity context');
+  assert.match(api, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, userId\)/);
+  assert.match(api, /getAccessTokenForUser\(userId\)/);
+});
+
+test('the access token is verified for the exact captured Supabase user', () => {
+  assert.match(auth, /getUser\(token\)/);
+  assert.match(auth, /userData\.user\?\.id !== expectedUserId/);
+});
+
+test('a late 401 from an older account cannot expire the newer account session', () => {
+  assert.match(interceptor, /request\.context\.get\(METRA_EXPECTED_USER_ID\)/);
+  assert.match(interceptor, /session\.user\(\)\?\.userId === expectedUserId/);
+});
+
+test('review queue reads and decisions are pinned to the captured account', () => {
+  assert.match(api, /getReviewQueueForUser\(stationId, expectedUserId/);
+  assert.match(api, /decideForUser\(stationId, observationId, decision, expectedUserId/);
+  assert.match(workflow, /getReviewQueueForUser\(stationId, expectedUserId, 100\)/);
+  assert.match(workflow, /decideForUser\(stationId, row\.id, decision, expectedUserId, note\)/);
+});
+
+test('hourly observation submission is pinned to the account captured before awaiting', () => {
+  assert.match(hourly, /const accountId = this\.session\.user\(\)\?\.userId/);
+  assert.match(hourly, /submitObservationForUser\(stationId,[\s\S]*?\}, accountId\)/);
+  assert.match(hourly, /this\.session\.user\(\)\?\.userId !== accountId/);
+});
+
+test('session and station switches invalidate older asynchronous work', () => {
+  assert.match(session, /this\._requestGeneration\.update\(generation => generation \+ 1\)/);
+  assert.match(session, /isGenerationCurrent\(generation: number\)/);
+  assert.match(workflow, /this\.session\.isGenerationCurrent\(sessionGeneration\)/);
+});
