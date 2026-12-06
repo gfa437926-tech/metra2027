@@ -30,7 +30,8 @@ export class ScopedObservationDraftStore {
 
   save<T>(scope: ObservationDraftScope, data: T): boolean {
     const storage = this.storage();
-    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object') return false;
+    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object' ||
+        this.containsCredentialField(data)) return false;
 
     try {
       const envelope: StoredDraft<T> = {
@@ -94,6 +95,26 @@ export class ScopedObservationDraftStore {
     const storage = this.storage();
     if (!storage || !this.validScope(scope)) return;
     try { storage.removeItem(this.key(scope)); } catch { /* fail closed */ }
+  }
+
+  /** Prevent credentials accidentally embedded in a form object from entering browser storage. */
+  private containsCredentialField(value: unknown): boolean {
+    const pending: unknown[] = [value];
+    const visited = new WeakSet<object>();
+    const credentialField = /^(?:access[_-]?token|refresh[_-]?token|password|authorization|bearer[_-]?token)$/i;
+
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (!current || typeof current !== 'object') continue;
+      if (visited.has(current)) continue;
+      visited.add(current);
+
+      for (const [key, child] of Object.entries(current)) {
+        if (credentialField.test(key)) return true;
+        if (child && typeof child === 'object') pending.push(child);
+      }
+    }
+    return false;
   }
 
   private validScope(scope: ObservationDraftScope): boolean {
