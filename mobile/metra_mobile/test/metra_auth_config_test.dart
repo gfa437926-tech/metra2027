@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/auth/metra_auth.dart';
+import 'package:metra_mobile/core/auth/metra_auth.dart';
 
 String legacyKey(String role) {
   final payload = base64Url.encode(utf8.encode(jsonEncode({'role': role})))
