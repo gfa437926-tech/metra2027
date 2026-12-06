@@ -1,0 +1,99 @@
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+
+export interface ObservationDraftScope {
+  accountId: string;
+  stationId: string;
+  kind: string;
+}
+
+interface StoredDraft<T> {
+  version: 1;
+  accountId: string;
+  stationId: string;
+  kind: string;
+  savedAt: string;
+  data: T;
+}
+
+/**
+ * Tab-session draft storage. Drafts are isolated by authenticated account,
+ * station and form kind; no auth token or server permission is stored here.
+ * The API intentionally exposes no cross-scope listing operation.
+ */
+@Injectable({ providedIn: 'root' })
+export class ScopedObservationDraftStore {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly prefix = 'metra:observation-draft:v1:';
+  private readonly maxBytes = 64 * 1024;
+
+  save<T>(scope: ObservationDraftScope, data: T): boolean {
+    const storage = this.storage();
+    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object') return false;
+
+    try {
+      const envelope: StoredDraft<T> = {
+        version: 1,
+        accountId: scope.accountId,
+        stationId: scope.stationId,
+        kind: scope.kind,
+        savedAt: new Date().toISOString(),
+        data
+      };
+      const serialized = JSON.stringify(envelope);
+      if (new TextEncoder().encode(serialized).byteLength > this.maxBytes) return false;
+      storage.setItem(this.key(scope), serialized);
+      return true;
+    } catch {
+      // Storage may be disabled, full, or unavailable in a private context.
+      return false;
+    }
+  }
+
+  load<T>(scope: ObservationDraftScope): T | null {
+    const storage = this.storage();
+    if (!storage || !this.validScope(scope)) return null;
+
+    try {
+      const raw = storage.getItem(this.key(scope));
+      if (!raw || new TextEncoder().encode(raw).byteLength > this.maxBytes) return null;
+      const value = JSON.parse(raw) as Partial<StoredDraft<T>>;
+      if (value.version !== 1 ||
+          value.accountId !== scope.accountId ||
+          value.stationId !== scope.stationId ||
+          value.kind !== scope.kind ||
+          typeof value.savedAt !== 'string' ||
+          !Number.isFinite(Date.parse(value.savedAt)) ||
+          !value.data || typeof value.data !== 'object' || Array.isArray(value.data)) {
+        storage.removeItem(this.key(scope));
+        return null;
+      }
+      return value.data as T;
+    } catch {
+      return null;
+    }
+  }
+
+  remove(scope: ObservationDraftScope): void {
+    const storage = this.storage();
+    if (!storage || !this.validScope(scope)) return;
+    try { storage.removeItem(this.key(scope)); } catch { /* fail closed */ }
+  }
+
+  private validScope(scope: ObservationDraftScope): boolean {
+    return !!scope &&
+      typeof scope.accountId === 'string' && scope.accountId.trim().length > 0 &&
+      typeof scope.stationId === 'string' && scope.stationId.trim().length > 0 &&
+      typeof scope.kind === 'string' && /^[a-z0-9_-]{1,32}$/i.test(scope.kind);
+  }
+
+  private key(scope: ObservationDraftScope): string {
+    return this.prefix + encodeURIComponent(scope.accountId) + ':' +
+      encodeURIComponent(scope.stationId) + ':' + encodeURIComponent(scope.kind);
+  }
+
+  private storage(): Storage | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try { return window.sessionStorage; } catch { return null; }
+  }
+}
