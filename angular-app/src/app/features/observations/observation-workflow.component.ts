@@ -166,11 +166,16 @@ export class ObservationWorkflowComponent {
       return;
     }
     const sessionGeneration = this.session.getGeneration();
+    const expectedUserId = this.session.user()?.userId;
+    if (!expectedUserId) {
+      this.error = 'انتهت جلسة الدخول. أعد تسجيل الدخول قبل اتخاذ القرار.';
+      return;
+    }
     this.busyId = row.id;
     this.error = '';
     this.feedback = '';
     try {
-      await this.api.decide(stationId, row.id, decision, note);
+      await this.api.decideForUser(stationId, row.id, decision, expectedUserId, note);
       if (!this.session.isGenerationCurrent(sessionGeneration) ||
           this.session.activeStationId() !== stationId) return;
       this.returnTarget = null;
