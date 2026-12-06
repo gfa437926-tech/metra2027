@@ -48,6 +48,12 @@ test('a late 401 from an older account cannot expire the newer account session',
   assert.doesNotMatch(interceptor, /!expectedUserId \|\|/);
 });
 
+test('a delayed 401 from a previous login of the same account cannot expire the replacement session', () => {
+  assert.match(interceptor, /const requestGeneration = session\.getGeneration\(\)/);
+  assert.match(interceptor, /session\.isGenerationCurrent\(requestGeneration\)/);
+  assert.match(interceptor, /expectedUserId && session\.isGenerationCurrent\(requestGeneration\) &&[\s\S]*?session\.user\(\)\?\.userId === expectedUserId/);
+});
+
 test('review queue reads and decisions are pinned to the captured account', () => {
   assert.match(api, /async getReviewQueueForUser\(stationId: string, expectedUserId: string/);
   assert.match(api, /async decideForUser\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
