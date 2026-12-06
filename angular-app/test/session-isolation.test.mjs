@@ -227,7 +227,9 @@ test('completed weather phenomena submit through the existing API with the serve
   assert.match(phenomenaInput, /endTime: item\.end_time/);
   assert.match(phenomenaInput, /responsibilityAgreement: true/);
   assert.match(phenomenaInput, /submissionIdentities\.getOrCreate\(fingerprint\)/);
-  assert.match(phenomenaInput, /this\.session\.isGenerationCurrent\(item\.capturedGeneration\)/);
+  assert.match(phenomenaInput, /const submissionGeneration = this\.session\.getGeneration\(\)/);
+  assert.match(phenomenaInput, /this\.session\.isGenerationCurrent\(submissionGeneration\)/);
+  assert.doesNotMatch(phenomenaInput, /capturedGeneration/);
   assert.match(phenomenaInput, /this\.session\.user\(\)\?\.userId !== accountId/);
   assert.match(phenomenaInput, /this\.session\.activeStationId\(\) !== stationId/);
   assert.match(phenomenaInput, /item\.end_time < item\.start_time/);
