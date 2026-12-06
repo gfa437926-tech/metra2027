@@ -71,12 +71,28 @@ export class ObservationApiService {
 
   async getAllStations(expectedUserId: string, pageSize = 500): Promise<StationDirectoryItem[]> {
     const stations: StationDirectoryItem[] = [];
+    const seenStationIds = new Set<string>();
     let offset = 0;
     while (true) {
       const page = await this.getStations(expectedUserId, pageSize, offset);
+      if (page.length > pageSize) {
+        throw new Error('أعاد الخادم صفحة محطات أكبر من الحد المطلوب.');
+      }
+      for (const station of page) {
+        if (!station || typeof station.id !== 'string' || !station.id.trim() || seenStationIds.has(station.id)) {
+          // A repeated or malformed page can otherwise make pagination loop
+          // forever or publish duplicate station choices. Fail closed.
+          throw new Error('أعاد دليل المحطات معرّفاً فارغاً أو مكرراً؛ أُوقف تحميل الصفحات.');
+        }
+        seenStationIds.add(station.id);
+      }
       stations.push(...page);
       if (page.length < pageSize) return stations;
-      offset += page.length;
+      const nextOffset = offset + page.length;
+      if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset) {
+        throw new Error('تجاوز ترقيم صفحات دليل المحطات الحد الآمن.');
+      }
+      offset = nextOffset;
     }
   }
 
