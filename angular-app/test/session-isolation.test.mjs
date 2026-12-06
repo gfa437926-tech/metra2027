@@ -597,6 +597,13 @@ test('monthly report refuses contradictory day, month, and year filters', () => 
   assert.match(monthly, /لا توجد نتائج قابلة للعرض: لم يتم توصيل مصدر البيانات بعد/);
 });
 
+test('leaving annual comparison mode clears the hidden comparison year and rejects unknown report types', () => {
+  assert.match(annual, /onTypeChange\(\$any\(\$event\.target\)\.value\)/);
+  assert.match(annual, /onTypeChange\(value:string\)/);
+  assert.match(annual, /allowed=\['summary','comparison','extremes','completeness'\]/);
+  assert.match(annual, /if\(this\.type!=='comparison'\)this\.compareYear=''/);
+});
+
 test('annual comparison requires two distinct explicitly selected years and never fabricates results', () => {
   assert.match(annual, /if\(!this\.year\)/);
   assert.match(annual, /this\.type==='comparison'&&\(!this\.compareYear\|\|this\.compareYear===this\.year\)/);
