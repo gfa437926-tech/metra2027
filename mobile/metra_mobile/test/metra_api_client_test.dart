@@ -192,6 +192,74 @@ void main() {
     client.close();
   });
 
+  test('submit input bounds match the server request guard', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    Future<void> submit({
+      String key = 'bounded-operation-key',
+      String type = 'daily',
+      Map<String, dynamic> payload = const {'temperature': 20},
+    }) => client.submitObservation(
+      stationId: stationId,
+      idempotencyKey: key,
+      observationType: type,
+      observedAt: DateTime.utc(2026, 12, 6),
+      payload: payload,
+      submit: true,
+    );
+
+    await expectLater(
+      submit(key: 'k' * 129),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code, 'code', 'invalid_idempotency_key')),
+    );
+    await expectLater(
+      submit(type: 'unapproved'),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code, 'code', 'unsupported_observation_type')),
+    );
+    await expectLater(
+      submit(payload: {'notes': 'x' * 65537}),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code, 'code', 'observation_payload_too_large')),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
+  test('hourly validation uses the existing route and pinned session token', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'fallback-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'isValid': true, 'issues': []}), 200);
+      }),
+    );
+
+    final result = await client.validateObservation(
+      observationType: 'hourly',
+      values: const {'dryTemp': 24, 'stationPressure': 1004},
+      accessToken: 'pinned-session-token',
+    );
+
+    expect(result.isValid, isTrue);
+    expect(captured.url.path, '/api/v1/observations/hourly/validate');
+    expect(captured.headers['authorization'], 'Bearer pinned-session-token');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['values'], {'dryTemp': '24', 'stationPressure': '1004'});
+    client.close();
+  });
+
   test('API request timeout is reported as an uncertain outcome', () async {
     final client = MetraApiClient(
       baseUrl: 'https://api.example.test',
