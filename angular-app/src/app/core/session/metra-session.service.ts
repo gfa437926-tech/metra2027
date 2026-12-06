@@ -37,6 +37,7 @@ export class MetraSessionService {
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _requestGeneration = signal(0); // increments on every switch to invalidate in-flight work
+  private stationRefreshSequence = 0;
 
   readonly user = this._user.asReadonly();
   readonly activeStation = this._activeStation.asReadonly();
@@ -111,20 +112,29 @@ export class MetraSessionService {
   }
 
   async refreshStations(): Promise<void> {
+    const gen = this._requestGeneration();
+    const refreshSequence = ++this.stationRefreshSequence;
     if (!this.observationApi.isConfigured) {
       this._stations.set([]);
+      this._loading.set(false);
       return;
     }
-    const gen = this._requestGeneration();
+
+    this._loading.set(true);
     try {
       const list = await this.observationApi.getAllStations();
-      // Discard if a switch happened while the request was in flight
-      if (gen !== this._requestGeneration()) return;
+      // A newer refresh, account switch, or station switch supersedes this response.
+      if (gen !== this._requestGeneration() || refreshSequence !== this.stationRefreshSequence) return;
       this._stations.set(list.filter(s => !s.is_demo)); // never treat demo as real operational data
+      this._error.set(null);
     } catch (err) {
-      if (gen === this._requestGeneration()) {
+      if (gen === this._requestGeneration() && refreshSequence === this.stationRefreshSequence) {
         this._error.set(err instanceof Error ? err.message : 'تعذر تحميل دليل المحطات');
         this._stations.set([]);
+      }
+    } finally {
+      if (gen === this._requestGeneration() && refreshSequence === this.stationRefreshSequence) {
+        this._loading.set(false);
       }
     }
   }
@@ -136,6 +146,7 @@ export class MetraSessionService {
   setActiveStation(station: StationDirectoryItem | null): void {
     // Invalidate any in-flight station-scoped requests
     this._requestGeneration.update(g => g + 1);
+    this._loading.set(false);
 
     this._activeStation.set({
       station,
