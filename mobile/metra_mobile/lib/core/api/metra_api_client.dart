@@ -172,7 +172,7 @@ class MetraApiClient {
       throw const MetraApiException(400, 'registration_rejection_reason_required');
     }
     if (note != null &&
-        (note.length > 2000 || note != note.trim() || note.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
+        (note.length > 2000 || note != note.trim() || note.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
       throw const MetraApiException(400, 'invalid_registration_note');
     }
     await _send(
