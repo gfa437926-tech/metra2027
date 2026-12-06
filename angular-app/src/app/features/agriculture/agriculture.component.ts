@@ -26,7 +26,7 @@ interface AgricultureField {
         <div><h1>النشرات الزراعية الشهرية</h1><p>إدخال البيانات الزراعية الشهرية وتتبع التغيرات</p></div>
         <span class="mode">وضع المعاينة</span>
       </header>
-      <div class="notice"><strong>نسخة معاينة:</strong> التحقق والمعاينة يعملان داخل الصفحة. لا يوجد اتصال فعلي بقاعدة البيانات أو API، ولا يتم حفظ التقارير بشكل دائم.</div>
+      <div class="notice"><strong>نسخة معاينة:</strong> التحقق والمعاينة يعملان داخل الصفحة. لا يوجد اتصال فعلي بقاعدة البيانات أو API؛ يمكن حفظ مسودة مؤقتة في جلسة المتصفح ومقيدة بالحساب والمحطة.</div>
 
       <form #agriForm (submit)="preview($event, agriForm)" novalidate>
         <section class="panel">
@@ -97,7 +97,7 @@ interface AgricultureField {
         </section>
 
         <div class="actions">
-          <button type="button" class="draft" (click)="saveDraft(agriForm)">حفظ المسودة</button>
+          <button type="button" class="draft" (click)="saveDraft(agriForm)">حفظ المسودة</button><button type="button" class="draft" (click)="discardDraft()">حذف المسودة ومسح الحقول</button>
           <button type="button" class="test" (click)="fillTestData(agriForm)">إدخال بيانات تجريبية</button>
           <button type="submit" class="preview-btn">معاينة التقرير</button>
           <button type="button" class="submit" disabled title="يتطلب ربط API وقاعدة البيانات">إرسال التقرير — غير متاح في المعاينة</button>
