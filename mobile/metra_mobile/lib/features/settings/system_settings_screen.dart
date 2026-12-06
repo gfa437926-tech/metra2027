@@ -7,6 +7,7 @@ import '../../core/api/metra_api_client.dart';
 import '../account/account_hub_screen.dart';
 import '../notifications/notifications_center_screen.dart';
 import '../data_recovery/legacy_data_recovery_screen.dart';
+import '../authorities/authority_access_screen.dart';
 
 /// Account and client configuration. Never displays secrets or service-role keys.
 ///
@@ -184,6 +185,29 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                         ),
                       );
                     },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.admin_panel_settings_outlined),
+                    title: const Text('إدارة صلاحيات الجهات'),
+                    subtitle: const Text(
+                      'تُحسم صلاحيات العرض والقرارات على الخادم؛ قد يظهر رفض الوصول إذا لم يكن حسابك مخولاً.',
+                    ),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: widget.api == null
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                    title: const Text('إدارة صلاحيات الجهات'),
+                                  ),
+                                  body: AuthorityAccessScreen(api: widget.api!),
+                                ),
+                              ),
+                            );
+                          },
                   ),
                   const Divider(height: 1),
                   ListTile(
