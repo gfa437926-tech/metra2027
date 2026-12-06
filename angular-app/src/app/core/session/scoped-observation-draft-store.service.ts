@@ -30,7 +30,7 @@ export class ScopedObservationDraftStore {
 
   save<T>(scope: ObservationDraftScope, data: T): boolean {
     const storage = this.storage();
-    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object' || Array.isArray(data)) return false;
+    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object' || Array.isArray(data) || !this.isSafeDraftValue(data)) return false;
 
     try {
       if (this.containsCredentialField(data)) {
@@ -83,7 +83,7 @@ export class ScopedObservationDraftStore {
           Date.parse(value.savedAt) > Date.now() ||
           Date.now() - Date.parse(value.savedAt) > this.maxAgeMs ||
           !value.data || typeof value.data !== 'object' || Array.isArray(value.data) ||
-          this.containsCredentialField(value.data)) {
+          !this.isSafeDraftValue(value.data) || this.containsCredentialField(value.data)) {
         storage.removeItem(key);
         return null;
       }
@@ -99,6 +99,39 @@ export class ScopedObservationDraftStore {
     const storage = this.storage();
     if (!storage || !this.validScope(scope)) return;
     try { storage.removeItem(this.key(scope)); } catch { /* fail closed */ }
+  }
+
+  /**
+   * Accept only plain JSON data records. Accessors, custom prototypes and
+   * toJSON hooks can otherwise change the serialized snapshot after inspection.
+   */
+  private isSafeDraftValue(value: unknown): boolean {
+    const active = new WeakSet<object>();
+    const visit = (current: unknown): boolean => {
+      if (current === null || typeof current === 'string' || typeof current === 'boolean') return true;
+      if (typeof current === 'number') return Number.isFinite(current);
+      if (typeof current !== 'object') return false;
+      if (active.has(current)) return false;
+      const prototype = Object.getPrototypeOf(current);
+      const isArray = Array.isArray(current);
+      if (isArray ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) return false;
+      active.add(current);
+      try {
+        for (const key of Reflect.ownKeys(current)) {
+          if (typeof key !== 'string') return false;
+          if (isArray && key === 'length') continue;
+          if (key === 'toJSON' || key === '__proto__' || key === 'prototype' || key === 'constructor') return false;
+          if (isArray && !/^(0|[1-9]\\d*)$/.test(key)) return false;
+          const descriptor = Object.getOwnPropertyDescriptor(current, key);
+          if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) return false;
+          if (!visit(descriptor.value)) return false;
+        }
+        return true;
+      } finally {
+        active.delete(current);
+      }
+    };
+    try { return visit(value); } catch { return false; }
   }
 
   /** Prevent credentials accidentally embedded in a form object from entering browser storage. */
