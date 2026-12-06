@@ -98,8 +98,14 @@ public sealed class ObservationSubmissionRequestGuardTests
     public void Rejects_missing_request()
         => Assert.Equal("invalid_idempotency_key",
             ObservationSubmissionRequestGuard.GetError(null));
+    [Theory]
+    [InlineData("{\"value\":1,\"value\":2}")]
+    [InlineData("{\"nested\":{\"value\":1,\"value\":2}}")]
+    [InlineData("{\"items\":[{\"value\":1,\"value\":2}]}")]
+    public void Rejects_duplicate_json_property_names_at_any_depth(string payload)
+        => Assert.Equal("invalid_observation_payload",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
 }
-
 
 public sealed class ObservationDecisionRequestGuardBoundaryTests
 {
