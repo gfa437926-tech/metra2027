@@ -526,3 +526,12 @@ test('station administration and registration review API operations are pinned t
   assert.match(registration, /this\.assignmentApi\.revoke\(stationId, user\.assignment_id, reason\.trim\(\), expectedUserId\)/);
   assert.match(registration, /this\.assignmentApi\.decide\(stationId, user\.assignment_id, decision, note, expectedUserId\)/);
 });
+
+
+test('submission retry fingerprints are bounded in memory and refreshed on reuse', () => {
+  assert.match(submissionIdentity, /private readonly maxEntries = 256/);
+  assert.match(submissionIdentity, /this\.identities\.delete\(fingerprint\);\s*this\.identities\.set\(fingerprint, existing\)/);
+  assert.match(submissionIdentity, /this\.identities\.size > this\.maxEntries/);
+  assert.match(submissionIdentity, /this\.identities\.keys\(\)\.next\(\)\.value/);
+  assert.match(submissionIdentity, /this\.identities\.delete\(oldestFingerprint\)/);
+});
