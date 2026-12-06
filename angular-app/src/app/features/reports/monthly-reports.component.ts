@@ -10,10 +10,10 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>مصدر البيانات غير مربوط حالياً. لن تُعرض أرقام أو سجلات افتراضية على أنها بيانات رصد حقيقية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-filter"></i> معايير البحث والتصنيف</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
-    <label>السنة<select (change)="year=$any($event.target).value;invalidateSearch()"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
-    <label>الشهر<select (change)="month=$any($event.target).value;invalidateSearch()"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
-    <label>اليوم<input type="date" [value]="date" (change)="date=$any($event.target).value;invalidateSearch()"></label>
+    <label>المحطة<select (change)="onStationChange($any($event.target).value)"><option value="">جميع المحطات</option>@for(s of stations;track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
+    <label>السنة<select (change)="onYearChange($any($event.target).value)"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
+    <label>الشهر<select (change)="onMonthChange($any($event.target).value)"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
+    <label>اليوم<input type="date" [value]="date" (change)="onDateChange($any($event.target).value)"></label>
    </div>
    <div class="actions"><button class="primary" (click)="search()"><i class="fa-solid fa-magnifying-glass"></i> تطبيق الفلاتر</button><button class="secondary" (click)="reset()">إعادة تعيين</button></div>
   </section>
@@ -42,7 +42,16 @@ export class MonthlyReportsComponent {
  readonly months=[{v:'01',n:'يناير'},{v:'02',n:'فبراير'},{v:'03',n:'مارس'},{v:'04',n:'أبريل'},{v:'05',n:'مايو'},{v:'06',n:'يونيو'},{v:'07',n:'يوليو'},{v:'08',n:'أغسطس'},{v:'09',n:'سبتمبر'},{v:'10',n:'أكتوبر'},{v:'11',n:'نوفمبر'},{v:'12',n:'ديسمبر'}];
  readonly metrics=['متوسط الحرارة','أعلى حرارة','أدنى حرارة','مجموع الأمطار','معدل الرطوبة','متوسط سرعة الرياح','عدد أيام المطر','عدد أيام الصقيع'];
  invalidateSearch(){this.periodLabel='لم يتم تنفيذ البحث';this.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة.';}
+ onStationChange(value:string){this.station=this.stations.some(item=>item.id===value)?value:'';this.invalidateSearch();}
+ onYearChange(value:string){this.year=this.years.includes(value)?value:'';this.invalidateSearch();}
+ onMonthChange(value:string){this.month=this.months.some(item=>item.v===value)?value:'';this.invalidateSearch();}
+ onDateChange(value:string){this.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value?value:'';this.invalidateSearch();}
  search(){
+  if(this.station&&!this.stations.some(item=>item.id===this.station)){this.station='';this.periodLabel='معايير غير صالحة';this.message='المحطة المحددة لم تعد ضمن دليل المحطات المتاح لحسابك.';return;}
+  if(this.year&&!this.years.includes(this.year)){this.year='';this.periodLabel='معايير غير صالحة';this.message='السنة المحددة غير صالحة؛ اختر سنة من القائمة.';return;}
+  if(this.month&&!this.months.some(item=>item.v===this.month)){this.month='';this.periodLabel='معايير غير صالحة';this.message='الشهر المحدد غير صالح؛ اختر شهراً من القائمة.';return;}
+  if(this.date&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(this.date)||!Number.isFinite(Date.parse(this.date))||new Date(this.date).toISOString().slice(0,10)!==this.date)){this.date='';this.periodLabel='معايير غير صالحة';this.message='تاريخ الرصد المحدد غير صالح.';return;}
+
   if(this.date){
    const [dateYear,dateMonth]=this.date.split('-');
    if(this.year&&this.year!==dateYear){this.periodLabel='معايير غير متطابقة';this.message='تاريخ اليوم المحدد لا يطابق السنة المختارة؛ صحح أحد الخيارين.';return;}
