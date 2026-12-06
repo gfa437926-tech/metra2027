@@ -409,6 +409,12 @@ test('observation drafts reject nested credential fields before browser storage'
   assert.match(draftStore, /visited\.add\(current\)/);
 });
 
+test('restoring a browser-edited draft rejects nested credential fields and deletes the stored entry', () => {
+  const load = draftStore.slice(draftStore.indexOf('load<T>'), draftStore.indexOf('remove(scope'));
+  assert.match(load, /this\.containsCredentialField\(value\.data\)/);
+  assert.match(load, /this\.containsCredentialField\(value\.data\)\) \{[\s\S]*?storage\.removeItem\(key\)[\s\S]*?return null/);
+});
+
 test('rejecting a credential-bearing draft removes the prior snapshot for that scope', () => {
   const save = draftStore.slice(draftStore.indexOf('save<T>'), draftStore.indexOf('load<T>'));
   assert.match(save, /if \(this\.containsCredentialField\(data\)\) \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
