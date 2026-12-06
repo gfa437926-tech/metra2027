@@ -26,7 +26,7 @@ class LocalNotificationStore extends ChangeNotifier {
   bool _loaded = false;
   bool _loading = false;
   Future<void>? _loadFuture;
-  Future<void> _persistTail = Future<void>.value();
+  static Future<void> _globalPersistTail = Future<void>.value();
   final Set<String> _dirtyIds = <String>{};
   final List<({String? accountKey, DateTime requestedAt})> _pendingClearRequests = [];
   final List<({String? accountKey, DateTime requestedAt})>
@@ -176,27 +176,79 @@ class LocalNotificationStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() {
+  Future<void> _persist() async {
+    await ensureLoaded();
+    if (!_diskTrusted || _dirtyIds.isEmpty) return;
+
     final generation = ++_writeGeneration;
-    final write = _persistTail.then((_) async {
-      await ensureLoaded();
+    final dirtyIds = Set<String>.of(_dirtyIds);
+    final dirtyItems = <String, LocalNotificationItem>{
+      for (final item in _items)
+        if (dirtyIds.contains(item.id)) item.id: item,
+    };
+
+    // Coordinate store instances in this isolate and merge only this
+    // transaction's changed IDs into the latest durable snapshot.
+    final operation = _globalPersistTail.then((_) async {
       if (!_diskTrusted || generation != _writeGeneration) return;
       try {
-        final payload = _items.map((e) => e.toJson()).toList(growable: false);
+        final raw = await _secureStore.read(key: _prefsKey);
+        final merged = <String, LocalNotificationItem>{};
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is! List) {
+            throw const FormatException('Invalid notification snapshot');
+          }
+          for (final row in decoded) {
+            final item = LocalNotificationItem.tryParse(row);
+            if (item == null) {
+              throw const FormatException('Invalid notification record');
+            }
+            final previous = merged[item.id];
+            if (previous != null && previous.accountKey != item.accountKey) {
+              throw const FormatException('Conflicting notification ownership');
+            }
+            merged[item.id] = item;
+          }
+        }
+
+        for (final id in dirtyIds) {
+          final replacement = dirtyItems[id];
+          if (replacement == null) {
+            merged.remove(id);
+          } else {
+            final persisted = merged[id];
+            if (persisted != null &&
+                persisted.accountKey != replacement.accountKey) {
+              throw const FormatException('Notification ownership changed');
+            }
+            merged[id] = replacement;
+          }
+        }
+
+        final ordered = merged.values.toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final payload = ordered.take(_maxItems)
+            .map((item) => item.toJson()).toList(growable: false);
         if (generation != _writeGeneration) return;
         await _secureStore.write(key: _prefsKey, value: jsonEncode(payload));
         if (generation != _writeGeneration) return;
-        _dirtyIds.clear();
+        _dirtyIds.removeAll(dirtyIds);
         _diskTrusted = true;
+        if (lastPersistError != null) {
+          lastPersistError = null;
+          notifyListeners();
+        }
       } catch (_) {
-        // Keep the in-memory feed available; never claim disk persistence.
+        if (generation != _writeGeneration) return;
+        _diskTrusted = false;
         lastPersistError =
-            'تعذر حفظ الإشعارات في التخزين المحلي الآمن.';
+            'تعذر حفظ الإشعارات بأمان. لم يتم استبدال اللقطة المحفوظة.';
         notifyListeners();
       }
     });
-    _persistTail = write.catchError((_) {});
-    return write;
+    _globalPersistTail = operation.catchError((_) {});
+    await operation;
   }
 
   @visibleForTesting
@@ -239,7 +291,8 @@ class LocalNotificationStore extends ChangeNotifier {
     _items.insert(0, item);
     _dirtyIds.add(item.id);
     while (_items.length > _maxItems) {
-      _items.removeLast();
+      final removed = _items.removeLast();
+      _dirtyIds.add(removed.id);
     }
     notifyListeners();
     // ignore: unawaited_futures
