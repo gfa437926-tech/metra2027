@@ -36,6 +36,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   String? _busyId;
   String? _error;
   String? _notice;
+  int _selectionGeneration = 0;
 
   @override
   void initState() {
@@ -77,7 +78,9 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   void _selectAuthority(String? id) {
     setState(() {
+      _selectionGeneration++;
       _selectedAuthorityId = id;
+      _busyId = null;
       _error = null;
       _notice = null;
       _queueFuture =
@@ -97,6 +100,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
 
   Future<void> _decide(Map<String, dynamic> item, String decision) async {
     final authorityId = _selectedAuthorityId;
+    final selectionGeneration = _selectionGeneration;
     if (authorityId == null || _busyId != null) return;
     final itemId = _stringField(item, const ['id']);
     if (itemId == null) {
@@ -129,7 +133,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
           reason: reason,
         );
       }
-      if (!mounted) return;
+      if (!mounted || selectionGeneration != _selectionGeneration) return;
       _reason.clear();
       setState(() {
         _notice = decision == 'approve'
@@ -141,10 +145,12 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
         );
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || selectionGeneration != _selectionGeneration) return;
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
-      if (mounted) setState(() => _busyId = null);
+      if (mounted && selectionGeneration == _selectionGeneration) {
+        setState(() => _busyId = null);
+      }
     }
   }
 
@@ -244,6 +250,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       selected: {_kind},
                       onSelectionChanged: (s) {
                         setState(() {
+                          _selectionGeneration++;
+                          _busyId = null;
                           _kind = s.first;
                           _error = null;
                           _notice = null;
