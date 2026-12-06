@@ -151,6 +151,7 @@ export class HourlyReportsComponent {
       const generation = this.session.requestGeneration();
       if (generation === lastGeneration) return;
       lastGeneration = generation;
+      this.saving = false;
       this.previews = [];
       this.issues = [];
       this.message = '';
@@ -394,7 +395,8 @@ export class HourlyReportsComponent {
         this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
       }
     } finally {
-      this.saving = false;
+      // A late request from the previous account/station must not unlock a newer request.
+      if (this.session.isGenerationCurrent(sessionGeneration)) this.saving = false;
     }
   }
 
