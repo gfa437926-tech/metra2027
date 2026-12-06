@@ -58,6 +58,25 @@ export class SupabaseAuthService {
     return data.session?.access_token ?? null;
   }
 
+  /** Return a token cryptographically verified by Supabase for the expected account. */
+  async getAccessTokenForUser(expectedUserId: string): Promise<string> {
+    if (!this.client) throw new Error('إعدادات Supabase العامة غير مكتملة.');
+    if (!expectedUserId.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
+
+    const { data: sessionData, error: sessionError } = await this.client.auth.getSession();
+    if (sessionError) throw new Error('تعذر قراءة جلسة الدخول الحالية.');
+    const token = sessionData.session?.access_token;
+    if (!token) throw new Error('انتهت جلسة الدخول. أعد تسجيل الدخول.');
+
+    // Verify the exact token that will be sent, rather than separately reading
+    // the current user and risking an account switch between the two calls.
+    const { data: userData, error: userError } = await this.client.auth.getUser(token);
+    if (userError || userData.user?.id !== expectedUserId) {
+      throw new Error('تغير الحساب أثناء تجهيز الطلب. أعد المحاولة من الحساب الحالي.');
+    }
+    return token;
+  }
+
   onAuthStateChange(
     listener: (event: AuthChangeEvent, session: Session | null) => void
   ): () => void {
