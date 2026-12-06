@@ -191,6 +191,7 @@ export class ObservationApiService {
   async decide(stationId: string, observationId: string, decision: ObservationDecision, note?: string): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || !this.isUuid(observationId)) throw new Error('معرّف المحطة أو النشرة غير صالح.');
+    if (decision !== 'approve' && decision !== 'return_for_correction') throw new Error('قرار مراجعة النشرة غير مدعوم.');
     if (decision === 'return_for_correction' && !note?.trim()) {
       throw new Error('يجب إدخال سبب الإرجاع قبل إعادة النشرة للتصحيح.');
     }
