@@ -12,6 +12,7 @@ const phenomenaInput = read('../src/app/features/phenomena/phenomena-input.compo
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const agriculture = read('../src/app/features/agriculture/agriculture.component.ts');
+const soil = read('../src/app/features/soil/soil-temperature.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
@@ -307,4 +308,16 @@ test('agriculture drafts no longer use a shared unscoped localStorage key', () =
   assert.match(agriculture, /control\.name === 'responsibilityAgreement'/);
   assert.match(agriculture, /agreement\.checked = false/);
   assert.match(agriculture, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+});
+
+
+test('soil observation drafts are persisted only for the active account and station browser session', () => {
+  assert.match(soil, /ScopedObservationDraftStore/);
+  assert.match(soil, /kind: 'soil-temperature'/);
+  assert.match(soil, /this\.draftStore\.save\(scope/);
+  assert.match(soil, /this\.draftStore\.load</);
+  assert.match(soil, /this\.draftStore\.remove\(scope\)/);
+  assert.match(soil, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(soil, /agreement\.checked = false/);
+  assert.match(soil, /name !== 'responsibilityConfirmed'|key !== 'responsibilityConfirmed'/);
 });
