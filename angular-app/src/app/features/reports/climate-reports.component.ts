@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 
-interface ClimateDraft { id:string; hour:string; date:string; status:'draft'|'submitted'; values:Record<string,string>; }
+interface ClimateDraft { id:string; hour:string; date:string; status:'draft'|'simulated'; values:Record<string,string>; }
 
 @Component({
  standalone:true,selector:'metra-climate-reports',imports:[CommonModule],
@@ -41,7 +41,7 @@ interface ClimateDraft { id:string; hour:string; date:string; status:'draft'|'su
   </form>
   <section class="feedback error" *ngIf="issues.length"><strong><i class="fa-solid fa-triangle-exclamation"></i> أخطاء التحقق</strong><ul><li *ngFor="let issue of issues">{{issue}}</li></ul></section>
   <section class="feedback success" *ngIf="message" role="status">{{message}}</section>
-  <section class="panel drafts" *ngIf="drafts.length"><h2><i class="fa-solid fa-inbox"></i> سجل المسودات التجريبية</h2>@for(d of drafts;track d.id){<article><div><strong>{{d.id}}</strong><p>{{d.date}} · {{d.hour}} UTC · {{station||'محطة غير محددة'}}</p></div><span [class.sent]="d.status==='submitted'">{{d.status==='draft'?'مسودة':'بانتظار المراجعة'}}</span><button *ngIf="d.status==='draft'" (click)="send(d)" type="button">إرسال للمراجعة</button></article>}</section>
+  <section class="panel drafts" *ngIf="drafts.length"><h2><i class="fa-solid fa-inbox"></i> سجل المسودات التجريبية</h2>@for(d of drafts;track d.id){<article><div><strong>{{d.id}}</strong><p>{{d.date}} · {{d.hour}} UTC · {{station||'محطة غير محددة'}}</p></div><span [class.sent]="d.status==='simulated'">{{d.status==='draft'?'مسودة محلية':'تمت محاكاة الإرسال محلياً'}}</span><button *ngIf="d.status==='draft'" (click)="simulateSend(d)" type="button">محاكاة الإرسال — محلي فقط</button></article>}</section>
   <p class="footnote">حقول الإدخال مطابقة للمعرفات الظاهرة في النموذج الأصلي h_climate_send.html. لا يشمل هذا النموذج حالياً جميع عناصر ترميز النشرة أو إحصائيات المحطة، ويجب استكمال مطابقتها قبل اعتماده تشغيلياً.</p>
  </div>`,
  styles:[`
@@ -86,6 +86,6 @@ export class ClimateReportsComponent {
   if(this.issues.length)return;
   const id='C-'+String(this.sequence++).padStart(4,'0');this.drafts.unshift({id,hour:values['utcTime'],date:this.date,status:'draft',values});this.shareReady=false;this.whatsAppText='';this.message='اجتازت النشرة التحقق الأولي وأُنشئت مسودة مؤقتة في الذاكرة.';form.reset();
  }
- send(d:ClimateDraft):void{d.status='submitted';this.whatsAppText=this.createWhatsAppText(d.values);this.shareReady=this.enableWhatsAppShare;this.message='تم تغيير حالة '+d.id+' في المعاينة فقط.';}
+ simulateSend(d:ClimateDraft):void{d.status='simulated';this.whatsAppText=this.createWhatsAppText(d.values);this.shareReady=this.enableWhatsAppShare;this.message='تمت محاكاة الإرسال محلياً للسجل '+d.id+'؛ لم تُرسل أي بيانات إلى الخادم.';}
  private label(k:string):string{return ({dryTemp:'الحرارة الجافة',wetTemp:'الحرارة الرطبة',vaporPressure:'ضغط بخار الماء',dewPoint:'درجة الندى'} as Record<string,string>)[k]??k;}
 }
