@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Users;
 
@@ -27,8 +28,7 @@ public sealed class SupabaseAuthorityAccessService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(_key);
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) && !string.IsNullOrWhiteSpace(_key);
 
     public async Task<AuthorityAccessRpcOutcome> CallAsync(
         string rpcName, object payload, CancellationToken cancellationToken)
@@ -196,8 +196,6 @@ public static class AuthorityAccessEndpoints
             }, ct);
             return ReadResult(result, "authority_access_audit_unavailable");
         }).WithTags("Authority access").WithName("GetAuthorityAccessAudit");
-
-
 
         endpoints.MapGet("/api/v1/authorities", async (
             IAuthorityAccessService service, CancellationToken ct) =>
