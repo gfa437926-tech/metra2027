@@ -141,6 +141,26 @@ describe('MetraSessionService', () => {
     expect(service.user()?.userId).toBe('auth-user-2');
   });
 
+  it('restores a session after a cross-tab sign-in while this tab is logged out', async () => {
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-2', email: 'second@example.test' });
+
+    let listener: Parameters<SupabaseAuthService['onAuthStateChange']>[0] | undefined;
+    authMock.onAuthStateChange.and.callFake(callback => {
+      listener = callback;
+      return () => undefined;
+    });
+
+    service.watchAuthStateChanges();
+    listener?.('SIGNED_IN', { user: { id: 'auth-user-2' } } as Session);
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(service.user()?.userId).toBe('auth-user-2');
+    expect(service.user()?.email).toBe('second@example.test');
+    expect(service.isAuthenticated()).toBeTrue();
+  });
+
   it('registers the auth state listener only once', () => {
     service.watchAuthStateChanges();
     service.watchAuthStateChanges();
