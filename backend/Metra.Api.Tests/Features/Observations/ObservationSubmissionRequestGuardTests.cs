@@ -120,6 +120,17 @@ public sealed class ObservationSubmissionRequestGuardTests
     public void Rejects_duplicate_json_property_names_at_any_depth(string payload)
         => Assert.Equal("invalid_observation_payload",
             ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
+
+    [Fact]
+    public void Rejects_duplicate_property_names_that_use_json_unicode_escapes()
+        => Assert.Equal("invalid_observation_payload",
+            ObservationSubmissionRequestGuard.GetError(
+                ValidRequest(payload: "{\\"value\\":1,\\"\\\\u0076alue\\":2}")));
+
+    [Fact]
+    public void Treats_property_names_as_case_sensitive_json_names()
+        => Assert.Null(ObservationSubmissionRequestGuard.GetError(
+            ValidRequest(payload: "{\\"value\\":1,\\"Value\\":2}")));
 }
 
 public sealed class ObservationDecisionRequestGuardBoundaryTests
