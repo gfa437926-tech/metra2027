@@ -47,8 +47,6 @@ public sealed class SupabaseObservationSubmissionService(
         Guid userId, Guid stationId, ObservationSubmissionRequest request,
         CancellationToken cancellationToken)
     {
-        // Enforce identity and request invariants at the persistence boundary too;
-        // callers other than the HTTP endpoint must not bypass the fail-closed guard.
         if (userId == Guid.Empty || stationId == Guid.Empty ||
             ObservationSubmissionRequestGuard.GetError(request) is not null)
             return new(IsConfigured, false, HttpStatusCode.BadRequest, null);
@@ -114,8 +112,6 @@ public static class ObservationSubmissionRequestGuard
     }
 }
 
-public sealed record ValidationResponse(bool IsValid, IReadOnlyList<object> Issues);
-
 public static class ObservationSubmissionEndpoints
 {
     public static IEndpointRouteBuilder MapObservationSubmissionEndpoints(
@@ -148,8 +144,6 @@ public static class ObservationSubmissionEndpoints
                 if (!canCreate)
                     return Results.Forbid();
 
-                // Domain validation is fail-closed: validate the exact payload again on
-                // the server instead of trusting the client's separate validate call.
                 var domainIssues = ObservationSubmissionDomainValidator.Validate(request!);
                 if (domainIssues.Count > 0)
                     return Results.UnprocessableEntity(new ValidationResponse(false, domainIssues));
