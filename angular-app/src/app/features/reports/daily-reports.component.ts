@@ -24,7 +24,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
         <p>{{ typeDescription }}</p>
       </section>
 
-      <form #dailyForm (submit)="submit($event, dailyForm)">
+      <form #dailyForm (submit)="submitToServer($event, dailyForm)">
         <section class="panel"><h2><i class="fa-solid fa-calendar-check"></i> معلومات النشرة</h2><div class="grid">
           <label>التاريخ<input type="date" name="currentDate" [value]="today" required></label>
           <label>المحطة<select name="stationId" required [value]="selectedStationId" (change)="setStation($any($event.target).value)"><option value="">اختر المحطة</option><option *ngFor="let station of stations" [value]="station.id">{{ station.name_ar }} — {{ station.local_station_code || station.wmo_station_id || station.station_type }}</option></select><input type="hidden" name="station" [value]="selectedStationName"><small *ngIf="stationsLoading">جارٍ تحميل المحطات...</small></label>
@@ -143,7 +143,6 @@ export class DailyReportsComponent {
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
-      this.session.setActiveStation(null);
     } catch (error) {
       if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
