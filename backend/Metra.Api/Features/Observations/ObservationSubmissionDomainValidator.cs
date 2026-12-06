@@ -21,6 +21,11 @@ public static class ObservationSubmissionDomainValidator
             return [new("payload", "بيانات الرصد يجب أن تكون كائناً صالحاً.")];
         }
 
+        // Server-side drafts may be incomplete; business validation is only
+        // mandatory when the caller explicitly submits the observation.
+        if (!request.Submit)
+            return [];
+
         var values = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var property in payload.EnumerateObject())
             values[property.Name] = ToText(property.Value);
