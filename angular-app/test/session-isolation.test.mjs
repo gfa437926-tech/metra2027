@@ -11,6 +11,7 @@ const registration = read('../src/app/features/users/registration-review.compone
 const hourly = read('../src/app/features/reports/hourly-reports.component.ts');
 const daily = read('../src/app/features/reports/daily-reports.component.ts');
 const session = read('../src/app/core/session/metra-session.service.ts');
+const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
   const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
@@ -128,13 +129,16 @@ test('only a current-account 401 expires the session; 403 remains an authorizati
 });
 
 
-test('hourly and daily retries retain independent idempotency keys for interleaved payloads', () => {
+test('hourly and daily retries share durable-in-memory identity across route changes', () => {
+  assert.match(submissionIdentity, /providedIn: 'root'/);
+  assert.match(submissionIdentity, /new Map<string, string>\(\)/);
+  assert.match(submissionIdentity, /getOrCreate\(fingerprint: string\)/);
+  assert.match(submissionIdentity, /crypto\.randomUUID\(\)/);
+  assert.match(submissionIdentity, /retire\(fingerprint: string\)/);
+  assert.doesNotMatch(submissionIdentity, /localStorage|sessionStorage/);
   for (const source of [hourly, daily]) {
-    assert.match(source, /pendingIdempotencyKeys = new Map<string, string>\(\)/);
-    assert.match(source, /pendingIdempotencyKeys\.get\(fingerprint\)/);
-    assert.match(source, /pendingIdempotencyKeys\.set\(fingerprint, idempotencyKey\)/);
-    assert.match(source, /pendingIdempotencyKeys\.delete\(fingerprint\)/);
+    assert.match(source, /submissionIdentities\.getOrCreate\(fingerprint\)/);
+    assert.match(source, /submissionIdentities\.retire\(fingerprint\)/);
     assert.match(source, /JSON\.stringify\(\{ accountId, stationId, observationType:/);
-    assert.doesNotMatch(source, /pendingFingerprint|pendingIdempotencyKey(?!s)/);
   }
 });
