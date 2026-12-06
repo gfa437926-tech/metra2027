@@ -325,4 +325,120 @@ void main() {
     client.close();
   });
 
+
+  test('registration routes use the existing server contracts', () async {
+    final requests = <http.Request>[];
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'registration-token',
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/api/v1/registration-roles') {
+          return http.Response('[]', 200);
+        }
+        if (request.url.path == '/api/v1/account/registration-status') {
+          return http.Response(jsonEncode({'status': 'approved'}), 200);
+        }
+        return http.Response(jsonEncode({'id': 'request-1', 'status': 'pending'}), 201);
+      }),
+    );
+
+    expect(await client.getRegistrationRoles(), isEmpty);
+    expect((await client.getMyRegistrationStatus())['status'], 'approved');
+    final submitted = await client.submitRegistrationRequest(
+      firstName: 'أحمد',
+      fatherName: 'محمد',
+      lastName: 'علي',
+      roleCode: 'observer',
+      stationId: stationId,
+      idempotencyKey: 'registration-idempotency-1',
+    );
+    expect(submitted['status'], 'pending');
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/v1/registration-requests');
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect(body['termsVersion'], 'metra-terms-2026-11');
+    expect(body['idempotencyKey'], 'registration-idempotency-1');
+    expect(body['stationId'], stationId);
+    client.close();
+  });
+
+  test('station assignment sends required reason and validity window', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'assignment-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('', 204);
+      }),
+    );
+
+    await client.requestStationAssignment(
+      stationId: stationId,
+      userId: '22222222-2222-4222-8222-222222222222',
+      roleCode: 'observer',
+      reason: 'تغطية مناوبة الرصد',
+    );
+    expect(captured.url.path, '/api/v1/stations/$stationId/assignments');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['reason'], 'تغطية مناوبة الرصد');
+    expect(DateTime.tryParse(body['validFrom'] as String), isNotNull);
+    client.close();
+  });
+
+  test('station assignment rejects a missing reason before network access', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'assignment-token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('', 204);
+      }),
+    );
+
+    await expectLater(
+      client.requestStationAssignment(
+        stationId: stationId,
+        userId: '22222222-2222-4222-8222-222222222222',
+        roleCode: 'observer',
+        reason: '  ',
+      ),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code,
+        'code',
+        'invalid_assignment_reason',
+      )),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
+  test('station and authority queue bounds fail before network access', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'admin-token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('[]', 200);
+      }),
+    );
+
+    await expectLater(
+      client.getStationRegistrationRequests('not-a-uuid'),
+      throwsA(isA<MetraApiException>()),
+    );
+    await expectLater(
+      client.getAuthorityAccessQueue(
+        '22222222-2222-4222-8222-222222222222',
+        kind: 'untrusted-kind',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    expect(requests, 0);
+    client.close();
+  });
 }
