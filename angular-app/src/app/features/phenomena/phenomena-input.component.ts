@@ -33,7 +33,7 @@ interface LocalPhenomenon {
     <div class="page" id="mainContainer" dir="rtl">
       <header class="topbar">
         <div class="brand"><span class="brand-icon"><i class="fa-solid fa-cloud-sun-rain"></i></span><div><h1>نظام تسجيل الظواهر الجوية</h1><p>تسجيل بدء وانتهاء الظواهر الجوية ومتابعتها في الوقت الفعلي</p></div></div>
-        <div class="header-actions"><span class="preview-badge"><i class="fa-solid fa-cloud-upload-alt"></i> إرسال الخادم متاح بعد الإنهاء</span><span class="identity-meta">المستخدم: <strong id="currentUser">{{ session.user()?.displayName || session.user()?.email || 'غير مسجل' }}</strong></span><span class="identity-meta">المحطة: <strong id="currentStation">{{ session.activeStationName() || 'غير محددة' }}</strong></span><span>{{ currentDate }} · {{ currentTime }}</span><button type="button" (click)="resetLocalSession()">إعادة ضبط المعاينة</button></div>
+        <div class="header-actions"><span class="preview-badge"><i class="fa-solid fa-cloud-upload-alt"></i> {{ api.isConfigured ? 'إرسال الخادم متاح بعد الإنهاء' : 'إعداد الخادم غير مكتمل' }}</span><span class="identity-meta">المستخدم: <strong id="currentUser">{{ session.user()?.displayName || session.user()?.email || 'غير مسجل' }}</strong></span><span class="identity-meta">المحطة: <strong id="currentStation">{{ session.activeStationName() || 'غير محددة' }}</strong></span><span>{{ currentDate }} · {{ currentTime }}</span><button type="button" (click)="resetLocalSession()">إعادة ضبط المعاينة</button></div>
       </header>
 
       <section class="warning">
@@ -406,17 +406,20 @@ export class PhenomenaInputComponent implements OnDestroy {
   setFilter(value: string): void { this.activeFilter = value; }
   refreshLocalView(): void { this.lastUpdateTime = this.currentTime; this.showNotification('تم تحديث السجلات المحلية المعروضة؛ لم يتم تحميل أرشيف الخادم في هذه الشاشة.', 'info'); }
   resetLocalSession(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    this.phenomena = [];
-    this.activePhenomenon = null;
-    this.lastEnded = null;
-    this.isPaused = false;
-    this.currentDuration = '00:00:00';
-    this.startedAt = 0;
-    this.accumulatedDurationMs = 0;
+    const scoped = this.scopedPhenomena;
+    this.phenomena = this.phenomena.filter(item => !scoped.includes(item));
+    if (this.activePhenomenonInContext) {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+      this.activePhenomenon = null;
+      this.isPaused = false;
+      this.currentDuration = '00:00:00';
+      this.startedAt = 0;
+      this.accumulatedDurationMs = 0;
+    }
+    if (this.lastEndedInContext) this.lastEnded = null;
     this.responsibilityAgreement = false;
-    this.showNotification('تمت إعادة ضبط السجلات المحلية غير المحفوظة.', 'info');
+    this.showNotification('تمت إعادة ضبط سجلات المعاينة التابعة للحساب والمحطة الحاليين فقط.', 'info');
   }
   focusPhenomenonType(): void { document.getElementById('phenomenonType')?.focus(); }
   currentDurationFor(item: LocalPhenomenon): string {
