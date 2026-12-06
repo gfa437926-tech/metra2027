@@ -44,11 +44,13 @@ void main() {
 
     expect(find.byWidgetPredicate((widget) =>
       widget is StationDirectoryScreen &&
-      widget.key == const ValueKey('station-directory:account-a')),
+      widget.key == const ValueKey('station-directory:account-a'),
+      skipOffstage: false),
       findsOneWidget);
     expect(find.byWidgetPredicate((widget) =>
       widget is ForecastCentreScreen &&
-      widget.key == const ValueKey('forecast-centre:account-a')),
+      widget.key == const ValueKey('forecast-centre:account-a'),
+      skipOffstage: false),
       findsOneWidget);
     expect(find.text('إدارة المحطة'), findsOneWidget);
     expect(find.text('الإشعارات'), findsOneWidget);
@@ -83,11 +85,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byWidgetPredicate((widget) =>
       widget is StationDirectoryScreen &&
-      widget.key == const ValueKey('station-directory:account-b')),
+      widget.key == const ValueKey('station-directory:account-b'),
+      skipOffstage: false),
       findsOneWidget);
     expect(find.byWidgetPredicate((widget) =>
       widget is ForecastCentreScreen &&
-      widget.key == const ValueKey('forecast-centre:account-b')),
+      widget.key == const ValueKey('forecast-centre:account-b'),
+      skipOffstage: false),
       findsOneWidget);
     await tester.tap(find.text('الرصد').last);
     await tester.pump();
