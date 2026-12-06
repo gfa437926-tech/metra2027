@@ -142,8 +142,7 @@ export class HourlyReportsComponent {
   readonly session = inject(MetraSessionService);
   get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
   saving = false;
-  private pendingSubmissionFingerprint: string | null = null;
-  private pendingSubmissionIdempotencyKey: string | null = null;
+  private readonly pendingSubmissionKeys = new Map<string, string>();
 
   get stations(): StationDirectoryItem[] { return this.session.stations(); }
   get stationsLoading(): boolean { return this.session.loading(); }
@@ -349,7 +348,8 @@ export class HourlyReportsComponent {
     const stationId = this.selectedStationId;
     const generation = this.session.getGeneration();
     const observedAt = new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString();
-    const idempotencyKey = this.idempotencyKeyFor(JSON.stringify({ generation, stationId, observedAt, payload }));
+    const submissionFingerprint = JSON.stringify({ account: this.session.user()?.email ?? '', stationId, observedAt, payload });
+    const idempotencyKey = this.idempotencyKeyFor(submissionFingerprint);
     this.saving = true;
     try {
       const result = await this.api.submitObservation(stationId, {
@@ -371,8 +371,7 @@ export class HourlyReportsComponent {
         status: 'submitted',
         values
       });
-      this.pendingSubmissionFingerprint = null;
-      this.pendingSubmissionIdempotencyKey = null;
+      this.pendingSubmissionKeys.delete(submissionFingerprint);
       this.message = 'تم حفظ النشرة الساعية وإرسالها للمراجعة. رقم النشرة: ' + id;
       form.reset();
       this.selectedHour = '';
@@ -386,11 +385,17 @@ export class HourlyReportsComponent {
   }
 
   private idempotencyKeyFor(fingerprint: string): string {
-    if (this.pendingSubmissionFingerprint !== fingerprint || !this.pendingSubmissionIdempotencyKey) {
-      this.pendingSubmissionFingerprint = fingerprint;
-      this.pendingSubmissionIdempotencyKey = crypto.randomUUID();
+    const existing = this.pendingSubmissionKeys.get(fingerprint);
+    if (existing) return existing;
+
+    const key = crypto.randomUUID();
+    this.pendingSubmissionKeys.set(fingerprint, key);
+    // Bound the in-memory retry cache without discarding recent pending operations.
+    if (this.pendingSubmissionKeys.size > 20) {
+      const oldest = this.pendingSubmissionKeys.keys().next().value;
+      if (oldest) this.pendingSubmissionKeys.delete(oldest);
     }
-    return this.pendingSubmissionIdempotencyKey;
+    return key;
   }
 
   private label(key: string): string {
