@@ -73,6 +73,8 @@ export class ScopedObservationDraftStore {
       }
       return value.data as T;
     } catch {
+      // Corrupt or unreadable entries must not be retried on every restore.
+      try { storage.removeItem(this.key(scope)); } catch { /* storage remains unavailable */ }
       return null;
     }
   }
