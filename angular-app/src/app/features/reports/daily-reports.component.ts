@@ -186,7 +186,15 @@ export class DailyReportsComponent implements AfterViewInit {
     const submittedReportType = this.reportType;
     values['stationId'] = stationId;
     values['station'] = stationName;
-    const payload = { reportType: submittedReportType, stationName, observerName: values['observer'] ?? '', values };
+    const payload = {
+      ...values,
+      reportType: submittedReportType,
+      stationName,
+      observerName: values['observer'] ?? '',
+      // The .NET domain validator reads observation fields from the payload root
+      // and requires a JSON boolean for the responsibility acknowledgement.
+      responsibilityAgreement: values['responsibilityAgreement'] === 'on'
+    };
     const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'daily', observedAt, payload });
     const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
