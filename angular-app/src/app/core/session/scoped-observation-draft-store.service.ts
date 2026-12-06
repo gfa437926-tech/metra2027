@@ -30,7 +30,7 @@ export class ScopedObservationDraftStore {
 
   save<T>(scope: ObservationDraftScope, data: T): boolean {
     const storage = this.storage();
-    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object') return false;
+    if (!storage || !this.validScope(scope) || !data || typeof data !== 'object' || Array.isArray(data)) return false;
 
     try {
       if (this.containsCredentialField(data)) {
