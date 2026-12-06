@@ -7,6 +7,28 @@ import 'package:metra_mobile/api_config.dart';
 
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
+  test('session token resolution is bounded', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      requestTimeout: const Duration(milliseconds: 5),
+      accessTokenProvider: () => Future<String?>.delayed(
+        const Duration(milliseconds: 100),
+        () => 'late-token',
+      ),
+      client: MockClient((_) async => http.Response('{}', 200)),
+    );
+
+    await expectLater(
+      client.requireAccessToken(),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code,
+        'code',
+        'timeout',
+      )),
+    );
+    client.close();
+  });
+
   test('review queue authenticates and parses API rows', () async {
     late http.Request captured;
     final client = MetraApiClient(baseUrl: 'https://api.example.test',
