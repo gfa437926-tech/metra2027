@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
  standalone:true, imports:[CommonModule],
@@ -9,7 +10,7 @@ import { CommonModule } from '@angular/common';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>مصدر البيانات غير مربوط حالياً. لن تُعرض أرقام أو سجلات افتراضية على أنها بيانات رصد حقيقية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-filter"></i> معايير البحث والتصنيف</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations;track s){<option [value]="s">{{s}}</option>}</select></label>
+    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations();track s.id){<option [value]="s.id">{{s.name_ar || s.name_en || s.local_station_code || s.id}}</option>}</select></label>
     <label>السنة<select (change)="year=$any($event.target).value;invalidateSearch()"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
     <label>الشهر<select (change)="month=$any($event.target).value;invalidateSearch()"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
     <label>اليوم<input type="date" [value]="date" (change)="date=$any($event.target).value;invalidateSearch()"></label>
@@ -32,8 +33,9 @@ import { CommonModule } from '@angular/common';
  `]
 })
 export class MonthlyReportsComponent {
+ readonly session=inject(MetraSessionService);
  station='';year='';month='';date='';message='اختر معايير البحث ثم اضغط تطبيق الفلاتر.';periodLabel='لم يتم تنفيذ البحث';
- readonly stations:string[]=[];
+ get stations(){return this.session.stations();}
  readonly years=Array.from({length:25},(_,i)=>String(new Date().getFullYear()-i));
  readonly months=[{v:'01',n:'يناير'},{v:'02',n:'فبراير'},{v:'03',n:'مارس'},{v:'04',n:'أبريل'},{v:'05',n:'مايو'},{v:'06',n:'يونيو'},{v:'07',n:'يوليو'},{v:'08',n:'أغسطس'},{v:'09',n:'سبتمبر'},{v:'10',n:'أكتوبر'},{v:'11',n:'نوفمبر'},{v:'12',n:'ديسمبر'}];
  readonly metrics=['متوسط الحرارة','أعلى حرارة','أدنى حرارة','مجموع الأمطار','معدل الرطوبة','متوسط سرعة الرياح','عدد أيام المطر','عدد أيام الصقيع'];
