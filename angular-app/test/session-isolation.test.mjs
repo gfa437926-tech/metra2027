@@ -479,3 +479,11 @@ test('observation API exposes no account-unpinned submit, review-read or decisio
   assert.equal((api.match(/this\.authContext\(expectedUserId\)/g) ?? []).length, 3,
     'every account-scoped observation operation must verify the initiating user');
 });
+
+test('station directory pagination is pinned to the account captured by session refresh', () => {
+  assert.match(api, /async getStations\(expectedUserId: string, limit = 250, offset = 0\)/);
+  assert.match(api, /const requestAuth = await this\.authContext\(expectedUserId\)/);
+  assert.match(api, /async getAllStations\(expectedUserId: string, pageSize = 500\)/);
+  assert.match(api, /this\.getStations\(expectedUserId, pageSize, offset\)/);
+  assert.match(session, /const userId = this\._user\(\)!\.userId;[\s\S]*?getAllStations\(userId\)/);
+});
