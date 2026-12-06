@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ObservationApiService, StationDirectoryItem } from '../../core/api/observation-api.service';
-import { MetraSessionService } from '../../core/session/metra-session.service';
 
 type DailyStatus = 'draft' | 'submitted';
 interface DailyPreview { reference: string; date: string; reportType: string; station: string; status: DailyStatus; values: Record<string,string>; }
@@ -24,7 +23,7 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
         <p>{{ typeDescription }}</p>
       </section>
 
-      <form #dailyForm (submit)="submitToServer($event, dailyForm)">
+      <form #dailyForm (submit)="submit($event, dailyForm)">
         <section class="panel"><h2><i class="fa-solid fa-calendar-check"></i> معلومات النشرة</h2><div class="grid">
           <label>التاريخ<input type="date" name="currentDate" [value]="today" required></label>
           <label>المحطة<select name="stationId" required [value]="selectedStationId" (change)="setStation($any($event.target).value)"><option value="">اختر المحطة</option><option *ngFor="let station of stations" [value]="station.id">{{ station.name_ar }} — {{ station.local_station_code || station.wmo_station_id || station.station_type }}</option></select><input type="hidden" name="station" [value]="selectedStationName"><small *ngIf="stationsLoading">جارٍ تحميل المحطات...</small></label>
@@ -89,21 +88,34 @@ interface DailyPreview { reference: string; date: string; reportType: string; st
 })
 export class DailyReportsComponent {
   readonly api = inject(ObservationApiService);
-  readonly session = inject(MetraSessionService);
-  get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
+  stations: StationDirectoryItem[] = [];
+  stationsLoading = false;
+  stationsError = '';
+  selectedStationId = '';
   saving = false;
-  private readonly pendingSubmissionKeys = new Map<string, string>();
 
-  get stations(): StationDirectoryItem[] { return this.session.stations(); }
-  get stationsLoading(): boolean { return this.session.loading(); }
-  get stationsError(): string { return this.session.error() ?? ''; }
+  constructor() { void this.loadStations(); }
+
   get apiReady(): boolean { return this.api.isConfigured; }
   get selectedStationName(): string {
-    return this.session.stations().find(station => station.id === this.selectedStationId)?.name_ar ?? '';
+    return this.stations.find(station => station.id === this.selectedStationId)?.name_ar ?? '';
   }
-  setStation(value: string): void {
-    const station = this.session.stations().find(item => item.id === value) ?? null;
-    this.session.setActiveStation(station);
+  setStation(value: string): void { this.selectedStationId = value; }
+
+  private async loadStations(): Promise<void> {
+    if (!this.apiReady) {
+      this.stationsError = 'الاتصال الفعلي غير مهيأ: يلزم ضبط API وSupabase.';
+      return;
+    }
+    this.stationsLoading = true;
+    try {
+      this.stations = await this.api.getAllStations();
+      if (!this.stations.length) this.stationsError = 'لا توجد محطات تشغيلية متاحة في الدليل.';
+    } catch {
+      this.stationsError = 'تعذر تحميل المحطات؛ تحقق من الدخول واتصال API وصلاحيات الدليل.';
+    } finally {
+      this.stationsLoading = false;
+    }
   }
 
   async submitToServer(event: Event, form: HTMLFormElement): Promise<void> {
@@ -118,35 +130,26 @@ export class DailyReportsComponent {
     this.issues = this.validateValues(values);
     if (this.issues.length) return;
     const stationName = this.selectedStationName;
-    const stationId = this.selectedStationId;
-    const generation = this.session.getGeneration();
     const payload = { reportType: this.reportType, stationName, observerName: values['observer'] ?? '', values };
-    const observedAt = new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString();
-    const submissionFingerprint = JSON.stringify({ account: this.session.user()?.email ?? '', stationId, observedAt, payload });
-    const idempotencyKey = this.idempotencyKeyFor(submissionFingerprint);
     this.saving = true;
     try {
-      const result = await this.api.submitObservation(stationId, {
-        idempotencyKey,
+      const result = await this.api.submitObservation(this.selectedStationId, {
+        idempotencyKey: crypto.randomUUID(),
         observationType: 'daily',
-        observedAt,
+        observedAt: new Date((values['currentDate'] ?? this.today) + 'T00:00:00.000Z').toISOString(),
         payload,
         submit: true
       });
-      if (!this.session.isGenerationCurrent(generation)) return;
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
-      this.pendingSubmissionKeys.delete(submissionFingerprint);
       this.previews.unshift({ reference: id, date: values['currentDate'] ?? this.today,
         reportType: this.reportType, station: stationName, status: 'submitted', values });
       this.message = 'تم حفظ النشرة وإرسالها للمراجعة. رقم النشرة: ' + id;
       this.resetState(form);
       form.reset();
-      const stationSelect = form.querySelector<HTMLSelectElement>('select[name="stationId"]');
-      if (stationSelect) stationSelect.value = stationId;
+      this.selectedStationId = '';
     } catch (error) {
-      if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
     } finally {
       this.saving = false;
@@ -341,20 +344,6 @@ export class DailyReportsComponent {
   }
   private clearPreview(): void { this.reportPreview='';this.whatsAppUrl=''; }
   
-  private idempotencyKeyFor(fingerprint: string): string {
-    const existing = this.pendingSubmissionKeys.get(fingerprint);
-    if (existing) return existing;
-
-    const key = crypto.randomUUID();
-    this.pendingSubmissionKeys.set(fingerprint, key);
-    // Bound the in-memory retry cache without discarding recent pending operations.
-    if (this.pendingSubmissionKeys.size > 20) {
-      const oldest = this.pendingSubmissionKeys.keys().next().value;
-      if (oldest) this.pendingSubmissionKeys.delete(oldest);
-    }
-    return key;
-  }
-
   private label(key: string): string {
     const labels: Record<string,string> = {minTemp:'الحرارة الصغرى',maxTemp:'الحرارة العظمى',precipitation:'الهطول',snowThickness:'سماكة الثلوج',evaporation:'التبخر',sunshineDuration:'مدة سطوع الشمس',sunshinePercentage:'نسبة سطوع الشمس',maxGustSpeed:'سرعة هبات الرياح',maxGustDirection:'اتجاه الهبات',maxGustTime:'وقت الهبات القصوى',maxHumidity:'الرطوبة العظمى',maxHumidityTime:'وقت الرطوبة العظمى',minHumidity:'الرطوبة الصغرى',minHumidityTime:'وقت الرطوبة الصغرى'};
     return labels[key] ?? key;
