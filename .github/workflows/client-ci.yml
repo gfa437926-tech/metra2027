@@ -21,13 +21,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.ref }}
+  group: client-ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   angular:
     name: Angular build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: angular-app
@@ -44,6 +45,7 @@ jobs:
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: mobile/metra_mobile
