@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Security;
 
@@ -23,8 +24,7 @@ public sealed class SupabaseStationAuthorizationService(
     private readonly string? _serviceKey = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_supabaseUrl, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_supabaseUrl) &&
         !string.IsNullOrWhiteSpace(_serviceKey);
 
     public Task<bool> HasStationPermissionAsync(
