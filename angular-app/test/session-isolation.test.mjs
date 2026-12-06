@@ -496,6 +496,12 @@ test('observation API exposes no account-unpinned submit, review-read or decisio
     'every account-scoped observation operation must verify the initiating user');
 });
 
+test('station pagination rejects oversized, malformed, duplicate, and unsafe pages', () => {
+  assert.match(api, /if \(page\.length > pageSize\)/);
+  assert.match(api, /const seenStationIds = new Set<string>\(\)/);
+  assert.match(api, /seenStationIds\.has\(station\.id\)/);
+  assert.match(api, /!Number\.isSafeInteger\(nextOffset\) \|\| nextOffset <= offset/);
+});
 test('station directory pagination is pinned to the account captured by session refresh', () => {
   assert.match(api, /async getStations\(expectedUserId: string, limit = 250, offset = 0\)/);
   assert.match(api, /const requestAuth = await this\.authContext\(expectedUserId\)/);
