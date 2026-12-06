@@ -150,3 +150,10 @@ test('daily server confirmation survives successful form reset', () => {
   assert.ok(reset >= 0 && formReset > reset && confirmation > formReset,
     'server confirmation must be assigned after resetState clears transient messages');
 });
+
+test('daily submission preview uses the report type captured before the request awaits', () => {
+  assert.match(daily, /const submittedReportType = this\.reportType/);
+  assert.match(daily, /payload = \{ reportType: submittedReportType/);
+  assert.match(daily, /reportType: submittedReportType, station: stationName/);
+  assert.doesNotMatch(daily, /reportType: this\.reportType, station: stationName/);
+});
