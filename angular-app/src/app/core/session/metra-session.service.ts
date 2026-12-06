@@ -39,6 +39,7 @@ export class MetraSessionService {
   private readonly _error = signal<string | null>(null);
   private readonly _requestGeneration = signal(0);
   private initializationGeneration = 0;
+  private stationDirectoryGeneration = 0;
   private stopAuthListener: (() => void) | null = null;
 
   readonly user = this._user.asReadonly();
@@ -144,6 +145,8 @@ export class MetraSessionService {
   }
 
   async refreshStations(): Promise<void> {
+    // Only the newest directory request for this account may publish its result.
+    const directoryGeneration = ++this.stationDirectoryGeneration;
     if (!this.observationApi.isConfigured || !this._user()?.userId) {
       this._stations.set([]);
       // Without a verified directory, no previously selected station remains trusted.
@@ -155,7 +158,8 @@ export class MetraSessionService {
     const userId = this._user()!.userId;
     try {
       const stations = await this.observationApi.getAllStations();
-      if (requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
+      if (directoryGeneration !== this.stationDirectoryGeneration ||
+          requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
       const allowedStations = stations.filter(station => !station.is_demo);
       this._stations.set(allowedStations);
 
@@ -171,7 +175,8 @@ export class MetraSessionService {
         }
       }
     } catch (error: unknown) {
-      if (requestGeneration === this._requestGeneration() && userId === this._user()?.userId) {
+      if (directoryGeneration === this.stationDirectoryGeneration &&
+          requestGeneration === this._requestGeneration() && userId === this._user()?.userId) {
         this._error.set(error instanceof Error ? error.message : 'تعذر تحميل دليل المحطات');
         this._stations.set([]);
         // A failed refresh cannot prove the previous station assignment is
@@ -195,6 +200,7 @@ export class MetraSessionService {
   }
 
   private invalidateStationContext(): void {
+    this.stationDirectoryGeneration += 1;
     this._requestGeneration.update(generation => generation + 1);
     this._activeStation.set({ station: null, loadedAt: null });
     this._stations.set([]);
@@ -203,6 +209,7 @@ export class MetraSessionService {
   /** Clear all client session state on logout, expiry, or missing identity. */
   clearSession(): void {
     this.initializationGeneration += 1;
+    this.stationDirectoryGeneration += 1;
     this._requestGeneration.update(generation => generation + 1);
     this._user.set(null);
     this._activeStation.set({ station: null, loadedAt: null });
