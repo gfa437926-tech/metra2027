@@ -382,3 +382,10 @@ test('a failed draft storage write removes the prior snapshot for that exact sco
   const save = draftStore.slice(draftStore.indexOf('save<T>'), draftStore.indexOf('load<T>'));
   assert.match(save, /catch \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
 });
+
+test('station scope is revoked whenever the API directory is unavailable', () => {
+  const refresh = session.slice(session.indexOf('async refreshStations()'), session.indexOf('  /** Only a station'));
+  assert.match(refresh, /!this\.observationApi\.isConfigured \|\| !this\._user\(\)\?\.userId/);
+  assert.match(refresh, /this\._stations\.set\(\[\]\);[\s\S]*?this\.setActiveStation\(null\)/);
+  assert.match(session, /if \(this\.observationApi\.isConfigured\) \{[\s\S]*?await this\.refreshStations\(\);[\s\S]*?\} else \{[\s\S]*?this\._stations\.set\(\[\]\);[\s\S]*?this\.setActiveStation\(null\);/);
+});
