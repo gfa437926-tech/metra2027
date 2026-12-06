@@ -148,14 +148,15 @@ class MetraApiClient {
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/users?limit=$limit',
     );
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! List) throw const FormatException('invalid_station_user_directory');
+    if (decoded is! List) {
+      throw const FormatException('invalid_station_user_directory');
+    }
     return decoded
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList(growable: false);
   }
 
-  /// Decides a station registration request using the server's transactional
-  /// station-scoped endpoint. No client-side permission elevation is performed.
+  /// Uses the existing station-scoped registration decision endpoint.
   Future<void> decideStationRegistrationRequest({
     required String stationId,
     required String requestId,
@@ -172,7 +173,9 @@ class MetraApiClient {
       throw const MetraApiException(400, 'registration_rejection_reason_required');
     }
     if (note != null &&
-        (note.length > 2000 || note != note.trim() || note.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
+        (note.length > 2000 ||
+            note != note.trim() ||
+            note.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
       throw const MetraApiException(400, 'invalid_registration_note');
     }
     await _send(
@@ -182,8 +185,8 @@ class MetraApiClient {
     );
   }
 
-  bool _isUuid(String value) =>
-      RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+  bool _isUuid(String value) => RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}(String stationId, {int limit = 50}) async {
     if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
     final response = await _send('GET',
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations?limit=$limit');
@@ -249,8 +252,8 @@ class MetraApiClient {
 
   void close() => _client.close();
 }
-)
-          .hasMatch(value);
+,
+  ).hasMatch(value);
 
   Future<List<ObservationQueueItem>> getReviewQueue(String stationId, {int limit = 50}) async {
     if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
