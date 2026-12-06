@@ -21,6 +21,7 @@ class LocalNotificationStore extends ChangeNotifier {
 
   static const _prefsKey = 'metra2027.local_notifications.v1';
   static const _maxItems = 100;
+  static int _lastGeneratedIdMicros = 0;
 
   final List<LocalNotificationItem> _items = [];
   bool _loaded = false;
@@ -262,6 +263,15 @@ class LocalNotificationStore extends ChangeNotifier {
   bool _isVisible(LocalNotificationItem item) =>
       _isVisibleForAccount(item, _activeAccountKey);
 
+  static String _nextNotificationId() {
+    final current = DateTime.now().toUtc().microsecondsSinceEpoch;
+    final next = current > _lastGeneratedIdMicros
+        ? current
+        : _lastGeneratedIdMicros + 1;
+    _lastGeneratedIdMicros = next;
+    return 'n-$next';
+  }
+
   void add({
     required String titleAr,
     required String bodyAr,
@@ -280,7 +290,7 @@ class LocalNotificationStore extends ChangeNotifier {
       if (dup) return;
     }
     final item = LocalNotificationItem(
-      id: 'n-${DateTime.now().toUtc().microsecondsSinceEpoch}',
+      id: _nextNotificationId(),
       titleAr: titleAr,
       bodyAr: bodyAr,
       createdAt: DateTime.now().toUtc(),
