@@ -147,6 +147,29 @@ void main() {
     )), completion(isNull));
   });
 
+  test('padded persisted account identifier is rejected without rewrite',
+      () async {
+    final backend = _MemorySecureBackend();
+    const rawSnapshot = '{"account-a::station-1::hourly":{'
+        '"stationId":"station-1","formType":"hourly",'
+        '"accountKey":" account-a ","values":{"temperature":22},'
+        '"savedAt":"2026-12-06T08:00:00.000Z"}}';
+    backend.values['metra2027.observation_drafts.v2'] = rawSnapshot;
+
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+    await store.flush();
+
+    expect(store.isPersistenceHealthy, isFalse);
+    expect(store.get('station-1', 'hourly'), isNull);
+    expect(
+      backend.values['metra2027.observation_drafts.v2'],
+      rawSnapshot,
+    );
+  });
+
   test('mismatched persisted scope key is quarantined without rewrite',
       () async {
     final backend = _MemorySecureBackend();
