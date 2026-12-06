@@ -17,6 +17,7 @@ const session = read('../src/app/core/session/metra-session.service.ts');
 const submissionIdentity = read('../src/app/core/session/observation-submission-identity.service.ts');
 const draftStore = read('../src/app/core/session/scoped-observation-draft-store.service.ts');
 const authorityApi = read('../src/app/core/api/authority-access-api.service.ts');
+const registrationApi = read('../src/app/core/api/registration-submission-api.service.ts');
 
 test('every authenticated API request carries its captured account context', () => {
   const calls = api.match(/this\.http\.(?:get|post)(?:<[^>]+>)?\(/g) ?? [];
@@ -486,4 +487,16 @@ test('station directory pagination is pinned to the account captured by session 
   assert.match(api, /async getAllStations\(expectedUserId: string, pageSize = 500\)/);
   assert.match(api, /this\.getStations\(expectedUserId, pageSize, offset\)/);
   assert.match(session, /const userId = this\._user\(\)!\.userId;[\s\S]*?getAllStations\(userId\)/);
+});
+
+test('registration profile and submit requests stay pinned to the initiating account', () => {
+  assert.match(registration, /const identity = await this\.auth\.getCurrentUser\(\)/);
+  assert.match(registration, /getAllStations\(identity\.id\)/);
+  assert.match(registration, /getRequestableRoles\(identity\.id\)/);
+  assert.match(registration, /getMyStatus\(identity\.id\)/);
+  assert.match(registration, /this\.api\.submit\([\s\S]*?\}, identity\.id\)/);
+  assert.match(registration, /currentIdentity\?\.id !== identity\.id/);
+  assert.match(registrationApi, /getAccessTokenForUser\(expectedUserId\)/);
+  assert.match(registrationApi, /new HttpContext\(\)\.set\(METRA_EXPECTED_USER_ID, expectedUserId\)/);
+  assert.equal((registrationApi.match(/context: requestAuth\.context/g) ?? []).length, 3);
 });
