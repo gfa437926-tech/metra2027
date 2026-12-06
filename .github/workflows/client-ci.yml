@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: client-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   flutter:
