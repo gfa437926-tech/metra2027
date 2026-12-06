@@ -62,6 +62,16 @@ public sealed class ObservationSubmissionRequestGuardTests
     }
 
     [Fact]
+    public void Rejects_payload_whose_utf8_size_exceeds_64_kib_even_when_character_count_does_not()
+    {
+        var payload = "{\\\"notes\\\":\\\"" + new string('é', 33_000) + "\\\"}";
+        Assert.True(payload.Length < 65_536);
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(payload) > 65_536);
+        Assert.Equal("invalid_observation_payload",
+            ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
+    }
+
+    [Fact]
     public void Rejects_missing_observation_time()
     {
         using var document = JsonDocument.Parse("{\"tmax\":31.2}");
