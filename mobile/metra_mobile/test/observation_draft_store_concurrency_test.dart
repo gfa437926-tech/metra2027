@@ -3,6 +3,23 @@ import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _FailingWriteSecureBackend implements MetraLocalSecureBackend {
+  _FailingWriteSecureBackend(this.delegate);
+
+  final MetraLocalSecureBackend delegate;
+
+  @override
+  Future<String?> read(String key) => delegate.read(key);
+
+  @override
+  Future<void> write(String key, String value) async {
+    throw StateError('secure write unavailable');
+  }
+
+  @override
+  Future<void> delete(String key) => delegate.delete(key);
+}
+
 class _MemorySecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = <String, String>{};
 
@@ -103,6 +120,31 @@ void main() {
 
     expect(restored.get('station-to-clear', 'daily'), isNull);
     expect(restored.get('station-to-keep', 'daily')?.values['rainfall'], 8);
+  });
+
+  test('secure persistence failure is fail-closed and keeps the draft in memory', () async {
+    final backend = _MemorySecureBackend();
+    final failingStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(
+        backend: _FailingWriteSecureBackend(backend),
+      ),
+    )..setActiveAccountKey('account-a');
+    await failingStore.ensureLoaded();
+
+    failingStore.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 18, 'access_token': 'must-not-persist'},
+    );
+    await failingStore.flush();
+
+    expect(failingStore.isPersistenceHealthy, isFalse);
+    expect(failingStore.lastPersistError, isNotNull);
+    expect(failingStore.get('station-1', 'hourly')?.values['temperature'], 18);
+    expect(backend.values, isEmpty);
+    expect(SharedPreferences.getInstance().then((prefs) => prefs.getString(
+      'metra2027.observation_drafts.v2',
+    )), completion(isNull));
   });
 
   test('late accepted submit cannot clear a newer draft snapshot', () async {
