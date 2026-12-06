@@ -50,10 +50,18 @@ public sealed class SupabaseObservationSubmissionServiceTests
     [Fact]
     public async Task Submit_sends_user_station_and_payload_to_the_server_rpc()
     {
-        HttpRequestMessage? captured = null;
+        string? capturedUri = null;
+        string? capturedAuthorizationScheme = null;
+        string? capturedAuthorizationParameter = null;
+        string? capturedApiKey = null;
+        string? capturedBody = null;
         var service = CreateService(new StubHandler(request =>
         {
-            captured = request;
+            capturedUri = request.RequestUri!.ToString();
+            capturedAuthorizationScheme = request.Headers.Authorization?.Scheme;
+            capturedAuthorizationParameter = request.Headers.Authorization?.Parameter;
+            capturedApiKey = request.Headers.GetValues("apikey").Single();
+            capturedBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             return Ok("{\"accepted\":true}");
         }));
 
@@ -64,15 +72,14 @@ public sealed class SupabaseObservationSubmissionServiceTests
         Assert.True(result.IsConfigured);
         Assert.True(result.Succeeded);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
-        Assert.NotNull(captured);
         Assert.Equal(
             $"{SupabaseUrl}/rest/v1/rpc/metra_submit_observation",
-            captured!.RequestUri!.ToString());
-        Assert.Equal("Bearer", captured.Headers.Authorization!.Scheme);
-        Assert.Equal(ServiceKey, captured.Headers.Authorization.Parameter);
-        Assert.Contains(captured.Headers.GetValues("apikey"), value => value == ServiceKey);
+            capturedUri);
+        Assert.Equal("Bearer", capturedAuthorizationScheme);
+        Assert.Equal(ServiceKey, capturedAuthorizationParameter);
+        Assert.Equal(ServiceKey, capturedApiKey);
 
-        using var body = JsonDocument.Parse(await captured.Content!.ReadAsStringAsync());
+        using var body = JsonDocument.Parse(capturedBody!);
         Assert.Equal(userId, body.RootElement.GetProperty("p_user_id").GetGuid());
         Assert.Equal(stationId, body.RootElement.GetProperty("p_station_id").GetGuid());
         Assert.Equal("hourly-station-001", body.RootElement.GetProperty("p_idempotency_key").GetString());
