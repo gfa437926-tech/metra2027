@@ -1,8 +1,9 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { isApiConfigured, metraConfig } from '../supabase/supabase.config';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { METRA_EXPECTED_USER_ID } from '../session/request-identity.context';
 
 export type RegistrationReviewStage = 'station' | 'system';
 export type RegistrationDecision = 'approve' | 'reject';
@@ -52,32 +53,32 @@ export class RegistrationReviewApiService {
     return isApiConfigured() && this.auth.isConfigured;
   }
 
-  async getQueue(stationId: string, stage: RegistrationReviewStage, limit = 50): Promise<RegistrationRequestItem[]> {
+  async getQueue(stationId: string, stage: RegistrationReviewStage, expectedUserId: string, limit = 50): Promise<RegistrationRequestItem[]> {
     this.assertReady(stationId);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new Error('حد طلبات التسجيل يجب أن يكون بين 1 و100.');
     }
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authHeaders(expectedUserId);
     const params = new HttpParams().set('limit', String(limit));
     const path = stage === 'station' ? 'registration-requests' : 'system-registration-requests';
     return firstValueFrom(this.http.get<RegistrationRequestItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/${path}`,
-      { headers, params }
+      { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
 
-  async getAudit(stationId: string, stage: RegistrationReviewStage, limit = 100): Promise<RegistrationAuditItem[]> {
+  async getAudit(stationId: string, stage: RegistrationReviewStage, expectedUserId: string, limit = 100): Promise<RegistrationAuditItem[]> {
     this.assertReady(stationId);
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
       throw new Error('حد سجل التدقيق يجب أن يكون بين 1 و200.');
     }
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authHeaders(expectedUserId);
     const params = new HttpParams().set('limit', String(limit));
     const path = stage === 'station' ? 'registration-audit' : 'system-registration-audit';
     return firstValueFrom(this.http.get<RegistrationAuditItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/${path}`,
-      { headers, params }
+      { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
@@ -86,7 +87,8 @@ export class RegistrationReviewApiService {
     requestId: string,
     stage: RegistrationReviewStage,
     decision: RegistrationDecision,
-    note?: string
+    note: string | undefined,
+    expectedUserId: string
   ): Promise<unknown> {
     this.assertReady(stationId);
     if (!this.isUuid(requestId)) throw new Error('معرّف طلب التسجيل غير صالح.');
@@ -94,12 +96,12 @@ export class RegistrationReviewApiService {
     if (note && (note.length > 2000 || note !== note.trim() || Array.from(note).some(character => { const code = character.charCodeAt(0); return code < 32 || code === 127; }))) {
       throw new Error('ملاحظة المراجعة غير صالحة.');
     }
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authHeaders(expectedUserId);
     const path = stage === 'station' ? 'registration-requests' : 'system-registration-requests';
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/${path}/${encodeURIComponent(requestId)}/decision`,
       { decision, note: note ?? null },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -112,9 +114,12 @@ export class RegistrationReviewApiService {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
-  private async authHeaders(): Promise<HttpHeaders> {
-    const token = await this.auth.getAccessToken();
-    if (!token) throw new Error('يجب تسجيل الدخول قبل مراجعة طلبات التسجيل.');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  private async authHeaders(expectedUserId: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
+    if (!expectedUserId?.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    return {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      context: new HttpContext().set(METRA_EXPECTED_USER_ID, expectedUserId)
+    };
   }
 }
