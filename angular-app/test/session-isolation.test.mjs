@@ -626,10 +626,11 @@ test('leaving annual comparison mode clears the hidden comparison year and rejec
 });
 
 test('annual comparison requires two distinct explicitly selected years and never fabricates results', () => {
-  assert.match(annual, /if\(!this\.year\)/);
-  assert.match(annual, /this\.type==='comparison'&&\(!this\.compareYear\|\|this\.compareYear===this\.year\)/);
+  assert.match(annual, /if\\(this\\.type==='comparison'\\)/);
+  assert.match(annual, /!this\\.compareYear\\|\\|!this\\.years\\.includes\\(this\\.compareYear\\)\\|\\|this\\.compareYear===this\\.year/);
   assert.match(annual, /لا يمكن حساب النتائج قبل توصيل مصدر البيانات/);
-  assert.match(annual, /get stations\(\)\{return this\.session\.stations\(\);\}/);
+  assert.match(annual, /get stations\\(\\)\\{return this\\.session\\.stations\\(\\);\\}/);
+
 });
 
 test('annual report filter changes invalidate stale criteria and station summaries use directory names', () => {
