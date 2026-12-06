@@ -351,6 +351,7 @@ class ObservationDraftStore extends ChangeNotifier {
     String stationId,
     String formType, {
     required String? accountKey,
+    ObservationDraft? expectedDraft,
     Map<String, Object?>? expectedValues,
   }) async {
     if (stationId.trim().isEmpty || formType.trim().isEmpty) return false;
@@ -362,6 +363,9 @@ class ObservationDraftStore extends ChangeNotifier {
     // A successful request may finish after the user has edited and saved a
     // newer draft for the same station/form. Only clear the exact payload
     // whose submission was accepted; otherwise preserve the newer input.
+    if (expectedDraft != null && !identical(current, expectedDraft)) {
+      return false;
+    }
     if (expectedValues != null &&
         (current == null ||
             !_sameDraftValues(current.values, expectedValues))) {
