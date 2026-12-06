@@ -59,7 +59,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
-      find.textContaining('اختر محطة أولاً من دليل المحطات'),
+      find.textContaining('اختر محطة من دليل المحطات أولاً'),
       findsOneWidget,
     );
 
