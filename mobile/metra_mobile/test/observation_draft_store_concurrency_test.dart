@@ -147,6 +147,32 @@ void main() {
     )), completion(isNull));
   });
 
+  test('padded active account identifier fails closed instead of being normalized',
+      () async {
+    final backend = _MemorySecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    store.setActiveAccountKey(' account-a ');
+    expect(store.activeAccountKey, isNull);
+
+    await store.ensureLoaded();
+    store.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 25},
+    );
+    await store.flush();
+
+    store.setActiveAccountKey('account-a');
+    expect(store.get('station-1', 'hourly'), isNull);
+    expect(
+      backend.values['metra2027.observation_drafts.v2'],
+      isNot(contains('account-a::station-1::hourly')),
+    );
+  });
+
   test('padded persisted account identifier is rejected without rewrite',
       () async {
     final backend = _MemorySecureBackend();
