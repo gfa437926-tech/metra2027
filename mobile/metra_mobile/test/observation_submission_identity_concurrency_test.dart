@@ -439,6 +439,8 @@ void main() {
       jsonEncode(['account-a']),
       jsonEncode([' account-a ', 'payload-1']),
       jsonEncode(['account-a', '   ']),
+      jsonEncode(['account-a', ' payload-1 ']),
+      '[ "account-a", "payload-1" ]',
       jsonEncode(['account-a', 'payload-1', 'extra']),
     ]) {
       final backend = _MemorySecureBackend();
