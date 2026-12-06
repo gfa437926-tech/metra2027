@@ -1,7 +1,7 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { MetraSessionService } from './core/session/metra-session.service';
-import { SupabaseAuthService } from './core/supabase/supabase-auth.service';
 import { StationSelectorComponent } from './core/session/station-selector.component';
 
 @Component({
@@ -135,33 +135,16 @@ import { StationSelectorComponent } from './core/session/station-selector.compon
     @media(max-width:992px){.sidebar{transform:translateX(105%);transition:transform .25s ease;width:min(300px,85vw)}.sidebar.open{transform:translateX(0)}.content-area{margin-right:0;padding:76px 18px 24px}.mobile-menu{display:flex;align-items:center;gap:9px;position:fixed;top:14px;right:14px;z-index:1002;border:0;border-radius:9px;padding:10px 15px;background:#2980b9;color:white;box-shadow:0 4px 14px rgba(41,128,185,.25)}.sidebar-backdrop.visible{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:999}}
   `]
 })
-export class AppComponent implements OnInit, OnDestroy {
+export class AppComponent implements OnInit {
   readonly session = inject(MetraSessionService);
   private readonly router = inject(Router);
-  private readonly auth = inject(SupabaseAuthService);
-  private stopAuthListener: (() => void) | null = null;
   sidebarOpen = false;
 
   ngOnInit(): void {
-    // Session refresh is driven by identity changes, not every route navigation.
-    // This avoids invalidating station-scoped requests during ordinary browsing.
-    this.stopAuthListener = this.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        void this.session.handleSessionExpired();
-        return;
-      }
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        void this.session.initialize();
-      }
+    void this.session.initialize();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
+      void this.session.initialize();
     });
-
-    // With no configured auth provider there will be no INITIAL_SESSION event.
-    if (!this.auth.isConfigured) void this.session.initialize();
-  }
-
-  ngOnDestroy(): void {
-    this.stopAuthListener?.();
-    this.stopAuthListener = null;
   }
 
   async signOut(): Promise<void> {
