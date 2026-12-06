@@ -65,17 +65,23 @@ export class MetraSessionService {
 
   /** Call after successful login or on app bootstrap. */
   async initialize(): Promise<void> {
+    // A newer bootstrap supersedes older work. Logout/account or station
+    // changes also advance this generation and make this result stale.
+    this._requestGeneration.update(g => g + 1);
+    const generation = this._requestGeneration();
     this._loading.set(true);
     this._error.set(null);
     try {
       const email = await this.auth.getCurrentUserEmail();
+      if (!this.isGenerationCurrent(generation)) return;
+
       if (!email) {
         this.clearSession();
         return;
       }
 
-      // Minimal profile until the authority-access endpoint is fully wired.
-      // Permissions array starts empty → Fail Closed.
+      // Permissions remain empty until the server access-context contract is
+      // loaded; the UI must fail closed rather than infer permissions.
       this._user.set({
         email,
         displayName: email.split('@')[0],
@@ -88,10 +94,13 @@ export class MetraSessionService {
         await this.refreshStations();
       }
     } catch (err) {
-      this._error.set(err instanceof Error ? err.message : 'تعذر تهيئة الجلسة');
-      this.clearSession();
+      if (this.isGenerationCurrent(generation)) {
+        this._error.set(err instanceof Error ? err.message : 'تعذر تهيئة الجلسة');
+        this.clearSession();
+      }
     } finally {
-      this._loading.set(false);
+      // A stale request must not change the loading state of a newer session.
+      if (this.isGenerationCurrent(generation)) this._loading.set(false);
     }
   }
 
@@ -135,6 +144,7 @@ export class MetraSessionService {
     this._activeStation.set({ station: null, loadedAt: null });
     this._stations.set([]);
     this._error.set(null);
+    this._loading.set(false);
   }
 
   async signOut(): Promise<void> {
