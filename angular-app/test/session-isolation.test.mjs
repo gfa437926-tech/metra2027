@@ -587,10 +587,22 @@ const monthly = read('../src/app/features/reports/monthly-reports.component.ts')
 const annual = read('../src/app/features/reports/annual-reports.component.ts');
 
 test('editing any monthly report filter invalidates the previously applied criteria label', () => {
-  for (const field of ['station', 'year', 'month', 'date']) {
-    assert.ok(monthly.includes(`${field}=$any($event.target).value;invalidateSearch()`), 'missing invalidation for ' + field);
+  for (const handler of ['onStationChange', 'onYearChange', 'onMonthChange', 'onDateChange']) {
+    assert.match(monthly, new RegExp(handler + '\\\\(value:string\\\\)'));
+    assert.match(monthly, new RegExp(handler + '\\\\(\\\\$any\\\\(\\\\$event\\\\.target\\\\)\\\\.value\\\\)'));
   }
-  assert.match(monthly, /invalidateSearch\(\)\{this\.periodLabel='لم يتم تنفيذ البحث';this\.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة\.'/);
+  assert.match(monthly, /invalidateSearch\\(\\)\\{this\\.periodLabel='لم يتم تنفيذ البحث';this\\.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة\\.'/);
+});
+
+test('monthly report filters reject station IDs, years, months, and dates outside trusted options', () => {
+  assert.match(monthly, /this\\.stations\\.some\\(item=>item\\.id===value\\)/);
+  assert.match(monthly, /this\\.years\\.includes\\(value\\)/);
+  assert.match(monthly, /this\\.months\\.some\\(item=>item\\.v===value\\)/);
+  assert.match(monthly, /\\^\\\\d\\{4\\}-\\\\d\\{2\\}-\\\\d\\{2\\}\\$/);
+  assert.match(monthly, /if\\(this\\.station&&!this\\.stations\\.some\\(item=>item\\.id===this\\.station\\)\\)/);
+  assert.match(monthly, /if\\(this\\.year&&!this\\.years\\.includes\\(this\\.year\\)\\)/);
+  assert.match(monthly, /if\\(this\\.month&&!this\\.months\\.some\\(item=>item\\.v===this\\.month\\)\\)/);
+  assert.match(monthly, /معايير غير صالحة/);
 });
 
 test('monthly report refuses contradictory day, month, and year filters', () => {
