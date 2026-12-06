@@ -318,8 +318,8 @@ export class RegistrationReviewComponent implements OnInit {
     try {
       if (this.viewMode === 'audit') {
         const [registrationEvents, stationEvents] = await Promise.all([
-          this.api.getAudit(stationId, this.stage),
-          this.stationAuditApi.getAudit(stationId)
+          this.api.getAudit(stationId, this.stage, expectedUserId),
+          this.stationAuditApi.getAudit(stationId, expectedUserId)
         ]);
         if (!isCurrent()) return;
         this.auditEvents = registrationEvents;
@@ -327,14 +327,14 @@ export class RegistrationReviewComponent implements OnInit {
         this.requests = [];
         this.stationUsers = [];
       } else if (this.viewMode === 'users') {
-        const users = await this.userDirectoryApi.getUsers(stationId);
+        const users = await this.userDirectoryApi.getUsers(stationId, expectedUserId);
         if (!isCurrent()) return;
         this.stationUsers = users;
         this.requests = [];
         this.auditEvents = [];
         this.stationAuditEvents = [];
         try {
-          const roles = await this.assignmentApi.getAssignableRoles(stationId);
+          const roles = await this.assignmentApi.getAssignableRoles(stationId, expectedUserId);
           if (!isCurrent()) return;
           this.assignableRoles = roles;
           this.canManageAssignments = roles.length > 0;
@@ -344,7 +344,7 @@ export class RegistrationReviewComponent implements OnInit {
           this.canManageAssignments = false;
         }
       } else {
-        const requests = await this.api.getQueue(stationId, this.stage);
+        const requests = await this.api.getQueue(stationId, this.stage, expectedUserId);
         if (!isCurrent()) return;
         this.requests = requests;
         this.auditEvents = [];
@@ -372,7 +372,7 @@ export class RegistrationReviewComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
-      await this.api.decide(stationId, item.id, this.stage, decision, note);
+      await this.api.decide(stationId, item.id, this.stage, decision, note, expectedUserId);
       if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
           this.session.user()?.userId !== expectedUserId) return;
       this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
@@ -404,7 +404,7 @@ export class RegistrationReviewComponent implements OnInit {
         reason: this.assignmentReason.trim(),
         validFrom: new Date(this.assignmentValidFrom).toISOString(),
         validTo: this.assignmentValidTo ? new Date(this.assignmentValidTo).toISOString() : null
-      });
+      }, expectedUserId);
       if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
           this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إنشاء طلب التكليف بحالة معلّقة. يجب أن يعتمد مراجع آخر الطلب قبل تفعيله.';
@@ -437,7 +437,7 @@ export class RegistrationReviewComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
-      await this.assignmentApi.revoke(stationId, user.assignment_id, reason.trim());
+      await this.assignmentApi.revoke(stationId, user.assignment_id, reason.trim(), expectedUserId);
       if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
           this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إلغاء التكليف وتسجيل القرار في سجل التدقيق.';
@@ -461,7 +461,7 @@ export class RegistrationReviewComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
-      await this.assignmentApi.decide(stationId, user.assignment_id, decision, note);
+      await this.assignmentApi.decide(stationId, user.assignment_id, decision, note, expectedUserId);
       if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
           this.session.user()?.userId !== expectedUserId) return;
       this.notice = decision === 'approve' ? 'تم اعتماد التكليف.' : 'تم رفض التكليف.';
