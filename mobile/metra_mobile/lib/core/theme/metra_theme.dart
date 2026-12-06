@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// METRA visual tokens — single source for shell and feature screens.
 abstract final class MetraColors {
