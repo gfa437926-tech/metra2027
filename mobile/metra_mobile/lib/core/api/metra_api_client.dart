@@ -335,6 +335,21 @@ class MetraApiClient {
     return MetraObservationValidation(isValid: isValid, issues: issues);
   }
 
+  /// Resolves a single authenticated session token with a bounded wait.
+  /// Callers that pin a session across multiple requests should use this once
+  /// and pass the returned token to each request.
+  Future<String> requireAccessToken() async {
+    final token = await accessTokenProvider().timeout(
+      _requestTimeout,
+      onTimeout: () => throw const MetraApiException(408, 'timeout'),
+    );
+    final normalized = token?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      throw const MetraApiException(401, 'authentication_required');
+    }
+    return normalized;
+  }
+
   Future<http.Response> _send(String method, String path, {
     Map<String, dynamic>? body,
     String? accessToken,
@@ -343,11 +358,10 @@ class MetraApiClient {
     if (_requestTimeout <= Duration.zero) {
       throw const MetraApiException(400, 'invalid_request_timeout');
     }
-    final token = accessToken ?? await accessTokenProvider().timeout(
-      _requestTimeout,
-      onTimeout: () => throw const MetraApiException(408, 'timeout'),
-    );
-    if (token == null || token.trim().isEmpty) {
+    final token = accessToken == null
+        ? await requireAccessToken()
+        : accessToken.trim();
+    if (token.isEmpty) {
       throw const MetraApiException(401, 'authentication_required');
     }
     final uri = _baseUri!.resolve(path);
