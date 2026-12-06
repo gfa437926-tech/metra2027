@@ -91,20 +91,27 @@ class ObservationDraftStore extends ChangeNotifier {
           } else {
             decoded.forEach((key, value) {
               final draft = ObservationDraft.tryParse(value);
-              if (draft != null && !draft.isEmpty) {
-                final mapKey = keyFor(
-                  draft.stationId,
-                  draft.formType,
-                  accountKey: draft.accountKey,
-                );
+              if (key is! String ||
+                  draft == null ||
+                  draft.isEmpty ||
+                  key != keyFor(
+                    draft.stationId,
+                    draft.formType,
+                    accountKey: draft.accountKey,
+                  )) {
+                // The durable map key is part of the account/station scope.
+                // Never silently re-key a malformed or mismatched record.
+                _diskTrusted = false;
+                return;
+              }
+              final mapKey = key;
+              {
                 final clearBefore = _pendingClearAllBefore;
                 if (clearBefore != null && !draft.savedAt.isAfter(clearBefore)) {
                   _dirtyKeys.add(mapKey);
                 } else if (!_dirtyKeys.contains(mapKey)) {
                   _drafts[mapKey] = draft;
                 }
-              } else {
-                _diskTrusted = false;
               }
             });
           }
@@ -184,8 +191,14 @@ class ObservationDraftStore extends ChangeNotifier {
               throw const FormatException('Invalid persisted draft key');
             }
             final draft = ObservationDraft.tryParse(entry.value);
-            if (draft == null || draft.isEmpty) {
-              throw const FormatException('Invalid persisted draft record');
+            if (draft == null ||
+                draft.isEmpty ||
+                entry.key != keyFor(
+                  draft.stationId,
+                  draft.formType,
+                  accountKey: draft.accountKey,
+                )) {
+              throw const FormatException('Invalid persisted draft scope');
             }
             merged[entry.key as String] = draft.toJson();
           }
