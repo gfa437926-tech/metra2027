@@ -80,7 +80,7 @@ class ObservationSubmissionIdentityStore {
               key.isEmpty ||
               key != key.trim() ||
               key.length > 128 ||
-              key.contains(RegExp(r'[\\x00-\\x1F\\x7F]')) ||
+              key.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f) ||
               observedAt == null) {
             throw const FormatException('Incomplete submission identity');
           }
