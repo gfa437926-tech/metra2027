@@ -366,3 +366,7 @@ test('a station removed from the refreshed server directory is revoked and inval
   assert.match(session, /if \(!refreshedStation\) \{\s*this\.setActiveStation\(null\)/);
   assert.match(session, /this\.setActiveStation\(null\)/);
 });
+
+test('rejecting an oversized new draft also removes the older snapshot for that exact scope', () => {
+  assert.match(draftStore, /byteLength > this\.maxBytes\) \{[\s\S]*?storage\.removeItem\(this\.key\(scope\)\)[\s\S]*?return false/);
+});
