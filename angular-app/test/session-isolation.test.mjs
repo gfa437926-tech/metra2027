@@ -276,6 +276,8 @@ test('daily report drafts survive page reload within the browser tab and remain 
   assert.match(draftStore, /maxAgeMs = 7 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(draftStore, /Date\.parse\(value\.savedAt\) > Date\.now\(\)/);
   assert.match(draftStore, /Date\.now\(\) - Date\.parse\(value\.savedAt\) > this\.maxAgeMs/);
+  assert.match(draftStore, /Corrupt or unreadable entries must not be retried/);
+  assert.match(draftStore, /storage\.removeItem\(this\.key\(scope\)\)/);
   assert.match(draftStore, /isPlatformBrowser\(this\.platformId\)/);
   assert.match(daily, /ngAfterViewInit\(\): void \{ queueMicrotask\(\(\) => this\.restoreDraft\(\)\); \}/);
   assert.match(daily, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
