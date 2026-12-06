@@ -1022,6 +1022,84 @@ void main() {
     expect(retry.idempotencyKey, submittedIdempotencyKey);
     api.close();
   });
+  test('station switch during submit preserves both station drafts and original retry identity', () async {
+    const nextStationId = '22222222-2222-4222-8222-222222222222';
+    final submitStarted = Completer<void>();
+    final submitGate = Completer<http.Response>();
+    var stationContextCurrent = true;
+    String? submittedIdempotencyKey;
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('test-account');
+    await drafts.ensureLoaded();
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    );
+    final api = clientWith((request) async {
+      if (request.url.path.contains('/validate')) {
+        return http.Response(
+          jsonEncode({'isValid': true, 'issues': <Object>[]}),
+          200,
+        );
+      }
+      if (request.url.path.contains('/observations')) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        submittedIdempotencyKey =
+            (body['idempotency_key'] ?? body['idempotencyKey']).toString();
+        if (!submitStarted.isCompleted) submitStarted.complete();
+        return submitGate.future;
+      }
+      return http.Response('not found', 404);
+    });
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 26},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+    await submitStarted.future;
+    stationContextCurrent = false; // The user selected another station.
+    drafts.save(
+      stationId: nextStationId,
+      formType: 'hourly',
+      values: const {'temp': 18},
+    );
+    await drafts.flush();
+    submitGate.complete(http.Response(
+      jsonEncode({'id': 'accepted-before-switch', 'status': 'submitted'}),
+      200,
+    ));
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('تغيّر الحساب أو سياق المحطة'));
+    expect(submittedIdempotencyKey, isNotEmpty);
+    expect(drafts.get(stationId, 'hourly')?.values['temp'], 26);
+    expect(drafts.get(nextStationId, 'hourly')?.values['temp'], 18);
+
+    final originalFingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationId,
+      'values': {'temp': 26},
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'test-account',
+      fingerprint: originalFingerprint,
+      formType: 'hourly',
+      stationId: stationId,
+    );
+    expect(retry.idempotencyKey, submittedIdempotencyKey);
+    api.close();
+  });
+
   test('newer draft edits made during submit are never cleared', () async {
     SharedPreferences.setMockInitialValues({});
     final submitStarted = Completer<void>();
