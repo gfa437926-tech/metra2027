@@ -248,24 +248,24 @@ class MetraApiClient {
     for (final value in [firstName, fatherName, lastName]) {
       final text = value.trim();
       if (text.isEmpty || text.length > 120 ||
-          text.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+          text.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
         throw const MetraApiException(400, 'invalid_registration_name');
       }
     }
     final normalizedPhone = phone?.trim();
     if (normalizedPhone != null &&
         (normalizedPhone.length > 40 ||
-            normalizedPhone.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
+            normalizedPhone.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
       throw const MetraApiException(400, 'invalid_registration_phone');
     }
     final role = roleCode.trim();
     if (role.isEmpty || role.length > 128 ||
-        role.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        role.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
       throw const MetraApiException(400, 'invalid_registration_role');
     }
     final key = idempotencyKey.trim();
     if (key.isEmpty || key.length > 128 || key != idempotencyKey ||
-        key.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        key.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
       throw const MetraApiException(400, 'invalid_registration_idempotency_key');
     }
     final response = await _send('POST', '/api/v1/registration-requests', body: {
@@ -328,7 +328,7 @@ class MetraApiClient {
     }
     final note = reason.trim();
     if (note.length < 5 || note.length > 2000 ||
-        note.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        note.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
       throw const MetraApiException(400, 'invalid_assignment_reason');
     }
     final start = (validFrom ?? DateTime.now()).toUtc();
@@ -364,7 +364,7 @@ class MetraApiClient {
       throw const MetraApiException(400, 'assignment_rejection_reason_required');
     }
     if (reason != null && (reason.length > 2000 ||
-        reason.contains(RegExp(r'[\\x00-\\x1F\\x7F]')))) {
+        reason.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
       throw const MetraApiException(400, 'invalid_assignment_note');
     }
     await _send(
@@ -383,7 +383,7 @@ class MetraApiClient {
     _requireUuid(assignmentId, 'invalid_assignment_id');
     final note = reason.trim();
     if (note.length < 5 || note.length > 2000 ||
-        note.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        note.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
       throw const MetraApiException(400, 'invalid_assignment_revocation_reason');
     }
     await _send(
@@ -481,7 +481,7 @@ class MetraApiClient {
       throw const MetraApiException(400, 'invalid_authority_decision');
     }
     if (normalizedReason.length < 5 || normalizedReason.length > 2000 ||
-        normalizedReason.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        normalizedReason.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
       throw const MetraApiException(400, 'authority_decision_reason_required');
     }
     await _send('POST', path, body: {
