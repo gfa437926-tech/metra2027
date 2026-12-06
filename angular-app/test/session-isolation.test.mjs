@@ -401,7 +401,9 @@ test('out-of-order station directory refreshes cannot overwrite the newest serve
 
 test('observation drafts reject nested credential fields before browser storage', () => {
   assert.match(draftStore, /this\.containsCredentialField\(data\)/);
-  assert.ok(draftStore.includes("id[_-]?token|api[_-]?key|client[_-]?secret|secret|cookie|set-cookie"));
+  for (const field of ['id[_-]?token', 'api[_-]?key', 'client[_-]?secret', 'secret', 'cookie', 'set-cookie']) {
+    assert.ok(draftStore.includes(field), 'missing credential field guard: ' + field);
+  }
   assert.match(draftStore, /Object\.entries\(current\)/);
   assert.match(draftStore, /visited\.has\(current\)/);
   assert.match(draftStore, /visited\.add\(current\)/);
