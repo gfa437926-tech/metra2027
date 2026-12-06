@@ -188,7 +188,7 @@ export class AgricultureComponent implements AfterViewInit {
   ];
 
   ngAfterViewInit(): void {
-    this.restoreDraft();
+    queueMicrotask(() => this.restoreDraft());
   }
 
   constructor() {
