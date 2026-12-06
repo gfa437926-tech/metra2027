@@ -373,6 +373,8 @@ export class HourlyReportsComponent {
       this.pendingSubmissionKeys.delete(submissionFingerprint);
       this.message = 'تم حفظ النشرة الساعية وإرسالها للمراجعة. رقم النشرة: ' + id;
       form.reset();
+      const stationSelect = form.querySelector<HTMLSelectElement>('select[name="stationId"]');
+      if (stationSelect) stationSelect.value = stationId;
       this.selectedHour = '';
       } catch (error) {
       if (!this.session.isGenerationCurrent(generation)) return;
