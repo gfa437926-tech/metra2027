@@ -1,4 +1,5 @@
 using Metra.Api.Infrastructure;
+using Xunit;
 
 namespace Metra.Api.Tests.Infrastructure;
 
