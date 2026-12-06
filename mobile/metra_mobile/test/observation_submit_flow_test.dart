@@ -13,7 +13,8 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
 class _FailOnDraftDeletionWriteSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = {};
-  int writes = 0;
+  int writeAttempts = 0;
+  int successfulWrites = 0;
   bool rejectedDeletionWrite = false;
 
   @override
@@ -21,14 +22,15 @@ class _FailOnDraftDeletionWriteSecureBackend implements MetraLocalSecureBackend 
 
   @override
   Future<void> write(String key, String value) async {
-    writes++;
-    // The first write persists the draft. Reject the following transaction,
-    // which is the attempted durable deletion after server acceptance.
-    if (writes == 2) {
+    writeAttempts++;
+    // Save and explicit pre-network flush are the first two writes. Reject
+    // the third transaction: deletion after the server has accepted submit.
+    if (writeAttempts == 3) {
       rejectedDeletionWrite = true;
       throw StateError('simulated durable draft deletion failure');
     }
     values[key] = value;
+    successfulWrites++;
   }
 
   @override
@@ -1118,8 +1120,9 @@ void main() {
         expect(outcome.succeeded, isTrue, reason: outcome.messageAr);
         expect(outcome.clearedDraft, isFalse);
         expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
-        expect(draftBackend.writes, 2,
-            reason: 'draft save and post-submit deletion must each persist');
+        expect(draftBackend.successfulWrites, 2);
+        expect(draftBackend.writeAttempts, 3,
+            reason: 'the third write must be the rejected post-submit deletion');
         expect(draftBackend.rejectedDeletionWrite, isTrue);
         expect(submittedKey, isNotEmpty);
         final fingerprint = jsonEncode({
