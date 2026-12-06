@@ -281,3 +281,16 @@ test('switching account or station restores only the matching daily draft and ne
   assert.match(daily, /delete values\['stationId'\]/);
   assert.match(daily, /delete values\['station'\]/);
 });
+
+
+test('hourly drafts are saved and restored within the same account and station browser session', () => {
+  assert.match(hourly, /ScopedObservationDraftStore/);
+  assert.match(hourly, /kind: 'hourly'/);
+  assert.match(hourly, /ngAfterViewInit\(\): void \{ this\.restoreDraft\(\); \}/);
+  assert.match(hourly, /queueMicrotask\(\(\) => this\.restoreDraft\(\)\)/);
+  assert.match(hourly, /this\.draftStore\.save<HourlyDraftData>\(scope/);
+  assert.match(hourly, /this\.draftStore\.load<HourlyDraftData>\(scope\)/);
+  assert.match(hourly, /this\.draftStore\.remove\(draftScope\)/);
+  assert.match(hourly, /delete|key !== 'responsibilityAgreement'/);
+  assert.match(hourly, /this\.previews = this\.previews\.filter\(item => item\.status !== 'draft'\)/);
+});
