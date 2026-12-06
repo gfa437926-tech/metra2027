@@ -121,7 +121,7 @@ export class ScopedObservationDraftStore {
           if (typeof key !== 'string') return false;
           if (isArray && key === 'length') continue;
           if (key === 'toJSON' || key === '__proto__' || key === 'prototype' || key === 'constructor') return false;
-          if (isArray && !/^(0|[1-9]\\d*)$/.test(key)) return false;
+          if (isArray && !/^(0|[1-9]\d*)$/.test(key)) return false;
           const descriptor = Object.getOwnPropertyDescriptor(current, key);
           if (!descriptor || !descriptor.enumerable || !Object.prototype.hasOwnProperty.call(descriptor, 'value')) return false;
           if (!visit(descriptor.value)) return false;
