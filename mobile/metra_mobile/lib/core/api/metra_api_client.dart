@@ -132,160 +132,45 @@ class MetraApiClient {
   }
 
   /// Reads the authenticated station-scoped user directory.
-  Future<List<Map<String, dynamic>>> getStationUsers(String stationId, {int limit = 250}) async {
-    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}(String stationId, {int limit = 50}) async {
-    if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
-    final response = await _send('GET',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations?limit=$limit');
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! List) throw const FormatException('invalid_observation_queue');
-    return decoded.map((item) => ObservationQueueItem.fromJson(
-      Map<String, dynamic>.from(item as Map))).toList(growable: false);
-  }
-
-  Future<void> decideObservation({
-    required String stationId,
-    required String observationId,
-    required String decision,
-    String? note,
+  Future<List<Map<String, dynamic>>> getStationUsers(
+    String stationId, {
+    int limit = 250,
   }) async {
-    if (decision != 'approve' && decision != 'return_for_correction') {
-      throw const MetraApiException(400, 'invalid_observation_decision');
-    }
-    if (decision == 'return_for_correction' &&
-        (note == null || note.trim().isEmpty)) {
-      throw const MetraApiException(400, 'decision_note_required');
-    }
-    if (note != null && (note.length > 2000 || note != note.trim())) {
-      throw const MetraApiException(400, 'invalid_decision_note');
-    }
-    await _send(
-      'POST',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/${Uri.encodeComponent(observationId)}/decision',
-      body: {'decision': decision, 'note': note},
-    );
-  }
-
-  Future<void> submitObservation({required String stationId,
-    required String idempotencyKey, required String observationType,
-    required DateTime observedAt, required Map<String, dynamic> payload,
-    bool submit = false}) async {
-    await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
-      body: {'idempotencyKey': idempotencyKey, 'observationType': observationType,
-        'observedAt': observedAt.toUtc().toIso8601String(),
-        'payload': payload, 'submit': submit});
-  }
-
-  Future<http.Response> _send(String method, String path,
-      {Map<String, dynamic>? body}) async {
-    if (!isConfigured) throw const MetraApiException(503, 'api_not_configured');
-    final token = await accessTokenProvider();
-    if (token == null || token.trim().isEmpty) {
-      throw const MetraApiException(401, 'authentication_required');
-    }
-    final uri = _baseUri!.resolve(path);
-    final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer $token'});
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
-    }
-    final response = await http.Response.fromStream(await _client.send(request));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw MetraApiException(response.statusCode, 'request_failed');
-    }
-    return response;
-  }
-
-  void close() => _client.close();
-}
-).hasMatch(stationId)) throw const MetraApiException(400, 'invalid_station_id');
+    _requireUuid(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 500) throw const MetraApiException(400, 'invalid_limit');
-    final response = await _send('GET', '/api/v1/stations/' + Uri.encodeComponent(stationId) + '/users?limit=$limit');
+    final response = await _send('GET',
+      '/api/v1/stations/\${Uri.encodeComponent(stationId)}/users?limit=$limit');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) throw const FormatException('invalid_station_user_directory');
     return decoded.map((item) => Map<String, dynamic>.from(item as Map)).toList(growable: false);
   }
 
-  /// Decides a registration request using the existing server-side endpoint.
-  Future<void> decideStationRegistrationRequest({required String stationId, required String requestId, required String decision, String? note}) async {
-    final uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}(String stationId, {int limit = 50}) async {
-    if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
-    final response = await _send('GET',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations?limit=$limit');
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! List) throw const FormatException('invalid_observation_queue');
-    return decoded.map((item) => ObservationQueueItem.fromJson(
-      Map<String, dynamic>.from(item as Map))).toList(growable: false);
-  }
-
-  Future<void> decideObservation({
+  Future<void> decideStationRegistrationRequest({
     required String stationId,
-    required String observationId,
+    required String requestId,
     required String decision,
     String? note,
   }) async {
-    if (decision != 'approve' && decision != 'return_for_correction') {
-      throw const MetraApiException(400, 'invalid_observation_decision');
-    }
-    if (decision == 'return_for_correction' &&
-        (note == null || note.trim().isEmpty)) {
-      throw const MetraApiException(400, 'decision_note_required');
-    }
-    if (note != null && (note.length > 2000 || note != note.trim())) {
-      throw const MetraApiException(400, 'invalid_decision_note');
-    }
-    await _send(
-      'POST',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/${Uri.encodeComponent(observationId)}/decision',
-      body: {'decision': decision, 'note': note},
-    );
-  }
-
-  Future<void> submitObservation({required String stationId,
-    required String idempotencyKey, required String observationType,
-    required DateTime observedAt, required Map<String, dynamic> payload,
-    bool submit = false}) async {
-    await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
-      body: {'idempotencyKey': idempotencyKey, 'observationType': observationType,
-        'observedAt': observedAt.toUtc().toIso8601String(),
-        'payload': payload, 'submit': submit});
-  }
-
-  Future<http.Response> _send(String method, String path,
-      {Map<String, dynamic>? body}) async {
-    if (!isConfigured) throw const MetraApiException(503, 'api_not_configured');
-    final token = await accessTokenProvider();
-    if (token == null || token.trim().isEmpty) {
-      throw const MetraApiException(401, 'authentication_required');
-    }
-    final uri = _baseUri!.resolve(path);
-    final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer $token'});
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
-    }
-    final response = await http.Response.fromStream(await _client.send(request));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw MetraApiException(response.statusCode, 'request_failed');
-    }
-    return response;
-  }
-
-  void close() => _client.close();
-}
-);
-    if (!uuid.hasMatch(stationId) || !uuid.hasMatch(requestId)) throw const MetraApiException(400, 'invalid_registration_request_id');
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(requestId, 'invalid_registration_request_id');
     if (decision != 'approve' && decision != 'reject') throw const MetraApiException(400, 'invalid_registration_decision');
-    if (decision == 'reject' && (note == null || note.trim().isEmpty)) throw const MetraApiException(400, 'registration_rejection_reason_required');
-    if (note != null && (note.length > 2000 || note != note.trim() || note.contains(RegExp(r'[\x00-\x1F\x7F]')))) throw const MetraApiException(400, 'invalid_registration_note');
-    await _send('POST', '/api/v1/stations/' + Uri.encodeComponent(stationId) + '/registration-requests/' + Uri.encodeComponent(requestId) + '/decision', body: {'decision': decision, 'note': note});
+    if (decision == 'reject' && (note == null || note.trim().isEmpty)) {
+      throw const MetraApiException(400, 'registration_rejection_reason_required');
+    }
+    if (note != null && (note.length > 2000 || note != note.trim() ||
+        note.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
+      throw const MetraApiException(400, 'invalid_registration_note');
+    }
+    await _send('POST',
+      '/api/v1/stations/\${Uri.encodeComponent(stationId)}/registration-requests/\${Uri.encodeComponent(requestId)}/decision',
+      body: {'decision': decision, 'note': note});
   }
+
   Future<List<ObservationQueueItem>> getReviewQueue(String stationId, {int limit = 50}) async {
+    _requireUuid(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 100) throw const MetraApiException(400, 'invalid_limit');
     final response = await _send('GET',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations?limit=$limit');
+      '/api/v1/stations/\${Uri.encodeComponent(stationId)}/observations?limit=$limit');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) throw const FormatException('invalid_observation_queue');
     return decoded.map((item) => ObservationQueueItem.fromJson(
@@ -298,35 +183,48 @@ class MetraApiClient {
     required String decision,
     String? note,
   }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(observationId, 'invalid_observation_id');
     if (decision != 'approve' && decision != 'return_for_correction') {
       throw const MetraApiException(400, 'invalid_observation_decision');
     }
-    if (decision == 'return_for_correction' &&
-        (note == null || note.trim().isEmpty)) {
+    if (decision == 'return_for_correction' && (note == null || note.trim().isEmpty)) {
       throw const MetraApiException(400, 'decision_note_required');
     }
-    if (note != null && (note.length > 2000 || note != note.trim())) {
+    if (note != null && (note.length > 2000 || note != note.trim() ||
+        note.contains(RegExp(r'[\x00-\x1F\x7F]')))) {
       throw const MetraApiException(400, 'invalid_decision_note');
     }
-    await _send(
-      'POST',
-      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/${Uri.encodeComponent(observationId)}/decision',
-      body: {'decision': decision, 'note': note},
-    );
+    await _send('POST',
+      '/api/v1/stations/\${Uri.encodeComponent(stationId)}/observations/\${Uri.encodeComponent(observationId)}/decision',
+      body: {'decision': decision, 'note': note});
   }
 
-  Future<void> submitObservation({required String stationId,
-    required String idempotencyKey, required String observationType,
-    required DateTime observedAt, required Map<String, dynamic> payload,
-    bool submit = false}) async {
-    await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
+  Future<void> submitObservation({
+    required String stationId,
+    required String idempotencyKey,
+    required String observationType,
+    required DateTime observedAt,
+    required Map<String, dynamic> payload,
+    bool submit = false,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    if (idempotencyKey.trim().isEmpty || idempotencyKey.length > 200 ||
+        idempotencyKey != idempotencyKey.trim()) {
+      throw const MetraApiException(400, 'invalid_idempotency_key');
+    }
+    if (observationType.trim().isEmpty || observationType.length > 64) {
+      throw const MetraApiException(400, 'invalid_observation_type');
+    }
+    // Snapshot payload before crossing the asynchronous token/network boundary.
+    final frozenPayload = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+    await _send('POST', '/api/v1/stations/\${Uri.encodeComponent(stationId)}/observations',
       body: {'idempotencyKey': idempotencyKey, 'observationType': observationType,
         'observedAt': observedAt.toUtc().toIso8601String(),
-        'payload': payload, 'submit': submit});
+        'payload': frozenPayload, 'submit': submit});
   }
 
-  Future<http.Response> _send(String method, String path,
-      {Map<String, dynamic>? body}) async {
+  Future<http.Response> _send(String method, String path, {Map<String, dynamic>? body}) async {
     if (!isConfigured) throw const MetraApiException(503, 'api_not_configured');
     final token = await accessTokenProvider();
     if (token == null || token.trim().isEmpty) {
