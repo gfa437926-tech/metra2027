@@ -15,6 +15,15 @@ export class SupabaseAuthService {
     return this.client !== null;
   }
 
+  /** Subscribe to identity changes so the application can invalidate stale session state. */
+  onAuthStateChange(listener: (event: string) => void): () => void {
+    if (!this.client) return () => undefined;
+    const { data: { subscription } } = this.client.auth.onAuthStateChange((event) => {
+      listener(event);
+    });
+    return () => subscription.unsubscribe();
+  }
+
   async signUpWithPassword(email: string, password: string): Promise<boolean> {
     if (!this.client) throw new Error('إعدادات Supabase العامة غير مكتملة.');
     const { data, error } = await this.client.auth.signUp({ email, password });
