@@ -376,8 +376,27 @@ class ObservationDraftStore extends ChangeNotifier {
     }
 
     await _persist();
-    final clearedDurably =
+    var clearedDurably =
         isPersistenceHealthy && !_drafts.containsKey(key);
+
+    // A successful write call is not sufficient proof of deletion. Read the
+    // protected snapshot back and confirm the exact account/station/form key
+    // is absent before retiring its idempotency identity.
+    if (clearedDurably) {
+      try {
+        final persisted = await _secureStore.read(key: _prefsKey);
+        if (persisted != null && persisted.isNotEmpty) {
+          final decoded = jsonDecode(persisted);
+          clearedDurably = decoded is Map && !decoded.containsKey(key);
+        }
+      } catch (_) {
+        _diskTrusted = false;
+        lastPersistError =
+            'تعذر التحقق من حذف المسودة من التخزين المحلي الآمن.';
+        clearedDurably = false;
+      }
+    }
+
     if (!clearedDurably && removed != null && !_drafts.containsKey(key)) {
       _drafts[key] = removed;
       _dirtyKeys.add(key);
