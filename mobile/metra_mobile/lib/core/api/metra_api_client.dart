@@ -97,7 +97,15 @@ class MetraApiClient {
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
 
   static final RegExp _uuidPattern = RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+  );
+
+  void _requireUuid(String value, String code) {
+    if (!_uuidPattern.hasMatch(value)) {
+      throw MetraApiException(400, code);
+    }
+  }
+
   Future<List<StationDirectoryItem>> getStationDirectory({
     int limit = 250, int offset = 0, String? stationType,
   }) async {
