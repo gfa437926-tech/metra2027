@@ -51,6 +51,35 @@ public sealed class DailyObservationValidatorTests
     }
 
     [Fact]
+    public void Server_owned_daily_required_fields_include_date_and_agreement()
+    {
+        var issues = DailyObservationValidator.Validate(
+            new Dictionary<string, string?>(),
+            DailyObservationValidator.RequiredFields);
+
+        Assert.Contains(issues, issue => issue.Field == "currentDate");
+        Assert.Contains(issues, issue => issue.Field == "responsibilityAgreement");
+        Assert.Contains(issues, issue => issue.Field == "minTemp");
+    }
+
+    [Fact]
+    public void Rejects_invalid_daily_date_and_false_responsibility_agreement()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["currentDate"] = "06/12/2026",
+            ["responsibilityAgreement"] = "false"
+        };
+
+        var issues = DailyObservationValidator.Validate(
+            values,
+            DailyObservationValidator.RequiredFields);
+
+        Assert.Contains(issues, issue => issue.Field == "currentDate");
+        Assert.Contains(issues, issue => issue.Field == "responsibilityAgreement");
+    }
+
+    [Fact]
     public void Rejects_maximum_temperature_below_minimum_temperature()
     {
         var values = new Dictionary<string, string?>
