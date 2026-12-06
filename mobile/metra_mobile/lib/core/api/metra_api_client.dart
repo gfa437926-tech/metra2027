@@ -13,6 +13,18 @@ class MetraApiException implements Exception {
   String toString() => 'MetraApiException($statusCode, $code)';
 }
 
+class MetraValidationIssue {
+  const MetraValidationIssue({required this.field, required this.message});
+  final String field;
+  final String message;
+}
+
+class MetraObservationValidation {
+  const MetraObservationValidation({required this.isValid, required this.issues});
+  final bool isValid;
+  final List<MetraValidationIssue> issues;
+}
+
 class ObservationQueueItem {
   const ObservationQueueItem({required this.id, required this.stationId,
     required this.observationType, required this.observedAt,
@@ -222,6 +234,7 @@ class MetraApiClient {
     required DateTime observedAt,
     required Map<String, dynamic> payload,
     bool submit = false,
+    String? accessToken,
   }) async {
     _requireUuid(stationId, 'invalid_station_id');
     if (idempotencyKey.trim().isEmpty || idempotencyKey.length > 200 ||
@@ -234,18 +247,102 @@ class MetraApiClient {
     // Snapshot payload before crossing the asynchronous token/network boundary.
     final frozenPayload = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
     await _send('POST', '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations',
+      accessToken: accessToken,
       body: {'idempotencyKey': idempotencyKey, 'observationType': observationType,
         'observedAt': observedAt.toUtc().toIso8601String(),
         'payload': frozenPayload, 'submit': submit});
   }
 
-  Future<http.Response> _send(String method, String path, {Map<String, dynamic>? body}) async {
+  /// Uses the existing .NET validation endpoints; it does not create or persist observations.
+  Future<MetraObservationValidation> validateObservation({
+    required String observationType,
+    required Map<String, Object?> values,
+    String? accessToken,
+  }) async {
+    if (observationType == 'phenomenon') {
+      final body = <String, String?>{
+        'phenomenonType': _asValidationString(values['phenomenonType'] ?? values['phenomenon_type']),
+        'phenomenonDate': _asValidationString(values['phenomenonDate'] ?? values['phenomenon_date']),
+        'startTime': _asValidationString(values['startTime'] ?? values['start_time']),
+        'endTime': _asValidationString(values['endTime'] ?? values['end_time']),
+        'generalNotes': _asValidationString(values['generalNotes'] ?? values['general_notes']),
+      };
+      final response = await _send(
+        'POST',
+        '/api/v1/observations/phenomena/validate',
+        accessToken: accessToken,
+        body: body,
+      );
+      return _parseValidationResponse(response);
+    }
+    final route = switch (observationType) {
+      'hourly' => '/api/v1/observations/hourly/validate',
+      'daily' => '/api/v1/observations/daily/validate',
+      _ => throw const MetraApiException(400, 'unsupported_observation_validation'),
+    };
+    final normalized = <String, String?>{
+      for (final entry in values.entries)
+        entry.key: _asValidationString(entry.value),
+    };
+    final response = await _send(
+      'POST',
+      route,
+      accessToken: accessToken,
+      body: {'values': normalized},
+    );
+    return _parseValidationResponse(response);
+  }
+
+  String? _asValidationString(Object? value) {
+    if (value == null) return null;
+    if (value is bool) return value ? 'true' : 'false';
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  MetraObservationValidation _parseValidationResponse(http.Response response) {
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_validation_response');
+    }
+    final map = Map<String, dynamic>.from(decoded);
+    final isValid = map['isValid'];
+    final rawIssues = map['issues'];
+    if (isValid is! bool || rawIssues is! List) {
+      throw const FormatException('invalid_observation_validation_response');
+    }
+    final issues = <MetraValidationIssue>[];
+    for (final item in rawIssues) {
+      if (item is! Map || item.keys.any((key) => key is! String)) {
+        throw const FormatException('invalid_observation_validation_issue');
+      }
+      final row = Map<String, dynamic>.from(item);
+      final field = row['field'];
+      final message = row['message'];
+      if (field is! String || field.trim().isEmpty ||
+          message is! String || message.trim().isEmpty) {
+        throw const FormatException('invalid_observation_validation_issue');
+      }
+      issues.add(MetraValidationIssue(field: field, message: message));
+    }
+    if (isValid != issues.isEmpty) {
+      throw const FormatException('inconsistent_observation_validation_response');
+    }
+    return MetraObservationValidation(isValid: isValid, issues: issues);
+  }
+
+  Future<http.Response> _send(String method, String path, {
+    Map<String, dynamic>? body,
+    String? accessToken,
+  }) async {
     if (!isConfigured) throw const MetraApiException(503, 'api_not_configured');
     if (_requestTimeout <= Duration.zero) {
       throw const MetraApiException(400, 'invalid_request_timeout');
     }
-    final token = await accessTokenProvider().timeout(_requestTimeout,
-      onTimeout: () => throw const MetraApiException(408, 'timeout'));
+    final token = accessToken ?? await accessTokenProvider().timeout(
+      _requestTimeout,
+      onTimeout: () => throw const MetraApiException(408, 'timeout'),
+    );
     if (token == null || token.trim().isEmpty) {
       throw const MetraApiException(401, 'authentication_required');
     }
