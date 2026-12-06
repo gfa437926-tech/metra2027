@@ -33,6 +33,11 @@ public sealed class ObservationSubmissionRequestGuardTests
             ObservationSubmissionRequestGuard.GetError(ValidRequest(key: key)));
 
     [Fact]
+    public void Accepts_idempotency_key_at_exactly_128_characters()
+        => Assert.Null(ObservationSubmissionRequestGuard.GetError(
+            ValidRequest(key: new string('x', 128))));
+
+    [Fact]
     public void Rejects_idempotency_key_over_128_characters()
         => Assert.Equal("invalid_idempotency_key",
             ObservationSubmissionRequestGuard.GetError(ValidRequest(key: new string('x', 129))));
