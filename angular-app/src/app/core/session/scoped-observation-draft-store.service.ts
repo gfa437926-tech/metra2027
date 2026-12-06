@@ -56,8 +56,13 @@ export class ScopedObservationDraftStore {
     if (!storage || !this.validScope(scope)) return null;
 
     try {
-      const raw = storage.getItem(this.key(scope));
-      if (!raw || new TextEncoder().encode(raw).byteLength > this.maxBytes) return null;
+      const key = this.key(scope);
+      const raw = storage.getItem(key);
+      if (!raw) return null;
+      if (new TextEncoder().encode(raw).byteLength > this.maxBytes) {
+        try { storage.removeItem(key); } catch { /* storage remains unavailable */ }
+        return null;
+      }
       const value = JSON.parse(raw) as Partial<StoredDraft<T>>;
       if (value.version !== 1 ||
           value.accountId !== scope.accountId ||
@@ -68,7 +73,7 @@ export class ScopedObservationDraftStore {
           Date.parse(value.savedAt) > Date.now() ||
           Date.now() - Date.parse(value.savedAt) > this.maxAgeMs ||
           !value.data || typeof value.data !== 'object' || Array.isArray(value.data)) {
-        storage.removeItem(this.key(scope));
+        storage.removeItem(key);
         return null;
       }
       return value.data as T;
