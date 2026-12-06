@@ -152,10 +152,20 @@ void main() {
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     final stationChoices = find.byType(CheckboxListTile);
     expect(stationChoices, findsNWidgets(2));
+    await tester.ensureVisible(stationChoices.at(0));
     await tester.tap(stationChoices.at(0));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(stationChoices.at(1));
     await tester.tap(stationChoices.at(1));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(stationChoices.at(0)).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(stationChoices.at(1)).value,
+      isTrue,
+    );
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('1200.0 م'), findsOneWidget);
     expect(find.text('المسافة من المرجع'), findsWidgets);
