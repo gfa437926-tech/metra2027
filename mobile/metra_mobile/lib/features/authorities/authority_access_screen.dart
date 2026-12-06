@@ -92,6 +92,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     final id = _selectedAuthorityId;
     if (id == null) return;
     setState(() {
+      _selectionGeneration++;
+      _busyId = null;
       _error = null;
       _notice = null;
       _queueFuture = widget.api.getAuthorityAccessQueue(id, kind: _kind);
