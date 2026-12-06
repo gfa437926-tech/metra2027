@@ -113,3 +113,16 @@ test('dashboard identity is sourced only from the verified central session', () 
   assert.match(dashboard, /this\.session\.activeStationName\(\)/);
   assert.doesNotMatch(dashboard, /localStorage|currentUser|userRole\s*=\s*['\x22]/);
 });
+
+
+test('station selection accepts only a non-demo entry from the verified API directory', () => {
+  assert.match(session, /stations\.filter\(station => !station\.is_demo\)/);
+  assert.match(session, /this\._stations\(\)\.find\(item => item\.id === station\.id && !item\.is_demo\)/);
+  assert.match(session, /if \(this\.stopAuthListener\) return/);
+});
+
+test('only a current-account 401 expires the session; 403 remains an authorization denial', () => {
+  assert.match(interceptor, /error\.status === 401/);
+  assert.match(interceptor, /expectedUserId && session\.user\(\)\?\.userId === expectedUserId/);
+  assert.doesNotMatch(interceptor, /error\.status === 403/);
+});
