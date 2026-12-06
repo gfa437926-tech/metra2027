@@ -64,7 +64,7 @@ public sealed class ObservationSubmissionRequestGuardTests
     [Fact]
     public void Accepts_payload_at_exactly_64_kib()
     {
-        var payload = "{\\"notes\\":\\"" + new string('x', 65_536 - 12) + "\\"}";
+        var payload = "{\"notes\":\"" + new string('x', 65_536 - 12) + "\"}";
         Assert.Equal(65_536, System.Text.Encoding.UTF8.GetByteCount(payload));
         Assert.Null(ObservationSubmissionRequestGuard.GetError(ValidRequest(payload: payload)));
     }
