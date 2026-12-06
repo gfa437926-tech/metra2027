@@ -92,6 +92,24 @@ describe('MetraSessionService', () => {
     expect(service.getGeneration()).toBe(genBefore + 1);
   });
 
+  it('revokes the active station when the API directory becomes unavailable', async () => {
+    apiConfigured = true;
+    const assigned = station('00000000-0000-4000-8000-000000000001');
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
+    apiMock.getAllStations.and.resolveTo([assigned]);
+
+    await service.initialize();
+    service.setActiveStation(assigned);
+    const generationBeforeRefresh = service.getGeneration();
+
+    apiConfigured = false;
+    await service.refreshStations();
+
+    expect(service.stations()).toEqual([]);
+    expect(service.activeStation().station).toBeNull();
+    expect(service.getGeneration()).toBeGreaterThan(generationBeforeRefresh);
+  });
+
   it('invalidates all account-scoped state when the session is cleared', async () => {
     authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
     await service.initialize();
