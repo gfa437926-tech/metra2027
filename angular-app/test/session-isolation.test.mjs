@@ -539,7 +539,7 @@ test('submission retry fingerprints are bounded in memory and refreshed on reuse
 
 
 test('dashboard landing route requires authentication like the other operational screens', () => {
-  assert.match(routes, /path: '',\\s*canActivate: \\[requireAuthenticatedUser\\]/);
-  assert.match(routes, /path: 'login',[\\s\\S]*?loadComponent:/);
-  assert.match(routes, /path: 'register',[\\s\\S]*?loadComponent:/);
+  assert.match(routes, /path: '',\s*canActivate: \[requireAuthenticatedUser\]/);
+  assert.match(routes, /path: 'login',[\s\S]*?loadComponent:/);
+  assert.match(routes, /path: 'register',[\s\S]*?loadComponent:/);
 });
