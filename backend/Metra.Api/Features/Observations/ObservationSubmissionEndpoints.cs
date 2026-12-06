@@ -159,7 +159,8 @@ public static class ObservationSubmissionRequestGuard
         if (request is null ||
             string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
             request.IdempotencyKey.Length > 128 ||
-            request.IdempotencyKey != request.IdempotencyKey.Trim())
+            request.IdempotencyKey != request.IdempotencyKey.Trim() ||
+            request.IdempotencyKey.Any(char.IsControl))
             return "invalid_idempotency_key";
 
         if (request.ObservationType is not ("daily" or "hourly" or "phenomenon"))
