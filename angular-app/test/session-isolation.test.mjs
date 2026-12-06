@@ -551,7 +551,7 @@ test('station administration and registration review API operations are pinned t
   assert.match(registration, /getAudit\(stationId, this\.stage, expectedUserId\)/);
   assert.match(registration, /getUsers\(stationId, expectedUserId\)/);
   assert.match(registration, /getAssignableRoles\(stationId, expectedUserId\)/);
-  assert.match(registration, /this\.api\.decide\(stationId, item\.id, this\.stage, decision, note, expectedUserId\)/);
+  assert.match(registration, /this\.api\.decide\(stationId, item\.id, requestStage, decision, note, expectedUserId\)/);
   assert.match(registration, /this\.assignmentApi\.request\(stationId,[\s\S]*?\}, expectedUserId\)/);
   assert.match(registration, /this\.assignmentApi\.revoke\(stationId, user\.assignment_id, reason\.trim\(\), expectedUserId\)/);
   assert.match(registration, /this\.assignmentApi\.decide\(stationId, user\.assignment_id, decision, note, expectedUserId\)/);
