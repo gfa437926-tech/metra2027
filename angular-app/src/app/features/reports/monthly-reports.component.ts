@@ -9,10 +9,10 @@ import { CommonModule } from '@angular/common';
   <div class="notice"><i class="fa-solid fa-circle-info"></i><span>مصدر البيانات غير مربوط حالياً. لن تُعرض أرقام أو سجلات افتراضية على أنها بيانات رصد حقيقية.</span></div>
   <section class="panel"><h2><i class="fa-solid fa-filter"></i> معايير البحث والتصنيف</h2>
    <div class="filters">
-    <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations;track s){<option [value]="s">{{s}}</option>}</select></label>
-    <label>السنة<select (change)="year=$any($event.target).value"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
-    <label>الشهر<select (change)="month=$any($event.target).value"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
-    <label>اليوم<input type="date" [value]="date" (change)="date=$any($event.target).value"></label>
+    <label>المحطة<select (change)="station=$any($event.target).value;invalidateSearch()"><option value="">جميع المحطات</option>@for(s of stations;track s){<option [value]="s">{{s}}</option>}</select></label>
+    <label>السنة<select (change)="year=$any($event.target).value;invalidateSearch()"><option value="">جميع السنوات</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
+    <label>الشهر<select (change)="month=$any($event.target).value;invalidateSearch()"><option value="">جميع الأشهر</option>@for(m of months;track m.v){<option [value]="m.v">{{m.n}}</option>}</select></label>
+    <label>اليوم<input type="date" [value]="date" (change)="date=$any($event.target).value;invalidateSearch()"></label>
    </div>
    <div class="actions"><button class="primary" (click)="search()"><i class="fa-solid fa-magnifying-glass"></i> تطبيق الفلاتر</button><button class="secondary" (click)="reset()">إعادة تعيين</button></div>
   </section>
@@ -37,6 +37,7 @@ export class MonthlyReportsComponent {
  readonly years=Array.from({length:25},(_,i)=>String(new Date().getFullYear()-i));
  readonly months=[{v:'01',n:'يناير'},{v:'02',n:'فبراير'},{v:'03',n:'مارس'},{v:'04',n:'أبريل'},{v:'05',n:'مايو'},{v:'06',n:'يونيو'},{v:'07',n:'يوليو'},{v:'08',n:'أغسطس'},{v:'09',n:'سبتمبر'},{v:'10',n:'أكتوبر'},{v:'11',n:'نوفمبر'},{v:'12',n:'ديسمبر'}];
  readonly metrics=['متوسط الحرارة','أعلى حرارة','أدنى حرارة','مجموع الأمطار','معدل الرطوبة','متوسط سرعة الرياح','عدد أيام المطر','عدد أيام الصقيع'];
+ invalidateSearch(){this.periodLabel='لم يتم تنفيذ البحث';this.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة.';}
  search(){
   if(this.date){
    const [dateYear,dateMonth]=this.date.split('-');
