@@ -203,3 +203,15 @@ test('registration review queue reads are pinned to the captured account as well
   assert.match(registration, /if \(!stationId \|\| !expectedUserId \|\| !this\.api\.isConfigured\)/);
   assert.match(registration, /this\.session\.user\(\)\?\.userId === expectedUserId/);
 });
+
+
+test('registration decisions and assignment mutations are bound to the initiating account', () => {
+  for (const method of ['decide', 'requestAssignment', 'revokeAssignment', 'decideAssignment']) {
+    const start = registration.indexOf('async ' + method + '(');
+    assert.ok(start >= 0, 'missing method ' + method);
+    const next = registration.indexOf('\n  async ', start + 1);
+    const body = registration.slice(start, next < 0 ? registration.length : next);
+    assert.match(body, /const expectedUserId = this\.session\.user\(\)\?\.userId/);
+    assert.match(body, /this\.session\.user\(\)\?\.userId !== expectedUserId|this\.session\.user\(\)\?\.userId === expectedUserId/);
+  }
+});
