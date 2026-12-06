@@ -76,9 +76,16 @@ class _MetraHomeState extends State<MetraHome> {
   Widget build(BuildContext context) {
     final pages = [
       _HomeOverview(onOpenStations: () => setState(() => _index = 1)),
-      StationDirectoryScreen(api: widget.api, selectedStationId: _selectedStationId,
-        onStationSelected: (id) => setState(() => _selectedStationId = id)),
-      ForecastCentreScreen(api: widget.api),
+      StationDirectoryScreen(
+        key: ValueKey('station-directory:${widget.userId ?? 'signed-out'}'),
+        api: widget.api,
+        selectedStationId: _selectedStationId,
+        onStationSelected: (id) => setState(() => _selectedStationId = id),
+      ),
+      ForecastCentreScreen(
+        key: ValueKey('forecast-centre:${widget.userId ?? 'signed-out'}'),
+        api: widget.api,
+      ),
       _selectedStationId == null
         ? const _InformationPage(
             icon: Icons.fact_check_outlined,
@@ -86,6 +93,7 @@ class _MetraHomeState extends State<MetraHome> {
             message: 'اختر محطة أولاً من دليل المحطات لفتح نماذج الرصد والسجلات المحلية ومراجعة الرصدات المعتمدة.',
           )
         : _ObservationWorkspace(
+            key: ValueKey('observation:${widget.userId ?? 'signed-out'}:$_selectedStationId'),
             api: widget.api,
             stationId: _selectedStationId!,
             accountKey: widget.userId,
@@ -100,6 +108,7 @@ class _MetraHomeState extends State<MetraHome> {
               message: 'اختر محطة من دليل المحطات أولاً لعرض أدوات الإدارة. يحدد الخادم الصلاحيات المتاحة لحسابك.',
             )
           : StationAdministrationScreen(
+              key: ValueKey('station-admin:${widget.userId ?? 'signed-out'}:$_selectedStationId'),
               api: widget.api,
               stationId: _selectedStationId!,
             ),
