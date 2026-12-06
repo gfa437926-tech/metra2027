@@ -40,6 +40,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    expect(find.text('إدارة المحطة'), findsOneWidget);
+    expect(find.text('الإشعارات'), findsOneWidget);
+
+    await tester.tap(find.text('إدارة المحطة').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.textContaining('اختر محطة أولاً من دليل المحطات'),
+      findsOneWidget,
+    );
+
     await tester.tap(find.text('المحطات').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
