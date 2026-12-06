@@ -19,7 +19,14 @@ The repository currently includes:
 - ASP.NET Core JWT authentication, station-scoped authorization, a read-only station directory, observation submission, review queue/decision endpoints, validation, and health/readiness endpoints.
 - Supabase migrations for the operational observation workflow.
 
-**Production integration is not yet complete.** The API container is published to GitHub Container Registry, but it still needs a production host, valid server-side Supabase service-role configuration, allowed client origins, and client runtime configuration. The deployed Pages UI must not be assumed to have live API connectivity until these settings and real requests are verified. Some weather and workflow values in the clients remain demo/sample data and are not live meteorological observations.
+**Current delivery stage: local development only.** Render and other remote application/database hosting are not part of this stage. The API currently uses the Supabase HTTP/PostgREST/RPC integration; it is not yet a direct Npgsql connection to the standalone `metra_local` PostgreSQL database. The supported integration target for preserving the current API contracts is a local Supabase stack. The `metra_local` setup scripts create a protected empty local database; application migrations are not applied automatically. Do not apply migrations or alter any existing/legacy database without explicit approval. Some weather and workflow values in the clients remain demo/sample data and are not live meteorological observations.
+
+## Local-only integration boundary
+
+- The preferred next integration path is a local Supabase stack so the current API/PostgREST/RPC contracts remain unchanged.
+- The alternative direct Npgsql integration is a separate design decision and is not implemented by this repository change.
+- No local migrations are applied by the setup scripts. Review and explicit approval are required before applying any migration, even to a new local database.
+- No Render deployment, remote database connection, or legacy database mutation is authorized in this stage.
 
 ## Run only the web application
 
@@ -48,13 +55,13 @@ flutter run
 
 On Windows or Linux, generate Android only with `flutter create --platforms=android .`. iOS builds require macOS and Xcode.
 
-Supply the API origin at build/run time (scheme + host, optional port; do not append `/api/v1`). The current Flutter client intentionally accepts HTTPS only, including during development. Use an HTTPS development endpoint or reverse proxy reachable from the device:
+Supply the API origin at build/run time (scheme + host, optional port; do not append `/api/v1`). The Flutter client accepts HTTP only for loopback origins (`localhost`, `127.0.0.1`, or `::1`) and requires HTTPS for non-loopback origins. Angular follows the same local-only HTTP policy:
 
 ```bash
-flutter run --dart-define=METRA_API_BASE_URL=https://your-development-api.example.test
+flutter run --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
 ```
 
-The API client appends `/api/v1` automatically. Do not use `localhost` from a physical device, and do not weaken the production HTTPS validation for emulator convenience.
+Use loopback only when the API is reachable from the same host namespace. `localhost` on a physical phone refers to the phone itself, not the development PC. The API client appends `/api/v1` automatically. Do not weaken HTTPS validation for non-loopback network addresses.
 
 ## Run only the backend API
 
@@ -76,11 +83,11 @@ A read-only audit of station coordinates is maintained in [Station coordinate co
 
 ## Data protection and configuration
 
-- The new Supabase project is the intended target: `https://tbdnklyxjvbrilvnwgmq.supabase.co`.
+- The current stage must use a locally running Supabase stack; remote Supabase projects are not configured as defaults.
 - Never place the Supabase service-role key in Angular, Flutter, browser runtime configuration, source control, or client build arguments. It belongs only in the API host's secret store.
 - Browser origins are configured with `Cors:AllowedOrigins` on the API host.
-- Angular Pages runtime configuration is injected by the deployment workflow from GitHub Actions secrets. Empty or missing secrets leave the client unconfigured.
-- Flutter uses `METRA_API_BASE_URL` via `--dart-define`; Supabase client configuration must use a publishable/anon key only.
+- Angular's checked-in runtime configuration is intentionally empty. Supply local API/Supabase URLs and the public anon/publishable key through local runtime configuration; an empty configuration leaves the client disconnected. Never add remote project credentials to source control.
+- Flutter uses `METRA_API_BASE_URL` via `--dart-define`; Supabase client configuration must use a publishable/anon key only. Local HTTP is restricted to loopback origins.
 - The legacy database is not a deployment target and must remain unchanged. Do not run destructive migrations or data changes against it.
 
 ## Verification status
