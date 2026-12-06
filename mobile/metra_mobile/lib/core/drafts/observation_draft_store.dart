@@ -706,7 +706,12 @@ class ObservationDraft {
 
     final accountRaw = map['accountKey'];
     if (accountRaw != null && accountRaw is! String) return null;
-    final accountKey = (accountRaw as String?)?.trim();
+    final accountText = accountRaw as String?;
+    // Account identifiers define an ownership boundary. Unlike display
+    // fields, never normalize padded persisted identifiers into another
+    // account's namespace.
+    if (accountText != null && accountText != accountText.trim()) return null;
+    final accountKey = accountText?.trim();
     return ObservationDraft(
       stationId: stationId,
       formType: formType,
