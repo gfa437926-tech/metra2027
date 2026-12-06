@@ -167,7 +167,7 @@ test('daily server confirmation survives successful form reset', () => {
 
 test('daily submission preview uses the report type captured before the request awaits', () => {
   assert.match(daily, /const submittedReportType = this\.reportType/);
-  assert.match(daily, /const payload = \\{[\\s\\S]*?\\.\\.\\.values,[\\s\\S]*?reportType: submittedReportType/);
+  assert.match(daily, /const payload = \{[\s\S]*?\.\.\.values,[\s\S]*?reportType: submittedReportType/);
   assert.match(daily, /reportType: submittedReportType, station: stationName/);
   assert.doesNotMatch(daily, /reportType: this\.reportType, station: stationName/);
 });
@@ -179,7 +179,7 @@ test('daily report uses the canonical active-station display name fallback', () 
 
 test('hourly submission uses the canonical active-station name fallback', () => {
   assert.match(hourly, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
-  assert.match(hourly, /const payload = \\{[\\s\\S]*?\\.\\.\\.payloadValues,[\\s\\S]*?stationName,[\\s\\S]*?utcHour: hour/);
+  assert.match(hourly, /const payload = \{[\s\S]*?\.\.\.payloadValues,[\s\S]*?stationName,[\s\S]*?utcHour: hour/);
 });
 
 test('hourly server-confirmed preview retains the submitted station label', () => {
