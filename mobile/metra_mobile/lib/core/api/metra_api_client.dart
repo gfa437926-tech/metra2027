@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../api_config.dart';
@@ -88,12 +89,16 @@ class StationDirectoryItem {
 /// API wrapper. Supply a current Supabase access token from the auth layer.
 class MetraApiClient {
   MetraApiClient({required this.accessTokenProvider,
-    String baseUrl = metraApiBaseUrl, http.Client? client})
-      : _baseUri = Uri.tryParse(baseUrl.trim()), _client = client ?? http.Client();
+    String baseUrl = metraApiBaseUrl, http.Client? client,
+    Duration requestTimeout = const Duration(seconds: 30)})
+      : _baseUri = Uri.tryParse(baseUrl.trim()),
+        _client = client ?? http.Client(),
+        _requestTimeout = requestTimeout;
 
   final Future<String?> Function() accessTokenProvider;
   final Uri? _baseUri;
   final http.Client _client;
+  final Duration _requestTimeout;
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
 
   static final RegExp _uuidPattern = RegExp(
@@ -236,7 +241,11 @@ class MetraApiClient {
 
   Future<http.Response> _send(String method, String path, {Map<String, dynamic>? body}) async {
     if (!isConfigured) throw const MetraApiException(503, 'api_not_configured');
-    final token = await accessTokenProvider();
+    if (_requestTimeout <= Duration.zero) {
+      throw const MetraApiException(400, 'invalid_request_timeout');
+    }
+    final token = await accessTokenProvider().timeout(_requestTimeout,
+      onTimeout: () => throw const MetraApiException(408, 'timeout'));
     if (token == null || token.trim().isEmpty) {
       throw const MetraApiException(401, 'authentication_required');
     }
@@ -247,7 +256,18 @@ class MetraApiClient {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final response = await http.Response.fromStream(await _client.send(request));
+    late http.Response response;
+    try {
+      response = await http.Response.fromStream(await _client.send(request))
+          .timeout(_requestTimeout,
+            onTimeout: () => throw const MetraApiException(408, 'timeout'));
+    } on MetraApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const MetraApiException(408, 'timeout');
+    } on http.ClientException {
+      throw const MetraApiException(503, 'network_unavailable');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw MetraApiException(response.statusCode, 'request_failed');
     }
