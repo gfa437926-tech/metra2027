@@ -102,8 +102,11 @@ export class MetraSessionService {
       }
     } catch (err) {
       if (this.isGenerationCurrent(generation)) {
-        this._error.set(err instanceof Error ? err.message : 'تعذر تهيئة الجلسة');
+        const message = err instanceof Error ? err.message : 'تعذر تهيئة الجلسة';
         this.clearSession();
+        // clearSession resets all identity state; restore the diagnostic only
+        // after sensitive session data has been removed.
+        this._error.set(message);
       }
     } finally {
       // A stale request must not change the loading state of a newer session.
