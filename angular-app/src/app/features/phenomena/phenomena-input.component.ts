@@ -19,7 +19,6 @@ interface LocalPhenomenon {
   created_at: string;
   capturedAccountId: string | null;
   capturedStationId: string | null;
-  capturedGeneration: number;
   submissionState: 'local' | 'submitting' | 'submitted' | 'failed' | 'unknown';
   serverId?: string;
   submissionError?: string;
@@ -243,7 +242,6 @@ export class PhenomenaInputComponent implements OnDestroy {
     const local = this.localTime();
     const capturedAccountId = this.session.user()?.userId ?? null;
     const capturedStationId = this.session.activeStationId();
-    const capturedGeneration = this.session.getGeneration();
     this.startedAt = now.getTime();
     this.accumulatedDurationMs = 0;
     this.isPaused = false;
@@ -262,7 +260,6 @@ export class PhenomenaInputComponent implements OnDestroy {
       created_at: now.toISOString(),
       capturedAccountId,
       capturedStationId,
-      capturedGeneration,
       submissionState: 'local'
     };
     this.phenomena = [this.activePhenomenon, ...this.phenomena];
@@ -350,6 +347,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     const observedAt = item.created_at;
     const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'phenomenon', observedAt, payload });
     const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
+    const submissionGeneration = this.session.getGeneration();
     item.submissionState = 'submitting';
     item.submissionError = undefined;
     try {
@@ -359,7 +357,7 @@ export class PhenomenaInputComponent implements OnDestroy {
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف السجل المحفوظ.');
-      if (!this.session.isGenerationCurrent(item.capturedGeneration) ||
+      if (!this.session.isGenerationCurrent(submissionGeneration) ||
           this.session.user()?.userId !== accountId || this.session.activeStationId() !== stationId) {
         item.submissionState = 'unknown';
         item.submissionError = 'وصل رد الخادم بعد تغيير السياق؛ تحقق من قائمة مراجعة المحطة قبل أي إعادة محاولة.';
@@ -372,7 +370,7 @@ export class PhenomenaInputComponent implements OnDestroy {
     } catch (error) {
       item.submissionState = 'failed';
       item.submissionError = error instanceof Error ? error.message : 'تعذر تأكيد حفظ الظاهرة.';
-      if (this.session.isGenerationCurrent(item.capturedGeneration) &&
+      if (this.session.isGenerationCurrent(submissionGeneration) &&
           this.session.user()?.userId === accountId && this.session.activeStationId() === stationId) {
         this.showNotification('لم يتم تأكيد الحفظ؛ يمكنك إعادة المحاولة بنفس مفتاح منع التكرار. ' + item.submissionError, 'error');
       }
