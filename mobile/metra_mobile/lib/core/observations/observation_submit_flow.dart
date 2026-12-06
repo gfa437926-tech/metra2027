@@ -127,9 +127,14 @@ class ObservationSubmitFlow {
         _drafts.activeAccountKey == accountAtStart &&
         (stillCurrent == null || stillCurrent());
 
-    _retainDraft(stationId, formType, values);
-
     try {
+      // Detach the complete nested payload before the first asynchronous
+      // boundary. A form may continue editing its source map while validation
+      // is pending; validation, draft, fingerprint and submit must all use
+      // this one immutable-in-practice snapshot.
+      final submissionValues =
+          Map<String, Object?>.from(_canonicalize(values) as Map);
+      _retainDraft(stationId, formType, submissionValues);
       await _drafts.flush();
       if (!_drafts.isPersistenceHealthy) {
         return ObservationSubmitOutcome.failure(
@@ -160,7 +165,7 @@ class ObservationSubmitFlow {
 
       final validation = await api.validateObservation(
         observationType: formType,
-        values: values,
+        values: submissionValues,
         accessToken: accessToken,
       );
       if (!contextIsCurrent()) {
@@ -189,7 +194,7 @@ class ObservationSubmitFlow {
       final fingerprint = jsonEncode({
         'formType': formType,
         'stationId': stationId,
-        'values': _canonicalize(values),
+        'values': _canonicalize(submissionValues),
       });
       final accountScope = accountAtStart;
       final pending = await _identities.getOrCreate(
@@ -210,7 +215,7 @@ class ObservationSubmitFlow {
         idempotencyKey: pending.idempotencyKey,
         observationType: formType,
         observedAt: pending.observedAt,
-        payload: values,
+        payload: submissionValues,
         submit: true,
         accessToken: accessToken,
       );
@@ -251,7 +256,7 @@ class ObservationSubmitFlow {
         _drafts.save(
           stationId: stationId,
           formType: formType,
-          values: values,
+          values: submissionValues,
         );
         await _drafts.flush();
         return ObservationSubmitOutcome.success(
