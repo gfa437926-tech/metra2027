@@ -92,6 +92,26 @@ describe('MetraSessionService', () => {
     expect(service.getGeneration()).toBe(genBefore + 1);
   });
 
+  it('does not repopulate stations when an in-flight refresh completes after logout', async () => {
+    apiConfigured = true;
+    authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
+    apiMock.getAllStations.and.resolveTo([]);
+    await service.initialize();
+
+    let resolvePending!: (value: StationDirectoryItem[]) => void;
+    const pendingResponse = new Promise<StationDirectoryItem[]>(resolve => { resolvePending = resolve; });
+    apiMock.getAllStations.and.returnValue(pendingResponse);
+    const refresh = service.refreshStations();
+
+    service.clearSession();
+    resolvePending([station('00000000-0000-4000-8000-000000000001')]);
+    await refresh;
+
+    expect(service.user()).toBeNull();
+    expect(service.stations()).toEqual([]);
+    expect(service.activeStation().station).toBeNull();
+  });
+
   it('ignores an older station-directory response when a newer refresh completes first', async () => {
     apiConfigured = true;
     authMock.getCurrentUser.and.resolveTo({ id: 'auth-user-1', email: 'observer@example.test' });
