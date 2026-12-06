@@ -11,7 +11,7 @@ import { CommonModule } from '@angular/common';
    <div class="filters">
     <label>المحطة<select (change)="station=$any($event.target).value"><option value="">جميع المحطات</option>@for(s of stations;track s){<option [value]="s">{{s}}</option>}</select></label>
     <label>السنة الأساسية<select (change)="year=$any($event.target).value"><option value="">اختر السنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
-    <label>نوع التقرير<select (change)="type=$any($event.target).value"><option value="summary">ملخص سنوي</option><option value="comparison">مقارنة سنوات</option><option value="extremes">القيم القصوى والدنيا</option><option value="completeness">اكتمال السجلات</option></select></label>
+    <label>نوع التقرير<select (change)="onTypeChange($any($event.target).value)"><option value="summary">ملخص سنوي</option><option value="comparison">مقارنة سنوات</option><option value="extremes">القيم القصوى والدنيا</option><option value="completeness">اكتمال السجلات</option></select></label>
     <label *ngIf="type==='comparison'">سنة المقارنة<select (change)="compareYear=$any($event.target).value"><option value="">اختر سنة المقارنة</option>@for(y of years;track y){<option [value]="y">{{y}}</option>}</select></label>
    </div>
    <div class="actions"><button class="primary" (click)="generate()"><i class="fa-solid fa-chart-line"></i> إعداد التقرير</button><button class="secondary" (click)="reset()">إعادة تعيين</button></div>
@@ -31,6 +31,7 @@ export class AnnualReportsComponent {
  readonly months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
  readonly metrics=['متوسط الحرارة السنوي','أعلى درجة حرارة','أدنى درجة حرارة','إجمالي الأمطار','أكثر الشهور مطراً','عدد أيام المطر','عدد أيام الصقيع','اكتمال النشرات'];
  get typeLabel(){return ({summary:'ملخص سنوي',comparison:'مقارنة سنوات',extremes:'القيم القصوى والدنيا',completeness:'اكتمال السجلات'} as Record<string,string>)[this.type];}
+ onTypeChange(value:string){const allowed=['summary','comparison','extremes','completeness'];this.type=allowed.includes(value)?value:'summary';if(this.type!=='comparison')this.compareYear='';}
  unitFor(metric:string){return metric.includes('حرارة')?'°م':metric.includes('أمطار')?'ملم':metric.includes('اكتمال')?'%':'—';}
  generate(){if(!this.year){this.message='يرجى اختيار السنة أولاً.';return;}if(this.type==='comparison'&&(!this.compareYear||this.compareYear===this.year)){this.message='اختر سنة مقارنة مختلفة عن السنة الأساسية.';return;}this.message='تم تجهيز معايير التقرير محلياً؛ لا يمكن حساب النتائج قبل توصيل مصدر البيانات.';}
  reset(){this.station='';this.year='';this.compareYear='';this.type='summary';this.message='اختر معايير التقرير ثم اضغط إعداد التقرير.';}
