@@ -378,6 +378,121 @@ void main() {
     },
   );
 
+  testWidgets(
+    'new station can submit while previous station request remains pending',
+    (tester) async {
+      const nextStationId = '22222222-2222-4222-8222-222222222222';
+      final firstSubmitStarted = Completer<void>();
+      final firstSubmitResponse = Completer<http.Response>();
+      final secondSubmitStarted = Completer<void>();
+      var submitCalls = 0;
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/hourly/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          if (submitCalls == 1) {
+            firstSubmitStarted.complete();
+            return firstSubmitResponse.future;
+          }
+          if (submitCalls == 2) {
+            secondSubmitStarted.complete();
+            return http.Response(
+              '{"id":"accepted-station-b","status":"submitted"}',
+              201,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+        }
+        return http.Response('{}', 404);
+      });
+
+      final stationAValues = _validValues(ObservationFieldCatalogs.hourly);
+      final stationBValues = Map<String, Object?>.from(stationAValues)
+        ..['dryTemp'] = 34.0;
+      final drafts = ObservationDraftStore.instance;
+      drafts.save(
+        stationId: stationId,
+        formType: 'hourly',
+        values: stationAValues,
+      );
+      drafts.save(
+        stationId: nextStationId,
+        formType: 'hourly',
+        values: stationBValues,
+      );
+      await drafts.flush();
+
+      var selectedStation = stationId;
+      late StateSetter updateParent;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              updateParent = setState;
+              return Scaffold(
+                body: HourlyObservationScreen(
+                  api: api,
+                  stationId: selectedStation,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pump();
+      await firstSubmitStarted.future;
+
+      updateParent(() => selectedStation = nextStationId);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final newStationSubmit = tester.widget<FilledButton>(
+        find.byKey(const Key('metra-observation-submit')),
+      );
+      expect(newStationSubmit.onPressed, isNotNull);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.controller.text == '34',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pump();
+      await secondSubmitStarted.future;
+      expect(submitCalls, 2);
+
+      // Complete the old station request after station B has already been
+      // submitted. Its late response must not clear or message station B.
+      firstSubmitResponse.complete(http.Response(
+        '{"id":"accepted-station-a","status":"submitted"}',
+        201,
+        headers: {'content-type': 'application/json'},
+      ));
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(drafts.get(stationId, 'hourly'), isNotNull);
+      expect(drafts.get(nextStationId, 'hourly'), isNull);
+      expect(
+        find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
+        findsOneWidget,
+      );
+      api.close();
+    },
+  );
+
   testWidgets('daily empty submit is blocked before network', (tester) async {
     var networkCalls = 0;
     final api = apiWith((_) async {
