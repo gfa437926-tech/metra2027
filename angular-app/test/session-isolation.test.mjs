@@ -157,3 +157,8 @@ test('daily submission preview uses the report type captured before the request 
   assert.match(daily, /reportType: submittedReportType, station: stationName/);
   assert.doesNotMatch(daily, /reportType: this\.reportType, station: stationName/);
 });
+
+test('daily report uses the canonical active-station display name fallback', () => {
+  assert.match(daily, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+  assert.match(session, /station\.name_ar \|\| station\.name_en \|\| station\.local_station_code \|\| station\.id/);
+});
