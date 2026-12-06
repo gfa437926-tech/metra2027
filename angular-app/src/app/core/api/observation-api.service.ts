@@ -108,6 +108,21 @@ export class ObservationApiService {
     ));
   }
 
+  async getReviewQueueForUser(stationId: string, expectedUserId: string, limit = 50): Promise<ObservationQueueItem[]> {
+    if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
+    if (!this.isUuid(stationId) || !expectedUserId.trim() ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('معرّف المحطة أو هوية المستخدم أو حد النتائج غير صالح.');
+    }
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    const params = new HttpParams().set('limit', String(limit));
+    return firstValueFrom(this.http.get<ObservationQueueItem[]>(
+      `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
+      { headers, params }
+    ));
+  }
+
   async getReviewQueue(stationId: string, limit = 50): Promise<ObservationQueueItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || limit < 1 || limit > 100) throw new Error('معرّف المحطة أو حد النتائج غير صالح.');
