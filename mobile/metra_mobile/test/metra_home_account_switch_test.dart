@@ -1,0 +1,105 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/features/home/metra_home.dart';
+import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
+import 'package:metra_mobile/features/stations/station_directory_screen.dart';
+
+void main() {
+  testWidgets('account switch clears the previously selected station context',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response(
+            jsonEncode([
+              {
+                'id': '11111111-1111-4111-8111-111111111111',
+                'local_station_code': 'ST-01',
+                'name_ar': 'محطة الاختبار',
+                'name_en': 'Test station',
+                'station_type': 'classic',
+                'operational_status': 'active',
+                'approval_status': 'approved',
+                'is_demo': false,
+                'station_coordinates': [
+                  {'latitude': 35.0, 'longitude': 36.0}
+                ],
+              }
+            ]),
+            200,
+          )),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-a'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-a'),
+      skipOffstage: false),
+      findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is ForecastCentreScreen &&
+      widget.key == const ValueKey('forecast-centre:account-a'),
+      skipOffstage: false),
+      findsOneWidget);
+    expect(find.text('إدارة المحطة'), findsOneWidget);
+    expect(find.text('الإشعارات'), findsOneWidget);
+
+    await tester.tap(find.text('إدارة المحطة').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.textContaining('اختر محطة من دليل المحطات أولاً'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('المحطات').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('القائمة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('محطة الاختبار'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('الرصد').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('نماذج محلية'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-b'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-b'),
+      skipOffstage: false),
+      findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is ForecastCentreScreen &&
+      widget.key == const ValueKey('forecast-centre:account-b'),
+      skipOffstage: false),
+      findsOneWidget);
+    await tester.tap(find.text('الرصد').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.textContaining('اختر محطة أولاً من دليل المحطات'),
+      findsOneWidget,
+    );
+  });
+}

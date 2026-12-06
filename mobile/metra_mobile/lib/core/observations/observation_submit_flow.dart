@@ -1,0 +1,282 @@
+import 'dart:convert';
+
+import '../api/metra_api_client.dart';
+import '../drafts/observation_draft_store.dart';
+import '../errors/metra_error_presenter.dart';
+import 'observation_submission_identity_store.dart';
+
+/// Result of a connected observation validate+submit attempt.
+class ObservationSubmitOutcome {
+  const ObservationSubmitOutcome._({
+    required this.succeeded,
+    required this.messageAr,
+    this.clearedDraft = false,
+    this.fieldErrors = const {},
+  });
+
+  factory ObservationSubmitOutcome.success(
+    String messageAr, {
+    bool clearedDraft = true,
+  }) =>
+      ObservationSubmitOutcome._(
+        succeeded: true,
+        messageAr: messageAr,
+        clearedDraft: clearedDraft,
+      );
+
+  factory ObservationSubmitOutcome.failure(
+    String messageAr, {
+    Map<String, String> fieldErrors = const {},
+  }) =>
+      ObservationSubmitOutcome._(
+        succeeded: false,
+        messageAr: messageAr,
+        fieldErrors: fieldErrors,
+      );
+
+  final bool succeeded;
+  final String messageAr;
+  final bool clearedDraft;
+
+  /// Server validation issues keyed by field id (may be empty for transport errors).
+  final Map<String, String> fieldErrors;
+}
+
+/// Shared validate → submit → draft-clear flow for hourly/daily/phenomenon.
+///
+/// Station/generation guards remain the caller's responsibility around this
+/// call so a late response never mutates a switched station.
+class ObservationSubmitFlow {
+  ObservationSubmitFlow({
+    required this.api,
+    ObservationDraftStore? draftStore,
+    ObservationSubmissionIdentityStore? identityStore,
+  })  : _drafts = draftStore ?? ObservationDraftStore.instance,
+        _identities = identityStore ?? ObservationSubmissionIdentityStore.instance;
+
+  final MetraApiClient api;
+  final ObservationDraftStore _drafts;
+  final ObservationSubmissionIdentityStore _identities;
+
+  /// Durable identities intentionally survive flow recreation and app restart.
+  /// This legacy hook remains as a no-op for callers compiled against it.
+  void resetPending() {}
+
+  /// Persist values before network so a crash/offline mid-flight does not lose input.
+  void _retainDraft(
+    String stationId,
+    String formType,
+    Map<String, Object?> values,
+  ) {
+    _drafts.save(
+      stationId: stationId,
+      formType: formType,
+      values: values,
+    );
+  }
+
+  Map<String, String> _fieldErrorMap(List<MetraValidationIssue> issues) {
+    final out = <String, String>{};
+    for (final issue in issues) {
+      final key = issue.field.trim();
+      if (key.isEmpty) continue;
+      out.putIfAbsent(key, () => issue.message);
+    }
+    return out;
+  }
+
+  /// Produces a stable JSON representation so equivalent payload maps with
+  /// different insertion order retain the same retry identity.
+  Object? _canonicalize(Object? value) {
+    if (value is Map) {
+      final rawKeys = value.keys.toList();
+      if (rawKeys.any((key) => key is! String)) {
+        throw const FormatException('Observation payload keys must be strings');
+      }
+      final keys = rawKeys.cast<String>()..sort();
+      final normalized = <String, Object?>{};
+      for (final key in keys) {
+        normalized[key] = _canonicalize(value[key]);
+      }
+      return normalized;
+    }
+    if (value is List) return value.map(_canonicalize).toList(growable: false);
+    return value;
+  }
+
+  Future<ObservationSubmitOutcome> validateAndSubmit({
+    required String formType,
+    required String stationId,
+    required Map<String, Object?> values,
+    required String successMessageAr,
+    required String validationFallbackAr,
+    bool Function()? stillCurrent,
+  }) async {
+    // Snapshot the owner before any await. All subsequent cleanup is scoped
+    // to this account, never whichever account happens to be active later.
+    final accountAtStart = _drafts.activeAccountKey;
+    // A connected submission must always belong to a verified signed-in
+    // account. Never create drafts or retry identities in a shared anonymous
+    // namespace: that could associate one user's retry with another session.
+    if (accountAtStart == null || accountAtStart.isEmpty) {
+      return ObservationSubmitOutcome.failure(
+        'تعذر تحديد الحساب النشط بأمان؛ لم يتم حفظ المسودة أو إرسال الرصد. سجّل الدخول مجدداً ثم أعد المحاولة.',
+      );
+    }
+    bool contextIsCurrent() =>
+        _drafts.activeAccountKey == accountAtStart &&
+        (stillCurrent == null || stillCurrent());
+
+    try {
+      // Detach the complete nested payload before the first asynchronous
+      // boundary. A form may continue editing its source map while validation
+      // is pending; validation, draft, fingerprint and submit must all use
+      // this one immutable-in-practice snapshot.
+      final submissionValues =
+          Map<String, Object?>.from(_canonicalize(values) as Map);
+      _retainDraft(stationId, formType, submissionValues);
+      await _drafts.flush();
+      if (!_drafts.isPersistenceHealthy) {
+        return ObservationSubmitOutcome.failure(
+          'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
+        );
+      }
+      final retainedDraft = _drafts.get(stationId, formType);
+      if (retainedDraft == null) {
+        return ObservationSubmitOutcome.failure(
+          'تعذر استعادة لقطة المسودة المحفوظة؛ لم يتم إرسال الرصد.',
+        );
+      }
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء العملية؛ أُوقف الإرسال وحُفظت المسودة للحساب الأصلي.',
+        );
+      }
+
+      // Pin both validation and submission to the same authenticated session.
+      // Otherwise a token refresh/account switch between requests could submit
+      // the payload under a different user's credentials.
+      final accessToken = await api.requireAccessToken();
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء تجهيز الجلسة؛ لم يبدأ التحقق أو الإرسال.',
+        );
+      }
+
+      final validation = await api.validateObservation(
+        observationType: formType,
+        values: submissionValues,
+        accessToken: accessToken,
+      );
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء التحقق؛ لم يتم إرسال الرصد.',
+        );
+      }
+
+      if (!validation.isValid) {
+        final fieldErrors = _fieldErrorMap(validation.issues);
+        final message = validation.issues.isEmpty
+            ? validationFallbackAr
+            : validation.issues.first.message;
+        return ObservationSubmitOutcome.failure(
+          message,
+          fieldErrors: fieldErrors,
+        );
+      }
+
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة؛ لم يتم إرسال الرصد.',
+        );
+      }
+
+      final fingerprint = jsonEncode({
+        'formType': formType,
+        'stationId': stationId,
+        'values': _canonicalize(submissionValues),
+      });
+      final accountScope = accountAtStart;
+      final pending = await _identities.getOrCreate(
+        accountScope: accountScope,
+        fingerprint: fingerprint,
+        formType: formType,
+        stationId: stationId,
+      );
+
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة قبل الإرسال؛ لم يتم إرسال الرصد.',
+        );
+      }
+
+      await api.submitObservation(
+        stationId: stationId,
+        idempotencyKey: pending.idempotencyKey,
+        observationType: formType,
+        observedAt: pending.observedAt,
+        payload: submissionValues,
+        submit: true,
+        accessToken: accessToken,
+      );
+
+      // The request may have completed while the user switched accounts or
+      // stations. Preserve the original draft and retry identity in that case.
+      if (!contextIsCurrent()) {
+        return ObservationSubmitOutcome.failure(
+          'تغيّر الحساب أو سياق المحطة أثناء الإرسال؛ لم تُحذف المسودة أو هوية المحاولة. تحقق من سجل الإرسال قبل إعادة المحاولة.',
+        );
+      }
+
+      // The server has confirmed success. First make the draft deletion
+      // durable; only then retire the retry identity. This ordering prevents
+      // a failed disk write from leaving a recoverable draft without its
+      // original idempotency key.
+      final draftCleared = await _drafts.clearForAccountAndFlush(
+        stationId,
+        formType,
+        accountKey: accountAtStart,
+        expectedDraft: retainedDraft,
+      );
+      if (!draftCleared) {
+        return ObservationSubmitOutcome.success(
+          '$successMessageAr تعذّر تثبيت حذف المسودة محلياً؛ احتُفظ بهوية المحاولة لتفادي إعادة الإرسال المكرر.',
+          clearedDraft: false,
+        );
+      }
+
+      try {
+        await _identities.remove(
+          accountScope: accountScope,
+          fingerprint: fingerprint,
+        );
+      } catch (_) {
+        // Keep the original retry identity and restore the accepted payload
+        // as a draft when possible. The server has already accepted it.
+        _drafts.save(
+          stationId: stationId,
+          formType: formType,
+          values: submissionValues,
+        );
+        await _drafts.flush();
+        return ObservationSubmitOutcome.success(
+          '$successMessageAr تعذّر إكمال تنظيف هوية المحاولة؛ راجع المسودة المحفوظة.',
+          clearedDraft: false,
+        );
+      }
+
+      return ObservationSubmitOutcome.success(
+        successMessageAr,
+        clearedDraft: true,
+      );
+    } on MetraApiException catch (error) {
+      return ObservationSubmitOutcome.failure(
+        MetraErrorPresenter.submitMessage(error),
+      );
+    } catch (error) {
+      return ObservationSubmitOutcome.failure(
+        MetraErrorPresenter.messageFor(error),
+      );
+    }
+  }
+}

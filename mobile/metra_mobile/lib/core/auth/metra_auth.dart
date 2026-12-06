@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -34,7 +35,28 @@ class MetraSecureSessionStorage extends LocalStorage {
   Future<void> removePersistedSession() => _storage.delete(key: _sessionKey);
 }
 
-bool get isMetraSupabaseConfigured => metraSupabaseUrl.startsWith('https://') && metraSupabasePublishableKey.isNotEmpty;
+bool isSupabasePublishableKey(String value) {
+  final key = value.trim();
+  if (key.startsWith('sb_publishable_')) {
+    return key.length > 'sb_publishable_'.length;
+  }
+  // Backward compatibility for Supabase's legacy anon JWT keys. A service
+  // role JWT must never be embedded in a client application.
+  final parts = key.split('.');
+  if (parts.length != 3) return false;
+  try {
+    final payload = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    return payload is Map && payload['role'] == 'anon';
+  } catch (_) {
+    return false;
+  }
+}
+
+bool get isMetraSupabaseConfigured =>
+    ApiConfig.isValidUrl(metraSupabaseUrl) &&
+    isSupabasePublishableKey(metraSupabasePublishableKey);
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
 
 class MetraAuthGate extends StatefulWidget {
@@ -61,8 +83,12 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
   void dispose() { _subscription?.cancel(); _api.close(); super.dispose(); }
   @override
   Widget build(BuildContext context) => _signedIn
-      ? MetraHome(api: _api, userEmail: _supabase.auth.currentUser?.email,
-          onSignOut: () => _supabase.auth.signOut())
+      ? MetraHome(
+          api: _api,
+          userId: _supabase.auth.currentUser?.id,
+          userEmail: _supabase.auth.currentUser?.email,
+          onSignOut: () => _supabase.auth.signOut(),
+        )
       : const MetraLoginScreen();
 }
 
