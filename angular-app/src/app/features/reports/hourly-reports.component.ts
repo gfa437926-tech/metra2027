@@ -196,7 +196,7 @@ export class HourlyReportsComponent {
     this.issues = [];
     this.message = '';
     this.selectedHour = '';
-    this.selectedStationId = '';
+    this.session.setActiveStation(null);
   }
 
   formatField(event: FocusEvent): void {
