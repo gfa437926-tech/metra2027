@@ -59,7 +59,7 @@ export class MetraSessionService {
   /** Subscribe once to identity changes; the provider callback is kept synchronous. */
   watchAuthStateChanges(): void {
     if (this.stopAuthListener) return;
-    this.stopAuthListener = this.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+    this.stopAuthListener = this.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       if (!session?.user?.id) {
         const hadAuthenticatedUser = this.isAuthenticated();
         this.clearSession();
@@ -70,10 +70,21 @@ export class MetraSessionService {
       }
 
       const currentUserId = this._user()?.userId;
-      if (currentUserId && currentUserId !== session.user.id) {
-        // Remove the previous account from the UI before resolving the new identity.
+      if (event === 'INITIAL_SESSION' && !currentUserId) {
+        // App bootstrap explicitly initializes after registering this listener.
+        return;
+      }
+
+      if (currentUserId !== session.user.id) {
+        // Includes cross-tab sign-in after this tab was previously signed out.
+        // Remove the previous account before resolving the new identity.
         this.clearSession();
         // Supabase advises deferring follow-up auth calls out of its auth callback.
+        queueMicrotask(() => void this.initialize());
+        return;
+      }
+
+      if (event === 'USER_UPDATED') {
         queueMicrotask(() => void this.initialize());
       }
     });
