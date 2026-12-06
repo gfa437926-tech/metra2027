@@ -347,9 +347,12 @@ export class HourlyReportsComponent implements AfterViewInit {
       if (typeof value === 'string') values[key] = value.trim();
     });
 
+    // Derive conditional requirements from the submitted control value, not a
+    // component property that may lag behind a programmatic or pending UI change.
+    const submittedHour = values['utcTime'] ?? '';
     const required = ['dryTemp','wetTemp','stationPressure','seaLevelPressure','windDirection','windSpeed','visibility','totalCloudCover','relativeHumidity','dewPoint','cover12','cover123'];
-    if (this.isSynoptic) required.push('pressureSlope','pressureShape','pastWeather');
-    if (this.isPrecipitationHour) required.push('precipitationAmount');
+    if (['00','03','06','09','12','15','18','21'].includes(submittedHour)) required.push('pressureSlope','pressureShape','pastWeather');
+    if (['00','06','12','18'].includes(submittedHour)) required.push('precipitationAmount');
 
     for (const key of required) {
       const value = values[key] ?? '';
