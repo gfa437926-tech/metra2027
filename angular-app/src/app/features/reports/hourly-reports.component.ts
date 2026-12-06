@@ -195,7 +195,6 @@ export class HourlyReportsComponent {
     this.issues = [];
     this.message = '';
     this.selectedHour = '';
-    this.session.setActiveStation(null);
   }
 
   formatField(event: FocusEvent): void {
@@ -375,8 +374,7 @@ export class HourlyReportsComponent {
       this.message = 'تم حفظ النشرة الساعية وإرسالها للمراجعة. رقم النشرة: ' + id;
       form.reset();
       this.selectedHour = '';
-      this.session.setActiveStation(null);
-    } catch (error) {
+      } catch (error) {
       if (!this.session.isGenerationCurrent(generation)) return;
       this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
     } finally {
