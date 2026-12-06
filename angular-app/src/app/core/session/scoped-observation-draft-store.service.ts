@@ -26,6 +26,7 @@ export class ScopedObservationDraftStore {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly prefix = 'metra:observation-draft:v1:';
   private readonly maxBytes = 64 * 1024;
+  private readonly maxAgeMs = 7 * 24 * 60 * 60 * 1000;
 
   save<T>(scope: ObservationDraftScope, data: T): boolean {
     const storage = this.storage();
@@ -64,6 +65,8 @@ export class ScopedObservationDraftStore {
           value.kind !== scope.kind ||
           typeof value.savedAt !== 'string' ||
           !Number.isFinite(Date.parse(value.savedAt)) ||
+          Date.parse(value.savedAt) > Date.now() ||
+          Date.now() - Date.parse(value.savedAt) > this.maxAgeMs ||
           !value.data || typeof value.data !== 'object' || Array.isArray(value.data)) {
         storage.removeItem(this.key(scope));
         return null;
