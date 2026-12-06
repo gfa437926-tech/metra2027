@@ -129,7 +129,7 @@ test('only a current-account 401 expires the session; 403 remains an authorizati
 });
 
 
-test('hourly and daily retries share durable-in-memory identity across route changes', () => {
+test('hourly and daily retries share in-memory identity across route changes', () => {
   assert.match(submissionIdentity, /providedIn: 'root'/);
   assert.match(submissionIdentity, /new Map<string, string>\(\)/);
   assert.match(submissionIdentity, /getOrCreate\(fingerprint: string\)/);
