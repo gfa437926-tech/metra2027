@@ -258,9 +258,16 @@ class MetraApiClient {
     }
     late http.Response response;
     try {
-      response = await http.Response.fromStream(await _client.send(request))
-          .timeout(_requestTimeout,
-            onTimeout: () => throw const MetraApiException(408, 'timeout'));
+      // Bound both phases separately: Client.send may itself be delayed before
+      // it yields the response stream, while reading that stream may also stall.
+      final streamedResponse = await _client.send(request).timeout(
+        _requestTimeout,
+        onTimeout: () => throw const MetraApiException(408, 'timeout'),
+      );
+      response = await http.Response.fromStream(streamedResponse).timeout(
+        _requestTimeout,
+        onTimeout: () => throw const MetraApiException(408, 'timeout'),
+      );
     } on MetraApiException {
       rethrow;
     } on TimeoutException {
