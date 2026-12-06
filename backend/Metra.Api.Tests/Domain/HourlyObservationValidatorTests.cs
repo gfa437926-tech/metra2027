@@ -7,6 +7,8 @@ public sealed class HourlyObservationValidatorTests
 {
     private static Dictionary<string, string?> ValidReport(string hour = "01") => new()
     {
+        ["currentDate"] = "2026-12-06",
+        ["responsibilityAgreement"] = "true",
         ["utcTime"] = hour,
         ["dryTemp"] = "+25.0",
         ["wetTemp"] = "+20.0",
@@ -97,6 +99,30 @@ public sealed class HourlyObservationValidatorTests
 
         Assert.DoesNotContain(issues, issue => issue.Field == "dryTemp");
         Assert.DoesNotContain(issues, issue => issue.Field == "totalCloudCover");
+    }
+
+    [Fact]
+    public void Requires_valid_observation_date_and_explicit_responsibility_agreement()
+    {
+        var values = ValidReport();
+        values.Remove("currentDate");
+        values["responsibilityAgreement"] = "false";
+
+        var issues = HourlyObservationValidator.Validate(values);
+
+        Assert.Contains(issues, issue => issue.Field == "currentDate");
+        Assert.Contains(issues, issue => issue.Field == "responsibilityAgreement");
+    }
+
+    [Fact]
+    public void Rejects_invalid_observation_date()
+    {
+        var values = ValidReport();
+        values["currentDate"] = "06/12/2026";
+
+        var issues = HourlyObservationValidator.Validate(values);
+
+        Assert.Contains(issues, issue => issue.Field == "currentDate");
     }
 
     [Fact]
