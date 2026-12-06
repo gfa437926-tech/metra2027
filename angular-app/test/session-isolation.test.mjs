@@ -561,3 +561,23 @@ test('the rainfall dashboard card navigates to its implemented protected report 
   assert.match(dashboard, /title: 'النشرات المطرية'[\s\S]*?path: '\/reports\/rainfall'/);
   assert.match(routes, /path: 'reports\/rainfall',\s*canActivate: \[requireAuthenticatedUser\]/);
 });
+
+test('every dashboard card destination resolves to a declared Angular route', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  const routePaths = new Set(
+    [...routes.matchAll(/path:\\s*'([^']*)'/g)].map(([, routePath]) => routePath)
+  );
+  const cardPaths = [...dashboard.matchAll(/path:\\s*'([^']+)'/g)].map(([, cardPath]) => cardPath);
+  assert.ok(cardPaths.length >= 6, 'expected linked dashboard cards');
+  for (const cardPath of cardPaths) {
+    const normalized = cardPath.replace(/^\\//, '');
+    assert.ok(routePaths.has(normalized), 'dashboard card points to an undeclared route: ' + cardPath);
+  }
+});
+
+test('dashboard features without an implemented route are explicitly marked as pending instead of opening fake destinations', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  assert.match(dashboard, /@if \\(card\\.path\\)[\\s\\S]*?\\[routerLink\\]="card\\.path"/);
+  assert.match(dashboard, /@else \\{[\\s\\S]*?\\(click\\)="showPending\\(card\\.title\\)"/);
+  assert.match(dashboard, /قيد النقل إلى النسخة الجديدة/);
+});
