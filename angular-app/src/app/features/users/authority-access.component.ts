@@ -413,11 +413,8 @@ export class AuthorityAccessComponent {
       this.session.user()?.userId === userId;
     try {
       await action(userId, authorityId, isCurrent);
-      if (!isCurrent()) {
-        this.notice = '';
-        this.error = '';
-        return;
-      }
+      // A stale completion must not clear feedback produced by a newer account/action.
+      if (!isCurrent()) return;
       await this.loadCurrentView();
     } catch (error) {
       if (isCurrent()) {
