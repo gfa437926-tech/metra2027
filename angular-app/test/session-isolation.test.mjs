@@ -821,3 +821,12 @@ test('scoped drafts reject non-plain objects, accessors, serialization hooks, cy
   assert.match(draftStore, /!this\.isSafeDraftValue\(data\)/);
   assert.match(draftStore, /!this\.isSafeDraftValue\(value\.data\)/);
 });
+
+test('late registration decisions do not publish success or errors into a different review stage or view', () => {
+  assert.match(registration, /const requestStage = this\.stage/);
+  assert.match(registration, /this\.api\.decide\(stationId, item\.id, requestStage, decision, note, expectedUserId\)/);
+  assert.match(registration, /const isSameView = \(\): boolean => isSameScope\(\) && this\.stage === requestStage && this\.viewMode === 'queue'/);
+  assert.match(registration, /if \(isSameView\(\)\) \{/);
+  assert.match(registration, /if \(isSameView\(\)\) this\.error = this\.errorMessage\(error\)/);
+  assert.match(registration, /if \(!isSameScope\(\)\) return;[\s\S]*?await this\.loadQueue\(\)/);
+});
