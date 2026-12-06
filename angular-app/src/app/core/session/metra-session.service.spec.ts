@@ -127,6 +127,63 @@ describe('MetraSessionService', () => {
     expect(service.stations()).toEqual([]);
   });
 
+  it('does not publish an old account station response after a newer account initializes', async () => {
+    let resolveOldStations!: (stations: StationDirectoryItem[]) => void;
+    let resolveNewStations!: (stations: StationDirectoryItem[]) => void;
+    authMock.getCurrentUserEmail.and.returnValues(
+      Promise.resolve('old-user@example.test'),
+      Promise.resolve('new-user@example.test')
+    );
+    apiMock.getAllStations.and.returnValues(
+      new Promise<StationDirectoryItem[]>((resolve) => { resolveOldStations = resolve; }),
+      new Promise<StationDirectoryItem[]>((resolve) => { resolveNewStations = resolve; })
+    );
+
+    const oldInitialization = service.initialize();
+    await Promise.resolve();
+    await Promise.resolve();
+    const newInitialization = service.initialize();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const newStation: StationDirectoryItem = {
+      id: '00000000-0000-4000-8000-000000000003',
+      local_station_code: 'NEW',
+      wmo_station_id: null,
+      name_ar: 'محطة الحساب الجديد',
+      name_en: 'New account station',
+      station_type: 'classic',
+      operational_status: 'active',
+      approval_status: 'approved',
+      is_demo: false,
+      elevation_m: null,
+      station_coordinates: []
+    };
+    resolveNewStations([newStation]);
+    await newInitialization;
+
+    const oldStation: StationDirectoryItem = {
+      ...newStation,
+      id: '00000000-0000-4000-8000-000000000004',
+      local_station_code: 'OLD',
+      name_ar: 'محطة الحساب السابق',
+      name_en: 'Old account station'
+    };
+    resolveOldStations([oldStation]);
+    await oldInitialization;
+
+    expect(service.user()?.email).toBe('new-user@example.test');
+    expect(service.stations().map(station => station.id)).toEqual([newStation.id]);
+  });
+
+  it('fails closed when the station directory request fails', async () => {
+    apiMock.getAllStations.and.returnValue(Promise.reject(new Error('forbidden')));
+    await service.refreshStations();
+
+    expect(service.stations()).toEqual([]);
+    expect(service.error()).toBe('forbidden');
+  });
+
   it('should never grant permission that was not returned by the server', () => {
     expect(service.hasPermission('observations.submit')).toBeFalse();
     expect(service.hasAnyPermission('admin', 'review')).toBeFalse();
