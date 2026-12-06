@@ -138,4 +138,38 @@ void main() {
     expect(store.getById('stable-existing-id')?.values['amount'], 7);
   });
 
+  test('separate store instances merge concurrent records without lost updates', () async {
+    SharedPreferences.setMockInitialValues({});
+    final first = LocalCatalogRecordStore.forTesting();
+    final second = LocalCatalogRecordStore.forTesting();
+    await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
+
+    final firstRecord = first.upsert(
+      stationId: 'station-a',
+      formType: 'rainfall',
+      values: const {'amount': 11},
+    );
+    final secondRecord = second.upsert(
+      stationId: 'station-b',
+      formType: 'soil',
+      values: const {'depth': 25},
+    );
+
+    await Future.wait([
+      first.flushForTesting(),
+      second.flushForTesting(),
+    ]);
+
+    final prefs = await SharedPreferences.getInstance();
+    final rows = jsonDecode(
+      prefs.getString('metra2027.local_catalog_records.v1')!,
+    ) as List;
+    final ids = rows
+        .cast<Map<String, dynamic>>()
+        .map((row) => row['id'])
+        .toSet();
+    expect(ids, containsAll([firstRecord.id, secondRecord.id]));
+  });
+
+
 }
