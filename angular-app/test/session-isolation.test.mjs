@@ -689,7 +689,7 @@ test('rainfall preview validates the submitted time and date controls rather tha
   assert.match(rainfall, /const timeMatch = \/\^\(\?:\[01\]\\\\d\|2\[0-3\]\):\[0-5\]\\\\d\$\//);
   assert.match(rainfall, /totalMinutes >= 510 && totalMinutes <= 570/);
   assert.match(rainfall, /const dateValid = \/\^\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\$\//);
-  assert.match(rainfall, /T00:00:00\\.000Z/);
+  assert.match(rainfall, /T00:00:00\.000Z/);
   assert.match(rainfall, /this\.utcTime = `\$\{String\(\(hours \+ 21\) % 24\)/);
   assert.match(rainfall, /\$\{timeValue\}/);
   assert.match(rainfall, /إرسال النشرة — غير متاح في المعاينة/);
