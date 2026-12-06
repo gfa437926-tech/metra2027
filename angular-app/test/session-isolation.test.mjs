@@ -266,6 +266,16 @@ test('phenomenon local records and reset actions are isolated by captured accoun
 });
 
 
+test('scoped draft storage rejects incomplete scopes and encodes each identity segment in its key', () => {
+  assert.match(draftStore, /scope\.accountId\.trim\(\)\.length > 0/);
+  assert.match(draftStore, /scope\.stationId\.trim\(\)\.length > 0/);
+  assert.match(draftStore, /\^\[a-z0-9_-\]\{1,32\}\$\/i\.test\(scope\.kind\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.accountId\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.stationId\)/);
+  assert.match(draftStore, /encodeURIComponent\(scope\.kind\)/);
+  assert.doesNotMatch(draftStore, /accessToken|refreshToken|password/i);
+});
+
 test('daily report drafts survive page reload within the browser tab and remain scoped to account and station', () => {
   assert.match(draftStore, /window\.sessionStorage/);
   assert.match(draftStore, /accountId: scope\.accountId/);
