@@ -141,4 +141,55 @@ void main() {
     expect(ApiConfig.isValidUrl('https://api.example.test'), isTrue);
   });
 
+
+  test('submission snapshots payload and keeps station and idempotency context', () async {
+    late http.Request captured;
+    final mutablePayload = <String, dynamic>{'temperature': 27};
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'submit-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    final pending = client.submitObservation(
+      stationId: stationId,
+      idempotencyKey: 'operation-unique-key-01',
+      observationType: 'daily',
+      observedAt: DateTime.utc(2026, 12, 6, 3),
+      payload: mutablePayload,
+      submit: true,
+    );
+    mutablePayload['temperature'] = 99;
+    await pending;
+
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(captured.url.path, '/api/v1/stations/$stationId/observations');
+    expect(body['idempotencyKey'], 'operation-unique-key-01');
+    expect(body['submit'], isTrue);
+    expect((body['payload'] as Map)['temperature'], 27);
+    client.close();
+  });
+
+  test('rejects malformed station IDs before making a request', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('[]', 200);
+      }),
+    );
+
+    await expectLater(
+      client.getReviewQueue('not-a-uuid'),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_station_id')),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
 }
