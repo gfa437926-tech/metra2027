@@ -13,7 +13,7 @@ grep -Fq "REVOKE ALL" "$migration"
 grep -Fq "FROM anon, authenticated" "$migration"
 grep -Fq "TO service_role" "$migration"
 grep -Fq "get_station_audit_log" "$endpoint"
-grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
+grep -Fq '.RequireStationPermission("stations.audit.read")' "$endpoint"
 grep -Fq "app.MapStationAuditEndpoints();" "$program"
 grep -Fq "IStationAuditService, SupabaseStationAuditService" "$program"
 
