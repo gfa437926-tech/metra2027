@@ -363,13 +363,13 @@ export class HourlyReportsComponent {
     }
     this.saving = true;
     try {
-      const result = await this.api.submitObservation(stationId, {
+      const result = await this.api.submitObservationForUser(stationId, {
         idempotencyKey: this.pendingIdempotencyKey,
         observationType: 'hourly',
         observedAt,
         payload,
         submit: true
-      });
+      }, accountId);
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
