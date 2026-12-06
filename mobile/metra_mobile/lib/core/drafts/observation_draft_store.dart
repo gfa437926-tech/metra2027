@@ -141,7 +141,11 @@ class ObservationDraftStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist({Set<String> forceDirtyKeys = const <String>{}}) async {
+  Future<void> _persist({
+    Set<String> forceDirtyKeys = const <String>{},
+    Map<String, Map<String, Object?>> conditionalDeleteValues =
+        const <String, Map<String, Object?>>{},
+  }) async {
     // Resolve startup state before taking a transaction snapshot.
     await ensureLoaded();
     // A newer delete transaction must not be lost if an earlier queued save
@@ -196,8 +200,20 @@ class ObservationDraftStore extends ChangeNotifier {
 
         for (final key in dirtyKeys) {
           final draft = dirtyDrafts[key];
-          if (draft == null ||
-              pendingStationClears.any((clear) => clear.matches(draft))) {
+          if (draft == null) {
+            final expectedValues = conditionalDeleteValues[key];
+            final persistedValue = merged[key];
+            if (expectedValues != null && persistedValue != null) {
+              final persistedDraft = ObservationDraft.tryParse(persistedValue);
+              if (persistedDraft == null ||
+                  !_sameDraftValues(persistedDraft.values, expectedValues)) {
+                // A different store may have replaced this draft after this
+                // instance loaded. Preserve that newer durable snapshot.
+                continue;
+              }
+            }
+            merged.remove(key);
+          } else if (pendingStationClears.any((clear) => clear.matches(draft))) {
             merged.remove(key);
           } else {
             merged[key] = draft.toJson();
@@ -382,7 +398,13 @@ class ObservationDraftStore extends ChangeNotifier {
       notifyListeners();
     }
 
-    await _persist(forceDirtyKeys: {key});
+    final expectedForDelete = expectedDraft?.values ?? expectedValues;
+    await _persist(
+      forceDirtyKeys: {key},
+      conditionalDeleteValues: expectedForDelete == null
+          ? const <String, Map<String, Object?>>{}
+          : {key: expectedForDelete},
+    );
     var clearedDurably =
         isPersistenceHealthy && !_drafts.containsKey(key);
 
