@@ -165,7 +165,7 @@ export class HourlyReportsComponent implements AfterViewInit {
     });
   }
 
-  ngAfterViewInit(): void { this.restoreDraft(); }
+  ngAfterViewInit(): void { queueMicrotask(() => this.restoreDraft()); }
 
   get apiReady(): boolean { return this.api.isConfigured; }
 
