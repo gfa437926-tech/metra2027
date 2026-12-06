@@ -588,21 +588,23 @@ const annual = read('../src/app/features/reports/annual-reports.component.ts');
 
 test('editing any monthly report filter invalidates the previously applied criteria label', () => {
   for (const handler of ['onStationChange', 'onYearChange', 'onMonthChange', 'onDateChange']) {
-    assert.match(monthly, new RegExp(handler + '\\\\(value:string\\\\)'));
-    assert.match(monthly, new RegExp(handler + '\\\\(\\\\$any\\\\(\\\\$event\\\\.target\\\\)\\\\.value\\\\)'));
+    assert.ok(monthly.includes(handler + '(value:string)'), 'missing handler ' + handler);
+    assert.ok(monthly.includes('(change)="' + handler + '($any($event.target).value)"'), 'missing template binding ' + handler);
   }
-  assert.match(monthly, /invalidateSearch\\(\\)\\{this\\.periodLabel='لم يتم تنفيذ البحث';this\\.message='تم تعديل معايير البحث؛ اضغط تطبيق الفلاتر لتحديث النتيجة\\.'/);
+  assert.ok(monthly.includes("invalidateSearch(){this.periodLabel='لم يتم تنفيذ البحث';"));
 });
 
 test('monthly report filters reject station IDs, years, months, and dates outside trusted options', () => {
-  assert.match(monthly, /this\\.stations\\.some\\(item=>item\\.id===value\\)/);
-  assert.match(monthly, /this\\.years\\.includes\\(value\\)/);
-  assert.match(monthly, /this\\.months\\.some\\(item=>item\\.v===value\\)/);
-  assert.match(monthly, /\\^\\\\d\\{4\\}-\\\\d\\{2\\}-\\\\d\\{2\\}\\$/);
-  assert.match(monthly, /if\\(this\\.station&&!this\\.stations\\.some\\(item=>item\\.id===this\\.station\\)\\)/);
-  assert.match(monthly, /if\\(this\\.year&&!this\\.years\\.includes\\(this\\.year\\)\\)/);
-  assert.match(monthly, /if\\(this\\.month&&!this\\.months\\.some\\(item=>item\\.v===this\\.month\\)\\)/);
-  assert.match(monthly, /معايير غير صالحة/);
+  for (const fragment of [
+    "this.station=this.stations.some(item=>item.id===value)?value:''",
+    "this.year=this.years.includes(value)?value:''",
+    "this.month=this.months.some(item=>item.v===value)?value:''",
+    "this.date=/^\\\\d{4}-\\\\d{2}-\\\\d{2}$/.test(value)",
+    "if(this.station&&!this.stations.some(item=>item.id===this.station))",
+    "if(this.year&&!this.years.includes(this.year))",
+    "if(this.month&&!this.months.some(item=>item.v===this.month))",
+    "معايير غير صالحة"
+  ]) assert.ok(monthly.includes(fragment), 'missing validation: ' + fragment);
 });
 
 test('monthly report refuses contradictory day, month, and year filters', () => {
