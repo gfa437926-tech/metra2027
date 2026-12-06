@@ -167,6 +167,11 @@ void main() {
       isTrue,
     );
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('1200.0 م'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('1200.0 م'), findsOneWidget);
     expect(find.text('المسافة من المرجع'), findsWidgets);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
