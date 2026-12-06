@@ -51,7 +51,8 @@ export class ScopedObservationDraftStore {
       storage.setItem(this.key(scope), serialized);
       return true;
     } catch {
-      // Storage may be disabled, full, or unavailable in a private context.
+      // Never leave an older snapshot looking current after a failed newer save.
+      try { storage.removeItem(this.key(scope)); } catch { /* storage remains unavailable */ }
       return false;
     }
   }
