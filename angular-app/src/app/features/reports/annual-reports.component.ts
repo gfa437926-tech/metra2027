@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MetraSessionService } from '../../core/session/metra-session.service';
 
@@ -27,6 +27,8 @@ import { MetraSessionService } from '../../core/session/metra-session.service';
 })
 export class AnnualReportsComponent {
  readonly session=inject(MetraSessionService);
+ private lastSessionGeneration=this.session.getGeneration();
+ constructor(){effect(()=>{const generation=this.session.requestGeneration();if(generation===this.lastSessionGeneration)return;this.lastSessionGeneration=generation;this.reset();});}
  station='';year='';compareYear='';type='summary';message='اختر معايير التقرير ثم اضغط إعداد التقرير.';
  get stations(){return this.session.stations();}
  get selectedStationLabel(){return this.stations.find(item=>item.id===this.station)?.name_ar||this.stations.find(item=>item.id===this.station)?.name_en||this.stations.find(item=>item.id===this.station)?.local_station_code||'جميع المحطات';}
