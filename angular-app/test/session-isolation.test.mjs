@@ -622,7 +622,7 @@ test('monthly and annual station filters use only the authenticated server direc
   for (const source of [monthly, annual]) {
     assert.match(source, /inject\(MetraSessionService\)/);
     assert.match(source, /get stations\(\)\{return this\.session\.stations\(\);\}/);
-    assert.match(source, /@for\(s of stations\(\);track s\.id\)/);
+    assert.match(source, /@for\(s of stations;track s\.id\)/);
     assert.match(source, /\[value\]=\"s\.id\"/);
     assert.match(source, /s\.name_ar \|\| s\.name_en \|\| s\.local_station_code \|\| s\.id/);
   }
