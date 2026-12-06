@@ -17,8 +17,16 @@ void main() {
       expect(ApiConfig.isValidUrl('https://api.metra.example/'), isTrue);
     });
 
-    test('rejects plaintext HTTP and non-HTTP schemes', () {
+    test('accepts loopback HTTP for local API only', () {
+      expect(ApiConfig.isValidUrl('http://127.0.0.1:5000'), isTrue);
+      expect(ApiConfig.isValidUrl('http://localhost:5000'), isTrue);
+      expect(ApiConfig.isValidUrl('http://127.0.0.1:5000/'), isTrue);
+    });
+
+    test('rejects non-loopback HTTP and non-HTTP schemes', () {
       expect(ApiConfig.isValidUrl('http://api.metra.example'), isFalse);
+      expect(ApiConfig.isValidUrl('http://192.168.1.10:5000'), isFalse);
+      expect(ApiConfig.isValidUrl('http://10.0.2.2:5000'), isFalse);
       expect(ApiConfig.isValidUrl('ftp://api.metra.example'), isFalse);
     });
 
@@ -45,6 +53,11 @@ void main() {
       expect(ApiConfig.isValidSupabaseUrl('https://supabase.example:8443/'), isTrue);
     });
 
+    test('accepts local Supabase CLI loopback HTTP', () {
+      expect(ApiConfig.isValidSupabaseUrl('http://127.0.0.1:54321'), isTrue);
+      expect(ApiConfig.isValidSupabaseUrl('http://localhost:54321'), isTrue);
+    });
+
     test('rejects unsafe or malformed Supabase URLs', () {
       for (final value in [
         '',
@@ -56,6 +69,8 @@ void main() {
         'https://project.supabase.co?apikey=secret',
         'https://project.supabase.co#fragment',
         'https://project.supabase.co ',
+        'http://project.supabase.co',
+        'http://192.168.1.10:54321',
       ]) {
         expect(ApiConfig.isValidSupabaseUrl(value), isFalse, reason: value);
       }
