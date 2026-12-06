@@ -183,7 +183,7 @@ test('review queue responses and decisions cannot update a newly selected accoun
 });
 
 test('switching station clears pending review actions and stale list state', () => {
-  assert.match(workflow, /if \(nextStationId === this\.stationId\) return/);
+  assert.match(workflow, /if \(nextContextKey === this\.contextKey\) return/);
   assert.match(workflow, /this\.rows = \[\]/);
   assert.match(workflow, /this\.busyId = null/);
   assert.match(workflow, /this\.returnTarget = null/);
