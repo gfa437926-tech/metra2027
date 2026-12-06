@@ -365,18 +365,21 @@ export class RegistrationReviewComponent implements OnInit {
   async decide(item: RegistrationRequestItem, decision: RegistrationDecision, note: string): Promise<void> {
     if (this.busyRequestId) return;
     const stationId = this.session.activeStationId();
-    if (!stationId) return;
+    const expectedUserId = this.session.user()?.userId;
+    if (!stationId || !expectedUserId) return;
     const sessionGeneration = this.session.getGeneration();
     this.busyRequestId = item.id;
     this.error = '';
     this.notice = '';
     try {
       await this.api.decide(stationId, item.id, this.stage, decision, note);
-      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId) return;
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
       await this.loadQueue();
     } catch (error) {
-      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId) {
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
         this.error = this.errorMessage(error);
       }
     } finally {
@@ -387,8 +390,9 @@ export class RegistrationReviewComponent implements OnInit {
 
   async requestAssignment(): Promise<void> {
     const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
     const sessionGeneration = this.session.getGeneration();
-    if (this.assignmentBusy || !stationId || !this.targetUserId.trim() ||
+    if (this.assignmentBusy || !stationId || !expectedUserId || !this.targetUserId.trim() ||
         !this.assignmentRole || !this.assignmentReason.trim() || !this.assignmentValidFrom) return;
     this.assignmentBusy = true;
     this.error = '';
@@ -420,8 +424,9 @@ export class RegistrationReviewComponent implements OnInit {
 
   async revokeAssignment(user: StationUserItem, reason: string): Promise<void> {
     const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
     const sessionGeneration = this.session.getGeneration();
-    if (this.assignmentBusy || !stationId) return;
+    if (this.assignmentBusy || !stationId || !expectedUserId) return;
     if (!reason.trim()) {
       this.error = 'سبب إلغاء التكليف مطلوب.';
       return;
