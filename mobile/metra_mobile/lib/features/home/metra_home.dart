@@ -52,6 +52,10 @@ class _MetraHomeState extends State<MetraHome> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId) {
       _applyAccountScope(widget.userId);
+      // A station selected in the previous account must never remain active
+      // in the new account's workspace, even if the station id is unchanged.
+      _selectedStationId = null;
+      _index = 0;
     }
   }
 
