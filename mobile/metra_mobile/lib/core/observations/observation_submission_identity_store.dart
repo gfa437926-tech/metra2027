@@ -116,6 +116,21 @@ class ObservationSubmissionIdentityStore {
     required String stationId,
   }) =>
       _serialized(() async {
+        // Never persist retry identities in an anonymous or ambiguous scope.
+        // Keep these checks aligned with the supported server observation types.
+        if (accountScope.trim().isEmpty || accountScope != accountScope.trim()) {
+          throw ArgumentError.value(accountScope, 'accountScope');
+        }
+        if (fingerprint.trim().isEmpty) {
+          throw ArgumentError.value(fingerprint, 'fingerprint');
+        }
+        if (stationId.trim().isEmpty || stationId != stationId.trim()) {
+          throw ArgumentError.value(stationId, 'stationId');
+        }
+        if (!const {'daily', 'hourly', 'phenomenon'}.contains(formType) ||
+            formType != formType.trim()) {
+          throw ArgumentError.value(formType, 'formType');
+        }
         if (!_trusted) {
           throw StateError('Protected submission identity storage is untrusted');
         }
@@ -128,12 +143,19 @@ class ObservationSubmissionIdentityStore {
         if (existing != null) return existing;
 
         final now = DateTime.now().toUtc();
+        final idempotencyKey = <String>[
+          formType,
+          stationId,
+          now.microsecondsSinceEpoch.toString(),
+        ].join('-');
+        // The API rejects keys longer than 128 characters. Fail locally
+        // before persisting an identity that can never be submitted.
+        if (idempotencyKey.length > 128) {
+          throw ArgumentError.value(stationId, 'stationId',
+              'Generated idempotency key exceeds the server limit');
+        }
         final created = ObservationSubmissionIdentity(
-          idempotencyKey: <String>[
-            formType,
-            stationId,
-            now.microsecondsSinceEpoch.toString(),
-          ].join('-'),
+          idempotencyKey: idempotencyKey,
           observedAt: now,
         );
         final next = Map<String, Object?>.fromEntries(
