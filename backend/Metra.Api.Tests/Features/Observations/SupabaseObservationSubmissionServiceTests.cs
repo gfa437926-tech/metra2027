@@ -151,7 +151,7 @@ public sealed class SupabaseObservationSubmissionServiceTests
                 capturedUri = request.RequestUri!.ToString();
                 capturedBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
                 capturedAuthorization = request.Headers.Authorization?.ToString();
-                return Ok("{\\"decision\\":\\"approved\\"}");
+                return Ok("{\"decision\":\"approved\"}");
             })),
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
