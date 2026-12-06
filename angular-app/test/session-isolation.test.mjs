@@ -60,6 +60,11 @@ test('hourly and daily forms release pending UI state on context switch without 
   }
 });
 
+test('legacy queue and decision entry points reject malformed runtime inputs before issuing HTTP', () => {
+  assert.match(api, /!Number\\.isInteger\\(limit\\) \\|\\| limit < 1 \\|\\| limit > 100/);
+  assert.equal((api.match(/decision !== 'approve' && decision !== 'return_for_correction'/g) ?? []).length, 2);
+});
+
 test('session and station switches invalidate older asynchronous work', () => {
   assert.match(session, /this\._requestGeneration\.update\(generation => generation \+ 1\)/);
   assert.match(session, /isGenerationCurrent\(generation: number\)/);
