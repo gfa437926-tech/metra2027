@@ -142,6 +142,8 @@ export class HourlyReportsComponent {
   readonly session = inject(MetraSessionService);
   selectedStationId = this.session.activeStationId() ?? '';
   saving = false;
+  private pendingSubmissionFingerprint: string | null = null;
+  private pendingSubmissionIdempotencyKey: string | null = null;
 
   get stations(): StationDirectoryItem[] { return this.session.stations(); }
   get stationsLoading(): boolean { return this.session.loading(); }
@@ -347,12 +349,14 @@ export class HourlyReportsComponent {
     const payload = { stationName: station.name_ar, utcHour: hour, values: payloadValues };
     const stationId = this.selectedStationId;
     const generation = this.session.getGeneration();
+    const observedAt = new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString();
+    const idempotencyKey = this.idempotencyKeyFor(JSON.stringify({ generation, stationId, observedAt, payload }));
     this.saving = true;
     try {
       const result = await this.api.submitObservation(stationId, {
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         observationType: 'hourly',
-        observedAt: new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString(),
+        observedAt,
         payload,
         submit: true
       });
@@ -368,6 +372,8 @@ export class HourlyReportsComponent {
         status: 'submitted',
         values
       });
+      this.pendingSubmissionFingerprint = null;
+      this.pendingSubmissionIdempotencyKey = null;
       this.message = 'تم حفظ النشرة الساعية وإرسالها للمراجعة. رقم النشرة: ' + id;
       form.reset();
       this.selectedHour = '';
@@ -378,6 +384,14 @@ export class HourlyReportsComponent {
     } finally {
       this.saving = false;
     }
+  }
+
+  private idempotencyKeyFor(fingerprint: string): string {
+    if (this.pendingSubmissionFingerprint !== fingerprint || !this.pendingSubmissionIdempotencyKey) {
+      this.pendingSubmissionFingerprint = fingerprint;
+      this.pendingSubmissionIdempotencyKey = crypto.randomUUID();
+    }
+    return this.pendingSubmissionIdempotencyKey;
   }
 
   private label(key: string): string {
