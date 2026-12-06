@@ -128,4 +128,40 @@ public sealed class ObservationSubmissionDomainValidatorTests
             "invalid_observation_payload",
             ObservationSubmissionDomainValidator.GetError(Request("phenomenon", payload)));
     }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("TRUE")]
+    [InlineData(1)]
+    [InlineData(null)]
+    public void Rejects_non_boolean_responsibility_acknowledgement(object? acknowledgement)
+    {
+        var payload = ValidHourly();
+        payload["responsibilityAgreement"] = acknowledgement;
+
+        Assert.Equal(
+            "invalid_observation_payload",
+            ObservationSubmissionDomainValidator.GetError(Request("hourly", payload)));
+    }
+
+    [Fact]
+    public void Rejects_empty_or_non_object_payload_for_draft_requests()
+    {
+        using var arrayDocument = JsonDocument.Parse("[]");
+        using var nullDocument = JsonDocument.Parse("null");
+        var arrayRequest = new ObservationSubmissionRequest(
+            "draft-array", "hourly", DateTimeOffset.UtcNow,
+            arrayDocument.RootElement.Clone(), Submit: false);
+        var nullRequest = new ObservationSubmissionRequest(
+            "draft-null", "hourly", DateTimeOffset.UtcNow,
+            nullDocument.RootElement.Clone(), Submit: false);
+
+        Assert.Equal(
+            "invalid_observation_payload",
+            ObservationSubmissionDomainValidator.GetError(arrayRequest));
+        Assert.Equal(
+            "invalid_observation_payload",
+            ObservationSubmissionDomainValidator.GetError(nullRequest));
+    }
+
 }
