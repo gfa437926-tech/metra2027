@@ -16,8 +16,14 @@ var builder = WebApplication.CreateBuilder(args);
 var backendMode = builder.Configuration["METRA_BACKEND_MODE"] ?? "supabase";
 if (backendMode is not ("supabase" or "nitc"))
 {
-    builder.Configuration["Supabase:Url"] = string.Empty;
-    builder.Configuration["Supabase:ServiceRoleKey"] = string.Empty;
+    // Add a highest-priority provider rather than assigning through the
+    // configuration indexer. This guarantees that environment/appsettings
+    // values cannot reappear underneath a local or unknown provider mode.
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["Supabase:Url"] = string.Empty,
+        ["Supabase:ServiceRoleKey"] = string.Empty
+    });
 }
 
 // Never silently select a remote database project. A missing URL must leave
