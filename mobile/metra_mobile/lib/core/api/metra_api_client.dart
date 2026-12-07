@@ -74,6 +74,9 @@ class StationDirectoryItem {
     for (final key in ['id','local_station_code','name_ar','name_en','station_type','operational_status','approval_status']) {
       if (json[key] is! String) throw const FormatException('invalid_station_directory_item');
     }
+    if (!MetraApiClient._uuidPattern.hasMatch(json['id'] as String)) {
+      throw const FormatException('invalid_station_directory_item');
+    }
     if (json['is_demo'] is! bool) {
       // A missing or malformed demo flag must never be interpreted as a
       // production station and admitted into the selectable directory.
@@ -141,8 +144,15 @@ class MetraApiClient {
     final response = await _send('GET', '/api/v1/stations?limit=$limit&offset=$offset$filter');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) throw const FormatException('invalid_station_directory');
-    return decoded.map((item) => StationDirectoryItem.fromJson(
+    final rows = decoded.map((item) => StationDirectoryItem.fromJson(
       Map<String, dynamic>.from(item as Map))).toList(growable: false);
+    final seenIds = <String>{};
+    for (final row in rows) {
+      if (!seenIds.add(row.id)) {
+        throw const FormatException('duplicate_station_directory_item');
+      }
+    }
+    return rows;
   }
 
   Future<List<StationDirectoryItem>> getAllStationDirectory({
@@ -151,6 +161,7 @@ class MetraApiClient {
     const pageSize = 500;
     const maximumRows = 10000;
     final stations = <StationDirectoryItem>[];
+    final seenStationIds = <String>{};
     for (var offset = 0; offset < maximumRows; offset += pageSize) {
       final page = await getStationDirectory(
         limit: pageSize,
@@ -159,6 +170,11 @@ class MetraApiClient {
       );
       if (page.length > pageSize) {
         throw const FormatException('station_directory_page_exceeds_limit');
+      }
+      for (final station in page) {
+        if (!seenStationIds.add(station.id)) {
+          throw const FormatException('duplicate_station_directory_item');
+        }
       }
       stations.addAll(page);
       if (page.length < pageSize) return stations;

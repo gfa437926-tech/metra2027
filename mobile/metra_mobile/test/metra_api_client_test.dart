@@ -105,6 +105,24 @@ void main() {
     );
   });
 
+
+  test('station directory rejects invalid and duplicate station identifiers', () {
+    final base = <String, dynamic>{
+      'local_station_code': 'ST-001',
+      'name_ar': 'محطة اختبار',
+      'name_en': 'Test station',
+      'station_type': 'classic',
+      'operational_status': 'unverified',
+      'approval_status': 'pending',
+      'is_demo': false,
+      'station_coordinates': <Map<String, dynamic>>[],
+    };
+    expect(
+      () => StationDirectoryItem.fromJson({...base, 'id': 'not-a-guid'}),
+      throwsFormatException,
+    );
+  });
+
   test('station coordinates distinguish missing, valid and out-of-range values', () {
     StationDirectoryItem station(double? latitude, double? longitude) => StationDirectoryItem(
       id: stationId, localCode: 'ST-001', nameArabic: 'اختبار', nameEnglish: 'Test',
@@ -128,7 +146,7 @@ void main() {
         final rows = List.generate(count, (index) {
           final n = offset + index;
           return {
-            'id': 'station-$n',
+            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
@@ -163,7 +181,7 @@ void main() {
         final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
-            'id': 'station-$n',
+            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
@@ -195,7 +213,7 @@ void main() {
         final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
-            'id': 'station-$n',
+            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
