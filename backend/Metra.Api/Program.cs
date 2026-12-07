@@ -8,10 +8,14 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var supabaseUrl = builder.Configuration["Supabase:Url"]
-    ?? "https://tbdnklyxjvbrilvnwgmq.supabase.co";
+// Never silently select a remote database project. A missing URL must leave
+// Supabase-backed services unconfigured and readiness closed (503).
+var supabaseUrl = builder.Configuration["Supabase:Url"];
 var authority = builder.Configuration["Authentication:Authority"]
-    ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
+    ?? (Uri.TryCreate(supabaseUrl, UriKind.Absolute, out var configuredSupabaseUri) &&
+        configuredSupabaseUri.Scheme == Uri.UriSchemeHttps
+            ? $"{configuredSupabaseUri.ToString().TrimEnd('/')}/auth/v1"
+            : null);
 var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
 
 builder.Services.AddProblemDetails();
