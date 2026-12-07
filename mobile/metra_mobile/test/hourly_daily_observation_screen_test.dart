@@ -418,6 +418,110 @@ void main() {
   );
 
   testWidgets(
+    'daily form reloads the new account draft and ignores the old pending response',
+    (tester) async {
+      final drafts = ObservationDraftStore.instance;
+      final accountAValues = _validValues(ObservationFieldCatalogs.daily);
+      final accountBValues = Map<String, Object?>.from(accountAValues)
+        ..['minTemp'] = '12.5';
+      drafts.setActiveAccountKey('account-A');
+      drafts.save(
+        stationId: stationId,
+        formType: 'daily',
+        values: accountAValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-B');
+      drafts.save(
+        stationId: stationId,
+        formType: 'daily',
+        values: accountBValues,
+      );
+      await drafts.flush();
+      drafts.setActiveAccountKey('account-A');
+
+      final submitStarted = Completer<void>();
+      final submitResponse = Completer<http.Response>();
+      var submitCalls = 0;
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/daily/validate')) {
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          if (!submitStarted.isCompleted) submitStarted.complete();
+          return submitResponse.future;
+        }
+        return http.Response('{}', 404);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DailyObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final submit = find.text('التحقق وإرسال الرصد اليومي');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await _pumpUntil(tester, submitStarted.future);
+
+      final pendingSubmit = tester.widget<FilledButton>(
+        find.byKey(const Key('metra-observation-submit')),
+      );
+      expect(pendingSubmit.onPressed, isNull);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pump();
+      expect(submitCalls, 1);
+
+      drafts.setActiveAccountKey('account-B');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is EditableText && widget.controller.text == '12.5',
+        ),
+        findsOneWidget,
+      );
+
+      submitResponse.complete(
+        http.Response(
+          '{"id":"accepted-daily-account-A","status":"submitted"}',
+          201,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
+
+      drafts.setActiveAccountKey('account-A');
+      expect(
+        drafts.get(stationId, 'daily')?.values['minTemp'],
+        accountAValues['minTemp'],
+      );
+      drafts.setActiveAccountKey('account-B');
+      expect(drafts.get(stationId, 'daily')?.values['minTemp'], '12.5');
+      expect(
+        find.textContaining('أُرسلت الرصدة اليومية إلى الخادم'),
+        findsNothing,
+      );
+      api.close();
+    },
+  );
+
+  testWidgets(
     'new station can submit while previous station request remains pending',
     (tester) async {
       const nextStationId = '22222222-2222-4222-8222-222222222222';
