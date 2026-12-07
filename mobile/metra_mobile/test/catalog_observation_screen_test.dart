@@ -149,6 +149,17 @@ void main() {
       await records.clearAll(persist: true);
       records.setActiveAccountKey(account);
       await records.ensureLoaded();
+      final drafts = ObservationDraftStore.instance;
+      drafts.setActiveAccountKey(account);
+      await drafts.ensureLoaded();
+      drafts.clearAll();
+      await drafts.flush();
+      drafts.save(
+        stationId: station,
+        formType: 'rainfall',
+        values: const {'note': 'قراءة اختبارية'},
+      );
+      await drafts.flush();
       final repository = _ImmediateCatalogueRepository();
 
       await tester.pumpWidget(
@@ -174,6 +185,7 @@ void main() {
       final saved = records.list(stationId: station, formType: 'rainfall');
       expect(saved, hasLength(1));
       expect(saved.single.accountKey, account);
+      expect(drafts.hasDraft(station, 'rainfall'), isFalse);
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('metra2027.local_catalog_records.v1');
       expect(raw, isNotNull);
@@ -184,6 +196,9 @@ void main() {
         isTrue,
       );
 
+      drafts.setActiveAccountKey(null);
+      drafts.clearAll();
+      await drafts.flush();
       records.setActiveAccountKey(null);
       await records.clearAll(persist: true);
     },
