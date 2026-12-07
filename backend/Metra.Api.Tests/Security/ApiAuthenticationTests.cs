@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
+using Metra.Api.Security;
 using System.Text.Json;
 using Xunit;
 
