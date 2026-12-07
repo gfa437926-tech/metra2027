@@ -81,6 +81,24 @@ The remaining report, analytics, manager, workshop, telecom/IT operations and fa
 
 The station/account pending-validation regression test was added to prevent a delayed local validation from writing into a changed workspace. On the latest checkpoint, Flutter static analysis passed; the serial Flutter test job and Web/Android smoke build were still running. These CI checks must finish successfully on the exact head before this checkpoint is treated as verified. An Android smoke APK built with template signing is diagnostic only and is not a production release.
 
+
+### Loaded-script and operational-control trace (2026-12-07)
+
+The HTML comparison was extended beyond static markup by resolving the scripts actually loaded by the two legacy pages. The legacy repository remains read-only.
+
+| Workflow | Loaded first-party scripts inspected | Confirmed behavior/functions from source |
+|---|---|---|
+| Agricultural | `agricultural_reports.js` (`0350030f23fe0582dcdd374cc9fb1051e527cba2`), `agricultural_send.js` (`9b4b8f43c556fb5add4c1bbc6d42c876edf2f7ee`), `agricultural_validation_fix.js` (`4c13b17caf2f514249d3400d774d93fcbe446e30`), `whatsapp-share.js` (`c5bbc608d72a5694bf2f222c52d2643f72335c16`), `agricultural_stats.js` (`f4ee4f7ebb884e24e59e48b7c8513323ad08dbf4`) | User/auth and station display; input auto-formatting and field validation; local draft save/load and local backup; test-data fill; report collection and submit/retry; station/all/my report views; station search; report detail; Excel export; WhatsApp sharing; station statistics. The page's table references include `agricultural_reports` and `user_profiles`. |
+| Hourly climate | `h_climate_send.js` (`d48242badb0ee48944f10c0ccdef27e9fd85f878`), `submit-handler.js` (`5dd150bbaf8c0bb46db54b77311b085ba79db595`), `h_climate_stats.js` (`ca78ad0a1f0b923b019236527752e9ef0cc8d731`) | Authentication/user display, UTC-only time handling, temperature relationship validation, numeric sanitization, submit/reset/test-data actions, WhatsApp preview/share controls, station statistics. The submit handler references `climate_reports`. |
+
+The source HTML's concrete agricultural data input IDs are `reportDate`, `avgAirTemp`, `maxAirTemp`, `minAirTemp`, `minTemp2m`, `maxSoilSurfaceTemp`, `minSoilSurfaceTemp`, `avgHumidity`, `minHumidity`, `avgEsE`, `minEsE`, `sunshineHours`, `totalCloudCover`, `lowCloudCover`, `precipitation`, `maxWindSpeed`, `classAEvaporation`, `avgWindSpeed2m`, `avgSoilTemp5cm`, `avgSoilTemp10cm`, `avgSoilTemp20cm`, `avgSoilTemp50cm`, `fieldSoilTemp5cm`, `fieldSoilTemp10cm`, `logEvaporation`, `dew`, `fog`, `hail`, `sandstorm`, `observerNotes`, and `responsibilityAgreement`. The current Flutter agricultural catalogue uses a different naming/shape (including `currentDate`, `avgTemp` and `soilTemp`); it is not a safe one-to-one mapping.
+
+The hourly-climate page's data IDs are `utcTime`, `dryTemp`, `wetTemp`, `relativeHumidity`, `vaporPressure`, `dewPoint`, `windDirection`, `windSpeed`, `avgWindDirection`, `avgWindSpeed`, `totalCloudCover`, `observerNotes`, and `responsibilityAgreement`. The current Flutter hourly-climate catalogue instead contains station/sea-level pressure, visibility, weather code and an observation date, and does not currently contain all of the legacy visible data controls above. This confirms a substantive parity gap, not merely a naming difference.
+
+The legacy agricultural page exposes operational actions beyond its entry form (report browsing, station filtering, detail views, Excel export and statistics). The current Flutter local catalogue form is not equivalent to those workflows. The hourly-climate page likewise has submit, draft, preview/share and station-statistics behaviors which need explicit parity decisions and approved server contracts.
+
+**Migration boundary:** legacy scripts directly reference legacy Supabase tables and include client-side configuration. Those table names and legacy client configuration are evidence for source tracing only; they are not approval to copy credentials, query the old database, reuse old tables, or introduce a new Flutter API contract. Do not migrate any of these writes/reads until a reviewed .NET contract and authorization model exist. No secret or key material is copied into this register.
+
 ## Required parity acceptance for each legacy workflow
 
 A workflow is not complete merely because a similarly named screen exists. Before marking a row complete, verify:
