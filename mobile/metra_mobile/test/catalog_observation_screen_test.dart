@@ -135,6 +135,60 @@ void main() {
     ObservationDraftStore.instance.clearAll();
   });
   testWidgets(
+    'late local catalogue validation cannot save after the active account changes',
+    (tester) async {
+      const station = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const accountA = '11111111-1111-4111-8111-111111111111';
+      const accountB = '22222222-2222-4222-8222-222222222222';
+      const fields = <MetraObservationField>[
+        MetraObservationField(id: 'note', label: 'ملاحظة'),
+      ];
+      final repository = _PendingCatalogueRepository();
+      final records = LocalCatalogRecordStore.instance;
+      records.clearAll();
+      records.setActiveAccountKey(accountA);
+      await records.ensureLoaded();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogObservationScreen(
+              title: 'اختبار الكتالوج',
+              fields: fields,
+              formCode: 'test',
+              formType: CatalogFormType.rainfall,
+              stationId: station,
+              repository: repository,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submit = find.byKey(const Key('metra-observation-submit'));
+      await tester.tap(submit);
+      await tester.pump();
+      expect(repository.wasCalled, isTrue);
+      expect(repository.pending.isCompleted, isFalse);
+
+      // Simulate an authenticated account switch while validation is pending.
+      records.setActiveAccountKey(accountB);
+      repository.pending.complete(
+        const CatalogSubmissionResult(
+          phase: CatalogSubmissionPhase.localAccepted,
+          messageAr: 'تم التحقق محلياً',
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(records.list(stationId: station, formType: 'rainfall'), isEmpty);
+      records.setActiveAccountKey(null);
+      records.clearAll();
+    },
+  );
+
+  testWidgets(
     'late local catalogue validation cannot save into a newly selected station',
     (tester) async {
       const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
