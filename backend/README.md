@@ -27,7 +27,7 @@ The readiness endpoint first verifies server-side configuration and then perform
 
 ## Configuration
 
-Use environment variables or a managed secret store. Set `METRA_BACKEND_MODE` to `supabase` or `nitc` for the existing remote-provider deployment. For backward compatibility, an omitted mode defaults to `supabase`. Values such as `local` or unknown provider names deliberately disable all Supabase URL/service-key configuration and keep readiness at HTTP 503; they do **not** imply that a local database/authentication provider is available yet. ASP.NET Core maps double underscores to configuration sections:
+Use environment variables or a managed secret store. Set `METRA_BACKEND_MODE=supabase` for the supported Supabase-backed deployment. `METRA_BACKEND_MODE=nitc` currently retains the same Supabase-backed service registrations; it is **not** a native NITC/PostgreSQL provider and must not be treated as one. A separately implemented and tested NITC PostgreSQL provider is still required before NITC deployment. For backward compatibility, an omitted mode defaults to `supabase`. Values such as `local` or unknown provider names deliberately disable all Supabase URL/service-key configuration and keep readiness at HTTP 503; they do **not** imply that a local database/authentication provider is available yet. ASP.NET Core maps double underscores to configuration sections:
 
 | Environment variable | Purpose |
 |---|---|
