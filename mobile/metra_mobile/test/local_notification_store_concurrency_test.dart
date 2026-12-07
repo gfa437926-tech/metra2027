@@ -230,6 +230,27 @@ void main() {
     expect(backend.values['metra2027.local_notifications.v1'], original);
   });
 
+  test('padded active account identity is rejected instead of normalized', () async {
+    final backend = _MemorySecureBackend();
+    final store = LocalNotificationStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey(' account-a ');
+    await store.ensureLoaded();
+
+    expect(store.activeAccountKey, isNull);
+    store.add(
+      titleAr: 'إشعار غير منسوب',
+      bodyAr: 'يجب ألا ينسب إلى حساب آخر',
+      category: 'system',
+    );
+    await store.flushForTesting();
+
+    final rows = jsonDecode(
+      backend.values['metra2027.local_notifications.v1']!,
+    ) as List;
+    expect((rows.single as Map).containsKey('accountKey'), isFalse);
+  });
+
   test('account switching never exposes another account notification feed',
       () async {
     final backend = _MemorySecureBackend();
