@@ -207,7 +207,11 @@ void main() {
     expect(validationResponse.isCompleted, isFalse);
 
     updateParent(() => selectedStation = nextStationId);
-    await tester.pumpAndSettle();
+    // Validation is deliberately unresolved while the station changes. Do
+    // not wait for global animation quiescence in a race test; advance only
+    // the frames needed to rebuild the new station form.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     validationResponse.complete(
       http.Response('{"isValid":true,"issues":[]}', 200),
