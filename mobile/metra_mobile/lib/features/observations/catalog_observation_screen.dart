@@ -213,13 +213,37 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
           );
           return;
         }
-        final record = LocalCatalogRecordStore.instance.upsert(
+        final recordStore = LocalCatalogRecordStore.instance;
+        final record = recordStore.upsert(
           id: existingRecordIdAtStart,
           stationId: stationIdAtStart,
           formType: formTypeAtStart.code,
           values: valuesAtStart,
           accountKey: accountAtStart,
         );
+        final durablySaved = await recordStore.flush();
+        if (!context.mounted) return;
+        if (!operationIsCurrent()) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تغير الحساب أو المحطة أثناء تثبيت السجل. احتُفظ بالسجل ضمن حسابه الأصلي.',
+              ),
+            ),
+          );
+          return;
+        }
+        if (!durablySaved || recordStore.getById(record.id) == null) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Text(
+                recordStore.lastPersistError ??
+                    'تعذر تأكيد الحفظ الدائم على الجهاز؛ بقيت المسودة دون حذف.',
+              ),
+            ),
+          );
+          return;
+        }
         LocalNotificationStore.instance.add(
           titleAr: 'سجل محلي جديد',
           bodyAr:
