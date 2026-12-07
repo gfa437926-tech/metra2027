@@ -16,8 +16,8 @@ var builder = WebApplication.CreateBuilder(args);
 var backendMode = builder.Configuration["METRA_BACKEND_MODE"] ?? "supabase";
 if (backendMode is not ("supabase" or "nitc"))
 {
-    builder.Configuration["Supabase:Url"] = null;
-    builder.Configuration["Supabase:ServiceRoleKey"] = null;
+    builder.Configuration["Supabase:Url"] = string.Empty;
+    builder.Configuration["Supabase:ServiceRoleKey"] = string.Empty;
 }
 
 // Never silently select a remote database project. A missing URL must leave
