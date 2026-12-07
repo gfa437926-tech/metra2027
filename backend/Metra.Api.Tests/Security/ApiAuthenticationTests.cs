@@ -74,6 +74,31 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
         Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
     }
 
+    [Theory]
+    [InlineData("local")]
+    [InlineData("unknown-provider")]
+    public async Task Local_and_unknown_backend_modes_never_reuse_configured_supabase_credentials(string mode)
+    {
+        using var isolatedFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["METRA_BACKEND_MODE"] = mode,
+                    ["Supabase:Url"] = "https://metra-test.supabase.co",
+                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                }));
+        });
+        using var scope = isolatedFactory.Services.CreateScope();
+
+        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
+        using var client = isolatedFactory.CreateClient();
+        using var readiness = await client.GetAsync("/api/v1/ready");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
+    }
+
     [Fact]
     public async Task Health_endpoint_is_anonymous()
     {
