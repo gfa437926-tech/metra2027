@@ -65,6 +65,12 @@ test('a token refresh invalidates late 401 responses without changing the accoun
   assert.match(interceptor, /session\.isAuthTokenGenerationCurrent\(authTokenGeneration\)/);
 });
 
+test('logout invalidates token epochs and a refresh does not invalidate account/station requests', () => {
+  assert.match(session, /event === 'TOKEN_REFRESHED'[\\s\\S]*?this\\._authTokenGeneration\\.update\\(generation => generation \\+ 1\\)/);
+  assert.match(session, /clearSession\\(\\): void \\{[\\s\\S]*?this\\._requestGeneration\\.update\\(generation => generation \\+ 1\\);[\\s\\S]*?this\\._authTokenGeneration\\.update\\(generation => generation \\+ 1\\);/);
+  assert.match(interceptor, /const authTokenGeneration = session\\.getAuthTokenGeneration\\(\\);[\\s\\S]*?return next\\(request\\)/);
+});
+
 test('review queue reads and decisions are pinned to the captured account', () => {
   assert.match(api, /async getReviewQueueForUser\(stationId: string, expectedUserId: string/);
   assert.match(api, /async decideForUser\(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string/);
