@@ -8,6 +8,7 @@ import 'package:metra_mobile/core/catalog_integration/catalog_observation_reposi
 import 'package:metra_mobile/core/catalog_integration/catalog_submission_state.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/catalog_observation_screen.dart';
 
 void main() {
