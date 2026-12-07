@@ -182,6 +182,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
+      records.setActiveAccountKey(accountA);
+      expect(records.list(stationId: station, formType: 'rainfall'), isEmpty);
+      records.setActiveAccountKey(accountB);
       expect(records.list(stationId: station, formType: 'rainfall'), isEmpty);
       records.setActiveAccountKey(null);
       records.clearAll();
