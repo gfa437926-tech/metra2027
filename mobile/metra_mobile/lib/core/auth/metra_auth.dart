@@ -266,11 +266,21 @@ class MetraConfigurationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final missing = <String>[];
-    if (!isMetraSupabaseConfigured) {
+    final remoteAuthMode = isSupabaseAuthEnabledForMode(ApiConfig.backendMode);
+    if (!remoteAuthMode) {
+      missing.add(
+        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم تشغيلياً في هذا الإصدار؛ '
+        'المصادقة والتخزين المحليان لم يُنفذا بعد.',
+      );
+    } else if (!isMetraSupabaseConfigured) {
       missing.add('METRA_SUPABASE_URL و METRA_SUPABASE_PUBLISHABLE_KEY');
     }
     if (!isMetraApiConfigured) {
-      missing.add('METRA_API_BASE_URL (عنوان API منشور يعمل عبر HTTPS)');
+      missing.add(
+        ApiConfig.isLocalMode
+            ? 'METRA_API_BASE_URL (عنوان loopback المحلي)'
+            : 'METRA_API_BASE_URL (عنوان API منشور يعمل عبر HTTPS)',
+      );
     }
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -297,7 +307,11 @@ class MetraConfigurationScreen extends StatelessWidget {
                       Text('الإعدادات الناقصة أو غير الصالحة:\n• ${missing.join('\n• ')}',
                         textAlign: TextAlign.center),
                       const SizedBox(height: 16),
-                      const Text('استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.',
+                      Text(
+                        remoteAuthMode
+                            ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
+                            : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. الوضع المحلي سيظل مغلقاً حتى توفير خادم محلي بمصادقة وتخزين دائمين واختبارات صلاحيات.',
+                        
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
                     ],
