@@ -10,7 +10,7 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 - The client does not contain production API credentials. Configuration is supplied at build time.
 - Local catalogue records and local notifications are device-local features. They are not server synchronization, push delivery, or an operational server archive.
 - CLIMATOL currently provides job setup/QC preparation only. It does not claim to run the R homogenization engine.
-- Forecast-centre comparison uses station catalogue metadata only. It does not synthesize live forecasts or telemetry.
+- Forecast-only screens are excluded from the METRA observation workflow and main navigation; METRA is for observation collection, validation, review, reporting and archiving.
 - Server-side permissions and validation remain authoritative. The client fails closed when identity or configuration is missing.
 
 ## Required build-time configuration
@@ -67,7 +67,7 @@ The following are release blockers, not assumed completed:
 2. Produce and verify an Android release APK/AAB and an iOS archive/IPA with the approved signing identities and provisioning profiles.
 3. Supply production API/Supabase configuration through protected release secrets and verify the deployed HTTPS endpoint, TLS, authentication, and account lifecycle.
 4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
-5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, AI, and instrument/device management before enabling those workflows.
+5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, and instrument/device management before enabling those workflows.
 6. Complete deployment, monitoring, backup/restore, incident response and NITC hosting acceptance.
 
 ## Change control
