@@ -63,10 +63,13 @@ class _MetraHomeState extends State<MetraHome> {
   }
 
   void _applyAccountScope(String? userId) {
-    final accountKey = userId?.trim();
-    final scopedAccount = accountKey == null || accountKey.isEmpty
+    // Preserve the auth provider's exact subject. Never trim a malformed ID
+    // into a different local-data ownership scope.
+    final scopedAccount = userId == null ||
+            userId.isEmpty ||
+            userId != userId.trim()
         ? null
-        : accountKey;
+        : userId;
     ObservationDraftStore.instance.setActiveAccountKey(scopedAccount);
     LocalCatalogRecordStore.instance.setActiveAccountKey(scopedAccount);
     LocalNotificationStore.instance.setActiveAccountKey(scopedAccount);
