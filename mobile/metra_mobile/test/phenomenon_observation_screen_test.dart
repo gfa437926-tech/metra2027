@@ -170,7 +170,9 @@ void main() {
       expect(find.text('تجاهل المسودة المحلية؟'), findsOneWidget);
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // Keep the old request pending without waiting for its progress spinner.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.widgetWithText(FilledButton, 'تجاهل المسودة'));
       await tester.pumpAndSettle();
 
