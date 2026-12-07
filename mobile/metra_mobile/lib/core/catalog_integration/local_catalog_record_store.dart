@@ -248,6 +248,16 @@ class LocalCatalogRecordStore extends ChangeNotifier {
     return write;
   }
 
+  /// Wait until all queued local catalogue writes are durable.
+  ///
+  /// Returns false when the secure store rejected the write or the persisted
+  /// snapshot could not be trusted. Callers must not report a durable save
+  /// until this completes successfully.
+  Future<bool> flush() async {
+    await _persist();
+    return _diskTrusted && _dirtyIds.isEmpty && lastPersistError == null;
+  }
+
   @visibleForTesting
   Future<void> flushForTesting() => _persist();
 
