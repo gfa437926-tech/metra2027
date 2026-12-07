@@ -45,6 +45,16 @@ public sealed class SupabaseStationAuthorizationServiceTests
     }
 
     [Fact]
+    public async Task Authorization_rpc_timeout_fails_closed()
+    {
+        var service = CreateService(_ =>
+            throw new TaskCanceledException("simulated HttpClient timeout"));
+
+        Assert.False(await service.HasStationPermissionAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "observation.create"));
+    }
+
+    [Fact]
     public async Task Explicit_true_from_permission_rpc_is_accepted()
     {
         var service = CreateService(_ => new HttpResponseMessage(HttpStatusCode.OK)
