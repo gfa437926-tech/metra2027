@@ -49,6 +49,15 @@ The legacy tree contains 111 files, including 26 HTML pages:
 - The reports destination in `MetraHome` is explicitly a placeholder saying operational reports are not enabled.
 - The legacy recovery screen is not a substitute for implementing all legacy screens and workflows.
 
+
+## Current implementation checkpoint (2026-12-07)
+
+The comparison table above is intentionally retained as the original source assessment at commit `9587929e77f9921db312abab3b58414de83fef18`; it must not be mistaken for a current completion score. Subsequent Flutter work has added account/station-scoped workspace keys, server-backed hourly/daily/phenomenon submission and review flows, secure draft/idempotency lifecycle handling, local-only catalog capture for the additional legacy form families, and removal of forecast destinations from the main navigation. The local catalogue remains explicitly non-server-persisted.
+
+The remaining report, analytics, manager, workshop, telecom/IT operations and fault-dispatch gaps are still open until matching legacy fields, transitions, permissions, server contracts and acceptance tests are demonstrated. The current reports destination is a truthful disabled-state message, not a completed report workspace. Do not mark a legacy workflow complete based only on a landing page, local form, or placeholder.
+
+The station/account pending-validation regression test was added to prevent a delayed local validation from writing into a changed workspace. On the latest checkpoint, Flutter static analysis passed; the serial Flutter test job and Web/Android smoke build were still running. These CI checks must finish successfully on the exact head before this checkpoint is treated as verified. An Android smoke APK built with template signing is diagnostic only and is not a production release.
+
 ## Required parity acceptance for each legacy workflow
 
 A workflow is not complete merely because a similarly named screen exists. Before marking a row complete, verify:
@@ -72,7 +81,7 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 - [ ] Implement the missing Flutter report/reviewer workspaces using existing approved server contracts only.
 - [ ] Implement missing manager workspaces and role-scoped actions using existing approved contracts only.
 - [ ] Add parity tests and staging acceptance evidence for every workflow.
-- [ ] Remove or exclude forecasting-only navigation from the METRA product scope.
+- [x] Remove or exclude forecasting-only navigation from the METRA product scope (forecast-only destinations are excluded from the main Flutter navigation; residual source files are not counted as product parity).
 - [ ] Sign off each row only after the acceptance criteria above pass.
 
 ## Safety boundaries
