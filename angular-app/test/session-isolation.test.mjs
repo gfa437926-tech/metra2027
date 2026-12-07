@@ -866,3 +866,9 @@ test('an older dashboard toast timer cannot clear a newer notification', () => {
   assert.match(dashboard, /const generation = \+\+this\.toastGeneration/);
   assert.match(dashboard, /if \(generation === this\.toastGeneration\) this\.toastMessage = ''/);
 });
+
+test('station directory rejects missing demo flags and only admits explicit non-demo rows', () => {
+  assert.match(api, /typeof station\.is_demo !== 'boolean'/);
+  assert.match(session, /stations\.filter\(station => station\.is_demo === false\)/);
+  assert.doesNotMatch(session, /stations\.filter\(station => !station\.is_demo\)/);
+});
