@@ -127,6 +127,15 @@ class ObservationSubmitFlow {
         _drafts.activeAccountKey == accountAtStart &&
         (stillCurrent == null || stillCurrent());
 
+    // The caller may have switched station/account immediately before this
+    // method was entered. Reject that stale invocation before it can write a
+    // draft into a context that is no longer selected.
+    if (!contextIsCurrent()) {
+      return ObservationSubmitOutcome.failure(
+        'تغيّر الحساب أو سياق المحطة قبل بدء العملية؛ لم تُحفظ المسودة ولم يبدأ الإرسال.',
+      );
+    }
+
     try {
       // Detach the complete nested payload before the first asynchronous
       // boundary. A form may continue editing its source map while validation
