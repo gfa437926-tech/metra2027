@@ -251,16 +251,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         );
         final durablySaved = await recordStore.flush();
         if (!context.mounted) return;
-        if (!operationIsCurrent()) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(
-              content: Text(
-                'تغير الحساب أو المحطة أثناء تثبيت السجل. احتُفظ بالسجل ضمن حسابه الأصلي.',
-              ),
-            ),
-          );
-          return;
-        }
+        if (!operationIsCurrent()) return;
         if (!durablySaved || recordStore.getById(record.id) == null) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             SnackBar(
@@ -291,16 +282,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
                 expectedDraft: draftAtStart,
               );
           if (!context.mounted) return;
-          if (!operationIsCurrent()) {
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'حُفظ السجل محلياً ضمن حسابه الأصلي؛ لم تُمسح المسودة بعد تبديل السياق.',
-                ),
-              ),
-            );
-            return;
-          }
+          if (!operationIsCurrent()) return;
         }
         if (!context.mounted) return;
         if (mounted && operationIsCurrent()) {
