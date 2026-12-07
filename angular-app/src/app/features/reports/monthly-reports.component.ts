@@ -45,12 +45,12 @@ export class MonthlyReportsComponent {
  onStationChange(value:string){this.station=this.stations.some(item=>item.id===value)?value:'';this.invalidateSearch();}
  onYearChange(value:string){this.year=this.years.includes(value)?value:'';this.invalidateSearch();}
  onMonthChange(value:string){this.month=this.months.some(item=>item.v===value)?value:'';this.invalidateSearch();}
- onDateChange(value:string){this.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value?value:'';this.invalidateSearch();}
+ onDateChange(value:string){this.date=/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value?value:'';this.invalidateSearch();}
  search(){
   if(this.station&&!this.stations.some(item=>item.id===this.station)){this.station='';this.periodLabel='معايير غير صالحة';this.message='المحطة المحددة لم تعد ضمن دليل المحطات المتاح لحسابك.';return;}
   if(this.year&&!this.years.includes(this.year)){this.year='';this.periodLabel='معايير غير صالحة';this.message='السنة المحددة غير صالحة؛ اختر سنة من القائمة.';return;}
   if(this.month&&!this.months.some(item=>item.v===this.month)){this.month='';this.periodLabel='معايير غير صالحة';this.message='الشهر المحدد غير صالح؛ اختر شهراً من القائمة.';return;}
-  if(this.date&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(this.date)||!Number.isFinite(Date.parse(this.date))||new Date(this.date).toISOString().slice(0,10)!==this.date)){this.date='';this.periodLabel='معايير غير صالحة';this.message='تاريخ الرصد المحدد غير صالح.';return;}
+  if(this.date&&(!/^\d{4}-\d{2}-\d{2}$/.test(this.date)||!Number.isFinite(Date.parse(this.date))||new Date(this.date).toISOString().slice(0,10)!==this.date)){this.date='';this.periodLabel='معايير غير صالحة';this.message='تاريخ الرصد المحدد غير صالح.';return;}
 
   if(this.date){
    const [dateYear,dateMonth]=this.date.split('-');

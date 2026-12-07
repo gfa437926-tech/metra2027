@@ -848,6 +848,18 @@ test('late registration decisions do not publish success or errors into a differ
   assert.match(registration, /if \(!isSameScope\(\)\) return;[\s\S]*?await this\.loadQueue\(\)/);
 });
 
+test('monthly report date filters accept valid ISO calendar dates and reject invalid dates', () => {
+  const patterns = [...monthly.matchAll(/\/(\^.*?\$)\/\.test/g)].map(([, pattern]) => new RegExp(pattern));
+  assert.equal(patterns.length, 2, 'both date-entry and search validation must use the ISO date shape');
+  for (const pattern of patterns) {
+    assert.equal(pattern.test('2026-12-07'), true);
+    assert.equal(pattern.test('07-12-2026'), false);
+    assert.equal(pattern.test('2026/12/07'), false);
+  }
+  assert.match(monthly, /Number\.isFinite\(Date\.parse\(value\)\)[\s\S]*?toISOString\(\)\.slice\(0,10\)===value/);
+  assert.match(monthly, /Number\.isFinite\(Date\.parse\(this\.date\)\)[\s\S]*?toISOString\(\)\.slice\(0,10\)!==this\.date/);
+});
+
 test('an older dashboard toast timer cannot clear a newer notification', () => {
   const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
   assert.match(dashboard, /private toastGeneration = 0/);
