@@ -53,8 +53,11 @@ class LocalCatalogRecordStore extends ChangeNotifier {
 
   /// Optional account scope applied to new writes (auth user id).
   void setActiveAccountKey(String? key) {
-    final next = key?.trim();
-    final normalized = (next == null || next.isEmpty) ? null : next;
+    // Account IDs define record ownership; malformed padded IDs must not be
+    // normalized into another account's namespace.
+    final normalized = key == null || key.isEmpty || key != key.trim()
+        ? null
+        : key;
     if (_activeAccountKey == normalized) return;
     _activeAccountKey = normalized;
     notifyListeners();
