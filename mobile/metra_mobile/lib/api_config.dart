@@ -1,26 +1,40 @@
+import 'package:flutter/foundation.dart';
+
 /// API configuration for the standalone Flutter client.
 ///
-/// Supply the deployed HTTPS API origin at build/run time:
-/// flutter run --dart-define=METRA_API_BASE_URL=https://api.your-domain.example
-///
-/// The value is intentionally empty by default. Never ship an emulator-only or
-/// plaintext HTTP endpoint in a production build.
+/// Production providers require HTTPS. Plain HTTP is accepted only for
+/// loopback/emulator hosts when an explicit non-release local build is used.
 class ApiConfig {
   ApiConfig._();
 
   static const String baseUrl = String.fromEnvironment('METRA_API_BASE_URL');
+  static const String backendMode =
+      String.fromEnvironment('METRA_BACKEND_MODE', defaultValue: 'supabase');
 
-  static bool get isConfigured => isValidUrl(baseUrl);
+  /// Local mode is deliberately unavailable in release builds.
+  static bool get isLocalMode => backendMode == 'local' && !kReleaseMode;
 
-  static bool isValidUrl(String value) {
+  static bool get isConfigured =>
+      isValidUrl(baseUrl, allowLocalHttp: isLocalMode);
+
+  static bool isValidUrl(String value, {bool allowLocalHttp = false}) {
     final uri = Uri.tryParse(value.trim());
-    return uri != null &&
-        uri.isAbsolute &&
-        uri.scheme == 'https' &&
-        uri.host.isNotEmpty &&
-        (uri.path.isEmpty || uri.path == '/') &&
-        uri.userInfo.isEmpty &&
-        !uri.hasQuery &&
-        !uri.hasFragment;
+    if (uri == null ||
+        !uri.isAbsolute ||
+        uri.host.isEmpty ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return false;
+    }
+
+    if (uri.scheme == 'https') return true;
+    if (!allowLocalHttp || uri.scheme != 'http') return false;
+
+    // Do not allow arbitrary LAN or public HTTP endpoints in local mode.
+    final host = uri.host.toLowerCase();
+    return const {'localhost', '127.0.0.1', '::1', '10.0.2.2'}
+        .contains(host);
   }
 }
