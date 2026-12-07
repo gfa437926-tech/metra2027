@@ -10,6 +10,44 @@ void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('flush confirms a durable catalogue snapshot', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    await store.ensureLoaded();
+    final record = store.upsert(
+      stationId: 'station-flush',
+      formType: 'rainfall',
+      values: const {'amount': 4},
+    );
+
+    expect(await store.flush(), isTrue);
+    expect(store.lastPersistError, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    final rows = jsonDecode(
+      prefs.getString('metra2027.local_catalog_records.v1')!,
+    ) as List;
+    expect(
+      rows.cast<Map<String, dynamic>>().any((row) => row['id'] == record.id),
+      isTrue,
+    );
+  });
+
+  test('flush returns false when protected persistence fails', () async {
+    final backend = _FailingCatalogueBackend();
+    final store = LocalCatalogRecordStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-no-disk',
+      formType: 'soil',
+      values: const {'depth': 20},
+    );
+
+    expect(await store.flush(), isFalse);
+    expect(store.lastPersistError, isNotNull);
+  });
+
   test('padded active account identity fails closed', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
@@ -202,4 +240,17 @@ void main() {
     expect(store.count, 0);
   });
 
+}
+
+class _FailingCatalogueBackend implements MetraLocalSecureBackend {
+  @override
+  Future<void> delete(String key) async {}
+
+  @override
+  Future<String?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, String value) async {
+    throw StateError('simulated secure storage failure');
+  }
 }
