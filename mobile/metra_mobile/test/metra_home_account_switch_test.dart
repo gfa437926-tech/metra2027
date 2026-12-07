@@ -12,6 +12,18 @@ import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  expect(finder, findsOneWidget);
+}
+
 void main() {
   testWidgets('padded auth subject is not normalized into a local account scope',
       (tester) async {
@@ -92,6 +104,7 @@ void main() {
     await tester.tap(find.text('القائمة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await _pumpUntilFound(tester, find.text('محطة الاختبار'));
     await tester.tap(find.text('محطة الاختبار'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
