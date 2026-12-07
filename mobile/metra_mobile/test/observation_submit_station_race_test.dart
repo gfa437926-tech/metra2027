@@ -591,4 +591,44 @@ void main() {
     api.close();
   });
 
+  test('stale station context at invocation cannot write a draft or start network', () async {
+    var networkCalls = 0;
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'account-A-token',
+      client: MockClient((request) async {
+        networkCalls++;
+        return http.Response('unexpected request', 500);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final outcome = await flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: {'temperature': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => false,
+    );
+
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('قبل بدء العملية'));
+    expect(drafts.draftCount, 0);
+    expect(networkCalls, 0);
+    api.close();
+  });
+
 }
