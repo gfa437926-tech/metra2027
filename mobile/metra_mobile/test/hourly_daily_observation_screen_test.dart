@@ -276,15 +276,12 @@ void main() {
       await tester.pump();
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
-      print('METRA_DIAG hourly-station: before ensureVisible');
-      await tester.ensureVisible(submit);
-      print('METRA_DIAG hourly-station: after ensureVisible');
-      await tester.tap(submit);
-      print('METRA_DIAG hourly-station: after tap');
+      // The submit control is fixed in the form footer and already visible;
+      // tap its stable key instead of asking ensureVisible to scroll the
+      // nested observation form during a pending-submit race.
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
-      print('METRA_DIAG hourly-station: after pump');
       await _pumpUntil(tester, submitStarted.future);
-      print('METRA_DIAG hourly-station: request started');
 
       updateParent(() => selectedStation = nextStationId);
       // The previous request intentionally remains pending; avoid
@@ -384,8 +381,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
 
@@ -479,8 +475,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد اليومي');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
 
@@ -599,7 +594,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, firstSubmitStarted.future);
@@ -619,7 +613,6 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, secondSubmitStarted.future);
@@ -720,8 +713,7 @@ void main() {
       await tester.pump();
 
       final submit = find.text('التحقق وإرسال الرصد اليومي');
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
 
