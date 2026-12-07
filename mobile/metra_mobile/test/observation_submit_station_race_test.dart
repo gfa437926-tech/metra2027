@@ -283,9 +283,9 @@ void main() {
       'formType': 'hourly',
       'stationId': stationA,
       'values': {
-        'temperature': 28,
         'metadata': {'sensor': {'label': 'original'}},
         'samples': [1, 2],
+        'temperature': 28,
       },
     });
     final retry = await identities.getOrCreate(
