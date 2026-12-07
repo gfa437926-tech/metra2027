@@ -255,7 +255,48 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   /// until this completes successfully.
   Future<bool> flush() async {
     await _persist();
-    return _diskTrusted && _dirtyIds.isEmpty && lastPersistError == null;
+    if (!_diskTrusted || _dirtyIds.isNotEmpty || lastPersistError != null) {
+      return false;
+    }
+
+    // A successful platform write is not enough to tell the operator that a
+    // record is durable. Read the protected snapshot back and compare every
+    // record before allowing the form to retire its draft.
+    try {
+      final raw = await _secureStore.read(key: _prefsKey);
+      if (raw == null || raw.isEmpty) return _byId.isEmpty;
+      final decoded = jsonDecode(raw);
+      final rows = decoded is List
+          ? decoded
+          : decoded is Map
+              ? <Object?>[decoded]
+              : throw const FormatException('Invalid local catalogue snapshot');
+      final persisted = <String, LocalCatalogRecord>{};
+      for (final row in rows) {
+        final record = LocalCatalogRecord.tryParse(row);
+        if (record == null || persisted.containsKey(record.id)) {
+          throw const FormatException('Invalid local catalogue record snapshot');
+        }
+        persisted[record.id] = record;
+      }
+      if (persisted.length != _byId.length) {
+        throw const FormatException('Local catalogue snapshot count mismatch');
+      }
+      for (final entry in _byId.entries) {
+        final durable = persisted[entry.key];
+        if (durable == null ||
+            jsonEncode(durable.toJson()) != jsonEncode(entry.value.toJson())) {
+          throw const FormatException('Local catalogue snapshot verification mismatch');
+        }
+      }
+      return true;
+    } catch (_) {
+      _diskTrusted = false;
+      lastPersistError =
+          'تعذر التحقق من حفظ سجلات الكتالوج في التخزين المحلي الآمن.';
+      notifyListeners();
+      return false;
+    }
   }
 
   @visibleForTesting
