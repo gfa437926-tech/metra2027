@@ -63,23 +63,32 @@ jobs:
         # The draft and retry stores intentionally share serialized state in this
         # isolate; serial widget tests prevent cross-test singleton interference.
         run: timeout --signal=TERM --kill-after=30s 50m flutter test --concurrency=1 --reporter expanded --timeout 90s
+  flutter-builds:
+    name: Flutter Web and Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
       - name: Build Flutter Web smoke artifact
-        if: always()
         run: flutter build web --release
       - name: Test Android manifest hardening helper
-        if: always()
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner
-        if: always()
         run: flutter create --platforms=android .
       - name: Disable Android app backups for protected local storage
-        if: always()
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
       - name: Build Android release smoke APK (template signing only)
-        if: always()
         run: flutter build apk --release
       - name: Upload Flutter Web and Android smoke artifacts
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-web-and-android-smoke-build
