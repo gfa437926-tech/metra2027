@@ -146,7 +146,7 @@ void main() {
         final rows = List.generate(count, (index) {
           final n = offset + index;
           return {
-            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            'id': "00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}",
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
@@ -181,7 +181,7 @@ void main() {
         final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
-            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            'id': "00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}",
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
@@ -213,7 +213,7 @@ void main() {
         final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
-            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            'id': "00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}",
             'local_station_code': 'ST-$n',
             'name_ar': 'Station $n',
             'name_en': 'Station $n',
@@ -250,7 +250,7 @@ void main() {
         final rows = List.generate(count, (index) {
           final n = offset == 0 ? index : 0;
           return {
-            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            'id': "00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}",
             'local_station_code': 'ST-$offset-$index',
             'name_ar': 'Station $offset $index',
             'name_en': 'Station $offset $index',
