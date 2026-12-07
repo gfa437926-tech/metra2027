@@ -56,7 +56,7 @@ Use actual protected deployment values in CI. The example values above are place
 - Named privileged Supabase HTTP clients disable automatic redirects so service-role credentials are not forwarded to a redirect destination.
 - The draft sanitizer now preserves legitimate meteorological names such as `refreshRate` while still rejecting decorated credential names such as `refreshToken` and `access_token_expires_at`.
 - Android CI hardening adds the release INTERNET permission, disables app backup for Keystore-bound values, and disables cleartext traffic; a standard-library XML test checks the generated manifest.
-- Client CI pins Flutter 3.47.5 to the committed lockfile and runs widget tests serially with bounded test/process timeouts. It also generates temporary Android/iOS runners for unsigned build validation and uploads build artifacts; these runner projects are not yet committed to the application.
+- Client CI pins Flutter 3.47.5 to the committed lockfile and runs widget tests serially with bounded test/process timeouts. It also generates temporary Android/iOS runners for build validation and uploads Web/Android smoke artifacts even when the test step fails, so a non-release diagnostic build can be inspected independently. The Android artifact uses only the generated template signing configuration and is not a production-signed release; native runner projects are not yet committed to the application.
 - These latest changes are committed on the PR branch; their current CI run must complete successfully before treating the new regression coverage and native build checks as verified.
 
 ## Not yet a production release
