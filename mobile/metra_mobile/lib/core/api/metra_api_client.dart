@@ -152,9 +152,22 @@ class MetraApiClient {
         offset: offset,
         stationType: stationType,
       );
+      if (page.length > pageSize) {
+        throw const FormatException('station_directory_page_exceeds_limit');
+      }
       stations.addAll(page);
       if (page.length < pageSize) return stations;
     }
+
+    // The cap is inclusive: exactly 10,000 rows is valid. Probe one additional
+    // row so the client can distinguish an exact-boundary directory from a
+    // truncated directory that contains more records.
+    final overflowProbe = await getStationDirectory(
+      limit: 1,
+      offset: maximumRows,
+      stationType: stationType,
+    );
+    if (overflowProbe.isEmpty) return stations;
     throw const MetraApiException(413, 'station_directory_limit_exceeded');
   }
 
