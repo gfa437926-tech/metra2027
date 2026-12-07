@@ -42,8 +42,11 @@ class LocalNotificationStore extends ChangeNotifier {
   String? get activeAccountKey => _activeAccountKey;
 
   void setActiveAccountKey(String? key) {
-    final next = key?.trim();
-    final normalized = (next == null || next.isEmpty) ? null : next;
+    // Account identifiers are ownership boundaries. Reject padded identities
+    // rather than trimming them into a different account's storage namespace.
+    final normalized = key == null || key.isEmpty || key != key.trim()
+        ? null
+        : key;
     if (_activeAccountKey == normalized) return;
     _activeAccountKey = normalized;
     notifyListeners();
@@ -125,6 +128,10 @@ class LocalNotificationStore extends ChangeNotifier {
             payloadTrusted = false;
           }
           _diskTrusted = payloadTrusted;
+          if (!payloadTrusted) {
+            lastPersistError =
+                'تحتوي لقطة الإشعارات على سجلات غير صالحة؛ تم عزلها ولم تُستبدل.';
+          }
           _items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         } catch (_) {
           _diskTrusted = false;
