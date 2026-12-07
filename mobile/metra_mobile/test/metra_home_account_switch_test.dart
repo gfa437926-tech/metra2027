@@ -44,6 +44,36 @@ void main() {
     expect(LocalNotificationStore.instance.activeAccountKey, isNull);
   });
 
+  testWidgets('disposing the signed-in workspace clears the active account scope',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-a'),
+    ));
+    await tester.pump();
+    expect(ObservationDraftStore.instance.activeAccountKey, 'account-a');
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, 'account-a');
+    expect(LocalNotificationStore.instance.activeAccountKey, 'account-a');
+
+    // Replacing the authenticated workspace simulates sign-out to the login
+    // tree. Account-owned records remain stored but are no longer the active
+    // visible namespace while no user is signed in.
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: Text('تسجيل الدخول')),
+    ));
+    await tester.pump();
+
+    expect(ObservationDraftStore.instance.activeAccountKey, isNull);
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, isNull);
+    expect(LocalNotificationStore.instance.activeAccountKey, isNull);
+  });
+
   testWidgets('account switch clears the previously selected station context',
       (tester) async {
     final api = MetraApiClient(
