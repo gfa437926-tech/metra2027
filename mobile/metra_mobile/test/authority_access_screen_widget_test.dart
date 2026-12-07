@@ -10,6 +10,18 @@ import 'package:metra_mobile/features/authorities/authority_access_screen.dart';
 
 const authorityId = '11111111-1111-4111-8111-111111111111';
 
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  expect(finder, findsOneWidget);
+}
+
 void main() {
   testWidgets('authority catalogue 403 is shown as a server authorization denial', (tester) async {
     final client = MetraApiClient(
@@ -80,6 +92,7 @@ void main() {
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
   ));
   await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.text('اختر سلطة'));
 
   await tester.tap(find.text('اختر سلطة'));
   await tester.pumpAndSettle();
