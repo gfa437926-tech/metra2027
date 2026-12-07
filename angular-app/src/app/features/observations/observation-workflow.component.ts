@@ -106,27 +106,46 @@ export class ObservationWorkflowComponent implements OnInit {
   feedback = '';
   returnTarget: ObservationQueueItem | null = null;
   returnNote = '';
+  private loadVersion = 0;
+  private stationContextVersion = 0;
+  private decisionVersion = 0;
 
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(params => {
+      // Invalidate every in-flight read/decision before adopting a new station.
+      this.loadVersion += 1;
+      this.stationContextVersion += 1;
+      this.decisionVersion += 1;
       this.stationId = params.get('stationId')?.trim() ?? '';
       this.rows = [];
       this.error = '';
+      this.feedback = '';
+      this.loading = false;
+      this.busyId = null;
+      this.returnTarget = null;
+      this.returnNote = '';
       if (this.stationId && this.api.isConfigured) void this.load();
     });
   }
 
   async load(): Promise<void> {
-    if (!this.stationId || !this.api.isConfigured || this.loading) return;
+    if (!this.stationId || !this.api.isConfigured) return;
+    const stationId = this.stationId;
+    const requestVersion = ++this.loadVersion;
     this.loading = true;
     this.error = '';
     try {
-      this.rows = await this.api.getReviewQueue(this.stationId, 100);
+      const rows = await this.api.getReviewQueue(stationId, 100);
+      if (requestVersion !== this.loadVersion || stationId !== this.stationId) return;
+      this.rows = rows;
     } catch (error: unknown) {
+      if (requestVersion !== this.loadVersion || stationId !== this.stationId) return;
       this.error = this.errorMessage(error);
       this.rows = [];
     } finally {
-      this.loading = false;
+      if (requestVersion === this.loadVersion && stationId === this.stationId) {
+        this.loading = false;
+      }
     }
   }
 
@@ -137,19 +156,31 @@ export class ObservationWorkflowComponent implements OnInit {
       this.returnNote = '';
       return;
     }
+    const stationId = this.stationId;
+    const contextVersion = this.stationContextVersion;
+    const operationVersion = ++this.decisionVersion;
     this.busyId = row.id;
     this.error = '';
     this.feedback = '';
     try {
-      await this.api.decide(this.stationId, row.id, decision, note);
+      await this.api.decide(stationId, row.id, decision, note);
+      // A decision may finish after the operator has switched stations.
+      // Never refresh or show its result in the newly selected station.
+      if (contextVersion !== this.stationContextVersion || stationId !== this.stationId ||
+          operationVersion !== this.decisionVersion) return;
       this.returnTarget = null;
       this.returnNote = '';
       await this.load();
-      this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
+      if (stationId === this.stationId && operationVersion === this.decisionVersion) {
+        this.feedback = decision === 'approve' ? 'تم إرسال قرار الاعتماد بنجاح.' : 'تم إرسال قرار الإرجاع بنجاح.';
+      }
     } catch (error: unknown) {
-      this.error = this.errorMessage(error);
+      if (contextVersion === this.stationContextVersion && stationId === this.stationId &&
+          operationVersion === this.decisionVersion) {
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.busyId = null;
+      if (operationVersion === this.decisionVersion) this.busyId = null;
     }
   }
 

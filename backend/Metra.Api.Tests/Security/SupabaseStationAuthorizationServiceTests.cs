@@ -45,6 +45,16 @@ public sealed class SupabaseStationAuthorizationServiceTests
     }
 
     [Fact]
+    public async Task Authorization_rpc_timeout_fails_closed()
+    {
+        var service = CreateService(_ =>
+            throw new TaskCanceledException("simulated HttpClient timeout"));
+
+        Assert.False(await service.HasStationPermissionAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "observation.create"));
+    }
+
+    [Fact]
     public async Task Explicit_true_from_permission_rpc_is_accepted()
     {
         var service = CreateService(_ => new HttpResponseMessage(HttpStatusCode.OK)
@@ -110,6 +120,30 @@ public sealed class SupabaseStationAuthorizationServiceTests
             Guid.NewGuid(), Guid.Empty, "stations.catalogue.review"));
     }
 
+    [Fact]
+    public async Task Empty_permission_code_is_rejected_without_calling_the_rpc()
+    {
+        var service = CreateService(_ =>
+            throw new InvalidOperationException("RPC must not be called"));
+
+        Assert.False(await service.HasStationPermissionAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "  "));
+    }
+
+    [Fact]
+    public async Task Caller_cancellation_is_propagated_instead_of_becoming_a_denial()
+    {
+        var service = CreateService(_ =>
+            throw new InvalidOperationException("Cancelled request must not reach handler"));
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.HasStationPermissionAsync(
+                Guid.NewGuid(), Guid.NewGuid(), "observation.create",
+                cancellation.Token));
+    }
+
     private static SupabaseStationAuthorizationService CreateService(
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
     {
@@ -137,6 +171,11 @@ public sealed class SupabaseStationAuthorizationServiceTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
-            => Task.FromResult(responseFactory(request));
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<HttpResponseMessage>(cancellationToken);
+
+            return Task.FromResult(responseFactory(request));
+        }
     }
 }

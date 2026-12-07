@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Users;
 
@@ -24,8 +25,7 @@ public sealed class SupabaseRegistrationReviewService(IHttpClientFactory clients
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public async Task<JsonElement?> GetPendingForStationAsync(Guid stationId, string expectedStatus, int limit, Guid actorUserId, CancellationToken cancellationToken)
@@ -46,8 +46,6 @@ public sealed class SupabaseRegistrationReviewService(IHttpClientFactory clients
                 .SendAsync(message, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
             var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-            // The mobile review screens consume a list. A successful but unexpected
-            // PostgREST shape is an upstream contract failure, not an empty queue.
             return data.ValueKind == JsonValueKind.Array ? data : null;
         }
         catch (HttpRequestException) { return null; }
@@ -71,7 +69,6 @@ public sealed class SupabaseRegistrationReviewService(IHttpClientFactory clients
                 .SendAsync(message, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
             var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-            // Audit screens consume a list; reject successful responses that violate that contract.
             return data.ValueKind == JsonValueKind.Array ? data : null;
         }
         catch (HttpRequestException) { return null; }
@@ -158,9 +155,6 @@ public static class RegistrationReviewEndpoints
             if (!review.IsConfigured)
                 return Results.Problem(title: "Registration review unavailable", statusCode: 503);
 
-            // The request must belong to the station in the route. The RPC independently
-            // locks the request, checks its stage, prevents self-review, and validates
-            // the actor's approved station assignment and individual permission grant.
             var outcome = await review.DecideAsync(stationId, "pending_station_approval", requestId, actorUserId, request!, cancellationToken);
             if (!outcome.Succeeded)
             {
@@ -173,7 +167,6 @@ public static class RegistrationReviewEndpoints
                 return Results.Problem(title: "Registration decision persistence unavailable", statusCode: 503);
             }
 
-            // PostgREST can return HTTP 200 while the transactional RPC reports a domain denial.
             var rpcStatus = RegistrationDecisionRpcResult.GetStatus(outcome.Data);
             if (rpcStatus == "unauthorized") return Results.Forbid();
             if (rpcStatus == "not_found") return Results.NotFound();
@@ -186,7 +179,6 @@ public static class RegistrationReviewEndpoints
         .RequireStationPermission("registrations.station.approve")
         .WithTags("Users")
         .WithName("DecideStationRegistrationRequest");
-
 
         endpoints.MapGet("/api/v1/stations/{stationId:guid}/system-registration-requests", async (
             Guid stationId, int? limit, HttpContext http, IRegistrationReviewService review, CancellationToken cancellationToken) =>
@@ -241,7 +233,6 @@ public static class RegistrationReviewEndpoints
         .RequireStationOwnerAuthorityPermission("registrations.system.approve")
         .WithTags("Users")
         .WithName("DecideSystemRegistrationRequest");
-
 
         endpoints.MapGet("/api/v1/stations/{stationId:guid}/registration-audit", async (
             Guid stationId, int? limit, HttpContext http, IRegistrationReviewService review, CancellationToken cancellationToken) =>

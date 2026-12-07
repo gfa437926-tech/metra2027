@@ -136,8 +136,24 @@ public sealed class HourlyDailySubmissionEndpointTests : IClassFixture<WebApplic
         Assert.Equal(StationId, call.StationId);
         Assert.Equal("key-hourly-ok", call.Request.IdempotencyKey);
         Assert.Equal("hourly", call.Request.ObservationType);
+        Assert.True(call.Request.Submit);
         Assert.NotNull(call.Request.ObservedAt);
         Assert.Equal(TimeSpan.Zero, call.Request.ObservedAt!.Value.Offset);
+    }
+
+    [Fact]
+    public async Task Draft_save_forwards_submit_false_to_persistence_service()
+    {
+        var submission = new RecordingSubmissionService();
+        using var client = CreateClient(allowPermission: true, submission: submission);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/v1/stations/{StationId}/observations",
+            ValidHourlyBody("key-hourly-draft", submit: false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(submission.Calls);
+        Assert.False(submission.Calls[0].Request.Submit);
     }
 
     [Fact]
@@ -265,7 +281,7 @@ public sealed class HourlyDailySubmissionEndpointTests : IClassFixture<WebApplic
         return client;
     }
 
-    private static object ValidHourlyBody(string key) => new
+    private static object ValidHourlyBody(string key, bool submit = true) => new
     {
         idempotencyKey = key,
         observationType = "hourly",
@@ -291,7 +307,7 @@ public sealed class HourlyDailySubmissionEndpointTests : IClassFixture<WebApplic
             pastWeather = 0,
             responsibilityAgreement = true
         },
-        submit = true
+        submit
     };
 
     private static object ValidDailyBody(string key) => new

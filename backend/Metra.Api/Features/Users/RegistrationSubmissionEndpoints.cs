@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Users;
 
@@ -36,8 +37,7 @@ public sealed class SupabaseRegistrationSubmissionService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public async Task<JsonElement?> GetRequestableRolesAsync(CancellationToken cancellationToken)

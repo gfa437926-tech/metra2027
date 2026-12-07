@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 
 namespace Metra.Api.Features.Users;
 
@@ -36,8 +37,7 @@ public sealed class SupabaseStationAssignmentService(
     private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
 
     public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
+        SupabaseEndpointRules.IsAllowedBaseUrl(_url) &&
         !string.IsNullOrWhiteSpace(_key);
 
     public async Task<JsonElement?> GetAssignableRolesAsync(CancellationToken cancellationToken)
@@ -85,7 +85,6 @@ public sealed class SupabaseStationAssignmentService(
         });
         return await SendOutcomeAsync(message, cancellationToken);
     }
-
 
     public async Task<StationAssignmentOutcome> RevokeAsync(
         Guid stationId, Guid assignmentId, Guid actorUserId,
@@ -171,7 +170,6 @@ public static class StationAssignmentDecisionRequestGuard
     }
 }
 
-
 public static class StationAssignmentRevocationRequestGuard
 {
     public static string? GetError(StationAssignmentRevocationRequest? request)
@@ -254,7 +252,6 @@ public static class StationAssignmentEndpoints
         .RequireStationPermission("users.station.manage")
         .WithTags("Users")
         .WithName("DecideStationAssignment");
-
 
         endpoints.MapPost("/api/v1/stations/{stationId:guid}/assignments/{assignmentId:guid}/revoke", async (
             Guid stationId, Guid assignmentId, StationAssignmentRevocationRequest? request, HttpContext http,

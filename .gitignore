@@ -14,3 +14,8 @@
 
 # Local deployment output
 /artifacts/
+
+# Local secrets and environment overrides
+.env.local
+.env.local.*
+!.env.local.example
