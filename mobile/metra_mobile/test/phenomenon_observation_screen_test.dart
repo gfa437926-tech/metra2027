@@ -11,6 +11,37 @@ import 'package:metra_mobile/core/observations/observation_submission_identity_s
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/observations/phenomenon_observation_screen.dart';
 
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  Future<void> future, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  var completed = false;
+  Object? failure;
+  StackTrace? failureStack;
+  future.then((_) {
+    completed = true;
+  }, onError: (Object error, StackTrace stack) {
+    failure = error;
+    failureStack = stack;
+    completed = true;
+  });
+
+  const interval = Duration(milliseconds: 50);
+  var elapsed = Duration.zero;
+  while (!completed && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  if (!completed) {
+    throw TestFailure(
+      'Expected phenomenon submission did not reach the network within $timeout',
+    );
+  }
+  if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
@@ -206,13 +237,14 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال بلاغ الظاهرة');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
-      await submitStarted.future;
+      await _pumpUntil(tester, submitStarted.future);
 
       updateParent(() => selectedStation = nextStationId);
       await tester.pumpAndSettle();
@@ -234,7 +266,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),
