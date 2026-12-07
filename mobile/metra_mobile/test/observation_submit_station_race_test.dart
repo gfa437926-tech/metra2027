@@ -702,4 +702,53 @@ void main() {
     api.close();
   });
 
+  test('station switch during initial durable draft write prevents network submission', () async {
+    final backend = _GateDraftSecureBackend();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+
+    var stationContextCurrent = true;
+    var networkCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'account-A-token',
+      client: MockClient((request) async {
+        networkCalls++;
+        return http.Response('unexpected request', 500);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: ObservationSubmissionIdentityStore(
+        secureStore: MetraLocalSecureStore.forTesting(),
+      ),
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: {'temperature': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+      stillCurrent: () => stationContextCurrent,
+    );
+
+    await backend.writeStarted.future;
+    stationContextCurrent = false; // The selected station changed to B.
+    backend.writeGate.complete();
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('تغيّر الحساب أو سياق المحطة'));
+    expect(networkCalls, 0);
+
+    expect(drafts.get(stationA, 'hourly')?.values['temperature'], 28);
+    expect(drafts.get(stationB, 'hourly'), isNull);
+    api.close();
+  });
+
 }
