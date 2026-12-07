@@ -44,7 +44,7 @@ jobs:
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -57,12 +57,54 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      - name: Run Flutter tests serially with bounded test/process timeouts
+        timeout-minutes: 52
+        # The draft and retry stores intentionally share serialized state in this
+        # isolate; serial widget tests prevent cross-test singleton interference.
+        run: timeout --signal=TERM --kill-after=30s 50m flutter test --concurrency=1 --reporter expanded --timeout 90s
       - run: flutter build web --release
-      - name: Upload Flutter Web release artifact
+      - name: Test Android manifest hardening helper
+        run: python3 -m unittest discover -s tool -p 'test_*.py'
+      - name: Generate Android platform runner
+        run: flutter create --platforms=android .
+      - name: Disable Android app backups for protected local storage
+        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+      - name: Build unsigned Android release APK
+        run: flutter build apk --release
+      - name: Upload Flutter Web and Android validation artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: metra-mobile-web-release
-          path: mobile/metra_mobile/build/web/
+          name: metra-mobile-web-and-unsigned-android-apk
+          path: |
+            mobile/metra_mobile/build/web/
+            mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: Flutter iOS build (unsigned validation)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-fatal-infos
+      - name: Generate iOS platform runner
+        run: flutter create --platforms=ios .
+      - name: Build unsigned iOS application
+        run: flutter build ios --release --no-codesign
+      - name: Upload unsigned iOS validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-unsigned-ios-app
+          path: mobile/metra_mobile/build/ios/iphoneos/Runner.app
           if-no-files-found: error
           retention-days: 14
