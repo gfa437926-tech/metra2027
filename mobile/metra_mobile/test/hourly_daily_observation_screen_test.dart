@@ -76,7 +76,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('الرصد الساعي'), findsOneWidget);
     expect(find.text('التحقق وإرسال الرصد الساعي'), findsOneWidget);
     expect(find.byType(FilledButton), findsWidgets);
@@ -94,7 +95,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('الرصد اليومي'), findsOneWidget);
     expect(find.text('التحقق وإرسال الرصد اليومي'), findsOneWidget);
     api.close();
@@ -113,7 +115,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final submit = find.text('التحقق وإرسال الرصد الساعي');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -163,7 +166,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     final submit = find.text('التحقق وإرسال الرصد الساعي');
     await tester.ensureVisible(submit);
@@ -236,7 +240,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
       await tester.ensureVisible(submit);
@@ -345,7 +350,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
       await tester.ensureVisible(submit);
@@ -445,7 +451,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد اليومي');
       await tester.ensureVisible(submit);
@@ -517,7 +524,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final submit = find.text('التحقق وإرسال الرصد اليومي');
     await tester.ensureVisible(submit);
     await tester.tap(submit);

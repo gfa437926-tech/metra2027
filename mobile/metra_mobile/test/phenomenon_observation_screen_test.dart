@@ -40,7 +40,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('ظواهر'), findsWidgets);
+    expect(find.text('بلاغ ظاهرة جوية'), findsOneWidget);
     expect(find.byType(FilledButton), findsWidgets);
     api.close();
   });
