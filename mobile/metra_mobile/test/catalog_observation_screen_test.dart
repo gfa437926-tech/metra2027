@@ -180,7 +180,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
-      await tester.pumpAndSettle();
+      // The form intentionally shows an animated progress indicator while
+      // durable storage and draft retirement complete. pumpAndSettle would
+      // wait forever for that animation; pump bounded frames until the draft
+      // is cleared by the successful save transaction instead.
+      await tester.pump();
+      var elapsed = Duration.zero;
+      while (drafts.hasDraft(station, 'rainfall') &&
+          elapsed < const Duration(seconds: 10)) {
+        await tester.pump(const Duration(milliseconds: 50));
+        elapsed += const Duration(milliseconds: 50);
+      }
+      await tester.pump();
 
       final saved = records.list(stationId: station, formType: 'rainfall');
       expect(saved, hasLength(1));
