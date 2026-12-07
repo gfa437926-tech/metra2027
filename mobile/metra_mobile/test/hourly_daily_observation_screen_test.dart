@@ -275,7 +275,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump();
 
-      final submit = find.text('التحقق وإرسال الرصد الساعي');
       // The submit control is fixed in the form footer and already visible;
       // tap its stable key instead of asking ensureVisible to scroll the
       // nested observation form during a pending-submit race.
@@ -380,7 +379,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final submit = find.text('التحقق وإرسال الرصد الساعي');
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
@@ -474,7 +472,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final submit = find.text('التحقق وإرسال الرصد اليومي');
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
@@ -712,7 +709,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pump();
 
-      final submit = find.text('التحقق وإرسال الرصد اليومي');
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
       await _pumpUntil(tester, submitStarted.future);
