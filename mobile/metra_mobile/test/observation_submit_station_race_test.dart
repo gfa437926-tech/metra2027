@@ -41,6 +41,15 @@ void main() {
   const stationA = '11111111-1111-4111-8111-111111111111';
   const stationB = '22222222-2222-4222-8222-222222222222';
 
+  // Each test owns an isolated store. Clear legacy plaintext keys before
+  // loading injected secure backends so migration cannot block a gated write
+  // before the test has a chance to release its gate.
+  setUp(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove('metra2027.observation_drafts.v2');
+    await preferences.remove('metra2027.observation_drafts.v1');
+  });
+
   test('station switch while submit is pending preserves original draft and retry identity', () async {
     final submitStarted = Completer<void>();
     final submitGate = Completer<http.Response>();
