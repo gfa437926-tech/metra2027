@@ -8,10 +8,14 @@ import 'package:metra_mobile/core/catalog_integration/catalog_observation_reposi
 import 'package:metra_mobile/core/catalog_integration/catalog_submission_state.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/catalog_observation_screen.dart';
 
 void main() {
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
   testWidgets(
     'agricultural catalogue shows local-only banner and field count',
     (tester) async {
@@ -134,6 +138,56 @@ void main() {
 
     ObservationDraftStore.instance.clearAll();
   });
+  testWidgets(
+    'successful catalogue save is durable before the form reports completion',
+    (tester) async {
+      const station = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+      const account = '33333333-3333-4333-8333-333333333333';
+      SharedPreferences.setMockInitialValues({});
+      final records = LocalCatalogRecordStore.instance;
+      await records.clearAll(persist: true);
+      records.setActiveAccountKey(account);
+      await records.ensureLoaded();
+      final repository = _ImmediateCatalogueRepository();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CatalogObservationScreen(
+              title: 'اختبار الحفظ المحلي',
+              fields: const [
+                MetraObservationField(id: 'note', label: 'ملاحظة'),
+              ],
+              formCode: 'test',
+              formType: CatalogFormType.rainfall,
+              stationId: station,
+              repository: repository,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pumpAndSettle();
+
+      final saved = records.list(stationId: station, formType: 'rainfall');
+      expect(saved, hasLength(1));
+      expect(saved.single.accountKey, account);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('metra2027.local_catalog_records.v1');
+      expect(raw, isNotNull);
+      expect(
+        (jsonDecode(raw!) as List).cast<Map<String, dynamic>>().any(
+          (row) => row['id'] == saved.single.id,
+        ),
+        isTrue,
+      );
+
+      records.setActiveAccountKey(null);
+      await records.clearAll(persist: true);
+    },
+  );
+
   testWidgets(
     'late local catalogue validation cannot save after the active account changes',
     (tester) async {
@@ -271,4 +325,21 @@ class _PendingCatalogueRepository implements CatalogObservationRepository {
     wasCalled = true;
     return pending.future;
   }
+}
+
+class _ImmediateCatalogueRepository implements CatalogObservationRepository {
+  @override
+  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
+      const <MetraObservationField>[];
+
+  @override
+  Future<CatalogSubmissionResult> submitLocal({
+    required CatalogFormType type,
+    required String stationId,
+    required Map<String, Object?> values,
+  }) async =>
+      const CatalogSubmissionResult(
+        phase: CatalogSubmissionPhase.localAccepted,
+        messageAr: 'حُفظ محلياً',
+      );
 }
