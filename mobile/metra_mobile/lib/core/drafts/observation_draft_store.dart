@@ -600,28 +600,33 @@ class ObservationDraftStore extends ChangeNotifier {
   }
 
   static bool _looksLikeSecret(String id) {
-    final normalized = id.trim().toLowerCase().replaceAll('-', '_');
+    // Normalize separators so snake_case, kebab-case and camelCase
+    // credential names receive the same protection. Do not match the bare
+    // word "refresh": it can occur in legitimate meteorological fields such
+    // as refreshRate and must not cause scientific observations to disappear.
+    final normalized = id.trim().toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
     if (normalized.isEmpty) return false;
     const markers = <String>[
       'password',
       'token',
       'secret',
       'apikey',
-      'api_key',
-      'access_token',
-      'refresh',
-      'session',
+      'accesstoken',
+      'refreshtoken',
+      'sessiontoken',
+      'sessionid',
+      'sessionkey',
       'jwt',
       'bearer',
-      'private_key',
       'privatekey',
       'credential',
       'authorization',
     ];
-    for (final marker in markers) {
-      if (normalized.contains(marker)) return true;
-    }
-    return false;
+    if (normalized == 'session' || normalized == 'refresh') return true;
+    return markers.any(normalized.contains);
   }
 
   static bool _isEffectivelyEmpty(Object? value) {
