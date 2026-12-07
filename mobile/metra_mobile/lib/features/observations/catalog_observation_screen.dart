@@ -156,36 +156,59 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
   ) async {
     if (!context.mounted) return;
 
-    if (widget.formType != null &&
-        widget.stationId != null &&
-        widget.stationId!.trim().isNotEmpty) {
+    final formTypeAtStart = widget.formType;
+    final stationIdAtStart = widget.stationId?.trim();
+    if (formTypeAtStart != null &&
+        stationIdAtStart != null &&
+        stationIdAtStart.isNotEmpty) {
       final accountAtStart =
           LocalCatalogRecordStore.instance.activeAccountKey;
+      final generationAtStart = _formGeneration;
       final result = await _repo.submitLocal(
-        type: widget.formType!,
-        stationId: widget.stationId!,
-        values: values,
+        type: formTypeAtStart,
+        stationId: stationIdAtStart,
+        values: Map<String, Object?>.unmodifiable(values),
       );
       if (!context.mounted) return;
+
+      // A local catalogue validation may be asynchronous. Never let its late
+      // completion write a record into a newly selected station, account, or
+      // replacement form generation.
+      bool operationIsCurrent() =>
+          context.mounted &&
+          widget.stationId?.trim() == stationIdAtStart &&
+          widget.formType == formTypeAtStart &&
+          _formGeneration == generationAtStart &&
+          LocalCatalogRecordStore.instance.activeAccountKey == accountAtStart;
+
+      if (!operationIsCurrent()) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تغير الحساب أو المحطة أثناء التحقق. لم يُحفظ السجل.',
+            ),
+          ),
+        );
+        return;
+      }
       assert(!result.claimsServerPersistence);
 
       if (result.isSuccess) {
-        if (LocalCatalogRecordStore.instance.activeAccountKey !=
-            accountAtStart) {
+        await LocalCatalogRecordStore.instance.ensureLoaded();
+        if (!operationIsCurrent()) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             const SnackBar(
               content: Text(
-                'تغير الحساب أثناء الحفظ. لم يُكتب السجل تحت الحساب الجديد.',
+                'تغير الحساب أو المحطة أثناء الحفظ. لم يُحفظ السجل.',
               ),
             ),
           );
           return;
         }
-        await LocalCatalogRecordStore.instance.ensureLoaded();
         final record = LocalCatalogRecordStore.instance.upsert(
           id: widget.existingRecordId,
-          stationId: widget.stationId!,
-          formType: widget.formType!.code,
+          stationId: stationIdAtStart,
+          formType: formTypeAtStart.code,
           values: values,
           accountKey: accountAtStart,
         );
@@ -193,18 +216,18 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
           titleAr: 'سجل محلي جديد',
           bodyAr:
               'حُفظ «${widget.title}» محلياً على المحطة (لا إرسال للخادم).',
-          category: widget.formType!.code.contains('fault')
+          category: formTypeAtStart.code.contains('fault')
               ? 'fault'
               : 'observation',
           sourceKey: record.id,
         );
-        if (_canDraft) {
+        if (stationIdAtStart.isNotEmpty) {
           ObservationDraftStore.instance.clear(
-            widget.stationId!,
-            _draftFormType!,
+            stationIdAtStart,
+            formTypeAtStart.code,
           );
         }
-        if (mounted) {
+        if (mounted && operationIsCurrent()) {
           setState(() {
             _draft = null;
             _fieldErrors = const {};
@@ -223,7 +246,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         return;
       }
 
-      if (mounted) {
+      if (mounted && operationIsCurrent()) {
         setState(() {
           _fieldErrors = Map<String, String>.from(result.validationErrors);
           _formGeneration++;
