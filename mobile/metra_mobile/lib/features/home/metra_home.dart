@@ -19,7 +19,6 @@ import '../admin/station_administration_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
-import '../forecast_centres/forecast_centre_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -85,10 +84,6 @@ class _MetraHomeState extends State<MetraHome> {
         selectedStationId: _selectedStationId,
         onStationSelected: (id) => setState(() => _selectedStationId = id),
       ),
-      ForecastCentreScreen(
-        key: ValueKey('forecast-centre:${widget.userId ?? "signed-out"}'),
-        api: widget.api,
-      ),
       _selectedStationId == null
         ? const _InformationPage(
             icon: Icons.fact_check_outlined,
@@ -133,7 +128,6 @@ class _MetraHomeState extends State<MetraHome> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
-          NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'مراكز التنبؤ'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الرصد'),
           NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'الإشعارات'),
           NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'التقارير'),
@@ -354,12 +348,12 @@ class _HomeOverview extends StatelessWidget {
       gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF061746), Color(0xFF0754B5)])),
       child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.cloud_outlined, color: Colors.white, size: 38), SizedBox(height: 16),
-        Text('ذكاء الأرصاد يبدأ من بيانات موثوقة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+        Text('جودة الرصد تبدأ من بيانات موثوقة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
         SizedBox(height: 8), Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
       ])),
     const SizedBox(height: 18),
-    const _StatusCard(icon: Icons.cloud_off_outlined, title: 'الطقس المباشر غير متصل',
-      description: 'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر البيانات عند ربط مصدر الرصد المعتمد.'),
+    const _StatusCard(icon: Icons.cloud_off_outlined, title: 'مصادر القياس المباشر غير متصلة',
+      description: 'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.'),
     const SizedBox(height: 12),
     _ActionCard(icon: Icons.map_outlined, title: 'استعراض المحطات',
       description: 'عرض المحطات الكلاسيكية والآلية من الدليل المعتمد.', onTap: onOpenStations),
