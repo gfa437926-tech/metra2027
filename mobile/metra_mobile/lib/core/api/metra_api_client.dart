@@ -128,7 +128,10 @@ class MetraApiClient {
   final Uri? _baseUri;
   final http.Client _client;
   final Duration _requestTimeout;
-  bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
+  bool get isConfigured => ApiConfig.isValidUrl(
+    _baseUri?.toString() ?? '',
+    allowLocalHttp: ApiConfig.isLocalMode,
+  );
 
   static final RegExp _uuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
