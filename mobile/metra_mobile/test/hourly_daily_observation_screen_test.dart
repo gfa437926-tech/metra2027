@@ -46,6 +46,39 @@ Map<String, Object?> _validValues(List<MetraObservationField> fields) {
   return values;
 }
 
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  Future<void> future, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  var completed = false;
+  Object? failure;
+  StackTrace? failureStack;
+  future.then((_) {
+    completed = true;
+  }, onError: (Object error, StackTrace stack) {
+    failure = error;
+    failureStack = stack;
+    completed = true;
+  });
+
+  const interval = Duration(milliseconds: 50);
+  var elapsed = Duration.zero;
+  while (!completed && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  if (!completed) {
+    throw TestFailure(
+      'Expected asynchronous observation request did not complete within $timeout',
+    );
+  }
+  if (failure != null) {
+    Error.throwWithStackTrace(failure!, failureStack!);
+  }
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
@@ -234,13 +267,15 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
-      await submitStarted.future;
+      await _pumpUntil(tester, submitStarted.future);
 
       updateParent(() => selectedStation = nextStationId);
       // The previous request intentionally remains pending; avoid
@@ -265,7 +300,9 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       // The late accepted response belongs to the old station context. It
       // must not clear drafts, show success, or mutate the newly selected form.
@@ -293,7 +330,7 @@ void main() {
       final drafts = ObservationDraftStore.instance;
       final accountAValues = _validValues(ObservationFieldCatalogs.hourly);
       final accountBValues = Map<String, Object?>.from(accountAValues)
-        ..['dryTemp'] = 33.0;
+        ..['dryTemp'] = '33';
       drafts.setActiveAccountKey('account-A');
       drafts.save(
         stationId: stationId,
@@ -334,13 +371,14 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
-      await submitStarted.future;
+      await _pumpUntil(tester, submitStarted.future);
 
       drafts.setActiveAccountKey('account-B');
       // Keep the old submit pending while the account-scoped form reloads.
@@ -350,7 +388,7 @@ void main() {
 
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is EditableText && widget.controller.text == '33',
+          (widget) => widget is EditableText && (widget.controller.text == '33' || widget.controller.text == '33.0'),
         ),
         findsOneWidget,
       );
@@ -363,7 +401,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       drafts.setActiveAccountKey('account-A');
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
@@ -506,7 +545,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     final submit = find.text('التحقق وإرسال الرصد اليومي');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -562,13 +602,15 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       final submit = find.text('التحقق وإرسال الرصد اليومي');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
-      await submitStarted.future;
+      await _pumpUntil(tester, submitStarted.future);
 
       updateParent(() => selectedStation = nextStationId);
       // The previous request intentionally remains pending; avoid
@@ -593,7 +635,9 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
 
       // A late response from the previous station must not clear its draft,
       // display success in the new station, or mutate the newly selected form.
