@@ -48,6 +48,33 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
+    public void Supabase_services_remain_unconfigured_without_an_explicit_https_project_url()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
+    }
+
+    [Fact]
+    public void Supabase_services_reject_plain_http_even_when_a_service_key_is_present()
+    {
+        using var configuredFactory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Supabase:Url"] = "http://localhost:54321",
+                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                })));
+        using var scope = configuredFactory.Services.CreateScope();
+
+        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
+    }
+
+    [Fact]
     public async Task Health_endpoint_is_anonymous()
     {
         using var response = await _client.GetAsync("/api/v1/health");
