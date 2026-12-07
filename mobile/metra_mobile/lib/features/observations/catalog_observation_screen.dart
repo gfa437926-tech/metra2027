@@ -150,6 +150,31 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
 
   Widget? _draftBanner() => ObservationDraftUi.banner(_draft);
 
+  Object? _snapshotValue(Object? value) {
+    if (value is Map) {
+      final snapshot = <String, Object?>{};
+      for (final entry in value.entries) {
+        if (entry.key is! String) {
+          throw const FormatException('Catalogue value keys must be strings');
+        }
+        snapshot[entry.key as String] = _snapshotValue(entry.value);
+      }
+      return Map<String, Object?>.unmodifiable(snapshot);
+    }
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_snapshotValue));
+    }
+    return value;
+  }
+
+  Map<String, Object?> _snapshotValues(Map<String, Object?> values) {
+    final snapshot = <String, Object?>{};
+    for (final entry in values.entries) {
+      snapshot[entry.key] = _snapshotValue(entry.value);
+    }
+    return Map<String, Object?>.unmodifiable(snapshot);
+  }
+
   Future<void> _onSubmit(
     BuildContext context,
     Map<String, Object?> values,
@@ -164,8 +189,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
       // Snapshot every mutable input before crossing the async validation
       // boundary. The form may be rebuilt or its values map may be reused
       // while the local repository is still validating.
-      final valuesAtStart =
-          Map<String, Object?>.unmodifiable(Map<String, Object?>.from(values));
+      final valuesAtStart = _snapshotValues(values);
       final accountAtStart =
           LocalCatalogRecordStore.instance.activeAccountKey;
       final draftAtStart = ObservationDraftStore.instance.get(
