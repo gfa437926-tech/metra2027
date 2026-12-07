@@ -10,6 +10,22 @@ void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('padded active account identity fails closed', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey(' account-a ');
+    await store.ensureLoaded();
+
+    expect(store.activeAccountKey, isNull);
+    final record = store.upsert(
+      id: 'anonymous-after-invalid-scope',
+      stationId: 'station-1',
+      formType: 'rainfall',
+      values: const {'amount': 2},
+    );
+    expect(record.accountKey, isNull);
+  });
+
   test('malformed disk JSON is counted as corrupt exactly once', () async {
     SharedPreferences.setMockInitialValues({
       'metra2027.local_catalog_records.v1': '{malformed',
