@@ -44,6 +44,39 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+
+  test('credential filtering preserves refresh-rate fields and rejects decorated tokens', () async {
+    final backend = _MemorySecureBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+
+    store.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {
+        'refreshRate': 2.5,
+        'refresh_rate': 3.0,
+        'temperature': 21,
+        'refreshToken': 'must-not-persist',
+        'access_token_expires_at': 'must-not-persist',
+        'passwordConfirmation': 'must-not-persist',
+        'sessionId': 'must-not-persist',
+      },
+    );
+    await store.flush();
+
+    final saved = store.get('station-1', 'hourly');
+    expect(saved?.values['refreshRate'], 2.5);
+    expect(saved?.values['refresh_rate'], 3.0);
+    expect(saved?.values['temperature'], 21);
+    expect(saved?.values.containsKey('refreshToken'), isFalse);
+    expect(saved?.values.containsKey('access_token_expires_at'), isFalse);
+    expect(saved?.values.containsKey('passwordConfirmation'), isFalse);
+    expect(saved?.values.containsKey('sessionId'), isFalse);
+  });
+
   test('separate store instances preserve concurrent account-scoped drafts',
       () async {
     final backend = _MemorySecureBackend();
