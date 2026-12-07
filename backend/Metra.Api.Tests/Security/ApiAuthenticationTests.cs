@@ -81,10 +81,13 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     {
         using var isolatedFactory = _factory.WithWebHostBuilder(builder =>
         {
+            // UseSetting participates in the host configuration before Program
+            // evaluates the provider mode. ConfigureAppConfiguration alone is
+            // applied too late for the startup-time isolation guard.
+            builder.UseSetting("METRA_BACKEND_MODE", mode);
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["METRA_BACKEND_MODE"] = mode,
                     ["Supabase:Url"] = "https://metra-test.supabase.co",
                     ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
                 }));
