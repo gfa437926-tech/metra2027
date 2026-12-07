@@ -276,10 +276,15 @@ void main() {
       await tester.pump();
 
       final submit = find.text('التحقق وإرسال الرصد الساعي');
+      print('METRA_DIAG hourly-station: before ensureVisible');
       await tester.ensureVisible(submit);
+      print('METRA_DIAG hourly-station: after ensureVisible');
       await tester.tap(submit);
+      print('METRA_DIAG hourly-station: after tap');
       await tester.pump();
+      print('METRA_DIAG hourly-station: after pump');
       await _pumpUntil(tester, submitStarted.future);
+      print('METRA_DIAG hourly-station: request started');
 
       updateParent(() => selectedStation = nextStationId);
       // The previous request intentionally remains pending; avoid
