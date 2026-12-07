@@ -217,13 +217,8 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
           LocalCatalogRecordStore.instance.activeAccountKey == accountAtStart;
 
       if (!operationIsCurrent()) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'تغير الحساب أو المحطة أثناء التحقق. لم يُحفظ السجل.',
-            ),
-          ),
-        );
+        // The result belongs to a context that is no longer visible. Do not
+        // surface a stale message through the newly selected station/account.
         return;
       }
       assert(!result.claimsServerPersistence);
@@ -231,16 +226,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
       if (result.isSuccess) {
         await LocalCatalogRecordStore.instance.ensureLoaded();
         if (!context.mounted) return;
-        if (!operationIsCurrent()) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(
-              content: Text(
-                'تغير الحساب أو المحطة أثناء الحفظ. لم يُحفظ السجل.',
-              ),
-            ),
-          );
-          return;
-        }
+        if (!operationIsCurrent()) return;
         final recordStore = LocalCatalogRecordStore.instance;
         final record = recordStore.upsert(
           id: existingRecordIdAtStart,
