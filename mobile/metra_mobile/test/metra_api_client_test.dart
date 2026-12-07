@@ -106,7 +106,7 @@ void main() {
   });
 
 
-  test('station directory rejects invalid and duplicate station identifiers', () {
+  test('station directory rejects invalid station identifiers', () {
     final base = <String, dynamic>{
       'local_station_code': 'ST-001',
       'name_ar': 'محطة اختبار',
@@ -235,6 +235,39 @@ void main() {
         'statusCode',
         413,
       )),
+    );
+    client.close();
+  });
+
+
+  test('station directory rejects duplicate identifiers across pages', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'directory-token',
+      client: MockClient((request) async {
+        final offset = int.parse(request.url.queryParameters['offset']!);
+        final count = offset == 0 ? 500 : 1;
+        final rows = List.generate(count, (index) {
+          final n = offset == 0 ? index : 0;
+          return {
+            'id': '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}',
+            'local_station_code': 'ST-$offset-$index',
+            'name_ar': 'Station $offset $index',
+            'name_en': 'Station $offset $index',
+            'station_type': 'classic',
+            'operational_status': 'unverified',
+            'approval_status': 'pending',
+            'is_demo': false,
+            'station_coordinates': <Map<String, dynamic>>[],
+          };
+        });
+        return http.Response(jsonEncode(rows), 200);
+      }),
+    );
+
+    await expectLater(
+      client.getAllStationDirectory(),
+      throwsFormatException,
     );
     client.close();
   });
