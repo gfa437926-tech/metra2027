@@ -54,7 +54,12 @@ bool isSupabasePublishableKey(String value) {
   }
 }
 
+/// Local backend mode must never initialize Supabase, even if stale remote
+/// credentials are also present in the build environment.
+bool isSupabaseAuthEnabledForMode(String backendMode) => backendMode != 'local';
+
 bool get isMetraSupabaseConfigured =>
+    isSupabaseAuthEnabledForMode(ApiConfig.backendMode) &&
     ApiConfig.isValidUrl(metraSupabaseUrl) &&
     isSupabasePublishableKey(metraSupabasePublishableKey);
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
