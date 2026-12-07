@@ -129,7 +129,7 @@ void main() {
         final offset = int.parse(request.url.queryParameters['offset']!);
         final limit = int.parse(request.url.queryParameters['limit']!);
         final count = offset < 10000 ? 500 : 0;
-        final rows = List.generate(count.clamp(0, limit), (index) {
+        final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
             'id': 'station-$n',
@@ -161,7 +161,7 @@ void main() {
         final offset = int.parse(request.url.queryParameters['offset']!);
         final limit = int.parse(request.url.queryParameters['limit']!);
         final count = offset < 10000 ? 500 : 1;
-        final rows = List.generate(count.clamp(0, limit), (index) {
+        final rows = List.generate(count.clamp(0, limit).toInt(), (index) {
           final n = offset + index;
           return {
             'id': 'station-$n',
