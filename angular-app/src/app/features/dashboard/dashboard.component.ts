@@ -192,6 +192,7 @@ export class DashboardComponent {
   }
   greetingTime = this.getGreetingTime();
   toastMessage = '';
+  private toastGeneration = 0;
 
   readonly basicReports: DashboardCard[] = [
     { title: 'النشرات الساعية', icon: 'fa-regular fa-clock', description: 'إرسال وعرض التقارير الساعية لبيانات الطقس مثل الحرارة والرطوبة والرياح', path: '/reports/hourly', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
@@ -237,8 +238,12 @@ export class DashboardComponent {
   }
 
   showPending(name: string): void {
+    const generation = ++this.toastGeneration;
     this.toastMessage = name.includes('تحديث') || name.includes('تسجيل الخروج') ? name : `${name} قيد النقل إلى النسخة الجديدة`;
-    window.setTimeout(() => this.toastMessage = '', 3500);
+    window.setTimeout(() => {
+      // An older toast timer must never clear a newer message.
+      if (generation === this.toastGeneration) this.toastMessage = '';
+    }, 3500);
   }
 
   private getGreetingTime(): string {

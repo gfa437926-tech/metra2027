@@ -847,3 +847,10 @@ test('late registration decisions do not publish success or errors into a differ
   assert.match(registration, /if \(isSameView\(\)\) this\.error = this\.errorMessage\(error\)/);
   assert.match(registration, /if \(!isSameScope\(\)\) return;[\s\S]*?await this\.loadQueue\(\)/);
 });
+
+test('an older dashboard toast timer cannot clear a newer notification', () => {
+  const dashboard = read('../src/app/features/dashboard/dashboard.component.ts');
+  assert.match(dashboard, /private toastGeneration = 0/);
+  assert.match(dashboard, /const generation = \+\+this\.toastGeneration/);
+  assert.match(dashboard, /if \(generation === this\.toastGeneration\) this\.toastMessage = ''/);
+});
