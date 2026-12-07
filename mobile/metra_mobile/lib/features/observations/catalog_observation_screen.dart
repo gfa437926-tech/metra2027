@@ -195,6 +195,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
 
       if (result.isSuccess) {
         await LocalCatalogRecordStore.instance.ensureLoaded();
+        if (!context.mounted) return;
         if (!operationIsCurrent()) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
             const SnackBar(
@@ -227,6 +228,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
             formTypeAtStart.code,
           );
         }
+        if (!context.mounted) return;
         if (mounted && operationIsCurrent()) {
           setState(() {
             _draft = null;
