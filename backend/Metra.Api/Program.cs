@@ -8,6 +8,18 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Backend mode is an explicit isolation boundary. The legacy default remains
+// Supabase for existing deployments, while local/unknown modes must never
+// reuse remote Supabase credentials accidentally. This guard does not pretend
+// that a local persistence/authentication provider is available; readiness
+// remains closed until such a provider is implemented and registered.
+var backendMode = builder.Configuration["METRA_BACKEND_MODE"] ?? "supabase";
+if (backendMode is not ("supabase" or "nitc"))
+{
+    builder.Configuration["Supabase:Url"] = null;
+    builder.Configuration["Supabase:ServiceRoleKey"] = null;
+}
+
 // Never silently select a remote database project. A missing URL must leave
 // Supabase-backed services unconfigured and readiness closed (503).
 var supabaseUrl = builder.Configuration["Supabase:Url"];
