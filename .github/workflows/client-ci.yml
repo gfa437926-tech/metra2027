@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "angular-app/**"
       - "mobile/metra_mobile/**"
       - ".github/workflows/client-ci.yml"
       - ".github/workflows/deploy-pages.yml"
@@ -23,6 +24,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  angular:
+    name: Angular build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: angular-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: angular-app/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
