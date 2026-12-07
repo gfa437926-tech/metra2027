@@ -85,7 +85,8 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
         {
             ["METRA_BACKEND_MODE"] = mode,
             ["Supabase:Url"] = "https://metra-test.supabase.co",
-            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder",
+            ["Authentication:Authority"] = "https://remote-auth.example"
         });
 
         var selectedMode = BackendModeConfiguration.Apply(configuration);
@@ -93,6 +94,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
         Assert.Equal(mode, selectedMode);
         Assert.Equal(string.Empty, configuration["Supabase:Url"]);
         Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
     [Fact]
