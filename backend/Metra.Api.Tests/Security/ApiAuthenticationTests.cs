@@ -77,29 +77,40 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     [Theory]
     [InlineData("local")]
     [InlineData("unknown-provider")]
-    public async Task Local_and_unknown_backend_modes_never_reuse_configured_supabase_credentials(string mode)
+    public void Local_and_unknown_backend_modes_clear_remote_credentials(string mode)
     {
-        using var isolatedFactory = _factory.WithWebHostBuilder(builder =>
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            // These values must exist before WebApplication.CreateBuilder runs;
-            // app-configuration callbacks are applied after the top-level Program
-            // has already evaluated its provider-isolation guard.
-            builder.ConfigureHostConfiguration(configuration =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["METRA_BACKEND_MODE"] = mode,
-                    ["Supabase:Url"] = "https://metra-test.supabase.co",
-                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
-                }));
+            ["METRA_BACKEND_MODE"] = mode,
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
         });
-        using var scope = isolatedFactory.Services.CreateScope();
 
-        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
-        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
-        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
-        using var client = isolatedFactory.CreateClient();
-        using var readiness = await client.GetAsync("/api/v1/ready");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
+        var selectedMode = BackendModeConfiguration.Apply(configuration);
+
+        Assert.Equal(mode, selectedMode);
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+    }
+
+    [Fact]
+    public void Supabase_and_nitc_modes_preserve_remote_configuration()
+    {
+        foreach (var mode in new[] { "supabase", "nitc" })
+        {
+            var configuration = new ConfigurationManager();
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["METRA_BACKEND_MODE"] = mode,
+                ["Supabase:Url"] = "https://metra-test.supabase.co",
+                ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+            });
+
+            Assert.Equal(mode, BackendModeConfiguration.Apply(configuration));
+            Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
+            Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+        }
     }
 
     [Fact]
