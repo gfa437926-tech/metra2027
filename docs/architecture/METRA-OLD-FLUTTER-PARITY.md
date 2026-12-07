@@ -1,0 +1,84 @@
+# METRA OLD → METRA 2027 Flutter parity register
+
+**Baseline:** legacy repository `gfa437926-tech/metra-old`, default branch `main`, tree `cd96e9e3ce68b0c109b4e47815a03ac68748afad`.
+**Flutter comparison:** `gfa437926-tech/metra2027`, commit `9587929e77f9921db312abab3b58414de83fef18`, app path `mobile/metra_mobile/`.
+**Purpose:** prevent loss of any required legacy observation, review, reporting, or operations workflow during the Flutter rebuild.
+
+This is a source inventory and initial parity assessment, **not** a claim that every legacy workflow has been fully inspected or migrated. The legacy repository is read-only and must not be changed.
+
+## Product boundary
+
+METRA is an observation-data collection, validation, review, management, and archive system. Weather forecasting is not part of the required product scope. Forecast-centre screens or menu entries must not be counted as legacy parity or as a substitute for observation/reporting workflows.
+
+## Legacy inventory
+
+The legacy tree contains 111 files, including 26 HTML pages:
+
+| Legacy area | Legacy entry pages | Flutter status at comparison commit |
+|---|---|---|
+| Authentication and main shell | `index.html`, `main.html`, `sidebar.html` | Authentication gate and Flutter shell exist; role-specific navigation parity still needs verification |
+| Manager dashboard | `managers/manager-dashboard.html` | **Missing/partial:** Flutter home is a simple landing page, not the full manager dashboard |
+| Network management | `managers/manag-net.html` | **Missing:** no equivalent complete network-management workspace identified |
+| IT management | `managers/it-maneger.html` | **Missing:** no equivalent complete IT-management workspace identified |
+| Telecom management | `managers/telecom-manager.html` | **Missing:** no equivalent complete telecom-management workspace identified |
+| Workshop management | `managers/workshop-manager.html` | **Missing:** no equivalent complete workshop/maintenance workspace identified |
+| Agricultural observations and reports | `pages/arg/send-argicultural/agricultural_reports.html` | **Partial:** agricultural catalog form exists in local-only catalog; server submission, report review, statistics, export and share parity not established |
+| Daily observations | `pages/daily/daily_send/daily.html` | **Partial:** Flutter daily form and draft/submit flow exist; full field/rule/report parity still requires comparison |
+| Equipment/telecom/IT fault reporting | `pages/fix/fix.html`, `pages/fix/fix-tel.html`, `pages/fix/it.html` | **Partial:** fault equipment, telecom and IT catalog forms exist locally; operational assignment, dispatch, lifecycle and reports are not equivalent yet |
+| Hourly climate observations | `pages/h_climate/h_climate_send/h_climate_send.html` | **Partial:** hourly-climate catalog form exists locally; server lifecycle and report parity not established |
+| Hourly observations | `pages/hourly/hourly_send/hourly_reports.html` | **Partial:** Flutter hourly form and draft/submit flow exist; full field/rule/report parity still requires comparison |
+| Rainfall observations | `pages/rain/rain_send/rainfall_reports.html` | **Partial:** rainfall catalog form exists locally; server submission/review/report lifecycle not established |
+| Soil observations | `pages/soil/soil_send/soil-send.html` | **Partial:** soil catalog form exists locally; server submission/review/report lifecycle not established |
+| Data review shell | `view-data/rec-main.html` | **Partial:** Flutter observation review screen exists for the server queue; complete reviewer dashboard parity not established |
+| Hourly report viewing | `view-data/pages/hourly_reports.html` | **Missing/partial:** Flutter reports tab currently states that operational reports are not enabled |
+| Daily report viewing | `view-data/pages/daily_reports.html` | **Missing/partial:** no equivalent operational report page confirmed |
+| Climate-hourly report viewing | `view-data/pages/climate_hourly_reports.html` | **Missing:** no equivalent report page confirmed |
+| Agricultural report viewing | `view-data/pages/agricultural_reports.html` | **Missing:** no equivalent report page confirmed |
+| Soil-temperature report viewing | `view-data/pages/soil_temperature.html` | **Missing:** no equivalent report page confirmed |
+| Rainfall report viewing | `view-data/pages/rainfall_reports.html` | **Missing:** no equivalent report page confirmed |
+| Phenomena report viewing | `view-data/pages/phenomena.html` | **Partial:** phenomenon capture/review exists; complete report/search/export parity not established |
+| Weather analytics | `view-data/pages/weather_analytics.html` | **Missing:** no equivalent observation analytics workspace confirmed |
+
+## Flutter capabilities confirmed at the comparison commit
+
+- Hourly, daily, and phenomenon observation screens are present.
+- Draft persistence, account/station scoping, submit identity/idempotency handling, and review queue UI are present.
+- The local catalogue selector exposes agricultural, hourly-climate, rainfall, soil, equipment-fault, telecom-fault, and IT-fault form definitions.
+- Local catalogue records are explicitly local-only; they are not evidence of server persistence or a completed end-to-end workflow.
+- Station directory/map, station administration, authority access, registration, notifications, and settings screens exist.
+- The reports destination in `MetraHome` is explicitly a placeholder saying operational reports are not enabled.
+- The legacy recovery screen is not a substitute for implementing all legacy screens and workflows.
+
+## Required parity acceptance for each legacy workflow
+
+A workflow is not complete merely because a similarly named screen exists. Before marking a row complete, verify:
+
+1. Every legacy field, label, unit, code list, missing-value marker, default and conditional requirement.
+2. Validation rules, cross-field constraints, date/time basis, UTC handling and reporting periods.
+3. Station, observer, account and role attribution.
+4. Draft, submit, retry, duplicate protection, correction, review, approval/rejection and archive transitions.
+5. Search, filters, pagination, historical views, statistics, print and export outputs where present in the legacy workflow.
+6. Server-side authorization and validation. Client UI visibility is not authorization.
+7. Automated Flutter widget/unit tests and backend contract/integration tests for the actual workflow.
+8. A staging acceptance test against a provisioned account and station, without touching legacy production data.
+
+## Work order
+
+- [x] Inventory the legacy repository tree and identify the 26 HTML entry pages.
+- [x] Compare the inventory against the Flutter source tree and current navigation.
+- [ ] Extract each legacy page's actual visible controls and all loaded scripts.
+- [ ] Build a field-by-field mapping for hourly, daily, rainfall, soil, agricultural and hourly-climate observations.
+- [ ] Build fault-management lifecycle mappings for equipment, telecom and IT.
+- [ ] Implement the missing Flutter report/reviewer workspaces using existing approved server contracts only.
+- [ ] Implement missing manager workspaces and role-scoped actions using existing approved contracts only.
+- [ ] Add parity tests and staging acceptance evidence for every workflow.
+- [ ] Remove or exclude forecasting-only navigation from the METRA product scope.
+- [ ] Sign off each row only after the acceptance criteria above pass.
+
+## Safety boundaries
+
+- Do not modify `metra-old`, its database, or its production records.
+- Do not introduce schema, RLS, RPC, migration, or API contract changes without explicit approval.
+- Do not invent endpoints, permission rules, data, or sample operational records.
+- Keep server authorization and validation authoritative; fail closed when identity or permission context is missing.
+- Keep local-only catalog storage clearly labelled until a real approved server workflow exists.
