@@ -161,13 +161,20 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
     if (formTypeAtStart != null &&
         stationIdAtStart != null &&
         stationIdAtStart.isNotEmpty) {
+      // Snapshot every mutable input before crossing the async validation
+      // boundary. The form may be rebuilt or its values map may be reused
+      // while the local repository is still validating.
+      final valuesAtStart =
+          Map<String, Object?>.unmodifiable(Map<String, Object?>.from(values));
       final accountAtStart =
           LocalCatalogRecordStore.instance.activeAccountKey;
       final generationAtStart = _formGeneration;
+      final titleAtStart = widget.title;
+      final existingRecordIdAtStart = widget.existingRecordId;
       final result = await _repo.submitLocal(
         type: formTypeAtStart,
         stationId: stationIdAtStart,
-        values: Map<String, Object?>.unmodifiable(values),
+        values: valuesAtStart,
       );
       if (!context.mounted) return;
 
@@ -207,16 +214,16 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
           return;
         }
         final record = LocalCatalogRecordStore.instance.upsert(
-          id: widget.existingRecordId,
+          id: existingRecordIdAtStart,
           stationId: stationIdAtStart,
           formType: formTypeAtStart.code,
-          values: values,
+          values: valuesAtStart,
           accountKey: accountAtStart,
         );
         LocalNotificationStore.instance.add(
           titleAr: 'سجل محلي جديد',
           bodyAr:
-              'حُفظ «${widget.title}» محلياً على المحطة (لا إرسال للخادم).',
+              'حُفظ «${titleAtStart}» محلياً على المحطة (لا إرسال للخادم).',
           category: formTypeAtStart.code.contains('fault')
               ? 'fault'
               : 'observation',
