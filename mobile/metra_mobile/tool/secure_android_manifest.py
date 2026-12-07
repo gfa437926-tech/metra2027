@@ -1,33 +1,57 @@
 #!/usr/bin/env python3
-"""Disable Android app backup so Keystore-bound values cannot be restored alone."""
+"""Harden the generated Android manifest for METRA's network and secure storage."""
 
 from pathlib import Path
 import sys
 
 
-def harden_manifest(path: Path) -> None:
-    content = path.read_text(encoding="utf-8")
-    start = content.find("<application")
-    if start < 0:
-        raise SystemExit("AndroidManifest.xml has no <application> element")
-    end = content.find(">", start)
-    if end < 0:
-        raise SystemExit("AndroidManifest.xml has an unterminated <application> element")
-
-    tag = content[start:end]
-    marker = 'android:allowBackup="'
+def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
+    marker = f'android:{name}="'
     if marker in tag:
         prefix, remainder = tag.split(marker, 1)
         _, separator, suffix = remainder.partition('"')
         if not separator:
-            raise SystemExit("Malformed android:allowBackup attribute")
-        tag = prefix + marker + "false" + '"' + suffix
-    else:
-        tag += ' android:allowBackup="false"'
+            raise SystemExit(f"Malformed android:{name} attribute")
+        return prefix + marker + value + '"' + suffix
+    return tag + f' android:{name}="{value}"'
 
-    hardened = content[:start] + tag + content[end:]
+
+def harden_manifest(path: Path) -> None:
+    content = path.read_text(encoding="utf-8")
+    manifest_start = content.find("<manifest")
+    if manifest_start < 0:
+        raise SystemExit("AndroidManifest.xml has no <manifest> element")
+    manifest_end = content.find(">", manifest_start)
+    if manifest_end < 0:
+        raise SystemExit("AndroidManifest.xml has an unterminated <manifest> element")
+
+    # Flutter's template may only declare INTERNET in debug/profile manifests.
+    # Ensure the release manifest can reach the HTTPS API and map tile sources.
+    if "android.permission.INTERNET" not in content:
+        content = (
+            content[: manifest_end + 1]
+            + '\n    <uses-permission android:name="android.permission.INTERNET" />'
+            + content[manifest_end + 1 :]
+        )
+
+    application_start = content.find("<application")
+    if application_start < 0:
+        raise SystemExit("AndroidManifest.xml has no <application> element")
+    application_end = content.find(">", application_start)
+    if application_end < 0:
+        raise SystemExit("AndroidManifest.xml has an unterminated <application> element")
+
+    tag = content[application_start:application_end]
+    tag = _set_boolean_attribute(tag, "allowBackup", "false")
+    tag = _set_boolean_attribute(tag, "usesCleartextTraffic", "false")
+    hardened = content[:application_start] + tag + content[application_end:]
+
+    if "android.permission.INTERNET" not in hardened:
+        raise SystemExit("Failed to add Android INTERNET permission")
     if 'android:allowBackup="false"' not in hardened:
         raise SystemExit("Failed to disable Android app backup")
+    if 'android:usesCleartextTraffic="false"' not in hardened:
+        raise SystemExit("Failed to disable Android cleartext traffic")
     path.write_text(hardened, encoding="utf-8")
 
 
@@ -38,4 +62,4 @@ if __name__ == "__main__":
     if not manifest_path.is_file():
         raise SystemExit(f"Manifest not found: {manifest_path}")
     harden_manifest(manifest_path)
-    print("Android app backup disabled for Keystore-bound secure storage.")
+    print("Android network access enabled; backups and cleartext traffic disabled.")
