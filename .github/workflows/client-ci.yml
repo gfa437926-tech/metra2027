@@ -21,8 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
-  # Keep an in-flight validation run alive; newer commits queue behind it.
+  # Isolate each validation attempt so a stale run cannot block the latest commit.
+  group: client-ci-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
