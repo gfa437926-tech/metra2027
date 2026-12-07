@@ -19,6 +19,12 @@ void main() {
       expect(isSupabaseAuthEnabledForMode('supabase'), isTrue);
       expect(isSupabaseAuthEnabledForMode('nitc'), isTrue);
     });
+
+    test('unknown modes fail closed instead of enabling remote auth', () {
+      expect(isSupabaseAuthEnabledForMode(''), isFalse);
+      expect(isSupabaseAuthEnabledForMode('production'), isFalse);
+      expect(isSupabaseAuthEnabledForMode('typo'), isFalse);
+    });
   });
 
   group('Supabase client key validation', () {
