@@ -593,7 +593,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
-      await firstSubmitStarted.future;
+      await _pumpUntil(tester, firstSubmitStarted.future);
 
       updateParent(() => selectedStation = nextStationId);
       await tester.pump();
@@ -613,7 +613,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('metra-observation-submit')));
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
-      await secondSubmitStarted.future;
+      await _pumpUntil(tester, secondSubmitStarted.future);
       expect(submitCalls, 2);
 
       // Complete the old station request after station B has already been
@@ -1055,7 +1055,7 @@ void main() {
       await tester.ensureVisible(submitKey);
       await tester.tap(submitKey);
       await tester.pump();
-      await firstSubmitStarted.future;
+      await _pumpUntil(tester, firstSubmitStarted.future);
 
       drafts.setActiveAccountKey('account-B');
       await tester.pump();
@@ -1072,7 +1072,7 @@ void main() {
       await tester.ensureVisible(submitKey);
       await tester.tap(submitKey);
       await tester.pump();
-      await secondSubmitStarted.future;
+      await _pumpUntil(tester, secondSubmitStarted.future);
       expect(submitCalls, 2);
 
       firstSubmitResponse.complete(
