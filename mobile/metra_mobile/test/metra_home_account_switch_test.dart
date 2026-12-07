@@ -9,7 +9,6 @@ import 'package:metra_mobile/features/home/metra_home.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/core/notifications/local_notification_store.dart';
-import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
@@ -82,13 +81,9 @@ void main() {
       widget.key == const ValueKey('station-directory:account-a'),
       skipOffstage: false),
       findsOneWidget);
-    expect(find.byWidgetPredicate((widget) =>
-      widget is ForecastCentreScreen &&
-      widget.key == const ValueKey('forecast-centre:account-a'),
-      skipOffstage: false),
-      findsOneWidget);
     expect(find.text('إدارة المحطة'), findsOneWidget);
     expect(find.text('الإشعارات'), findsOneWidget);
+    expect(find.text('مراكز التنبؤ'), findsNothing);
 
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
@@ -124,11 +119,6 @@ void main() {
     expect(find.byWidgetPredicate((widget) =>
       widget is StationDirectoryScreen &&
       widget.key == const ValueKey('station-directory:account-b'),
-      skipOffstage: false),
-      findsOneWidget);
-    expect(find.byWidgetPredicate((widget) =>
-      widget is ForecastCentreScreen &&
-      widget.key == const ValueKey('forecast-centre:account-b'),
       skipOffstage: false),
       findsOneWidget);
     await tester.tap(find.text('الرصد').last);
