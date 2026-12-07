@@ -168,6 +168,10 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
           Map<String, Object?>.unmodifiable(Map<String, Object?>.from(values));
       final accountAtStart =
           LocalCatalogRecordStore.instance.activeAccountKey;
+      final draftAtStart = ObservationDraftStore.instance.get(
+        stationIdAtStart,
+        formTypeAtStart.code,
+      );
       final generationAtStart = _formGeneration;
       final titleAtStart = widget.title;
       final existingRecordIdAtStart = widget.existingRecordId;
@@ -253,11 +257,26 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               : 'observation',
           sourceKey: record.id,
         );
-        if (stationIdAtStart.isNotEmpty) {
-          ObservationDraftStore.instance.clear(
-            stationIdAtStart,
-            formTypeAtStart.code,
-          );
+        var draftCleared = true;
+        if (draftAtStart != null) {
+          draftCleared = await ObservationDraftStore.instance
+              .clearForAccountAndFlush(
+                stationIdAtStart,
+                formTypeAtStart.code,
+                accountKey: accountAtStart,
+                expectedDraft: draftAtStart,
+              );
+          if (!context.mounted) return;
+          if (!operationIsCurrent()) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'حُفظ السجل محلياً ضمن حسابه الأصلي؛ لم تُمسح المسودة بعد تبديل السياق.',
+                ),
+              ),
+            );
+            return;
+          }
         }
         if (!context.mounted) return;
         if (mounted && operationIsCurrent()) {
@@ -270,9 +289,11 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              result.messageAr.isNotEmpty
-                  ? result.messageAr
-                  : 'حُفظ السجل محلياً فقط. لا إرسال إلى خادم METRA.',
+              !draftCleared
+                  ? 'حُفظ السجل محلياً، لكن تعذر تأكيد حذف المسودة؛ احتُفظ بها للاستعادة الآمنة.'
+                  : result.messageAr.isNotEmpty
+                      ? result.messageAr
+                      : 'حُفظ السجل محلياً فقط. لا إرسال إلى خادم METRA.',
             ),
           ),
         );
