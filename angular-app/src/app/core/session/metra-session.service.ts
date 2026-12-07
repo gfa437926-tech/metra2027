@@ -38,6 +38,8 @@ export class MetraSessionService {
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _requestGeneration = signal(0);
+  // Token epoch is separate from account/station generation so refresh does not invalidate submissions.
+  private readonly _authTokenGeneration = signal(0);
   private initializationGeneration = 0;
   private stationDirectoryGeneration = 0;
   private stopAuthListener: (() => void) | null = null;
@@ -61,6 +63,10 @@ export class MetraSessionService {
   watchAuthStateChanges(): void {
     if (this.stopAuthListener) return;
     this.stopAuthListener = this.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+      if (event === 'TOKEN_REFRESHED') {
+        this._authTokenGeneration.update(generation => generation + 1);
+      }
+
       if (!session?.user?.id) {
         const hadAuthenticatedUser = this.isAuthenticated();
         this.clearSession();
@@ -211,6 +217,7 @@ export class MetraSessionService {
     this.initializationGeneration += 1;
     this.stationDirectoryGeneration += 1;
     this._requestGeneration.update(generation => generation + 1);
+    this._authTokenGeneration.update(generation => generation + 1);
     this._user.set(null);
     this._activeStation.set({ station: null, loadedAt: null });
     this._stations.set([]);
@@ -236,6 +243,14 @@ export class MetraSessionService {
 
   getGeneration(): number {
     return this._requestGeneration();
+  }
+
+  getAuthTokenGeneration(): number {
+    return this._authTokenGeneration();
+  }
+
+  isAuthTokenGenerationCurrent(generation: number): boolean {
+    return generation === this._authTokenGeneration();
   }
 
   isGenerationCurrent(generation: number): boolean {

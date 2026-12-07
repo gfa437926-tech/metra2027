@@ -50,8 +50,19 @@ test('a late 401 from an older account cannot expire the newer account session',
 
 test('a delayed 401 from a previous login of the same account cannot expire the replacement session', () => {
   assert.match(interceptor, /const requestGeneration = session\.getGeneration\(\)/);
+  assert.match(interceptor, /const authTokenGeneration = session\.getAuthTokenGeneration\(\)/);
   assert.match(interceptor, /session\.isGenerationCurrent\(requestGeneration\)/);
-  assert.match(interceptor, /expectedUserId && session\.isGenerationCurrent\(requestGeneration\) &&[\s\S]*?session\.user\(\)\?\.userId === expectedUserId/);
+  assert.match(interceptor, /session\.isAuthTokenGenerationCurrent\(authTokenGeneration\)/);
+  assert.match(interceptor, /expectedUserId && session\.isGenerationCurrent\(requestGeneration\) &&[\s\S]*?session\.isAuthTokenGenerationCurrent\(authTokenGeneration\) &&[\s\S]*?session\.user\(\)\?\.userId === expectedUserId/);
+});
+
+
+test('a token refresh invalidates late 401 responses without changing the account/station request generation', () => {
+  assert.match(session, /private readonly _authTokenGeneration = signal\(0\)/);
+  assert.match(session, /event === 'TOKEN_REFRESHED'[\s\S]*?this\._authTokenGeneration\.update\(generation => generation \+ 1\)/);
+  assert.match(session, /getAuthTokenGeneration\(\): number/);
+  assert.match(session, /isAuthTokenGenerationCurrent\(generation: number\): boolean/);
+  assert.match(interceptor, /session\.isAuthTokenGenerationCurrent\(authTokenGeneration\)/);
 });
 
 test('review queue reads and decisions are pinned to the captured account', () => {

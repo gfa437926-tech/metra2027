@@ -11,6 +11,7 @@ export const authExpiryInterceptor: HttpInterceptorFn = (request, next) => {
   // Comparing only user IDs is insufficient when the same user signs out and
   // back in: a delayed response from the previous token must not expire the new session.
   const requestGeneration = session.getGeneration();
+  const authTokenGeneration = session.getAuthTokenGeneration();
   return next(request).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {
@@ -18,6 +19,7 @@ export const authExpiryInterceptor: HttpInterceptorFn = (request, next) => {
         // Only a request explicitly bound to the current account may expire that session.
         // Missing identity context fails closed and cannot invalidate an unrelated session.
         if (expectedUserId && session.isGenerationCurrent(requestGeneration) &&
+            session.isAuthTokenGenerationCurrent(authTokenGeneration) &&
             session.user()?.userId === expectedUserId) {
           void session.handleSessionExpired();
         }
