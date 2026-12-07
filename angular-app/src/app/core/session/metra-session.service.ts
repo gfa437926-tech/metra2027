@@ -166,7 +166,7 @@ export class MetraSessionService {
       const stations = await this.observationApi.getAllStations(userId);
       if (directoryGeneration !== this.stationDirectoryGeneration ||
           requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
-      const allowedStations = stations.filter(station => !station.is_demo);
+      const allowedStations = stations.filter(station => station.is_demo === false);
       this._stations.set(allowedStations);
 
       // A refreshed server directory is authoritative: revoke a station that
