@@ -163,9 +163,9 @@ void main() {
       await tester.pumpAndSettle();
       final submit = find.byKey(const Key('metra-observation-submit'));
       expect(submit, findsOneWidget);
-      await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
+      expect(repository.wasCalled, isTrue);
       expect(repository.pending.isCompleted, isFalse);
 
       // Reuse the same State with a different station while validation waits.
@@ -198,6 +198,7 @@ void main() {
 class _PendingCatalogueRepository implements CatalogObservationRepository {
   final Completer<CatalogSubmissionResult> pending =
       Completer<CatalogSubmissionResult>();
+  bool wasCalled = false;
 
   @override
   List<MetraObservationField> fieldsFor(CatalogFormType type) =>
@@ -208,5 +209,8 @@ class _PendingCatalogueRepository implements CatalogObservationRepository {
     required CatalogFormType type,
     required String stationId,
     required Map<String, Object?> values,
-  }) => pending.future;
+  }) {
+    wasCalled = true;
+    return pending.future;
+  }
 }
