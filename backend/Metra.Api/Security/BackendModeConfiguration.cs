@@ -14,7 +14,8 @@ public static class BackendModeConfiguration
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Supabase:Url"] = string.Empty,
-                ["Supabase:ServiceRoleKey"] = string.Empty
+                ["Supabase:ServiceRoleKey"] = string.Empty,
+                ["Authentication:Authority"] = string.Empty
             });
         }
 
