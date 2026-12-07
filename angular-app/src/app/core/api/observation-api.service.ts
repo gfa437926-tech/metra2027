@@ -79,7 +79,8 @@ export class ObservationApiService {
         throw new Error('أعاد الخادم صفحة محطات أكبر من الحد المطلوب.');
       }
       for (const station of page) {
-        if (!station || typeof station.id !== 'string' || !station.id.trim() || seenStationIds.has(station.id)) {
+        if (!station || typeof station.id !== 'string' || !station.id.trim() ||
+            typeof station.is_demo !== 'boolean' || seenStationIds.has(station.id)) {
           // A repeated or malformed page can otherwise make pagination loop
           // forever or publish duplicate station choices. Fail closed.
           throw new Error('أعاد دليل المحطات معرّفاً فارغاً أو مكرراً؛ أُوقف تحميل الصفحات.');
