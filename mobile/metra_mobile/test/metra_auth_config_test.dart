@@ -10,6 +10,17 @@ String legacyKey(String role) {
 }
 
 void main() {
+  group('Backend mode authentication isolation', () {
+    test('local mode never enables Supabase authentication', () {
+      expect(isSupabaseAuthEnabledForMode('local'), isFalse);
+    });
+
+    test('remote modes retain Supabase authentication support', () {
+      expect(isSupabaseAuthEnabledForMode('supabase'), isTrue);
+      expect(isSupabaseAuthEnabledForMode('nitc'), isTrue);
+    });
+  });
+
   group('Supabase client key validation', () {
     test('accepts a non-empty publishable key', () {
       expect(isSupabasePublishableKey('sb_publishable_example'), isTrue);
