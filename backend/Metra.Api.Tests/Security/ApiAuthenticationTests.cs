@@ -96,6 +96,21 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
+    public void Missing_backend_mode_keeps_legacy_supabase_default()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+        });
+
+        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
+        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+    }
+
+    [Fact]
     public void Supabase_and_nitc_modes_preserve_remote_configuration()
     {
         foreach (var mode in new[] { "supabase", "nitc" })
