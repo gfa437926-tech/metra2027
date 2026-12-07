@@ -50,6 +50,22 @@ The legacy tree contains 111 files, including 26 HTML pages:
 - The legacy recovery screen is not a substitute for implementing all legacy screens and workflows.
 
 
+
+## Legacy observation form field inventory (HTML source extraction)
+
+A first-pass control extraction was performed directly against the read-only legacy HTML files on 2026-12-07. Counts include form controls and interactive buttons in each page; they are source-control counts, not counts of meteorological data fields. Error/status elements, navigation, statistics and sharing controls are included where present, so these counts must not be interpreted as field counts.
+
+| Legacy form | Source revision | Control elements found | Meteorological field groups confirmed in source |
+|---|---|---:|---|
+| Hourly | `b5a78f633a3f8456bbf20c57cac7e4889a7bc889` | 51 | UTC observation time; dry/wet temperature; station/sea-level pressure, pressure tendency and characteristic; humidity, vapour pressure, dew point and vapour-pressure difference; wind direction/speed and averages; visibility; present/past weather; precipitation; total and layered cloud amount/type/height; cloud-cover combinations; observer notes; responsibility acknowledgement |
+| Daily | `5c4126b6186d9d51f14a224302fa676acdcb4a32` | 54 | report date and 24h/06UTC/18UTC period; minimum/maximum temperature; precipitation, snow depth and trace; weather phenomena checklist; evaporation; sunshine duration/percentage; maximum gust speed/direction/time; maximum/minimum humidity and times; observer notes; responsibility acknowledgement |
+| Rainfall | `eca4c78e3ae9b922cd30dbe8b8a6eb83ea2e6be1` | 12 | local observation time and derived UTC; rainfall amount; snow depth; observation date; responsibility acknowledgement |
+| Soil temperature | `a2c08acad658522264686c292c558b0a285dc9f2` | 26 | UTC time; soil temperatures at 5, 10, 20 and 50 cm; observer notes; responsibility confirmation |
+| Hourly climate | `d86c73be1d61c840229be199d61d4fb2b49c1773` | 40 | UTC time; dry/wet temperature; relative humidity; vapour pressure; dew point; wind direction/speed and averages; total cloud cover; observer notes; responsibility acknowledgement; optional WhatsApp preview/share controls |
+| Agricultural | `eef380257ec24a820190470387a3017bea7616c6` | 62 | report date; average/maximum/minimum air temperature; 2m minimum temperature; maximum/minimum soil-surface temperature; average/minimum humidity; average/minimum vapour pressure; sunshine hours; total/low cloud cover; precipitation; maximum wind speed; Class-A evaporation; 2m average wind speed; average soil temperatures at 5/10/20/50 cm; field soil temperatures at 5/10 cm; log evaporation; dew/fog/hail/sandstorm indicators |
+
+This extraction confirms important legacy behavior that must be preserved in a field-by-field migration: UTC/report-period choices, signed and missing-value encodings (including `#` and trace `T`), multi-layer cloud coding, phenomenon checklists, observation-time conversion, fixed soil depths, and responsibility acknowledgements. It does **not** yet establish every unit, validation edge case, JavaScript-derived rule, loaded external script behavior, report query, or server persistence behavior. Those require script and backend tracing before parity can be signed off.
+
 ## Current implementation checkpoint (2026-12-07)
 
 The comparison table above is intentionally retained as the original source assessment at commit `9587929e77f9921db312abab3b58414de83fef18`; it must not be mistaken for a current completion score. Subsequent Flutter work has added account/station-scoped workspace keys, server-backed hourly/daily/phenomenon submission and review flows, secure draft/idempotency lifecycle handling, local-only catalog capture for the additional legacy form families, and removal of forecast destinations from the main navigation. The local catalogue remains explicitly non-server-persisted.
