@@ -751,4 +751,85 @@ void main() {
     api.close();
   });
 
+  test('account switch while durable retry identity is being written prevents submit', () async {
+    final identityBackend = _GateDraftSecureBackend();
+    final drafts = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(),
+    )..setActiveAccountKey('account-A');
+    await drafts.ensureLoaded();
+
+    var submitCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'account-A-token',
+      client: MockClient((request) async {
+        if (request.url.path.contains('/validate')) {
+          return http.Response(
+            jsonEncode({'isValid': true, 'issues': <Object>[]}),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          submitCalls++;
+          return http.Response(
+            jsonEncode({'id': 'unexpected', 'status': 'submitted'}),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+      requestTimeout: const Duration(seconds: 5),
+    );
+    final identities = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: identityBackend),
+    );
+    final flow = ObservationSubmitFlow(
+      api: api,
+      draftStore: drafts,
+      identityStore: identities,
+    );
+
+    final pending = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationA,
+      values: {'temperature': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    await identityBackend.writeStarted.future;
+    drafts.setActiveAccountKey('account-B');
+    drafts.save(
+      stationId: stationA,
+      formType: 'hourly',
+      values: {'temperature': 19},
+    );
+    await drafts.flush();
+    identityBackend.writeGate.complete();
+
+    final outcome = await pending;
+    expect(outcome.succeeded, isFalse);
+    expect(outcome.messageAr, contains('تغيّر الحساب أو سياق المحطة'));
+    expect(submitCalls, 0);
+
+    drafts.setActiveAccountKey('account-A');
+    expect(drafts.get(stationA, 'hourly')?.values['temperature'], 28);
+    drafts.setActiveAccountKey('account-B');
+    expect(drafts.get(stationA, 'hourly')?.values['temperature'], 19);
+
+    final fingerprint = jsonEncode({
+      'formType': 'hourly',
+      'stationId': stationA,
+      'values': {'temperature': 28},
+    });
+    final retry = await identities.getOrCreate(
+      accountScope: 'account-A',
+      fingerprint: fingerprint,
+      formType: 'hourly',
+      stationId: stationA,
+    );
+    expect(retry.idempotencyKey, isNotEmpty);
+    api.close();
+  });
+
 }
