@@ -4,7 +4,7 @@
 
 The API validates Supabase Auth access tokens using ASP.NET Core JWT Bearer authentication.
 
-- Issuer: `https://tbdnklyxjvbrilvnwgmq.supabase.co/auth/v1`
+- Issuer: `{Supabase:Url}/auth/v1` unless `Authentication:Authority` explicitly overrides it. `Supabase:Url` has no source-code fallback; if it is absent or invalid, authentication and Supabase-backed services remain unavailable.
 - Audience: `authenticated`
 - Signature, issuer, audience, and expiration are validated.
 - All endpoints require an authenticated user by default. Only health and readiness endpoints are anonymous.
