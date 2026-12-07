@@ -92,9 +92,11 @@ void main() {
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
   ));
   await tester.pumpAndSettle();
-  await _pumpUntilFound(tester, find.text('اختر سلطة'));
+  // Wait for the loaded authority selector itself; the DropdownButton hint
+  // is not a stable finder across Flutter Material rendering versions.
+  await _pumpUntilFound(tester, find.byType(DropdownButton<String>));
 
-  await tester.tap(find.text('اختر سلطة'));
+  await tester.tap(find.byType(DropdownButton<String>));
   await tester.pumpAndSettle();
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
