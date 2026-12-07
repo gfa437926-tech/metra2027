@@ -249,7 +249,11 @@ void main() {
       await _pumpUntil(tester, submitStarted.future);
 
       updateParent(() => selectedStation = nextStationId);
-      await tester.pumpAndSettle();
+      // The old submit remains pending by design. Advance only the frames
+      // needed to rebuild the newly selected station; pumpAndSettle can wait
+      // indefinitely on progress/field animations during an in-flight request.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
         ObservationDraftStore.instance.get(stationId, 'phenomenon'),
