@@ -31,6 +31,14 @@ docker run --rm -p 8080:8080 \
 
 The container listens on port 8080 and runs as the non-root `app` user supplied by the official .NET runtime image. The platform must terminate TLS and forward traffic securely to the container. Configure an HTTPS public API origin before setting `METRA_API_BASE_URL` in Angular/Flutter clients.
 
+## Provider implementation status
+
+- `supabase`: supported service registration; requires server-side Supabase URL/service-role secret and Supabase Auth JWT issuer.
+- `nitc`: currently uses the same Supabase-backed service registrations as `supabase`. It is a configuration label only, **not** a separate NITC PostgreSQL integration. Do not deploy under the assumption that this selects a native PostgreSQL provider.
+- `local` and unknown values: fail closed by clearing remote Supabase settings. No local durable database or local authentication provider is registered; readiness remains unavailable.
+
+A native NITC or local provider requires a separately reviewed implementation of durable transactional persistence, authentication, authorization, readiness probes, and integration tests. No database schema, migration, RPC, or production data change is included in this repository configuration switch.
+
 ## Hosting configuration
 
 Set these values in the API hosting environment (not in source control):
