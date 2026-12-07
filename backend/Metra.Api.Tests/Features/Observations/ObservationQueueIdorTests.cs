@@ -50,6 +50,19 @@ public sealed class ObservationQueueIdorTests : IClassFixture<WebApplicationFact
     }
 
     [Fact]
+    public async Task Unconfigured_authorization_service_fails_closed_before_queue_read()
+    {
+        var queue = new RecordingQueueService();
+        var auth = new ConfigurableAuthorizationService { IsConfigured = false };
+        using var client = CreateClient(auth, queue);
+
+        using var response = await client.GetAsync($"/api/v1/stations/{StationId}/observations");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Empty(queue.Calls);
+    }
+
+    [Fact]
     public async Task Permission_on_one_station_does_not_authorize_another_station()
     {
         var queue = new RecordingQueueService();
@@ -173,7 +186,7 @@ public sealed class ObservationQueueIdorTests : IClassFixture<WebApplicationFact
     {
         public Dictionary<(Guid UserId, Guid StationId, string Permission), bool> Allowed { get; } = new();
 
-        public bool IsConfigured => true;
+        public bool IsConfigured { get; set; } = true;
 
         public Task<bool> HasStationPermissionAsync(
             Guid userId, Guid stationId, string permissionCode, CancellationToken cancellationToken = default) =>
