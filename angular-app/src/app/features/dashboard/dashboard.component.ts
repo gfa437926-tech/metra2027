@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 interface DashboardCard {
   title: string;
@@ -30,7 +31,7 @@ interface DashboardCard {
             <i class="fa-solid fa-user-circle"></i>
             طاب يومك بالخير.. <strong>{{ userName }}</strong>
           </h2>
-          <p><i class="fa-regular fa-clock"></i> {{ userRole || 'الراصد الجوي' }} · {{ greetingTime }}</p>
+          <p><i class="fa-regular fa-clock"></i> {{ userRole || 'الصلاحيات قيد التحقق من الخادم' }} · {{ greetingTime }}</p>
           @if (stationName) {
             <span class="user-station"><i class="fa-solid fa-location-dot"></i>{{ stationName }}</span>
           }
@@ -53,7 +54,7 @@ interface DashboardCard {
           <h3>نشرة الظواهر الجوية الخطرة</h3>
           <p>قم بإرسال تقارير الظواهر الجوية الخطرة والاستثنائية مثل العواصف الرعدية، الأمطار الغزيرة، العواصف الترابية، والصقيع. هذه النشرة مهمة للتحذير المبكر وإدارة الطوارئ لحماية الأرواح والممتلكات.</p>
         </div>
-        <button class="btn phenomena-button" type="button" (click)="showPending('نشرة الظواهر الجوية')">
+        <button class="btn phenomena-button" type="button" (click)="openPhenomenaInput()">
           <i class="fa-solid fa-paper-plane"></i> إرسال النشرة
         </button>
       </section>
@@ -173,17 +174,30 @@ interface DashboardCard {
     @media(max-width:700px){.cards-grid{grid-template-columns:1fr}.logo-header{padding:22px 14px}.logo-icon{font-size:3.2rem}.user-welcome{padding:22px 18px}.welcome-actions{width:100%}.welcome-actions button{flex:1;justify-content:center}.weather-phenomena-card{grid-template-columns:1fr;text-align:center;padding:24px}.phenomena-icon{font-size:3.2rem}.phenomena-button{width:100%}.section-title{font-size:1.35rem}.dashboard-card{min-height:285px}}
   `]
 })
-export class DashboardComponent implements OnInit {
-  userName = 'مستخدم النظام';
-  userRole = '';
-  stationName = '';
+export class DashboardComponent {
+  readonly session = inject(MetraSessionService);
+  private readonly router = inject(Router);
+
+  get userName(): string {
+    return this.session.user()?.displayName || this.session.user()?.email || 'مستخدم النظام';
+  }
+
+  // Roles stay undisclosed until an approved server authority contract is connected.
+  get userRole(): string {
+    return '';
+  }
+
+  get stationName(): string {
+    return this.session.activeStationName() ?? '';
+  }
   greetingTime = this.getGreetingTime();
   toastMessage = '';
+  private toastGeneration = 0;
 
   readonly basicReports: DashboardCard[] = [
     { title: 'النشرات الساعية', icon: 'fa-regular fa-clock', description: 'إرسال وعرض التقارير الساعية لبيانات الطقس مثل الحرارة والرطوبة والرياح', path: '/reports/hourly', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
     { title: 'النشرات اليومية', icon: 'fa-regular fa-calendar-days', description: 'التقارير اليومية الشاملة لبيانات الطقس والإحصائيات اليومية', path: '/reports/daily', colorClass: 'card-report', iconColor: '#2980b9', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' },
-    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
+    { title: 'النشرات المطرية', icon: 'fa-solid fa-cloud-rain', description: 'تقرير كميات الأمطار والهطول المطري والتحليل المطري الشامل', path: '/reports/rainfall', colorClass: 'card-report', iconColor: '#3498db', buttonClass: 'btn-primary', actionLabel: 'فتح التقرير' }
   ];
 
   readonly climateCards: DashboardCard[] = [
@@ -206,52 +220,30 @@ export class DashboardComponent implements OnInit {
 
   managementCards: DashboardCard[] = [];
 
-  constructor(private readonly router: Router) {}
 
-  ngOnInit(): void {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      const raw = localStorage.getItem('currentUser');
-      if (!raw) return;
-      const user = JSON.parse(raw) as Record<string, string>;
-      this.userName = [user['first_name'], user['last_name']].filter(Boolean).join(' ') || this.userName;
-      this.userRole = user['role'] || user['jobTitle'] || '';
-      this.stationName = user['station'] || '';
-      this.setManagementCards();
-    } catch {
-      this.showPending('بيانات المستخدم');
-    }
+
+  openPhenomenaInput(): void {
+    void this.router.navigateByUrl('/phenomena/input');
   }
 
   refreshDashboard(): void {
     this.greetingTime = this.getGreetingTime();
-    this.showPending('تم تحديث لوحة التحكم');
+    this.showPending('بيانات لوحة التحكم المباشرة غير موصولة بعد');
   }
 
-  logout(): void {
-    if (typeof localStorage !== 'undefined' && window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
-      localStorage.removeItem('currentUser');
-      this.userName = 'مستخدم النظام';
-      this.userRole = '';
-      this.stationName = '';
-      this.managementCards = [];
-      this.showPending('تم تسجيل الخروج من هذه الجلسة المحلية');
+  async logout(): Promise<void> {
+    if (window.confirm('هل أنت متأكد من رغبتك في تسجيل الخروج؟')) {
+      await this.session.signOut();
     }
   }
 
   showPending(name: string): void {
+    const generation = ++this.toastGeneration;
     this.toastMessage = name.includes('تحديث') || name.includes('تسجيل الخروج') ? name : `${name} قيد النقل إلى النسخة الجديدة`;
-    window.setTimeout(() => this.toastMessage = '', 3500);
-  }
-
-  private setManagementCards(): void {
-    if (this.userRole === 'رئيس محطة') {
-      this.managementCards = [{ title: 'إدارة المحطة', icon: 'fa-solid fa-user-tie', description: 'لوحة تحكم رئيس المحطة لإدارة المستخدمين والتقارير والعمليات', colorClass: 'card-management', iconColor: '#9b59b6', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير مركز') {
-      this.managementCards = [{ title: 'إدارة المركز', icon: 'fa-solid fa-user-gear', description: 'لوحة تحكم مدير المركز للمتابعة والإشراف والتقارير الشاملة', colorClass: 'card-management', iconColor: '#8e44ad', buttonClass: 'btn-purple', actionLabel: 'فتح اللوحة' }];
-    } else if (this.userRole === 'مدير النظام') {
-      this.managementCards = [{ title: 'لوحة المدير العام', icon: 'fa-solid fa-crown', description: 'لوحة التحكم الشاملة لمدير النظام والإحصائيات والتقارير الإدارية', colorClass: 'card-management', iconColor: '#f1c40f', buttonClass: 'btn-warning', actionLabel: 'فتح اللوحة' }];
-    }
+    window.setTimeout(() => {
+      // An older toast timer must never clear a newer message.
+      if (generation === this.toastGeneration) this.toastMessage = '';
+    }, 3500);
   }
 
   private getGreetingTime(): string {

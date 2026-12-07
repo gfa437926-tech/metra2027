@@ -1,8 +1,9 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { isApiConfigured, metraConfig } from '../supabase/supabase.config';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { METRA_EXPECTED_USER_ID } from '../session/request-identity.context';
 
 export interface AuthorityItem {
   id: string;
@@ -61,98 +62,101 @@ export class AuthorityAccessApiService {
     return isApiConfigured() && this.auth.isConfigured;
   }
 
-  async getAuthorities(): Promise<AuthorityItem[]> {
-    const headers = await this.authHeaders();
+  async getAuthorities(expectedUserId: string): Promise<AuthorityItem[]> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.get<AuthorityItem[]>(
-      `${metraConfig.apiBaseUrl}/api/v1/authorities`, { headers }
+      `${metraConfig.apiBaseUrl}/api/v1/authorities`, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async getMembershipRoles(authorityId: string): Promise<AuthorityMembershipRole[]> {
-    const headers = await this.authHeaders();
+  async getMembershipRoles(expectedUserId: string, authorityId: string): Promise<AuthorityMembershipRole[]> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.get<AuthorityMembershipRole[]>(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/membership-roles`,
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async getPermissionOptions(authorityId: string): Promise<AuthorityPermissionOption[]> {
-    const headers = await this.authHeaders();
+  async getPermissionOptions(expectedUserId: string, authorityId: string): Promise<AuthorityPermissionOption[]> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.get<AuthorityPermissionOption[]>(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/permission-options`,
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async requestMembership(authorityId: string, roleCode: string, reason: string, userId?: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async requestMembership(expectedUserId: string, authorityId: string, roleCode: string, reason: string, userId?: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/memberships`,
-      { userId: userId?.trim() || null, roleCode, reason }, { headers }
+      { userId: userId?.trim() || null, roleCode, reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async requestPermissionGrant(authorityId: string, permissionCode: string, reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async requestPermissionGrant(expectedUserId: string, authorityId: string, permissionCode: string, reason: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/permission-grants`,
-      { permissionCode, reason }, { headers }
+      { permissionCode, reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async getQueue(authorityId: string, kind: AuthorityAccessKind): Promise<AuthorityAccessQueueItem[]> {
-    const headers = await this.authHeaders();
+  async getQueue(expectedUserId: string, authorityId: string, kind: AuthorityAccessKind): Promise<AuthorityAccessQueueItem[]> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.get<AuthorityAccessQueueItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/access-queue`,
-      { headers, params: { kind, limit: '100' } }
+      { headers: requestAuth.headers, context: requestAuth.context, params: { kind, limit: '100' } }
     ));
   }
 
-  async decideMembership(authorityId: string, id: string, decision: 'approve' | 'reject', reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async decideMembership(expectedUserId: string, authorityId: string, id: string, decision: 'approve' | 'reject', reason: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/memberships/${encodeURIComponent(id)}/decision`,
-      { decision, reason }, { headers }
+      { decision, reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async decidePermissionGrant(authorityId: string, id: string, decision: 'approve' | 'reject', reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async decidePermissionGrant(expectedUserId: string, authorityId: string, id: string, decision: 'approve' | 'reject', reason: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/permission-grants/${encodeURIComponent(id)}/decision`,
-      { decision, reason }, { headers }
+      { decision, reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
 
-  async revokeMembership(authorityId: string, id: string, reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async revokeMembership(expectedUserId: string, authorityId: string, id: string, reason: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/memberships/${encodeURIComponent(id)}/revocation`,
-      { reason }, { headers }
+      { reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async revokePermissionGrant(authorityId: string, id: string, reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async revokePermissionGrant(expectedUserId: string, authorityId: string, id: string, reason: string): Promise<unknown> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/permission-grants/${encodeURIComponent(id)}/revocation`,
-      { reason }, { headers }
+      { reason }, { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async getAudit(authorityId: string): Promise<AuthorityAccessAuditItem[]> {
-    const headers = await this.authHeaders();
+  async getAudit(expectedUserId: string, authorityId: string): Promise<AuthorityAccessAuditItem[]> {
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.get<AuthorityAccessAuditItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/authorities/${encodeURIComponent(authorityId)}/access-audit`,
-      { headers, params: { limit: '200' } }
+      { headers: requestAuth.headers, context: requestAuth.context, params: { limit: '200' } }
     ));
   }
 
-  private async authHeaders(): Promise<HttpHeaders> {
+  private async authContext(expectedUserId: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    const token = await this.auth.getAccessToken();
-    if (!token) throw new Error('يجب تسجيل الدخول أولاً.');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+    if (!expectedUserId.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    return {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      context: new HttpContext().set(METRA_EXPECTED_USER_ID, expectedUserId)
+    };
   }
 }

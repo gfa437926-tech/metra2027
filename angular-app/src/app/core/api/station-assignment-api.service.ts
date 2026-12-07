@@ -1,8 +1,9 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { isApiConfigured, metraConfig } from '../supabase/supabase.config';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { METRA_EXPECTED_USER_ID } from '../session/request-identity.context';
 
 export interface AssignableStationRole {
   role_code: 'observer' | 'station_auditor';
@@ -27,16 +28,16 @@ export class StationAssignmentApiService {
     return isApiConfigured() && this.auth.isConfigured;
   }
 
-  async getAssignableRoles(stationId: string): Promise<AssignableStationRole[]> {
-    const headers = await this.authHeaders();
+  async getAssignableRoles(stationId: string, expectedUserId: string): Promise<AssignableStationRole[]> {
+    const requestAuth = await this.authHeaders(expectedUserId);
     return firstValueFrom(this.http.get<AssignableStationRole[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/assignable-roles`,
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async request(stationId: string, request: StationAssignmentSubmission): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async request(stationId: string, request: StationAssignmentSubmission, expectedUserId: string): Promise<unknown> {
+    const requestAuth = await this.authHeaders(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/assignments`,
       {
@@ -46,35 +47,38 @@ export class StationAssignmentApiService {
         validFrom: request.validFrom,
         validTo: request.validTo
       },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
   async decide(
-    stationId: string, assignmentId: string, decision: 'approve' | 'reject', note: string
+    stationId: string, assignmentId: string, decision: 'approve' | 'reject', note: string, expectedUserId: string
   ): Promise<unknown> {
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authHeaders(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/assignments/${encodeURIComponent(assignmentId)}/decision`,
       { decision, note: note || null },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
 
-  async revoke(stationId: string, assignmentId: string, reason: string): Promise<unknown> {
-    const headers = await this.authHeaders();
+  async revoke(stationId: string, assignmentId: string, reason: string, expectedUserId: string): Promise<unknown> {
+    const requestAuth = await this.authHeaders(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/assignments/${encodeURIComponent(assignmentId)}/revoke`,
       { reason },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  private async authHeaders(): Promise<HttpHeaders> {
+  private async authHeaders(expectedUserId: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    const token = await this.auth.getAccessToken();
-    if (!token) throw new Error('يجب تسجيل الدخول أولاً.');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+    if (!expectedUserId?.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
+    const token = await this.auth.getAccessTokenForUser(expectedUserId);
+    return {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      context: new HttpContext().set(METRA_EXPECTED_USER_ID, expectedUserId)
+    };
   }
 }

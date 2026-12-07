@@ -172,19 +172,27 @@ export class RainfallReportsComponent {
     rain.setCustomValidity(rainValid ? '' : 'يرجى إدخال كمية الهطول بالتنسيق ###.# (0 - 999.9 ملم) أو #');
     snow.setCustomValidity(snowValid ? '' : 'يرجى إدخال سماكة الثلوج بالتنسيق ### (0 - 999 سم) أو #');
 
-    const [hours, minutes] = this.localTime.split(':').map(Number);
+    const timeValue = time?.value ?? '';
+    const timeMatch = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(timeValue);
+    const [hours, minutes] = timeMatch ? timeValue.split(':').map(Number) : [NaN, NaN];
     const totalMinutes = hours * 60 + minutes;
-    const timeValid = !!this.localTime && totalMinutes >= 510 && totalMinutes <= 570;
-    const dateValid = !!date.value && date.value >= this.minDate && date.value <= this.currentDate;
-    date.setCustomValidity(dateValid ? '' : 'يرجى تحديد تاريخ الرصد خلال اليوم أو اليوم السابق');
+    const timeValid = timeMatch && totalMinutes >= 510 && totalMinutes <= 570;
+    const dateValid = /^\\d{4}-\\d{2}-\\d{2}$/.test(date.value) &&
+      Number.isFinite(Date.parse(date.value)) &&
+      new Date(date.value + 'T00:00:00.000Z').toISOString().slice(0, 10) === date.value &&
+      date.value >= this.minDate && date.value <= this.currentDate;
+    date.setCustomValidity(dateValid ? '' : 'يرجى تحديد تاريخ صحيح خلال اليوم أو اليوم السابق');
     if (time) time.setCustomValidity(timeValid ? '' : 'وقت النشرة يجب أن يكون بين 08:30 و 09:30 صباحاً');
     agreement.setCustomValidity(agreement.checked ? '' : 'يجب الموافقة على بيان المسؤولية');
 
     if (!form.reportValidity()) return;
+    this.localTime = timeValue;
+    this.utcTime = `${String((hours + 21) % 24).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    this.observationDate = date.value;
     const values = [
       'النشرة المطرية اليومية',
       `تاريخ الإرسال: ${this.currentDate}`,
-      `وقت النشرة (توقيت سورية): ${this.localTime}`,
+      `وقت النشرة (توقيت سورية): ${timeValue}`,
       `الوقت العالمي (UTC): ${this.utcTime}`,
       `كمية الهطول المطري (مم): ${rainValue}`,
       `سماكة الثلوج (سم): ${snowValue}`,

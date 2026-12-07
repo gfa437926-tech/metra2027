@@ -1,8 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { ObservationApiService, StationDirectoryItem } from '../../core/api/observation-api.service';
+import { AfterViewInit, Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { ObservationApiService } from '../../core/api/observation-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
+import { ObservationSubmissionIdentityService } from '../../core/session/observation-submission-identity.service';
+import { ScopedObservationDraftStore } from '../../core/session/scoped-observation-draft-store.service';
 
 type HourlyStatus = 'draft' | 'submitted';
+interface HourlyDraftData { values: Record<string, string>; }
 interface HourlyPreview {
   reference: string;
   date: string;
@@ -24,7 +28,7 @@ interface HourlyPreview {
         <span class="preview-tag"><i class="fa-solid fa-cloud-arrow-up"></i> إرسال محمي عبر API</span>
       </header>
 
-      <div class="demo-warning"><i class="fa-solid fa-circle-info"></i><div><strong>إرسال النشرة يتم عبر API عند تهيئة الاتصال.</strong><span>لن تُعرض النشرة كمرسلة إلا بعد تأكيد الحفظ من الخادم.</span><span *ngIf="stationsError">{{ stationsError }}</span></div></div>
+      <div class="demo-warning"><i class="fa-solid fa-circle-info"></i><div><strong>إرسال النشرة يتم عبر API عند تهيئة الاتصال.</strong><span>لن تُعرض النشرة كمرسلة إلا بعد تأكيد الحفظ من الخادم.</span><span *ngIf="!selectedStationId">اختر محطة نشطة من القائمة الجانبية قبل إدخال النشرة.</span></div></div>
 
       <section class="stats">
         <article><i class="fa-solid fa-calendar-day"></i><span>تاريخ اليوم</span><strong>{{ today }}</strong></article>
@@ -36,7 +40,7 @@ interface HourlyPreview {
         <section class="panel">
           <h2><i class="fa-solid fa-user-tie"></i> التعريف بالمحطة والراصد</h2>
           <div class="grid">
-            <label>المحطة<select name="stationId" required [value]="selectedStationId" (change)="setStation($any($event.target).value)"><option value="">اختر المحطة</option><option *ngFor="let station of stations" [value]="station.id">{{ station.name_ar }} — {{ station.local_station_code || station.wmo_station_id || station.station_type }}</option></select><small *ngIf="stationsLoading">جارٍ تحميل المحطات...</small></label>
+            <label>المحطة النشطة<input type="text" [value]="session.activeStationName() || 'لم يتم اختيار محطة'" readonly><input type="hidden" name="stationId" [value]="selectedStationId"></label>
             <label>التاريخ (ميلادي)<input type="text" name="observationDate" [value]="today" readonly></label>
             <label>الوقت الحالي<input type="text" [value]="now" readonly></label>
           </div>
@@ -115,7 +119,7 @@ interface HourlyPreview {
           <label class="agreement"><input type="checkbox" name="responsibilityAgreement" required> أقر بأنني قمت بإدخال جميع البيانات بدقة وأتحمل المسؤولية الكاملة عن صحة المعلومات المقدمة.</label>
         </section>
 
-        <div class="actions"><button class="primary" type="submit" [disabled]="saving || !apiReady || !selectedStationId"><i class="fa-solid fa-paper-plane"></i> {{ saving ? "جارٍ الإرسال..." : "إرسال النشرة للمراجعة" }}</button><button class="secondary" type="reset" (click)="resetMessage()">مسح الحقول</button></div>
+        <div class="actions"><button class="secondary" type="button" (click)="saveDraft($event, hourlyForm)">حفظ مسودة محلية</button><button class="primary" type="submit" [disabled]="saving || !apiReady || !selectedStationId"><i class="fa-solid fa-paper-plane"></i> {{ saving ? "جارٍ الإرسال..." : "إرسال النشرة للمراجعة" }}</button><button class="secondary" type="reset" (click)="discardDraft()">مسح الحقول والمسودة الحالية</button></div>
       </form>
 
       <div class="validation-box error-box" *ngIf="issues.length"><strong><i class="fa-solid fa-triangle-exclamation"></i> يرجى تصحيح الملاحظات التالية</strong><ul><li *ngFor="let issue of issues">{{ issue }}</li></ul></div>
@@ -136,34 +140,59 @@ interface HourlyPreview {
     :host{display:block;font-family:'Tajawal','Segoe UI',Tahoma,sans-serif;color:#2c3e50}.page{max-width:1500px;margin:auto}.page-head{display:flex;align-items:center;gap:18px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:24px 28px;border-radius:16px;margin-bottom:18px;box-shadow:0 8px 24px #667eea30}.head-icon{width:62px;height:62px;border-radius:15px;background:#ffffff25;display:grid;place-items:center;font-size:30px}.page-head h1{margin:0 0 5px;font-size:27px}.page-head p{margin:0;opacity:.9}.preview-tag{margin-right:auto;background:#fff3cd;color:#856404;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;white-space:nowrap}.demo-warning{display:flex;gap:12px;align-items:flex-start;padding:13px 16px;margin-bottom:20px;border-radius:9px;background:#eaf4fb;border-right:4px solid #3498db;color:#245575}.demo-warning>i{font-size:19px}.demo-warning div{display:grid;gap:4px}.demo-warning span{font-size:12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}.stats article{background:#fff;border:1px solid #e8edf1;border-radius:12px;padding:15px 18px;display:grid;grid-template-columns:32px 1fr;align-items:center;gap:3px 10px}.stats i{grid-row:span 2;color:#3498db;font-size:20px}.stats span{font-size:12px;color:#82909a}.stats strong{font-size:14px}.panel{background:#fff;border:1px solid #e5eaee;border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 5px 18px #2638490a}.panel h2{font-size:18px;margin:0 0 20px;padding-bottom:12px;border-bottom:2px solid #edf1f4;color:#34495e}.panel h2 i{color:#3498db;margin-left:9px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.grid label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;color:#536471}.grid input,.grid select,.panel textarea{width:100%;box-sizing:border-box;border:1px solid #d9e1e7;border-radius:8px;padding:11px 12px;background:#fbfcfd;color:#2c3e50;font:inherit;font-weight:400;outline:none}.grid input:focus,.grid select:focus,.panel textarea:focus{border-color:#3498db;box-shadow:0 0 0 3px #3498db20}.grid small{font-size:10px;color:#84919a;font-weight:400}.required-field:after{content:'مطلوب لهذه الساعة';font-size:10px;color:#b66a16}.conditional-note{font-size:12px;color:#805d19;background:#fff8e9;padding:9px 12px;border-radius:7px;margin-bottom:14px}.cloud-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.cloud-layer{padding:14px;border:1px solid #e8edf1;border-radius:9px;background:#fafcfd}.cloud-layer>strong{display:block;margin-bottom:12px;color:#2980b9}.agreement{display:flex;align-items:center;gap:9px;margin-top:17px;padding:12px;background:#f4f8fb;border-radius:8px;font-size:13px}.actions{display:flex;gap:10px}.actions button,.send-btn{border:0;border-radius:9px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer}.primary,.send-btn{background:#2980b9;color:#fff}.secondary{background:#ecf0f1;color:#34495e}.validation-box{margin-top:16px;padding:14px 16px;border-radius:9px;font-size:13px}.error-box{background:#fff0ef;border-right:4px solid #dc3545;color:#9d2929}.error-box ul{margin:8px 0 0;padding-right:20px}.success-box{background:#eaf7ef;border-right:4px solid #27ae60;color:#218348}.preview-panel{margin-top:20px}.preview-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #edf0f2}.preview-row:last-child{border-bottom:0}.preview-row>div{flex:1}.preview-row p{margin:5px 0 0;color:#84919a;font-size:12px}.status{padding:5px 10px;border-radius:20px;background:#edf0f2;color:#59636b;font-size:11px}.status.submitted{background:#fff3cd;color:#946200}.footnote{font-size:12px;color:#8a969e;margin-top:18px}@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.stats{grid-template-columns:1fr}.grid,.cloud-grid{grid-template-columns:1fr}.page-head{padding:18px;flex-wrap:wrap}.page-head h1{font-size:22px}.head-icon{width:50px;height:50px}.preview-tag{margin-right:0}.panel{padding:16px}.actions{flex-direction:column}.preview-row{align-items:flex-start;flex-wrap:wrap}}
   `]
 })
-export class HourlyReportsComponent {
+export class HourlyReportsComponent implements AfterViewInit {
   readonly api = inject(ObservationApiService);
-  stations: StationDirectoryItem[] = [];
-  stationsLoading = false;
-  stationsError = '';
-  selectedStationId = '';
+  readonly session = inject(MetraSessionService);
+  private readonly submissionIdentities = inject(ObservationSubmissionIdentityService);
+  private readonly draftStore = inject(ScopedObservationDraftStore);
+  @ViewChild('hourlyForm') private hourlyForm?: ElementRef<HTMLFormElement>;
   saving = false;
 
-  constructor() { void this.loadStations(); }
+
+  constructor() {
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.saving = false;
+      this.previews = [];
+      this.issues = [];
+      this.message = '';
+      this.selectedHour = '';
+      this.hourlyForm?.nativeElement.reset();
+      queueMicrotask(() => this.restoreDraft());
+    });
+  }
+
+  ngAfterViewInit(): void { queueMicrotask(() => this.restoreDraft()); }
 
   get apiReady(): boolean { return this.api.isConfigured; }
-  setStation(value: string): void { this.selectedStationId = value; }
 
-  private async loadStations(): Promise<void> {
-    if (!this.apiReady) {
-      this.stationsError = 'الاتصال الفعلي غير مهيأ: يلزم ضبط API وSupabase.';
-      return;
-    }
-    this.stationsLoading = true;
-    try {
-      this.stations = await this.api.getAllStations();
-      if (!this.stations.length) this.stationsError = 'لا توجد محطات تشغيلية متاحة في الدليل.';
-    } catch {
-      this.stationsError = 'تعذر تحميل المحطات؛ تحقق من الدخول واتصال API وصلاحيات الدليل.';
-    } finally {
-      this.stationsLoading = false;
-    }
+  private draftScope() {
+    const accountId = this.session.user()?.userId;
+    const stationId = this.session.activeStationId();
+    return accountId && stationId ? { accountId, stationId, kind: 'hourly' } : null;
   }
+
+  private restoreDraft(): void {
+    const form = this.hourlyForm?.nativeElement;
+    const scope = this.draftScope();
+    if (!form || !scope) return;
+    const draft = this.draftStore.load<HourlyDraftData>(scope);
+    if (!draft?.values || typeof draft.values !== 'object') return;
+    form.reset();
+    for (const [name, value] of Object.entries(draft.values)) {
+      if (name === 'responsibilityAgreement' || name === 'stationId') continue;
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) {
+        field.value = value;
+      }
+    }
+    this.selectedHour = draft.values['utcTime'] ?? '';
+    this.message = 'استُعيدت المسودة الساعية من جلسة المتصفح للحساب والمحطة الحاليين. راجعها وأعد الإقرار قبل الإرسال.';
+  }
+  get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
 
   readonly today = this.localDate(new Date());
   private localDate(date: Date): string {
@@ -206,7 +235,30 @@ export class HourlyReportsComponent {
     this.issues = [];
     this.message = '';
     this.selectedHour = '';
-    this.selectedStationId = '';
+  }
+
+  saveDraft(event: Event, form: HTMLFormElement): void {
+    event.preventDefault();
+    const scope = this.draftScope();
+    if (!scope) { this.message = 'سجّل الدخول واختر محطة قبل حفظ مسودة مرتبطة بسياق آمن.'; return; }
+    const values: Record<string, string> = {};
+    new FormData(form).forEach((value, key) => {
+      if (typeof value === 'string' && key !== 'stationId' && key !== 'responsibilityAgreement') values[key] = value.trim();
+    });
+    const saved = this.draftStore.save<HourlyDraftData>(scope, { values });
+    if (!saved) { this.message = 'تعذر حفظ المسودة في جلسة المتصفح؛ تحقق من مساحة التخزين.'; return; }
+    const reference = 'H-D-' + String(this.nextReference++).padStart(4, '0');
+    this.previews = this.previews.filter(item => item.status !== 'draft');
+    this.previews.unshift({ reference, date: values['observationDate'] ?? this.today,
+      hour: values['utcTime'] ?? '', station: this.session.activeStationName() ?? '', status: 'draft', values });
+    this.message = 'حُفظت المسودة الساعية في جلسة المتصفح ومُقيّدة بالحساب والمحطة الحاليين. لم تُرسل إلى الخادم.';
+  }
+
+  discardDraft(): void {
+    const scope = this.draftScope();
+    if (scope) this.draftStore.remove(scope);
+    this.previews = this.previews.filter(item => item.status !== 'draft');
+    this.resetMessage();
   }
 
   formatField(event: FocusEvent): void {
@@ -283,7 +335,10 @@ export class HourlyReportsComponent {
     this.message = '';
     if (this.saving) return;
     if (!this.apiReady) { this.message = 'لم يتم الإرسال: إعدادات API أو Supabase غير مكتملة.'; return; }
-    if (!this.selectedStationId) { this.issues = ['اختر محطة من دليل المحطات قبل الإرسال.']; return; }
+    const stationId = this.session.activeStationId();
+    const accountId = this.session.user()?.userId;
+    if (!stationId || !accountId) { this.issues = ['سجّل الدخول واختر محطة نشطة مخوّلة قبل الإرسال.']; return; }
+    const sessionGeneration = this.session.getGeneration();
     if (!form.reportValidity()) return;
 
     const formData = new FormData(form);
@@ -292,9 +347,12 @@ export class HourlyReportsComponent {
       if (typeof value === 'string') values[key] = value.trim();
     });
 
+    // Derive conditional requirements from the submitted control value, not a
+    // component property that may lag behind a programmatic or pending UI change.
+    const submittedHour = values['utcTime'] ?? '';
     const required = ['dryTemp','wetTemp','stationPressure','seaLevelPressure','windDirection','windSpeed','visibility','totalCloudCover','relativeHumidity','dewPoint','cover12','cover123'];
-    if (this.isSynoptic) required.push('pressureSlope','pressureShape','pastWeather');
-    if (this.isPrecipitationHour) required.push('precipitationAmount');
+    if (['00','03','06','09','12','15','18','21'].includes(submittedHour)) required.push('pressureSlope','pressureShape','pastWeather');
+    if (['00','06','12','18'].includes(submittedHour)) required.push('precipitationAmount');
 
     for (const key of required) {
       const value = values[key] ?? '';
@@ -350,40 +408,60 @@ export class HourlyReportsComponent {
 
     if (this.issues.length) return;
 
-    const station = this.stations.find(item => item.id === this.selectedStationId);
+    const station = this.session.stations().find(item => item.id === stationId && !item.is_demo);
     if (!station) { this.issues = ['المحطة المختارة غير موجودة في دليل المحطات الحالي.']; return; }
     const payloadValues = { ...values };
     delete payloadValues['stationId'];
     const hour = values['utcTime'] ?? this.selectedHour;
-    const payload = { stationName: station.name_ar, utcHour: hour, values: payloadValues };
+    const stationName = station.name_ar || station.name_en || station.local_station_code || station.id;
+    const payload = {
+      ...payloadValues,
+      stationName,
+      utcHour: hour,
+      // The .NET domain validator reads field codes at the payload root and
+      // accepts the acknowledgement only as a JSON boolean.
+      responsibilityAgreement: payloadValues['responsibilityAgreement'] === 'on'
+    };
+    const observedAt = new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString();
+    const fingerprint = JSON.stringify({ accountId, stationId, observationType: 'hourly', observedAt, payload });
+    const idempotencyKey = this.submissionIdentities.getOrCreate(fingerprint);
     this.saving = true;
     try {
-      const result = await this.api.submitObservation(this.selectedStationId, {
-        idempotencyKey: crypto.randomUUID(),
+      const result = await this.api.submitObservationForUser(stationId, {
+        idempotencyKey,
         observationType: 'hourly',
-        observedAt: new Date((values['observationDate'] ?? this.today) + 'T' + hour + ':00:00.000Z').toISOString(),
+        observedAt,
         payload,
         submit: true
-      });
+      }, accountId);
       const id = result && typeof result === 'object' && 'id' in result
         ? String((result as { id: unknown }).id) : '';
       if (!id) throw new Error('استجابة الخادم لا تحتوي معرّف النشرة المحفوظة.');
+      if (!this.session.isGenerationCurrent(sessionGeneration) ||
+          this.session.activeStationId() !== stationId || this.session.user()?.userId !== accountId) return;
+      this.submissionIdentities.retire(fingerprint);
+      const draftScope = this.draftScope();
+      if (draftScope?.accountId === accountId && draftScope.stationId === stationId) this.draftStore.remove(draftScope);
+      this.previews = this.previews.filter(item => item.status !== 'draft');
       this.previews.unshift({
         reference: id,
         date: values['observationDate'] ?? this.today,
         hour,
-        station: station.name_ar,
+        station: stationName,
         status: 'submitted',
         values
       });
       this.message = 'تم حفظ النشرة الساعية وإرسالها للمراجعة. رقم النشرة: ' + id;
       form.reset();
       this.selectedHour = '';
-      this.selectedStationId = '';
     } catch (error) {
-      this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
+      if (this.session.isGenerationCurrent(sessionGeneration) &&
+          this.session.activeStationId() === stationId && this.session.user()?.userId === accountId) {
+        this.message = error instanceof Error ? 'لم يتم تأكيد الحفظ: ' + error.message : 'تعذر إرسال النشرة إلى الخادم.';
+      }
     } finally {
-      this.saving = false;
+      // A late request from the previous account/station must not unlock a newer request.
+      if (this.session.isGenerationCurrent(sessionGeneration)) this.saving = false;
     }
   }
 
