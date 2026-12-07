@@ -74,6 +74,37 @@ void main() {
   });
 
 
+
+  test('station directory rejects missing or malformed demo flags', () {
+    final base = <String, dynamic>{
+      'id': stationId,
+      'local_station_code': 'ST-001',
+      'name_ar': 'محطة اختبار',
+      'name_en': 'Test station',
+      'station_type': 'classic',
+      'operational_status': 'unverified',
+      'approval_status': 'pending',
+      'station_coordinates': <Map<String, dynamic>>[],
+    };
+
+    expect(
+      () => StationDirectoryItem.fromJson({...base, 'is_demo': null}),
+      throwsFormatException,
+    );
+    expect(
+      () => StationDirectoryItem.fromJson({...base, 'is_demo': 'false'}),
+      throwsFormatException,
+    );
+    expect(
+      StationDirectoryItem.fromJson({...base, 'is_demo': false}).isDemo,
+      isFalse,
+    );
+    expect(
+      StationDirectoryItem.fromJson({...base, 'is_demo': true}).isDemo,
+      isTrue,
+    );
+  });
+
   test('station coordinates distinguish missing, valid and out-of-range values', () {
     StationDirectoryItem station(double? latitude, double? longitude) => StationDirectoryItem(
       id: stationId, localCode: 'ST-001', nameArabic: 'اختبار', nameEnglish: 'Test',

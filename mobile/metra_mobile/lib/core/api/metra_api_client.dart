@@ -74,6 +74,11 @@ class StationDirectoryItem {
     for (final key in ['id','local_station_code','name_ar','name_en','station_type','operational_status','approval_status']) {
       if (json[key] is! String) throw const FormatException('invalid_station_directory_item');
     }
+    if (json['is_demo'] is! bool) {
+      // A missing or malformed demo flag must never be interpreted as a
+      // production station and admitted into the selectable directory.
+      throw const FormatException('invalid_station_directory_item');
+    }
     double? number(dynamic value) => value is num ? value.toDouble() : double.tryParse('$value');
     double? lat, lon;
     Map<String, dynamic>? point;
@@ -88,7 +93,7 @@ class StationDirectoryItem {
       nameArabic: json['name_ar'] as String, nameEnglish: json['name_en'] as String,
       stationType: json['station_type'] as String,
       operationalStatus: json['operational_status'] as String,
-      approvalStatus: json['approval_status'] as String, isDemo: json['is_demo'] == true,
+      approvalStatus: json['approval_status'] as String, isDemo: json['is_demo'] as bool,
       latitude: lat, longitude: lon, wmoStationId: json['wmo_station_id'] as String?,
       elevationM: number(json['elevation_m']),
       coordinateSource: point?['coordinate_source'] is String
