@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 
@@ -23,6 +24,7 @@ class _MemorySecureBackend implements MetraLocalSecureBackend {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
 
   test('separate stores merge concurrent notifications without lost updates',
       () async {
