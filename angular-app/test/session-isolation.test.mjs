@@ -645,7 +645,7 @@ test('monthly report filters reject station IDs, years, months, and dates outsid
     "this.station=this.stations.some(item=>item.id===value)?value:''",
     "this.year=this.years.includes(value)?value:''",
     "this.month=this.months.some(item=>item.v===value)?value:''",
-    "this.date=/^\d{4}-\d{2}-\d{2}$/.test(value)",
+    "this.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(value)",
     "if(this.station&&!this.stations.some(item=>item.id===this.station))",
     "if(this.year&&!this.years.includes(this.year))",
     "if(this.month&&!this.months.some(item=>item.v===this.month))",
