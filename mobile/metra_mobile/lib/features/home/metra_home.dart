@@ -50,6 +50,14 @@ class _MetraHomeState extends State<MetraHome> {
   }
 
   @override
+  void dispose() {
+    // A signed-out tree must not leave the previous user's local data scope
+    // active while the login screen is displayed.
+    _applyAccountScope(null);
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant MetraHome oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId) {
