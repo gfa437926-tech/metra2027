@@ -71,9 +71,17 @@ class StationDirectoryItem {
       latitude! >= -90 && latitude! <= 90 &&
       longitude! >= -180 && longitude! <= 180;
   factory StationDirectoryItem.fromJson(Map<String, dynamic> json) {
-    for (final key in ['id','local_station_code','name_ar','name_en','station_type','operational_status','approval_status']) {
+    for (final key in ['id','name_ar','station_type','operational_status','approval_status']) {
       if (json[key] is! String) throw const FormatException('invalid_station_directory_item');
     }
+    String optionalText(String key) {
+      final value = json[key];
+      if (value == null) return '';
+      if (value is String) return value;
+      throw const FormatException('invalid_station_directory_item');
+    }
+    final nameArabic = json['name_ar'] as String;
+    final englishName = optionalText('name_en');
     if (!MetraApiClient._uuidPattern.hasMatch(json['id'] as String)) {
       throw const FormatException('invalid_station_directory_item');
     }
@@ -92,8 +100,9 @@ class StationDirectoryItem {
       lon = number(point['longitude']);
     }
     return StationDirectoryItem(id: json['id'] as String,
-      localCode: json['local_station_code'] as String,
-      nameArabic: json['name_ar'] as String, nameEnglish: json['name_en'] as String,
+      localCode: optionalText('local_station_code'),
+      nameArabic: nameArabic,
+      nameEnglish: englishName.isEmpty ? nameArabic : englishName,
       stationType: json['station_type'] as String,
       operationalStatus: json['operational_status'] as String,
       approvalStatus: json['approval_status'] as String, isDemo: json['is_demo'] as bool,

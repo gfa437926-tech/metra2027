@@ -106,6 +106,24 @@ void main() {
   });
 
 
+
+  test('station directory accepts nullable local code and English name metadata', () {
+    final row = StationDirectoryItem.fromJson({
+      'id': stationId,
+      'local_station_code': null,
+      'name_ar': 'محطة اختبار',
+      'name_en': null,
+      'station_type': 'classic',
+      'operational_status': 'unverified',
+      'approval_status': 'pending',
+      'is_demo': false,
+      'station_coordinates': <Map<String, dynamic>>[],
+    });
+
+    expect(row.localCode, isEmpty);
+    expect(row.nameEnglish, 'محطة اختبار');
+  });
+
   test('station directory rejects invalid station identifiers', () {
     final base = <String, dynamic>{
       'local_station_code': 'ST-001',
