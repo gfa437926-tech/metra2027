@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
 import 'package:metra_mobile/core/catalog_integration/catalog_form_type.dart';
+import 'package:metra_mobile/core/catalog_integration/catalog_observation_repository.dart';
+import 'package:metra_mobile/core/catalog_integration/catalog_submission_state.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/features/observations/catalog_observation_screen.dart';
 
@@ -128,4 +133,80 @@ void main() {
 
     ObservationDraftStore.instance.clearAll();
   });
+  testWidgets(
+    'late local catalogue validation cannot save into a newly selected station',
+    (tester) async {
+      const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const stationB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      const fields = <MetraObservationField>[
+        MetraObservationField(id: 'note', label: 'ملاحظة'),
+      ];
+      final repository = _PendingCatalogueRepository();
+      final records = LocalCatalogRecordStore.instance;
+      records.clearAll();
+      await records.ensureLoaded();
+
+      Widget screen(String stationId) => MaterialApp(
+        home: Scaffold(
+          body: CatalogObservationScreen(
+            title: 'اختبار الكتالوج',
+            fields: fields,
+            formCode: 'test',
+            formType: CatalogFormType.rainfall,
+            stationId: stationId,
+            repository: repository,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(screen(stationA));
+      await tester.pumpAndSettle();
+      final submit = find.byKey(const Key('metra-observation-submit'));
+      expect(submit, findsOneWidget);
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      expect(repository.pending.isCompleted, isFalse);
+
+      // Reuse the same State with a different station while validation waits.
+      await tester.pumpWidget(screen(stationB));
+      await tester.pumpAndSettle();
+      repository.pending.complete(
+        const CatalogSubmissionResult(
+          phase: CatalogSubmissionPhase.localAccepted,
+          messageAr: 'تم التحقق محلياً',
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        records.list(stationId: stationA, formType: 'rainfall'),
+        isEmpty,
+      );
+      expect(
+        records.list(stationId: stationB, formType: 'rainfall'),
+        isEmpty,
+      );
+      records.clearAll();
+    },
+  );
+
+}
+
+
+class _PendingCatalogueRepository implements CatalogObservationRepository {
+  final Completer<CatalogSubmissionResult> pending =
+      Completer<CatalogSubmissionResult>();
+
+  @override
+  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
+      const <MetraObservationField>[];
+
+  @override
+  Future<CatalogSubmissionResult> submitLocal({
+    required CatalogFormType type,
+    required String stationId,
+    required Map<String, Object?> values,
+  }) => pending.future;
 }
