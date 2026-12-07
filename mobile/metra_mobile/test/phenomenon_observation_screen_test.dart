@@ -242,16 +242,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final submit = find.text('التحقق وإرسال بلاغ الظاهرة');
-      print('METRA_DIAG phenomenon: before ensureVisible');
-      await tester.ensureVisible(submit);
-      print('METRA_DIAG phenomenon: after ensureVisible');
+      final submit = find.byKey(const Key('metra-observation-submit'));
       await tester.tap(submit);
-      print('METRA_DIAG phenomenon: after tap');
       await tester.pump();
-      print('METRA_DIAG phenomenon: after pump');
       await _pumpUntil(tester, submitStarted.future);
-      print('METRA_DIAG phenomenon: request started');
 
       updateParent(() => selectedStation = nextStationId);
       // The old submit remains pending by design. Advance only the frames
