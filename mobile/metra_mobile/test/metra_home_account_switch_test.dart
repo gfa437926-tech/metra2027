@@ -6,10 +6,33 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/home/metra_home.dart';
+import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 void main() {
+  testWidgets('padded auth subject is not normalized into a local account scope',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: ' account-a '),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(ObservationDraftStore.instance.activeAccountKey, isNull);
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, isNull);
+    expect(LocalNotificationStore.instance.activeAccountKey, isNull);
+  });
+
   testWidgets('account switch clears the previously selected station context',
       (tester) async {
     final api = MetraApiClient(
