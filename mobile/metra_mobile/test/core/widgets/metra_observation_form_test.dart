@@ -609,4 +609,49 @@ void main() {
     expect(find.text('يجب ألا تقل حرارة سطح التربة العظمى عن حرارة سطح التربة الصغرى'), findsOneWidget);
   });
 
+
+  testWidgets('agricultural average air temperature cannot exceed maximum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار متوسط حرارة الهواء',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-004',
+                id: 'minAirTemp',
+                label: 'درجة حرارة الهواء الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-003',
+                id: 'maxAirTemp',
+                label: 'درجة حرارة الهواء العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-002',
+                id: 'avgAirTemp',
+                label: 'متوسط درجة حرارة الهواء',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {
+              'minAirTemp': '10',
+              'maxAirTemp': '20',
+              'avgAirTemp': '21',
+            },
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا يزيد متوسط حرارة الهواء عن الحرارة العظمى'), findsOneWidget);
+  });
+
 }
