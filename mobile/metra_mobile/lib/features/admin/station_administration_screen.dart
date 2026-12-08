@@ -778,12 +778,88 @@ class _StationAdministrationScreenState
     );
   }
 
+  Widget _summaryMetric<T>({
+    required String title,
+    required Future<T> future,
+    required int Function(T value) count,
+  }) =>
+      Card(
+        elevation: 0,
+        child: FutureBuilder<T>(
+          future: future,
+          builder: (context, snapshot) {
+            final value = snapshot.data;
+            final label = snapshot.hasError
+                ? 'غير متاح'
+                : value == null
+                    ? '…'
+                    : count(value).toString();
+            return ListTile(
+              leading: const Icon(Icons.analytics_outlined),
+              title: Text(title),
+              trailing: Text(
+                label,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            );
+          },
+        ),
+      );
+
+  Widget _summaryTab() => RefreshIndicator(
+        onRefresh: () async => setState(_refresh),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'ملخص المحطة المحددة',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'الأرقام التالية تُحسب من استجابات API الحالية للمحطة المختارة فقط، ولا تمثل إحصاءات عامة على مستوى الشبكة.',
+            ),
+            const SizedBox(height: 12),
+            _summaryMetric(
+              title: 'مستخدمو المحطة',
+              future: _users,
+              count: (rows) => rows.length,
+            ),
+            _summaryMetric(
+              title: 'طلبات التسجيل',
+              future: _requests,
+              count: (rows) => rows.length,
+            ),
+            _summaryMetric(
+              title: 'رصدات بانتظار المراجعة',
+              future: _observations,
+              count: (rows) => rows.length,
+            ),
+            _summaryMetric(
+              title: 'سجلات التدقيق',
+              future: _audit,
+              count: (rows) => rows.length,
+            ),
+            const SizedBox(height: 12),
+            const Card(
+              elevation: 0,
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text(
+                  'لا تتضمن هذه اللوحة مؤشرات الأعطال أو الاتصالات أو الأداء المناخي؛ لا توجد لها واجهات استعلام معتمدة ضمن API الحالي.',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         child: Column(
           children: [
             const Material(
@@ -791,6 +867,7 @@ class _StationAdministrationScreenState
               child: TabBar(
                 isScrollable: true,
                 tabs: [
+                  Tab(text: 'ملخص المحطة'),
                   Tab(text: 'مستخدمو المحطة'),
                   Tab(text: 'طلبات التسجيل'),
                   Tab(text: 'أرصاد للمراجعة'),
@@ -801,6 +878,7 @@ class _StationAdministrationScreenState
             Expanded(
               child: TabBarView(
                 children: [
+                  _summaryTab(),
                   _usersTab(_users),
                   _requestsTab(),
                   _observationsTab(),
