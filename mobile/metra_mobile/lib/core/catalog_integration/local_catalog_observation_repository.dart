@@ -114,6 +114,27 @@ class LocalCatalogObservationRepository
           errors[fieldId] = 'هذا الحقل مطلوب لهذا النوع من البلاغ';
         }
       }
+    } else if (type == CatalogFormType.faultIt) {
+      final problemType = values['problemType']?.toString().trim();
+      const requiredByProblemType = <String, List<String>>{
+        'اسم الحقل': ['fieldName', 'suggestedName'],
+        'قيمة الحقل': ['currentValue', 'expectedValue'],
+        'الوحدة المستخدمة': ['currentUnit', 'correctUnit'],
+        'قناع الإدخال': ['currentMask', 'suggestedMask'],
+        'الشروط الخاصة بالحقل': ['fieldConditions', 'conditionIssue'],
+        'حقل زائد': ['extraFieldName', 'whyExtra'],
+        'حقل ناقص': ['missingFieldName', 'fieldImportance'],
+        'مشكلة أخرى': ['extraDetails'],
+      };
+      final requiredDetails = requiredByProblemType[problemType] ?? const <String>[];
+      if (requiredDetails.isEmpty) {
+        errors['problemType'] = 'اختر نوع المشكلة التقنية';
+      }
+      for (final fieldId in requiredDetails) {
+        if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
+          errors[fieldId] = 'هذا الحقل مطلوب لنوع المشكلة المختار';
+        }
+      }
     } else if (type == CatalogFormType.faultTelecom) {
       final category = values['deviceCategory']?.toString().trim();
       const requiredByCategory = <String, List<String>>{
