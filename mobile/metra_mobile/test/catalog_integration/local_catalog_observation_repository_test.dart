@@ -236,6 +236,23 @@ void main() {
     expect(result.claimsServerPersistence, isFalse);
   });
 
+  test('manual equipment fault branch does not require station device selection', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: const {
+        'reportMode': 'بلاغ عطل قياس يدوي',
+        'manualMeasurementType': 'مقياس الحرارة',
+        'manualMeasurementProblem': 'عدم دقة',
+        'manualMeasurementDescription': 'القراءة غير مستقرة',
+        'manualMeasurementDate': '2026-12-08T02:00',
+        'manualMeasurementSeverity': 'متوسطة',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.claimsServerPersistence, isFalse);
+  });
+
   test('equipment measurement selection must match selected station type', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.faultEquipment,
