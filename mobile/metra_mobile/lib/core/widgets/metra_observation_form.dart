@@ -173,6 +173,19 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     return field.visibleWhenValues.contains(value?.toString());
   }
 
+  void _clearFieldValue(MetraObservationField field) {
+    final controller = _controllers[field.id];
+    if (controller != null) {
+      controller.removeListener(_notifyValuesChanged);
+      controller.clear();
+      controller.addListener(_notifyValuesChanged);
+    }
+    _choices.remove(field.id);
+    if (_booleans.containsKey(field.id)) {
+      _booleans[field.id] = false;
+    }
+  }
+
   bool _isValidCalendarDate(String value) {
     if (!_dateYmd.hasMatch(value)) return false;
     final parts = value.split('-');
@@ -448,11 +461,14 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
                 : (v) {
                     setState(() {
                       _choices[field.id] = v;
-                      // Dependent selections are invalidated when their source changes.
+                      // Dependent values are invalidated when their source changes.
                       for (final dependent in widget.fields.where(
                         (candidate) => candidate.visibleWhenField == field.id,
                       )) {
-                        _choices.remove(dependent.id);
+                        if (!_isVisible(dependent) ||
+                            dependent.kind == MetraFieldKind.choice) {
+                          _clearFieldValue(dependent);
+                        }
                       }
                     });
                     _notifyValuesChanged();
