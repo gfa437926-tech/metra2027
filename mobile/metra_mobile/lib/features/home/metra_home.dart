@@ -154,7 +154,7 @@ class _MetraHomeState extends State<MetraHome> {
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('مقارنة المحطات الجوي')),
+                  appBar: AppBar(title: const Text('مقارنة المحطات')),
                   body: ForecastCentreScreen(api: widget.api),
                 ),
               ),
