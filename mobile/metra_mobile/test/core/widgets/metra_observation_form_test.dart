@@ -1066,4 +1066,77 @@ void main() {
     expect(find.text('هذا الحقل مطلوب'), findsNWidgets(4));
   });
 
+
+  testWidgets('hiding a dependent hourly field clears its previous value',
+      (tester) async {
+    final fields = [
+      const MetraObservationField(
+        id: 'utcTime',
+        label: 'التوقيت العالمي UTC',
+        kind: MetraFieldKind.choice,
+        required: true,
+        choices: ['01', '06'],
+      ),
+      const MetraObservationField(
+        id: 'pressureSlope',
+        label: 'ميل الضغط',
+        kind: MetraFieldKind.decimal,
+        required: true,
+        visibleWhenField: 'utcTime',
+        visibleWhenValues: ['06'],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار مسح الحقول الشرطية',
+            fields: fields,
+            initialValues: const {'utcTime': '06', 'pressureSlope': '2.3'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    TextFormField pressureField() => tester.widget<TextFormField>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is TextFormField &&
+                widget.decoration?.labelText == 'ميل الضغط',
+          ),
+        );
+
+    expect(pressureField().controller?.text, '2.3');
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'التوقيت العالمي UTC',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('01').last);
+    await tester.pumpAndSettle();
+    expect(find.text('ميل الضغط'), findsNothing);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'التوقيت العالمي UTC',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('06').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ميل الضغط'), findsOneWidget);
+    expect(pressureField().controller?.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
 }
