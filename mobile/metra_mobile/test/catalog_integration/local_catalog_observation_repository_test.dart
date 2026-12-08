@@ -113,6 +113,28 @@ void main() {
     expect(result.validationErrors.containsKey('expectedValue'), isTrue);
   });
 
+  test('IT fault rejects a field that is not in the selected bulletin', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultIt,
+      stationId: 'station-a',
+      values: const {
+        'reporterName': 'مستخدم الاختبار',
+        'reporterPosition': 'راصد',
+        'reporterPhone': '0912345678',
+        'bulletinType': 'يومي مناخي',
+        'problemField': 'الرطوبة النسبية %',
+        'problemType': 'اسم الحقل',
+        'problemDescription': 'اسم الحقل في النشرة غير صحيح',
+        'problemUrgency': 'متوسطة',
+        'fieldName': 'الرطوبة',
+        'suggestedName': 'الرطوبة النسبية',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('problemField'), isTrue);
+    expect(result.claimsServerPersistence, isFalse);
+  });
+
   test('rainfall accepts legacy # marker without coercing it to zero', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.rainfall,
