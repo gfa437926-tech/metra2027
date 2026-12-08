@@ -46,6 +46,21 @@ class LocalCatalogObservationRepository
     }
 
     final fields = fieldsFor(type);
+    // Persist and validate only fields that belong to the selected catalogue
+    // and are currently visible. This prevents stale values from a previously
+    // selected conditional branch (or unknown caller-supplied keys) leaking
+    // into a saved draft or a future API submission.
+    final effectiveValues = <String, Object?>{};
+    for (final field in fields) {
+      final dependencyId = field.visibleWhenField;
+      final isVisible = dependencyId == null ||
+          field.visibleWhenValues.contains(values[dependencyId]?.toString());
+      if (isVisible && values.containsKey(field.id)) {
+        effectiveValues[field.id] = values[field.id];
+      }
+    }
+    values = effectiveValues;
+
     final errors = <String, String>{};
 
     // Domain-specific local rules first (rainfall/soil): do not treat blank
