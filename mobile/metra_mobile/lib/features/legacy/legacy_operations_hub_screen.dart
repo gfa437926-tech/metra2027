@@ -588,7 +588,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({super.key, required this.module, this.api, this.stationId});
+  const _LegacyOperationsModuleScreen({required this.module, this.api, this.stationId});
   final _LegacyModule module;
   final MetraApiClient? api;
   final String? stationId;
