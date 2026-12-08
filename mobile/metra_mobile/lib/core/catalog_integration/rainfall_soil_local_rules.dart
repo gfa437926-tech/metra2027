@@ -70,8 +70,8 @@ class RainfallSoilLocalRules {
           'يجب الموافقة على الإقرار قبل المتابعة';
     }
     const patterns = {
-      'rainAmount': r'^\d{3}\.\d,
-      'snowDepth': r'^\d{3},
+      'rainAmount': r'^\d{3}\.\d$',
+      'snowDepth': r'^\d{3}$',
     };
     for (final entry in patterns.entries) {
       final raw = values[entry.key]?.toString().trim() ?? '';
