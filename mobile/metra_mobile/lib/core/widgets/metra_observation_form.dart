@@ -353,33 +353,58 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     final effectiveChoices = _effectiveChoices(field);
     if (field.kind == MetraFieldKind.choice &&
         (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
-      return DropdownButtonFormField<String>(
-        initialValue: _choices[field.id],
-        decoration: InputDecoration(
-          labelText: field.label,
-          border: const OutlineInputBorder(),
-        ),
-        items: effectiveChoices
-            .map((c) => DropdownMenuItem(
-              value: c,
-              child: Text(field.choiceLabels[c] ?? c),
-            ))
-            .toList(),
-        onChanged: (v) {
-          setState(() {
-            _choices[field.id] = v;
-            // Dependent selections are invalidated when their source changes.
-            for (final dependent in widget.fields.where(
-              (candidate) => candidate.visibleWhenField == field.id,
-            )) {
-              _choices.remove(dependent.id);
-            }
-          });
-          _notifyValuesChanged();
-        },
-        validator: (v) => field.required && (v == null || v.isEmpty)
-            ? 'هذا الحقل مطلوب'
-            : null,
+      final dependencyValue = field.visibleWhenField == null
+          ? null
+          : _choices[field.visibleWhenField];
+      final hasUnavailableDependencyChoices =
+          field.choicesByDependency.isNotEmpty &&
+          dependencyValue != null &&
+          effectiveChoices.isEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _choices[field.id],
+            decoration: InputDecoration(
+              labelText: field.label,
+              border: const OutlineInputBorder(),
+            ),
+            items: effectiveChoices
+                .map((c) => DropdownMenuItem(
+                  value: c,
+                  child: Text(field.choiceLabels[c] ?? c),
+                ))
+                .toList(),
+            onChanged: effectiveChoices.isEmpty
+                ? null
+                : (v) {
+                    setState(() {
+                      _choices[field.id] = v;
+                      // Dependent selections are invalidated when their source changes.
+                      for (final dependent in widget.fields.where(
+                        (candidate) => candidate.visibleWhenField == field.id,
+                      )) {
+                        _choices.remove(dependent.id);
+                      }
+                    });
+                    _notifyValuesChanged();
+                  },
+            validator: (v) => field.required && (v == null || v.isEmpty)
+                ? 'هذا الحقل مطلوب'
+                : null,
+          ),
+          if (hasUnavailableDependencyChoices) ...[
+            const SizedBox(height: 6),
+            Text(
+              'لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.',
+              key: Key('unavailable-choice-${field.id}'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
       );
     }
     return TextFormField(
