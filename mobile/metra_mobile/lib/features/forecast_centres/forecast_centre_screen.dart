@@ -153,11 +153,11 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
             children: const [
               Icon(Icons.query_stats, size: 30, color: Color(0xFF087CF0)),
               SizedBox(height: 10),
-              Text('مراكز التنبؤ الجوي',
+              Text('مقارنة المحطات',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               SizedBox(height: 6),
               Text(
-                'مساحة مقارنة المحطات والمناطق حسب الموقع والارتفاع، تمهيداً لعرض الرصدات الفعلية والنشرات بعد اعتماد مصدرها.',
+                'مساحة لمقارنة مواقع المحطات وارتفاعاتها، مع إبقاء الرصدات الفعلية والنشرات ضمن شاشات الرصد المعتمدة.',
                 style: TextStyle(height: 1.5),
               ),
             ],
