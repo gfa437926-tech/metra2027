@@ -262,4 +262,42 @@ void main() {
     api.close();
   });
 
+
+  testWidgets('fault capture forms expose distinct conditional legacy fields',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 2200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(stationId: 'station-test'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('بلاغ أعطال الأجهزة').first);
+    await tester.pumpAndSettle();
+    expect(find.text('نوع البلاغ'), findsOneWidget);
+    expect(find.text('تاريخ ووقت عطل الجهاز'), findsOneWidget);
+    expect(find.text('تاريخ ووقت مشكلة القياس اليدوي'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ أعطال الاتصالات').first);
+    await tester.pumpAndSettle();
+    expect(find.text('فئة جهاز الاتصالات'), findsOneWidget);
+    expect(find.text('الهاتف — النوع'), findsOneWidget);
+    expect(find.text('البرج — الارتفاع بالمتر'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغات تقنية المعلومات').first);
+    await tester.pumpAndSettle();
+    expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
+    expect(find.text('تصفية حالة'), findsNothing);
+  });
+
 }
