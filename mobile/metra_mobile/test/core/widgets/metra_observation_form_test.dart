@@ -377,4 +377,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  testWidgets('IT fault value range rejects a maximum below the minimum',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حدود قيمة الحقل',
+            fields: const [
+              MetraObservationField(
+                id: 'problemType',
+                label: 'نوع المشكلة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                choices: ['قيمة الحقل'],
+              ),
+              MetraObservationField(
+                id: 'minValue',
+                label: 'الحد الأدنى للحقل',
+                kind: MetraFieldKind.decimal,
+                required: true,
+                visibleWhenField: 'problemType',
+                visibleWhenValues: ['قيمة الحقل'],
+              ),
+              MetraObservationField(
+                id: 'maxValue',
+                label: 'الحد الأعلى للحقل',
+                kind: MetraFieldKind.decimal,
+                required: true,
+                visibleWhenField: 'problemType',
+                visibleWhenValues: ['قيمة الحقل'],
+              ),
+            ],
+            initialValues: const {
+              'problemType': 'قيمة الحقل',
+              'minValue': '20',
+              'maxValue': '10',
+            },
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('يجب ألا يقل الحد الأعلى عن الحد الأدنى'), findsOneWidget);
+    expect(submitted, isNull);
+  });
+
 }
