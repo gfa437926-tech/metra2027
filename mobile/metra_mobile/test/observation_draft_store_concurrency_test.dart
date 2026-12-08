@@ -37,6 +37,27 @@ class _MemorySecureBackend implements MetraLocalSecureBackend {
   }
 }
 
+class _GatedSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+  final Completer<void> writeStarted = Completer<void>();
+  final Completer<void> writeGate = Completer<void>();
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (!writeStarted.isCompleted) writeStarted.complete();
+    await writeGate.future;
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -113,6 +134,45 @@ void main() {
     expect(accountB.get('station-1', 'hourly')?.values['temperature'], 29);
     expect(accountA.draftCount, 1);
     expect(accountB.draftCount, 1);
+  });
+
+  test('a blocked secure backend does not stall an independent backend queue',
+      () async {
+    final blockedBackend = _GatedSecureBackend();
+    final independentBackend = _MemorySecureBackend();
+    final blockedStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: blockedBackend),
+    )..setActiveAccountKey('account-a');
+    final independentStore = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: independentBackend),
+    )..setActiveAccountKey('account-b');
+
+    await Future.wait([
+      blockedStore.ensureLoaded(),
+      independentStore.ensureLoaded(),
+    ]);
+
+    blockedStore.save(
+      stationId: 'station-blocked',
+      formType: 'hourly',
+      values: const {'temperature': 18},
+    );
+    await blockedBackend.writeStarted.future;
+
+    independentStore.save(
+      stationId: 'station-independent',
+      formType: 'hourly',
+      values: const {'temperature': 27},
+    );
+    await independentStore.flush().timeout(const Duration(seconds: 2));
+
+    expect(independentStore.isPersistenceHealthy, isTrue);
+    expect(independentBackend.values, contains('metra2027.observation_drafts.v2'));
+    expect(blockedBackend.values, isEmpty);
+
+    blockedBackend.writeGate.complete();
+    await blockedStore.flush();
+    expect(blockedStore.isPersistenceHealthy, isTrue);
   });
 
   test('station clear removes matching rows from the latest durable snapshot',
