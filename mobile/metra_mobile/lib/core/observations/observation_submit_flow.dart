@@ -150,7 +150,11 @@ class ObservationSubmitFlow {
           'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
         );
       }
-      final retainedDraft = _drafts.get(stationId, formType);
+      final retainedDraft = _drafts.getForAccount(
+        stationId,
+        formType,
+        accountKey: accountAtStart,
+      );
       if (retainedDraft == null) {
         return ObservationSubmitOutcome.failure(
           'تعذر استعادة لقطة المسودة المحفوظة؛ لم يتم إرسال الرصد.',
