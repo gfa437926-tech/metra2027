@@ -219,4 +219,54 @@ void main() {
     api.close();
   });
 
+  testWidgets('does not submit an old station row after station changes during confirmation', (tester) async {
+    const nextStationId = '33333333-3333-4333-8333-333333333333';
+    var decisionCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
+          decisionCalls++;
+          return http.Response('', 200);
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/observations')) {
+          return http.Response(jsonEncode(request.url.path.contains(nextStationId) ? [] : [
+            {
+              'id': '22222222-2222-4222-8222-222222222222',
+              'station_id': stationId,
+              'observation_type': 'daily',
+              'observed_at': '2026-11-03T12:00:00Z',
+              'status': 'submitted',
+              'payload': {}
+            }
+          ]), 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: stationId),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعتماد').first);
+    await tester.pumpAndSettle();
+    expect(find.text('هل تريد اعتماد هذه النشرة؟'), findsOneWidget);
+
+    // The confirmation belongs to the old row, even though the host changes
+    // the selected station before the operator confirms it.
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: nextStationId),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'اعتماد').last);
+    await tester.pumpAndSettle();
+
+    expect(decisionCalls, 0);
+    expect(find.text('لا توجد نشرات بانتظار المراجعة'), findsOneWidget);
+    api.close();
+  });
+
+
 }
