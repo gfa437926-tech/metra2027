@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 class LegacyOperationsHubScreen extends StatelessWidget {
   const LegacyOperationsHubScreen({super.key});
 
-  static const modules = <_LegacyModule>[
+  static const _modules = <_LegacyModule>[
     _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
     _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
@@ -27,10 +27,10 @@ class LegacyOperationsHubScreen extends StatelessWidget {
       Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
         const SizedBox(height: 8),
-        Text('تم حصر ' + modules.length.toString() + ' مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
+        Text('تم حصر ' + _modules.length.toString() + ' مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
       ]))),
       const SizedBox(height: 12),
-      for (final module in modules)
+      for (final module in _modules)
         Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
           leading: CircleAvatar(child: Icon(module.icon)),
           title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
