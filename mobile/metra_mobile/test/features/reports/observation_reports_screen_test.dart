@@ -24,6 +24,30 @@ void main() {
     );
   });
 
+  testWidgets('does not enable report filters before a results API exists',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(initialType: 'الأمطار'),
+        ),
+      ),
+    );
+
+    final search = tester.widget<TextFormField>(find.byType(TextFormField));
+    expect(search.enabled, isFalse);
+    final periodButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'كل الفترات'),
+    );
+    expect(periodButton.onPressed, isNull);
+    expect(
+      tester.widgetList<DropdownButtonFormField<String>>(
+        find.byType(DropdownButtonFormField<String>),
+      ).skip(1).every((filter) => filter.enabled == false),
+      isTrue,
+    );
+  });
+
   testWidgets('allows selecting a report category without loading fake data',
       (tester) async {
     await tester.pumpWidget(
