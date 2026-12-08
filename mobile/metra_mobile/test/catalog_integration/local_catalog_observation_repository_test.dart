@@ -86,11 +86,12 @@ void main() {
   test('IT fault catalogue includes all conditional legacy detail fields', () {
     final ids = ObservationFieldCatalogs.faultit.map((field) => field.id).toSet();
     expect(ids, containsAll([
-      'fieldName', 'suggestedName', 'currentValue', 'expectedValue',
-      'currentUnit', 'correctUnit', 'currentMask', 'suggestedMask',
-      'fieldConditions', 'conditionIssue', 'extraFieldName', 'whyExtra',
-      'missingFieldName', 'fieldImportance', 'extraDetails',
+      'correctFieldName', 'minValue', 'maxValue', 'correctUnit',
+      'inputMask', 'missingConditions', 'extraFieldDetails',
+      'missingFieldDetails', 'otherProblemDetails',
     ]));
+    expect(ids, isNot(contains('fieldName')));
+    expect(ids, isNot(contains('currentValue')));
   });
 
   test('IT fault validates details for the selected problem category', () async {
@@ -106,11 +107,11 @@ void main() {
         'problemType': 'قيمة الحقل',
         'problemDescription': 'القيمة المسجلة غير صحيحة',
         'problemUrgency': 'عالية',
-        'currentValue': '20',
+        'minValue': '10',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
-    expect(result.validationErrors.containsKey('expectedValue'), isTrue);
+    expect(result.validationErrors.containsKey('maxValue'), isTrue);
   });
 
   test('IT fault rejects a field that is not in the selected bulletin', () async {
@@ -126,8 +127,7 @@ void main() {
         'problemType': 'اسم الحقل',
         'problemDescription': 'اسم الحقل في النشرة غير صحيح',
         'problemUrgency': 'متوسطة',
-        'fieldName': 'الرطوبة',
-        'suggestedName': 'الرطوبة النسبية',
+        'correctFieldName': 'الرطوبة النسبية',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
