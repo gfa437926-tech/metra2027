@@ -186,7 +186,7 @@ void main() {
         'failureType': 'مستشعر درجة الحرارة',
         'failureDescription': 'انقطاع القراءة',
         'failureDate': '2026-12-08T02:00',
-        'failureSeverity': 'متوسطة',
+        'failureSeverity': 'متوسط',
       },
     );
 
