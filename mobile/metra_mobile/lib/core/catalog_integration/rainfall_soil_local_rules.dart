@@ -15,7 +15,7 @@ class RainfallSoilLocalRules {
   }
 
   static bool isValidObservationDate(String value) {
-    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}$').hasMatch(value)) return false;
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
     final parsed = DateTime.tryParse(value);
     if (parsed == null) return false;
     return parsed.year.toString().padLeft(4, '0') == value.substring(0, 4) &&
@@ -53,8 +53,8 @@ class RainfallSoilLocalRules {
     }
 
     const patterns = <String, String>{
-      'rainAmount': r'^\\d{3}\\.\\d$',
-      'snowDepth': r'^\\d{3}$',
+      'rainAmount': r'^\d{3}\.\d$',
+      'snowDepth': r'^\d{3}$',
     };
     for (final entry in patterns.entries) {
       final raw = values[entry.key]?.toString().trim() ?? '';
