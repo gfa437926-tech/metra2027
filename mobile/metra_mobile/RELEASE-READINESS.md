@@ -44,7 +44,7 @@ Use actual protected deployment values in CI. The example values above are place
 - Flutter source, RTL application shell, authentication gate, station directory and account/station workspaces.
 - Hourly, daily and phenomenon observation flows use existing .NET validation/submission contracts.
 - Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
-- Account changes clear the selected station and now key station/forecast/observation/admin workspaces to discard stale page state.
+- Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
 - Authenticated API calls have bounded token/send/read waits and do not follow redirects.
 - API and Supabase client configuration are validated before the authenticated application is opened.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
