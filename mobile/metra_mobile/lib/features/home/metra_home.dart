@@ -109,7 +109,7 @@ class _MetraHomeState extends State<MetraHome> {
             accountKey: widget.userId,
           ),
       const NotificationsCenterScreen(),
-      const ObservationReportsScreen(),
+      ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,
