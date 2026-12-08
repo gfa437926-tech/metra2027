@@ -22,7 +22,7 @@ void main() {
           'observation_type': 'daily',
           'observed_at': '2026-11-03T12:00:00Z',
           'status': 'submitted',
-          'payload': {}
+          'payload': {'temperature_c': 18}
         }
       ]), 200)),
     );
@@ -33,6 +33,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مراجعة النشرات'), findsOneWidget);
     expect(find.text('نشرة يومية'), findsOneWidget);
+    expect(find.text('تفاصيل الرصد'), findsOneWidget);
+    await tester.tap(find.text('تفاصيل الرصد'));
+    await tester.pumpAndSettle();
+    expect(find.text('temperature_c'), findsOneWidget);
+    expect(find.text('18'), findsOneWidget);
     api.close();
   });
 
