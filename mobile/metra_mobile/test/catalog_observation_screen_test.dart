@@ -129,7 +129,7 @@ void main() {
     final localTime = field('وقت محلي').controller!.text;
     final utcTime = field('UTC').controller!.text;
     final currentDate = field('تاريخ إرسال').controller!.text;
-    expect(RegExp(r'^\\d{2}:\\d{2}
+    expect(RegExp(r'^\d{2}:\d{2}
     tester,
   ) async {
     const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -421,7 +421,7 @@ class _ImmediateCatalogueRepository implements CatalogObservationRepository {
       );
 }
 ).hasMatch(localTime), isTrue);
-    expect(RegExp(r'^\\d{2}:\\d{2}
+    expect(RegExp(r'^\d{2}:\d{2}
     tester,
   ) async {
     const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -713,7 +713,7 @@ class _ImmediateCatalogueRepository implements CatalogObservationRepository {
       );
 }
 ).hasMatch(utcTime), isTrue);
-    expect(RegExp(r'^\\d{4}-\\d{2}-\\d{2}
+    expect(RegExp(r'^\d{4}-\d{2}-\d{2}
     tester,
   ) async {
     const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
