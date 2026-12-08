@@ -13,7 +13,7 @@ The current operational observation migration is not a plain PostgreSQL-only con
 - `metra_observations.created_by` and `reviewed_by` reference `auth.users(id)`.
 - The observation table references `public.station_catalogue(id)`.
 - The submission and review RPCs call `public.metra_user_has_station_permission(...)`.
-- The migrations create/grant the `service_role` and `metra_api_runtime` database roles and revoke direct client access.
+- The migration contract references the `service_role` and `metra_api_runtime` database roles, grants the privileged RPC to `service_role`, and revokes direct client access.
 - Observation writes are performed through security-definer RPCs, including idempotency checks and append-only audit events.
 - The audit trigger rejects update/delete operations.
 
