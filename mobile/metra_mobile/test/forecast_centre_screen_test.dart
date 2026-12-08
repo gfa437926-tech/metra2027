@@ -72,9 +72,13 @@ void main() {
     expect(find.text('محطة المرجع'), findsOneWidget);
     expect(find.text('محطة المقارنة'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('محطة المرجع'));
     await tester.tap(find.text('محطة المرجع'));
     await tester.pump();
+    await tester.ensureVisible(find.text('محطة المقارنة'));
     await tester.tap(find.text('محطة المقارنة'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
@@ -118,9 +122,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    await tester.ensureVisible(find.text('محطة بإحداثيات'));
     await tester.tap(find.text('محطة بإحداثيات'));
     await tester.pump();
+    await tester.ensureVisible(find.text('محطة بلا إحداثيات'));
     await tester.tap(find.text('محطة بلا إحداثيات'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
     expect(find.textContaining('غير قابلة للحساب'), findsOneWidget);
