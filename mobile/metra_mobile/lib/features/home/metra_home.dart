@@ -106,10 +106,6 @@ class _MetraHomeState extends State<MetraHome> {
             accountKey: widget.userId,
           ),
       const NotificationsCenterScreen(),
-      ForecastCentreScreen(
-        key: ValueKey('forecast-centre:${widget.userId ?? "signed-out"}'),
-        api: widget.api,
-      ),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
       _selectedStationId == null
@@ -132,8 +128,22 @@ class _MetraHomeState extends State<MetraHome> {
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(backgroundColor: _navy, foregroundColor: Colors.white,
         title: const Text('METRA 2027'),
-        actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16),
-          child: Center(child: Text('منصة الأرصاد', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12))))]),
+        actions: [
+          IconButton(
+            tooltip: 'مراكز التنبؤ',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('مراكز التنبؤ الجوي')),
+                  body: ForecastCentreScreen(api: widget.api),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.query_stats_outlined),
+          ),
+          Padding(padding: const EdgeInsetsDirectional.only(end: 16),
+            child: Center(child: Text('منصة الأرصاد', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12)))),
+        ]),
       body: MetraAdaptiveNavigation(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
@@ -143,7 +153,6 @@ class _MetraHomeState extends State<MetraHome> {
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الرصد'),
           NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'الإشعارات'),
-          NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'مراكز التنبؤ'),
           NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'التقارير'),
           NavigationDestination(icon: Icon(Icons.manage_accounts_outlined), selectedIcon: Icon(Icons.manage_accounts), label: 'إدارة المحطة'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'الإعدادات'),
