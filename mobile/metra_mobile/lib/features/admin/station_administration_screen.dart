@@ -821,12 +821,12 @@ class _StationAdministrationScreenState
             ),
             const SizedBox(height: 12),
             _summaryMetric(
-              title: 'مستخدمو المحطة',
+              title: 'عدد مستخدمي المحطة',
               future: _users,
               count: (rows) => rows.length,
             ),
             _summaryMetric(
-              title: 'طلبات التسجيل',
+              title: 'طلبات التسجيل المفتوحة',
               future: _requests,
               count: (rows) => rows.length,
             ),
