@@ -150,11 +150,11 @@ class _MetraHomeState extends State<MetraHome> {
             icon: const Icon(Icons.account_circle_outlined),
           ),
           IconButton(
-            tooltip: 'مراكز التنبؤ',
+            tooltip: 'مقارنة المحطات',
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('مراكز التنبؤ الجوي')),
+                  appBar: AppBar(title: const Text('مقارنة المحطات الجوي')),
                   body: ForecastCentreScreen(api: widget.api),
                 ),
               ),
