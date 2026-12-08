@@ -128,4 +128,41 @@ void main() {
     );
   });
 
+
+  testWidgets('fails closed for manager workspaces without required context',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1600));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('لوحة المدير العام').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تتطلب إدارة المحطة حساباً مخولاً'), findsOneWidget);
+  });
+
+  testWidgets('fails closed for network directory without an API client',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1600));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('إدارة الشبكة والمحطات').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا يوجد عميل API موثوق'), findsOneWidget);
+  });
+
 }
