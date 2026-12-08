@@ -1105,7 +1105,7 @@ void main() {
           find.byWidgetPredicate(
             (widget) =>
                 widget is TextFormField &&
-                widget.decoration?.labelText == 'ميل الضغط',
+                widget.decoration.labelText == 'ميل الضغط',
           ),
         );
 
