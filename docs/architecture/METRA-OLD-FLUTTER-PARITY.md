@@ -212,3 +212,10 @@ This does not create routes, DTOs, grants, database objects, RLS, RPCs, migratio
 The Flutter agricultural catalogue now uses the 31 legacy data field IDs from the inspected source page rather than the earlier non-equivalent `currentDate`/`avgTemp`/`soilTemp` set. The hourly-climate catalogue now uses the 13 legacy visible data IDs (`utcTime`, dry/wet temperature, relative humidity, vapour pressure, dew point, wind direction/speed and averages, total cloud cover, notes and responsibility acknowledgement) rather than the unrelated station/sea-level pressure, visibility, weather-code and observation-date controls.
 
 Added catalogue tests assert the complete field-ID sets and counts. This is local capture-field parity only: no central submission, report browsing, approval lifecycle or server persistence is implied. Units/validation and any script-derived conditions still require full source-level sign-off before a server contract is frozen.
+
+
+## Soil form parity correction (2026-12-09)
+
+The soil-temperature Flutter catalogue now follows the legacy form's seven data controls exactly: `utcTime` (00/06/12/18), `soilTemp5cm`, `soilTemp10cm`, `soilTemp20cm`, `soilTemp50cm`, `observerNotes`, and `responsibilityConfirmed`. The previous non-legacy `observationDate` and `depth5/depth10/depth20/depth50` IDs were removed. The four temperature inputs are required, accept the legacy `#` missing-value marker, and enforce the source range -20 to +50 °C. The marker is preserved as a string in local drafts and is not coerced to zero or null.
+
+The rainfall amount and snow-depth controls also explicitly accept the legacy `#` sentinel in the shared form widget. These catalogue forms remain local-only and do not submit to the server.
