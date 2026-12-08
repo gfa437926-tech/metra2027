@@ -26,6 +26,7 @@ class MetraObservationField {
     this.maximum,
     this.maxLength = 256,
     this.choices = const [],
+    this.specialValues = const [],
   });
 
   final String? catalogId;
@@ -38,6 +39,8 @@ class MetraObservationField {
   final num? maximum;
   final int maxLength;
   final List<String> choices;
+  /// Explicit non-numeric values accepted by numeric legacy fields (e.g. '#').
+  final List<String> specialValues;
 }
 
 /// Reusable RTL entry form. The host supplies approved fields and owns
@@ -180,6 +183,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
     final value = (raw ?? '').trim();
     if (value.isEmpty) return field.required ? 'هذا الحقل مطلوب' : null;
+    if (field.specialValues.contains(value)) return null;
 
     if (field.kind == MetraFieldKind.integer ||
         field.kind == MetraFieldKind.decimal) {
@@ -233,6 +237,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
     final value = _controllers[field.id]!.text.trim();
     if (value.isEmpty) return null;
+    if (field.specialValues.contains(value)) return value;
     if (field.kind == MetraFieldKind.integer) return int.parse(value);
     if (field.kind == MetraFieldKind.decimal) return num.parse(value);
     return value;
