@@ -37,6 +37,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   String? _stationId;
   Future<List<StationDirectoryItem>>? _stationsFuture;
   final TextEditingController _searchController = TextEditingController();
+  final Map<String, String?> _filterValues = <String, String?>{};
 
   @override
   void initState() {
@@ -100,9 +101,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           labelText: label,
           border: const OutlineInputBorder(),
         ),
+        value: values.contains(_filterValues[label]) ? _filterValues[label] : null,
+        hint: const Text('الكل'),
         items: values.map((value) =>
           DropdownMenuItem(value: value, child: Text(value))).toList(),
-        onChanged: null,
+        onChanged: (value) => setState(() => _filterValues[label] = value),
       ),
     );
 
@@ -228,7 +231,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
-                    enabled: false,
+                    onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
                   if (widget.api != null)
