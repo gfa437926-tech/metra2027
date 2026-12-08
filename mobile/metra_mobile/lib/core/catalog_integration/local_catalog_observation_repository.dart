@@ -117,14 +117,14 @@ class LocalCatalogObservationRepository
     } else if (type == CatalogFormType.faultIt) {
       final problemType = values['problemType']?.toString().trim();
       const requiredByProblemType = <String, List<String>>{
-        'اسم الحقل': ['fieldName', 'suggestedName'],
-        'قيمة الحقل': ['currentValue', 'expectedValue'],
-        'الوحدة المستخدمة': ['currentUnit', 'correctUnit'],
-        'قناع الإدخال': ['currentMask', 'suggestedMask'],
-        'الشروط الخاصة بالحقل': ['fieldConditions', 'conditionIssue'],
-        'حقل زائد': ['extraFieldName', 'whyExtra'],
-        'حقل ناقص': ['missingFieldName', 'fieldImportance'],
-        'مشكلة أخرى': ['extraDetails'],
+        'اسم الحقل': ['correctFieldName'],
+        'قيمة الحقل': ['minValue', 'maxValue'],
+        'الوحدة المستخدمة': ['correctUnit'],
+        'قناع الإدخال': ['inputMask'],
+        'الشروط الخاصة بالحقل': ['missingConditions'],
+        'حقل زائد': ['extraFieldDetails'],
+        'حقل ناقص': ['missingFieldDetails'],
+        'مشكلة أخرى': ['otherProblemDetails'],
       };
       final requiredDetails = requiredByProblemType[problemType] ?? const <String>[];
       if (requiredDetails.isEmpty) {
