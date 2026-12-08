@@ -232,7 +232,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                               value: station.id,
                               child: Text('${station.nameArabic} — ${station.localCode}'),
                             )).toList(),
-                          onChanged: (value) => setState(() => _stationId = value),
+                          onChanged: null,
                         );
                       },
                     ),
