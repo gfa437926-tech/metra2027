@@ -223,6 +223,28 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
                       ),
                     ),
                   ),
+                  if (LocalCatalogRecordStore.instance.lastPersistError != null)
+                    Card(
+                      color: const Color(0xFFFFF1F0),
+                      child: ListTile(
+                        leading: const Icon(Icons.error_outline, color: Color(0xFFB42318)),
+                        title: const Text('تعذر حفظ السجلات المحلية بأمان'),
+                        subtitle: Text(
+                          LocalCatalogRecordStore.instance.lastPersistError!,
+                        ),
+                      ),
+                    ),
+                  if (ObservationDraftStore.instance.lastPersistError != null)
+                    Card(
+                      color: const Color(0xFFFFF1F0),
+                      child: ListTile(
+                        leading: const Icon(Icons.error_outline, color: Color(0xFFB42318)),
+                        title: const Text('تعذر حفظ المسودات المحلية بأمان'),
+                        subtitle: Text(
+                          ObservationDraftStore.instance.lastPersistError!,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Text(
                     'سجلات كتالوج محلية (${records.length})',
