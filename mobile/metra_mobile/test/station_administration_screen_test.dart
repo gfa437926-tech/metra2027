@@ -84,8 +84,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ملخص المحطة المحددة'), findsOneWidget);
-    expect(find.text('مستخدمو المحطة'), findsOneWidget);
-    expect(find.text('طلبات التسجيل'), findsOneWidget);
+    expect(find.text('عدد مستخدمي المحطة'), findsOneWidget);
+    expect(find.text('طلبات التسجيل المفتوحة'), findsOneWidget);
     expect(find.text('رصدات بانتظار المراجعة'), findsOneWidget);
     expect(find.text('سجلات التدقيق'), findsOneWidget);
     expect(find.textContaining('للمحطة المختارة فقط'), findsOneWidget);
