@@ -92,6 +92,16 @@ void main() {
     ]));
     expect(ids, isNot(contains('fieldName')));
     expect(ids, isNot(contains('currentValue')));
+    final affectedField = ObservationFieldCatalogs.faultit
+        .singleWhere((field) => field.id == 'problemField');
+    expect(
+      affectedField.choiceLabels['الرطوبة النسبية %'],
+      contains('105'),
+    );
+    expect(
+      affectedField.choiceLabels['درجة حرارة التربة على عمق 50سم'],
+      contains('75'),
+    );
   });
 
   test('IT fault validates details for the selected problem category', () async {
