@@ -156,7 +156,16 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   bool _isVisible(MetraObservationField field) {
     final dependency = field.visibleWhenField;
     if (dependency == null) return true;
-    final value = _typedValue(widget.fields.firstWhere((item) => item.id == dependency));
+    MetraObservationField? controllingField;
+    for (final candidate in widget.fields) {
+      if (candidate.id == dependency) {
+        controllingField = candidate;
+        break;
+      }
+    }
+    // A broken catalogue dependency must fail closed, not crash the form.
+    if (controllingField == null) return false;
+    final value = _typedValue(controllingField);
     return field.visibleWhenValues.contains(value?.toString());
   }
 
@@ -254,8 +263,13 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     final value = _controllers[field.id]!.text.trim();
     if (value.isEmpty) return null;
     if (field.specialValues.contains(value)) return value;
-    if (field.kind == MetraFieldKind.integer) return int.parse(value);
-    if (field.kind == MetraFieldKind.decimal) return num.parse(value);
+    if (field.kind == MetraFieldKind.integer) {
+      // Keep partially typed/invalid input as text until validation runs.
+      return int.tryParse(value) ?? value;
+    }
+    if (field.kind == MetraFieldKind.decimal) {
+      return num.tryParse(value) ?? value;
+    }
     return value;
   }
 
