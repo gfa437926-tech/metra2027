@@ -326,8 +326,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
     return TextFormField(
       controller: _controllers[field.id],
-      keyboardType:
-          field.kind == MetraFieldKind.integer
+      keyboardType: field.specialValues.isNotEmpty
+          ? TextInputType.text
+          : field.kind == MetraFieldKind.integer
           ? const TextInputType.numberWithOptions(decimal: false, signed: true)
           : field.kind == MetraFieldKind.decimal
           ? const TextInputType.numberWithOptions(decimal: true, signed: true)
