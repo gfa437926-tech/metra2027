@@ -159,7 +159,7 @@ void main() {
           };
         }
       }
-      values['phoneType'] = 'ثابت';
+      values['phoneType'] = 'هاتف أرضي';
       values['phoneBrand'] = 'Cisco';
       final result = await repo.submitLocal(
         type: CatalogFormType.faultTelecom,
