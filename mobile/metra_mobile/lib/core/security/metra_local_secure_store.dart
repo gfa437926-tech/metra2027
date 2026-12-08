@@ -124,6 +124,11 @@ class MetraLocalSecureStore {
 
   final MetraLocalSecureBackend _backend;
 
+  /// Identity used to serialize transactions only when they share the same
+  /// physical secure backend. Independent stores (including isolated tests)
+  /// must never block one another's persistence queues.
+  Object get coordinationKey => _backend;
+
   Future<String?> read({
     required String key,
     String? legacyPreferencesKey,
