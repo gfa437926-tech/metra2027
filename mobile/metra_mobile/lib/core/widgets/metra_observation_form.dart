@@ -241,6 +241,21 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           return 'يجب ألا يقل الحد الأعلى عن الحد الأدنى';
         }
       }
+
+      // Daily observation extremes must remain physically ordered.
+      // These field IDs and labels are defined by the legacy daily catalogue.
+      if (field.catalogId.startsWith('FLD-DAILY-') &&
+          (field.id == 'maxTemp' || field.id == 'maxHumidity')) {
+        final minimumId =
+            field.id == 'maxTemp' ? 'minTemp' : 'minHumidity';
+        final minimumText = _controllers[minimumId]?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          return field.id == 'maxTemp'
+              ? 'يجب ألا تقل الحرارة العظمى عن الحرارة الصغرى'
+              : 'يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى';
+        }
+      }
     }
 
     if (field.kind == MetraFieldKind.date && !_isValidCalendarDate(value)) {
