@@ -38,9 +38,11 @@ void main() {
       String date = '2024-02-29',
       String rain = '000.0',
       String snow = '000',
+      String localTime = '09:00',
       bool agreement = true,
     }) => {
       'observationDate': date,
+      'localTime': localTime,
       'rainAmount': rain,
       'snowDepth': snow,
       'responsibilityAgreement': agreement,
@@ -60,6 +62,7 @@ void main() {
       final errors = RainfallSoilLocalRules.validateRainfall({});
       expect(errors.keys, containsAll([
         'observationDate',
+        'localTime',
         'responsibilityAgreement',
         'rainAmount',
         'snowDepth',
@@ -86,6 +89,47 @@ void main() {
         validValues(date: '2099-01-01'),
       );
       expect(errors['observationDate'], contains('المستقبل'));
+    });
+
+    test('accepts the inclusive legacy local-time boundaries', () {
+      expect(RainfallSoilLocalRules.isValidRainfallReportTime('08:30'), isTrue);
+      expect(RainfallSoilLocalRules.isValidRainfallReportTime('09:30'), isTrue);
+      expect(
+        RainfallSoilLocalRules.validateRainfall(
+          validValues(localTime: '08:30'),
+        ),
+        isEmpty,
+      );
+      expect(
+        RainfallSoilLocalRules.validateRainfall(
+          validValues(localTime: '09:30'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('rejects missing malformed and out-of-window rainfall times', () {
+      for (final value in ['07:59', '09:31', '08:90', '9:00', 'abc']) {
+        expect(
+          RainfallSoilLocalRules.validateRainfall(
+            validValues(localTime: value),
+          )['localTime'],
+          isNotNull,
+          reason: value,
+        );
+      }
+      expect(
+        RainfallSoilLocalRules.validateRainfall(
+          validValues(),
+        ).containsKey('localTime'),
+        isFalse,
+      );
+      expect(
+        RainfallSoilLocalRules.validateRainfall(
+          validValues(localTime: ''),
+        )['localTime'],
+        isNotNull,
+      );
     });
   });
 
