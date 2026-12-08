@@ -4,6 +4,7 @@ import '../../core/api/metra_api_client.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/observation_review_screen.dart';
+import '../observations/phenomenon_observation_screen.dart';
 import '../reports/observation_reports_screen.dart';
 import '../admin/station_administration_screen.dart';
 import '../stations/station_directory_screen.dart';
@@ -23,6 +24,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   static const _modules = <_LegacyModule>[
     _LegacyModule(title: 'الرصد الساعي', subtitle: 'نموذج الرصد الساعي المعتمد وإرساله للتحقق الخادمي', icon: Icons.schedule_outlined, source: 'pages/hourly/hourly_send/hourly_reports.html', serverForm: 'hourly', sections: ['وقت الرصد UTC', 'عناصر الرصد الساعي', 'التحقق والإرسال إلى الخادم', 'المسودة وحالة الإرسال']),
     _LegacyModule(title: 'الرصد اليومي', subtitle: 'نموذج النشرة اليومية وفترات الرصد', icon: Icons.calendar_today_outlined, source: 'pages/daily/daily_send/daily.html', serverForm: 'daily', sections: ['تاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول والثلوج', 'الظواهر والإقرار', 'التحقق والإرسال إلى الخادم']),
+    _LegacyModule(title: 'تسجيل ظاهرة جوية', subtitle: 'تسجيل ظاهرة جوية وإرسالها ضمن مسار الرصد المعتمد', icon: Icons.thunderstorm_outlined, source: 'Flutter observation workflow (no separate legacy HTML entry)', serverForm: 'phenomenon', sections: ['نوع الظاهرة', 'وقت ومكان الحدوث', 'الشدة والوصف', 'التحقق والإرسال إلى الخادم']),
     _LegacyModule(title: 'مراجعة الرصدات الواردة', subtitle: 'مراجعة واعتماد الرصدات المرسلة من المحطات', icon: Icons.fact_check_outlined, source: 'view-data/rec-main.html', serverForm: 'review', sections: ['قائمة الرصدات الواردة', 'تصفية حسب المحطة والفترة', 'تفاصيل الرصدة والتحقق', 'قرار المراجع وملاحظاته']),
     _LegacyModule(title: 'الرصد الزراعي', subtitle: 'نموذج الرصد الزراعي المحلي وحفظ المسودة', icon: Icons.agriculture_outlined, source: 'pages/arg/send-argicultural/agricultural_reports.html', formType: CatalogFormType.agricultural, sections: ['تاريخ التقرير', 'درجات حرارة الهواء والتربة', 'الرطوبة وضغط البخار', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'الرصد المناخي الساعي', subtitle: 'نموذج الرصد المناخي الساعي المحلي', icon: Icons.cloud_outlined, source: 'pages/h_climate/h_climate_send/h_climate_send.html', formType: CatalogFormType.hourlyClimate, sections: ['وقت الرصد UTC', 'درجات الحرارة الجافة والرطبة', 'الرطوبة وضغط البخار ونقطة الندى', 'الرياح والغيوم', 'ملاحظات الراصد وإقرار المسؤولية']),
@@ -53,7 +55,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
       Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
         const SizedBox(height: 8),
-        Text('تم حصر ' + _modules.length.toString() + ' مساحة تشغيلية وتقارير ونماذج محلية من المستودع القديم. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
+        Text('تم حصر 23 وجهة عمل من METRA القديم، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
       ]))),
       const SizedBox(height: 12),
       for (final module in _modules)
@@ -126,6 +128,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
         'hourly' => HourlyObservationScreen(api: api!, stationId: stationId!),
         'daily' => DailyObservationScreen(api: api!, stationId: stationId!),
         'review' => ObservationReviewScreen(api: api!, stationId: stationId!),
+        'phenomenon' => PhenomenonObservationScreen(api: api!, stationId: stationId!),
         _ => const SizedBox.shrink(),
       };
       return Scaffold(appBar: AppBar(title: Text(module.title)), body: screen);
