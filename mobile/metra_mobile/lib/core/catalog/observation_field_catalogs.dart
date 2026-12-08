@@ -740,7 +740,6 @@ class ObservationFieldCatalogs {
       kind: MetraFieldKind.choice,
       required: false,
       choices: ['automatic', 'classic', 'special'],
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -758,7 +757,6 @@ class ObservationFieldCatalogs {
         'agricultural', 'marine', 'aviation', 'environmental', 'research',
         'early_warning',
       ],
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز'],
       choiceLabels: {
@@ -792,14 +790,12 @@ class ObservationFieldCatalogs {
       id: 'failureDescription',
       label: 'وصف عطل الجهاز',
       kind: MetraFieldKind.multiline,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
       id: 'failureDate',
       label: 'تاريخ ووقت عطل الجهاز',
       kind: MetraFieldKind.datetime,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -808,7 +804,6 @@ class ObservationFieldCatalogs {
       label: 'شدة عطل الجهاز',
       kind: MetraFieldKind.choice,
       choices: ['منخفض', 'متوسط', 'مرتفع', 'حرج'],
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -816,7 +811,6 @@ class ObservationFieldCatalogs {
       id: 'failureImage',
       label: 'صورة',
       kind: MetraFieldKind.file,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -824,7 +818,6 @@ class ObservationFieldCatalogs {
       id: 'urgentRepair',
       label: 'عاجل',
       kind: MetraFieldKind.boolean,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -832,7 +825,6 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementType',
       label: 'نوع مقياس',
       kind: MetraFieldKind.text,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -841,7 +833,6 @@ class ObservationFieldCatalogs {
       label: 'مشكلة القياس اليدوي',
       kind: MetraFieldKind.choice,
       choices: ['كسر', 'تلف', 'عدم دقة', 'عدم استجابة', 'تآكل', 'أخرى'],
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -849,7 +840,6 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementDescription',
       label: 'وصف مشكلة القياس اليدوي',
       kind: MetraFieldKind.multiline,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -858,7 +848,6 @@ class ObservationFieldCatalogs {
       label: 'تاريخ ووقت مشكلة القياس اليدوي',
       kind: MetraFieldKind.datetime,
       unit: 'hour',
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -867,7 +856,6 @@ class ObservationFieldCatalogs {
       label: 'شدة مشكلة القياس اليدوي',
       kind: MetraFieldKind.choice,
       choices: ['منخفضة', 'متوسطة', 'عالية', 'حرجة'],
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -875,7 +863,6 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementImage',
       label: 'صورة',
       kind: MetraFieldKind.file,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
@@ -883,7 +870,6 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementUrgent',
       label: 'عاجل',
       kind: MetraFieldKind.boolean,
-    ,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
   ];
@@ -902,7 +888,6 @@ class ObservationFieldCatalogs {
       label: 'الهاتف — النوع',
       kind: MetraFieldKind.choice,
             choices: ['هاتف أرضي', 'هاتف لاسلكي', 'هاتف IP', 'هاتف مؤتمرات'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['هاتف']),
     MetraObservationField(
@@ -910,7 +895,6 @@ class ObservationFieldCatalogs {
       id: 'phoneBrand',
       label: 'الهاتف — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['هاتف']),
     MetraObservationField(
@@ -955,7 +939,6 @@ class ObservationFieldCatalogs {
       label: 'البرج — النوع',
       kind: MetraFieldKind.choice,
             choices: ['برج اتصالات', 'هوائي', 'ماست', 'برج مراقبة'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['برج اتصالات']),
     MetraObservationField(
@@ -963,7 +946,6 @@ class ObservationFieldCatalogs {
       id: 'towerHeight',
       label: 'البرج — الارتفاع بالمتر',
       kind: MetraFieldKind.decimal,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['برج اتصالات']),
     MetraObservationField(
@@ -972,7 +954,6 @@ class ObservationFieldCatalogs {
       label: 'القمر الصناعي — نوع النظام',
       kind: MetraFieldKind.choice,
             choices: ['VSAT', 'بث مباشر', 'استقبال بيانات', 'اتصالات عسكرية'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['قمر صناعي']),
     MetraObservationField(
@@ -980,7 +961,6 @@ class ObservationFieldCatalogs {
       id: 'satelliteBrand',
       label: 'القمر الصناعي — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['قمر صناعي']),
     MetraObservationField(
@@ -989,7 +969,6 @@ class ObservationFieldCatalogs {
       label: 'الفاكس — النوع',
       kind: MetraFieldKind.choice,
             choices: ['فاكس تناظري', 'فاكس رقمي', 'فاكس متعدد الوظائف'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['فاكس']),
     MetraObservationField(
@@ -997,7 +976,6 @@ class ObservationFieldCatalogs {
       id: 'faxBrand',
       label: 'الفاكس — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['فاكس']),
     MetraObservationField(
@@ -1006,7 +984,6 @@ class ObservationFieldCatalogs {
       label: 'الكمبيوتر — النوع',
       kind: MetraFieldKind.choice,
             choices: ['كمبيوتر مكتبي', 'محطة عمل', 'خادم', 'كمبيوتر مركزي'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['كمبيوتر']),
     MetraObservationField(
@@ -1014,7 +991,6 @@ class ObservationFieldCatalogs {
       id: 'computerBrand',
       label: 'الكمبيوتر — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['كمبيوتر']),
     MetraObservationField(
@@ -1023,7 +999,6 @@ class ObservationFieldCatalogs {
       label: 'اللابتوب — النوع',
       kind: MetraFieldKind.choice,
             choices: ['لابتوب عادي', 'لابتوب للأعمال', 'لابتوب للألعاب', 'لابتوب محمول'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['لابتوب']),
     MetraObservationField(
@@ -1031,7 +1006,6 @@ class ObservationFieldCatalogs {
       id: 'laptopBrand',
       label: 'اللابتوب — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['لابتوب']),
     MetraObservationField(
@@ -1040,7 +1014,6 @@ class ObservationFieldCatalogs {
       label: 'الطابعة — النوع',
       kind: MetraFieldKind.choice,
             choices: ['طابعة ليزر', 'طابعة حبر', 'طابعة متعددة الوظائف', 'طابعة سلكية'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['طابعة']),
     MetraObservationField(
@@ -1048,7 +1021,6 @@ class ObservationFieldCatalogs {
       id: 'printerBrand',
       label: 'الطابعة — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['طابعة']),
     MetraObservationField(
@@ -1057,7 +1029,6 @@ class ObservationFieldCatalogs {
       label: 'الشبكة — النوع',
       kind: MetraFieldKind.choice,
             choices: ['شبكة محلية (LAN)', 'شبكة واسعة (WAN)', 'شبكة إنترنت', 'شبكة داخلية'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['شبكة']),
     MetraObservationField(
@@ -1065,7 +1036,6 @@ class ObservationFieldCatalogs {
       id: 'networkBrand',
       label: 'الشبكة — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['شبكة']),
     MetraObservationField(
@@ -1074,7 +1044,6 @@ class ObservationFieldCatalogs {
       label: 'الواي فاي — النوع',
       kind: MetraFieldKind.choice,
             choices: ['واي فاي داخلي', 'واي فاي خارجي', 'شبكة لاسلكية', 'نقاط اتصال'],
-    ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['واي فاي']),
     MetraObservationField(
@@ -1082,7 +1051,6 @@ class ObservationFieldCatalogs {
       id: 'wifiBrand',
       label: 'الواي فاي — العلامة التجارية',
       kind: MetraFieldKind.text,
-          ,
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['واي فاي']),
   ];
