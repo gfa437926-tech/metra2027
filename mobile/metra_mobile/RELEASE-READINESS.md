@@ -5,7 +5,7 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 ## Current application boundaries
 
 - The Flutter client authenticates through Supabase and sends operational requests to the .NET API.
-- The API origin must be an HTTPS origin. The app rejects HTTP, embedded credentials, paths, query strings and fragments.
+- Deployed API origins must use HTTPS. HTTP is accepted only for loopback hosts in an explicit non-release `local` build; this does not imply that the local backend provider is implemented. Embedded credentials, paths, query strings and fragments are rejected.
 - Use a Supabase publishable key or the legacy `anon` JWT key. Never embed a Supabase `service_role` key or any server secret in a mobile/web client.
 - The client does not contain production API credentials. Configuration is supplied at build time.
 - Local catalogue records and local notifications are device-local features. They are not server synchronization, push delivery, or an operational server archive.
