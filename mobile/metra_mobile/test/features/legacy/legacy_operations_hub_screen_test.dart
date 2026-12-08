@@ -10,8 +10,8 @@ import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 void main() {
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 5000));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -50,8 +50,8 @@ void main() {
 
   testWidgets('opens a module and clearly disables unverified data actions',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1800));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -73,8 +73,8 @@ void main() {
   });
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -96,8 +96,8 @@ void main() {
 
   testWidgets('does not open a local form without a selected station',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -115,8 +115,8 @@ void main() {
 
   testWidgets('fails closed for server-backed legacy forms without an API client',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1200));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -140,8 +140,8 @@ void main() {
 
   testWidgets('fails closed for manager workspaces without required context',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1600));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -158,8 +158,8 @@ void main() {
 
   testWidgets('fails closed for network directory without an API client',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1600));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -177,8 +177,8 @@ void main() {
 
   testWidgets('shows telecom manager filters and disabled workflow actions',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1800));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -203,8 +203,8 @@ void main() {
 
   testWidgets('shows workshop repair progress and assignment fields',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1800));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -265,8 +265,8 @@ void main() {
 
   testWidgets('fault capture forms expose distinct conditional legacy fields',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 2200));
-    tester.view.devicePixelRatio = 1);
+    tester.view.physicalSize = const Size(1200, 2200);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
