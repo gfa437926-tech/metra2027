@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
+
+void main() {
+  testWidgets('catalogue form renders only the selected conditional branch',
+      (tester) async {
+    final fields = <MetraObservationField>[
+      MetraObservationField(
+        id: 'reportMode',
+        label: 'نوع البلاغ',
+        kind: MetraFieldKind.choice,
+        required: true,
+        choices: ['بلاغ عطل جهاز', 'بلاغ عطل قياس يدوي'],
+      ),
+      MetraObservationField(
+        id: 'deviceType',
+        label: 'نوع الجهاز',
+        kind: MetraFieldKind.text,
+        visibleWhenField: 'reportMode',
+        visibleWhenValues: ['بلاغ عطل جهاز'],
+      ),
+      MetraObservationField(
+        id: 'manualType',
+        label: 'نوع المقياس اليدوي',
+        kind: MetraFieldKind.text,
+        visibleWhenField: 'reportMode',
+        visibleWhenValues: ['بلاغ عطل قياس يدوي'],
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الفروع',
+            fields: fields,
+            initialValues: const {'reportMode': 'بلاغ عطل جهاز'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('نوع الجهاز'), findsOneWidget);
+    expect(find.text('نوع المقياس اليدوي'), findsNothing);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل قياس يدوي').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('نوع الجهاز'), findsNothing);
+    expect(find.text('نوع المقياس اليدوي'), findsOneWidget);
+  });
+}
