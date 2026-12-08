@@ -242,3 +242,6 @@ The Flutter IT reporter form was reconciled against the checked-in `it-form-hand
 - Added widget and repository tests for dependent bulletin options, hidden stale values, unsupported bulletin handling, exact detail-field IDs, minimum lengths, and phone formatting.
 
 This closes a verified Flutter-side field-mapping gap only. The IT form remains a local draft workflow; no WhatsApp automation, server ticket API, central persistence, attachment upload, or manager-side ticket lifecycle is claimed.
+
+
+The IT affected-field selector also displays the legacy element code alongside each option (including the explicit “without code” entries). The stored selection remains the original field name; the code is presentation metadata and is not substituted into the submitted/draft value.
