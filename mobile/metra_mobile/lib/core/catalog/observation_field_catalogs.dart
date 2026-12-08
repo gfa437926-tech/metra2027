@@ -617,14 +617,16 @@ class ObservationFieldCatalogs {
       id: 'rainAmount',
       label: 'هطول مم',
       kind: MetraFieldKind.decimal,
-      unit: 'mm',
+            specialValues: ['#'],
+unit: 'mm',
     ),
     MetraObservationField(
       catalogId: 'FLD-RAINFALL-005',
       id: 'snowDepth',
       label: 'ثلج سم',
       kind: MetraFieldKind.decimal,
-      unit: 'cm',
+            specialValues: ['#'],
+unit: 'cm',
     ),
     MetraObservationField(
       catalogId: 'FLD-RAINFALL-006',
