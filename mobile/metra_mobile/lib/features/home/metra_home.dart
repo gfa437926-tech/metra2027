@@ -17,6 +17,7 @@ import '../../core/notifications/local_notification_store.dart';
 import '../../core/preferences/notification_preferences_store.dart';
 import '../notifications/notifications_center_screen.dart';
 import '../admin/station_administration_screen.dart';
+import '../account/account_hub_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
@@ -129,6 +130,22 @@ class _MetraHomeState extends State<MetraHome> {
       appBar: AppBar(backgroundColor: _navy, foregroundColor: Colors.white,
         title: const Text('METRA 2027'),
         actions: [
+          IconButton(
+            tooltip: 'الحساب الشخصي',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('الحساب الشخصي')),
+                  body: AccountHubScreen(
+                    userEmail: widget.userEmail,
+                    api: widget.api,
+                    onOpenNotifications: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
           IconButton(
             tooltip: 'مراكز التنبؤ',
             onPressed: () => Navigator.of(context).push<void>(
