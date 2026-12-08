@@ -30,6 +30,7 @@ class MetraObservationField {
     this.visibleWhenField,
     this.visibleWhenValues = const [],
     this.choiceLabels = const {},
+    this.choicesByDependency = const {},
   });
 
   final String? catalogId;
@@ -47,6 +48,8 @@ class MetraObservationField {
   final String? visibleWhenField;
   final List<String> visibleWhenValues;
   final Map<String, String> choiceLabels;
+  /// Choices keyed by the selected value of another choice field.
+  final Map<String, List<String>> choicesByDependency;
 }
 
 /// Reusable RTL entry form. The host supplies approved fields and owns
@@ -111,12 +114,12 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     super.initState();
     for (final field in widget.fields) {
       final initial = widget.initialValues[field.id];
-      if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+      if (field.kind == MetraFieldKind.choice &&
+          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
         final candidate = initial?.toString();
+        final available = _effectiveChoices(field);
         _choices[field.id] =
-            candidate != null && field.choices.contains(candidate)
-            ? candidate
-            : null;
+            candidate != null && available.contains(candidate) ? candidate : null;
       } else if (field.kind == MetraFieldKind.boolean) {
         _booleans[field.id] = initial == true;
       } else {
@@ -252,12 +255,22 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     return null;
   }
 
+  List<String> _effectiveChoices(MetraObservationField field) {
+    if (field.choicesByDependency.isEmpty) return field.choices;
+    final dependency = field.visibleWhenField;
+    if (dependency == null) return const [];
+    final selected = _choices[dependency];
+    if (selected == null) return const [];
+    return field.choicesByDependency[selected] ?? const [];
+  }
+
   Object? _typedValue(MetraObservationField field) {
     if (field.kind == MetraFieldKind.file) return null;
     if (field.kind == MetraFieldKind.boolean) {
       return _booleans[field.id] ?? false;
     }
-    if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
       return _choices[field.id];
     }
     final value = _controllers[field.id]!.text.trim();
@@ -332,21 +345,31 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         },
       );
     }
-    if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+    final effectiveChoices = _effectiveChoices(field);
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
       return DropdownButtonFormField<String>(
         initialValue: _choices[field.id],
         decoration: InputDecoration(
           labelText: field.label,
           border: const OutlineInputBorder(),
         ),
-        items: field.choices
+        items: effectiveChoices
             .map((c) => DropdownMenuItem(
               value: c,
               child: Text(field.choiceLabels[c] ?? c),
             ))
             .toList(),
         onChanged: (v) {
-          setState(() => _choices[field.id] = v);
+          setState(() {
+            _choices[field.id] = v;
+            // Dependent selections are invalidated when their source changes.
+            for (final dependent in widget.fields.where(
+              (candidate) => candidate.visibleWhenField == field.id,
+            )) {
+              _choices.remove(dependent.id);
+            }
+          });
           _notifyValuesChanged();
         },
         validator: (v) => field.required && (v == null || v.isEmpty)
