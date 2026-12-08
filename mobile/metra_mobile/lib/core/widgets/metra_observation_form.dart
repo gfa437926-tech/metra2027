@@ -277,6 +277,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         'maxAirTemp': 'minAirTemp',
         'maxSoilSurfaceTemp': 'minSoilSurfaceTemp',
         'avgHumidity': 'minHumidity',
+        'avgEsE': 'minEsE',
       };
       if (field.catalogId?.startsWith('FLD-AGRICULTURAL-') == true &&
           agriculturalMinimumFields.containsKey(field.id)) {
