@@ -27,7 +27,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
       Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
         const SizedBox(height: 8),
-        Text('تم حصر \${modules.length} مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
+        Text('تم حصر ' + modules.length.toString() + ' مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
       ]))),
       const SizedBox(height: 12),
       for (final module in modules)
@@ -36,7 +36,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
           title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(module.subtitle),
           trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => LegacyOperationsModuleScreen(module: module))),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module))),
         )),
     ]),
   );
@@ -51,8 +51,8 @@ class _LegacyModule {
   final List<String> sections;
 }
 
-class LegacyOperationsModuleScreen extends StatelessWidget {
-  const LegacyOperationsModuleScreen({super.key, required this.module});
+class _LegacyOperationsModuleScreen extends StatelessWidget {
+  const _LegacyOperationsModuleScreen({super.key, required this.module});
   final _LegacyModule module;
 
   @override
@@ -76,7 +76,7 @@ class LegacyOperationsModuleScreen extends StatelessWidget {
       for (final section in module.sections)
         Card(elevation: 0, child: ListTile(dense: true, leading: const Icon(Icons.view_agenda_outlined), title: Text(section), trailing: const Icon(Icons.hourglass_top, size: 18), subtitle: const Text('بانتظار عقد البيانات والصلاحيات المعتمد'))),
       const SizedBox(height: 12),
-      SelectableText('مرجع المطابقة: \${module.source}', style: Theme.of(context).textTheme.bodySmall),
+      SelectableText('مرجع المطابقة: ' + module.source, style: Theme.of(context).textTheme.bodySmall),
     ]),
   );
 }
