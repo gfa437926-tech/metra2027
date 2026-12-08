@@ -738,7 +738,7 @@ class ObservationFieldCatalogs {
       id: 'stationType',
       label: 'نوع المحطة',
       kind: MetraFieldKind.choice,
-      required: true,
+      required: false,
       choices: ['automatic', 'classic', 'special'],
     ),
     MetraObservationField(
