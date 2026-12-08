@@ -5,6 +5,8 @@ import '../observations/daily_observation_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/observation_review_screen.dart';
 import '../reports/observation_reports_screen.dart';
+import '../admin/station_administration_screen.dart';
+import '../stations/station_directory_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -29,8 +31,8 @@ class LegacyOperationsHubScreen extends StatelessWidget {
     _LegacyModule(title: 'بلاغ أعطال الأجهزة', subtitle: 'نموذج بلاغ عطل المعدات المحلي', icon: Icons.build_outlined, source: 'pages/fix/fix.html', formType: CatalogFormType.faultEquipment, sections: ['بيانات الجهاز والعطل', 'وصف المشكلة', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'بلاغ أعطال الاتصالات', subtitle: 'نموذج بلاغ الاتصالات المحلي', icon: Icons.settings_input_antenna_outlined, source: 'pages/fix/fix-tel.html', formType: CatalogFormType.faultTelecom, sections: ['نوع عطل الاتصالات', 'وصف المشكلة', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'بلاغات تقنية المعلومات', subtitle: 'نموذج البلاغ التقني المحلي', icon: Icons.computer_outlined, source: 'pages/fix/it.html', formType: CatalogFormType.faultIt, sections: ['نوع المشكلة التقنية', 'وصف المشكلة', 'ملاحظات المبلّغ']),
-    _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
-    _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
+    _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', workspace: 'station_admin', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
+    _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', workspace: 'station_directory', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
     _LegacyModule(title: 'إدارة الاتصالات', subtitle: 'متابعة بلاغات الاتصالات وجودة المعالجة', icon: Icons.settings_input_antenna_outlined, source: 'managers/telecom-manager.html', sections: ['بلاغات الاتصالات', 'حالة البلاغات', 'الأولوية ومدة المعالجة', 'توزيع البلاغات حسب المحطة', 'سجل الإجراءات']),
     _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'متابعة أعطال الأجهزة وأعمال الصيانة', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', sections: ['بلاغات أعطال المعدات', 'حالة أعمال الصيانة', 'توزيع الأعطال حسب المحطة', 'الأجهزة المتكررة الأعطال', 'سجل الصيانة']),
@@ -67,7 +69,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
 }
 
 class _LegacyModule {
-  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType, this.reportType});
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType, this.reportType, this.workspace});
   final String title;
   final String subtitle;
   final IconData icon;
@@ -76,6 +78,7 @@ class _LegacyModule {
   final CatalogFormType? formType;
   final String? serverForm;
   final String? reportType;
+  final String? workspace;
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
@@ -84,8 +87,34 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
   final MetraApiClient? api;
   final String? stationId;
 
+  Widget _unavailable(BuildContext context, String message) => Scaffold(
+    appBar: AppBar(title: Text(module.title)),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(message, textAlign: TextAlign.center),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (module.workspace == 'station_directory') {
+      if (api == null) return _unavailable(context, 'تعذر فتح دليل المحطات: لا يوجد عميل API موثوق.');
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: StationDirectoryScreen(api: api!, selectedStationId: stationId),
+      );
+    }
+    if (module.workspace == 'station_admin') {
+      if (api == null || !(stationId?.trim().isNotEmpty ?? false)) {
+        return _unavailable(context, 'تتطلب إدارة المحطة حساباً مخولاً ومحطة محددة وعميل API صالحاً.');
+      }
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: StationAdministrationScreen(api: api!, stationId: stationId!),
+      );
+    }
     if (module.reportType != null) {
       return Scaffold(
         appBar: AppBar(title: Text(module.title)),
