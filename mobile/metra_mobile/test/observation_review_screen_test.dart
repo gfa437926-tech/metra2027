@@ -153,4 +153,70 @@ void main() {
     api.close();
   });
 
+  testWidgets('ignores an old station decision response after station switch', (tester) async {
+    const nextStationId = '33333333-3333-4333-8333-333333333333';
+    final decisionGate = Completer<http.Response>();
+    var nextStationQueueCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        final match = RegExp(r'/stations/([^/]+)/observations').firstMatch(request.url.path);
+        if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
+          return decisionGate.future;
+        }
+        if (request.method == 'GET' && match != null) {
+          if (match.group(1) == nextStationId) {
+            nextStationQueueCalls++;
+            return http.Response(jsonEncode([
+              {
+                'id': '55555555-5555-4555-8555-555555555555',
+                'station_id': nextStationId,
+                'observation_type': 'hourly',
+                'observed_at': '2026-11-03T13:00:00Z',
+                'status': 'submitted',
+                'payload': {}
+              }
+            ]), 200);
+          }
+          return http.Response(jsonEncode([
+            {
+              'id': '22222222-2222-4222-8222-222222222222',
+              'station_id': stationId,
+              'observation_type': 'daily',
+              'observed_at': '2026-11-03T12:00:00Z',
+              'status': 'submitted',
+              'payload': {}
+            }
+          ]), 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: stationId),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعتماد').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعتماد').last);
+    await tester.pump();
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: nextStationId),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('نشرة ساعية'), findsOneWidget);
+
+    decisionGate.complete(http.Response('', 200));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(nextStationQueueCalls, 1);
+    expect(find.text('نشرة ساعية'), findsOneWidget);
+    expect(find.text('تم إرسال قرار المراجعة'), findsNothing);
+    api.close();
+  });
+
 }
