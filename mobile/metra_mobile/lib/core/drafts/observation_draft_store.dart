@@ -51,10 +51,65 @@ class ObservationDraftStore extends ChangeNotifier {
 
   /// True only when the protected local snapshot is trusted and the last
   /// persistence attempt completed without error.
-  bool get isPersistenceHealthy => _diskTrusted && lastPersistError == null;
+  bool get isPersistenceHealthy =>
+      _diskTrusted &&
+      lastPersistError == null &&
+      _dirtyKeys.isEmpty &&
+      _pendingStationClears.isEmpty;
 
-  /// Waits for queued draft writes to finish before a dependent network action.
-  Future<void> flush() => _persist();
+  /// Waits for queued writes, then reads the protected snapshot back and
+  /// verifies every in-memory draft before callers report durable completion.
+  Future<void> flush() async {
+    await _persist();
+    if (!_diskTrusted) return;
+    try {
+      if (_dirtyKeys.isNotEmpty || _pendingStationClears.isNotEmpty) {
+        throw const FormatException('Draft writes remain pending');
+      }
+      final raw = await _secureStore.read(key: _prefsKey);
+      final persisted = <String, ObservationDraft>{};
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map) {
+          throw const FormatException('Invalid persisted draft snapshot');
+        }
+        for (final entry in decoded.entries) {
+          if (entry.key is! String) {
+            throw const FormatException('Invalid persisted draft key');
+          }
+          final draft = ObservationDraft.tryParse(entry.value);
+          if (draft == null ||
+              draft.isEmpty ||
+              entry.key != keyFor(
+                draft.stationId,
+                draft.formType,
+                accountKey: draft.accountKey,
+              ) ||
+              persisted.containsKey(entry.key as String)) {
+            throw const FormatException('Invalid persisted draft record');
+          }
+          persisted[entry.key as String] = draft;
+        }
+      }
+      for (final entry in _drafts.entries) {
+        final durable = persisted[entry.key];
+        if (durable == null ||
+            jsonEncode(_canonicalDraftValue(durable.toJson())) !=
+                jsonEncode(_canonicalDraftValue(entry.value.toJson()))) {
+          throw const FormatException('Draft read-back mismatch');
+        }
+      }
+      if (lastPersistError != null) {
+        lastPersistError = null;
+        notifyListeners();
+      }
+    } catch (_) {
+      _diskTrusted = false;
+      lastPersistError =
+          'تعذر التحقق من حفظ المسودات في التخزين المحلي الآمن. لم يتم تأكيد الاسترداد.';
+      notifyListeners();
+    }
+  }
 
   void setActiveAccountKey(String? key) {
     // Account identifiers are ownership boundaries, not display text. Do not
