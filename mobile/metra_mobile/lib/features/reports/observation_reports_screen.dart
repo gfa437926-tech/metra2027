@@ -151,11 +151,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   TextFormField(
                     controller: _searchController,
                     decoration: const InputDecoration(
-                      labelText: 'بحث باسم المحطة أو الرمز أو ملاحظة',
+                      labelText: 'بحث باسم المحطة أو الرمز أو ملاحظة (بانتظار مصدر النتائج)',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
-                    onChanged: (_) => setState(() {}),
+                    enabled: false,
                   ),
                   const SizedBox(height: 12),
                   if (widget.api != null)
@@ -172,16 +172,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                             labelText: 'المحطة',
                             border: OutlineInputBorder(),
                           ),
-                          items: [
-                            const DropdownMenuItem<String>(
-                              value: null,
-                              child: Text('جميع المحطات'),
-                            ),
-                            ...stations.map((station) => DropdownMenuItem<String>(
+                          hint: const Text('جميع المحطات'),
+                          items: stations.map((station) => DropdownMenuItem<String>(
                               value: station.id,
                               child: Text('${station.nameArabic} — ${station.localCode}'),
-                            )),
-                          ],
+                            )).toList(),
                           onChanged: (value) => setState(() => _stationId = value),
                         );
                       },
