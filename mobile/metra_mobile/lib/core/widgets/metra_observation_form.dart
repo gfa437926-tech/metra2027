@@ -234,6 +234,13 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       if (field.maximum != null && parsed > field.maximum!) {
         return 'القيمة أكبر من الحد الأعلى (${field.maximum})';
       }
+      if (field.id == 'maxValue') {
+        final minimumText = _controllers['minValue']?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          return 'يجب ألا يقل الحد الأعلى عن الحد الأدنى';
+        }
+      }
     }
 
     if (field.kind == MetraFieldKind.date && !_isValidCalendarDate(value)) {
