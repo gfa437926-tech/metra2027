@@ -430,4 +430,77 @@ void main() {
     expect(submitted, isNull);
   });
 
+
+  testWidgets('daily maximum temperature cannot be below its minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار درجات الحرارة اليومية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-005',
+                id: 'minTemp',
+                label: 'درجة الحرارة الصغرى',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-006',
+                id: 'maxTemp',
+                label: 'درجة الحرارة العظمى',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+            ],
+            initialValues: const {'minTemp': '18', 'maxTemp': '17'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل الحرارة العظمى عن الحرارة الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('daily maximum humidity cannot be below its minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الرطوبة اليومية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-029',
+                id: 'minHumidity',
+                label: 'الرطوبة الصغرى',
+                kind: MetraFieldKind.integer,
+                required: true,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-027',
+                id: 'maxHumidity',
+                label: 'الرطوبة العظمى',
+                kind: MetraFieldKind.integer,
+                required: true,
+              ),
+            ],
+            initialValues: const {'minHumidity': '75', 'maxHumidity': '70'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى'), findsOneWidget);
+  });
+
 }
