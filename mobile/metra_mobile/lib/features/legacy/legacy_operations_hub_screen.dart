@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/hourly_observation_screen.dart';
-import '../observations/phenomenon_observation_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -20,7 +19,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   static const _modules = <_LegacyModule>[
     _LegacyModule(title: 'الرصد الساعي', subtitle: 'نموذج الرصد الساعي المعتمد وإرساله للتحقق الخادمي', icon: Icons.schedule_outlined, source: 'pages/hourly/hourly_send/hourly_reports.html', serverForm: 'hourly', sections: ['وقت الرصد UTC', 'عناصر الرصد الساعي', 'التحقق والإرسال إلى الخادم', 'المسودة وحالة الإرسال']),
     _LegacyModule(title: 'الرصد اليومي', subtitle: 'نموذج النشرة اليومية وفترات الرصد', icon: Icons.calendar_today_outlined, source: 'pages/daily/daily_send/daily.html', serverForm: 'daily', sections: ['تاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول والثلوج', 'الظواهر والإقرار', 'التحقق والإرسال إلى الخادم']),
-    _LegacyModule(title: 'بلاغ الظواهر الجوية', subtitle: 'تسجيل الظواهر الجوية وإرسالها للمراجعة', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', serverForm: 'phenomenon', sections: ['نوع الظاهرة', 'وقت ومكان الحدوث', 'الشدة والوصف', 'التحقق والإرسال إلى الخادم']),
+    _LegacyModule(title: 'مراجعة الرصدات الواردة', subtitle: 'مراجعة واعتماد الرصدات المرسلة من المحطات', icon: Icons.fact_check_outlined, source: 'view-data/rec-main.html', serverForm: 'review', sections: ['قائمة الرصدات الواردة', 'تصفية حسب المحطة والفترة', 'تفاصيل الرصدة والتحقق', 'قرار المراجع وملاحظاته']),
     _LegacyModule(title: 'الرصد الزراعي', subtitle: 'نموذج الرصد الزراعي المحلي وحفظ المسودة', icon: Icons.agriculture_outlined, source: 'pages/arg/send-argicultural/agricultural_reports.html', formType: CatalogFormType.agricultural, sections: ['تاريخ التقرير', 'درجات حرارة الهواء والتربة', 'الرطوبة وضغط البخار', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'الرصد المناخي الساعي', subtitle: 'نموذج الرصد المناخي الساعي المحلي', icon: Icons.cloud_outlined, source: 'pages/h_climate/h_climate_send/h_climate_send.html', formType: CatalogFormType.hourlyClimate, sections: ['وقت الرصد UTC', 'درجات الحرارة الجافة والرطبة', 'الرطوبة وضغط البخار ونقطة الندى', 'الرياح والغيوم', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'رصد الأمطار', subtitle: 'نموذج قياس الهطول المحلي', icon: Icons.water_drop_outlined, source: 'pages/rain/rain_send/rainfall_reports.html', formType: CatalogFormType.rainfall, sections: ['تاريخ ووقت الرصد', 'كمية الهطول', 'عمق الثلوج', 'إقرار المسؤولية']),
@@ -88,7 +87,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
       final screen = switch (module.serverForm) {
         'hourly' => HourlyObservationScreen(api: api!, stationId: stationId!),
         'daily' => DailyObservationScreen(api: api!, stationId: stationId!),
-        'phenomenon' => PhenomenonObservationScreen(api: api!, stationId: stationId!),
+        'review' => ObservationReviewScreen(api: api!, stationId: stationId!),
         _ => const SizedBox.shrink(),
       };
       return Scaffold(appBar: AppBar(title: Text(module.title)), body: screen);
