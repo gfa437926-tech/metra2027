@@ -113,11 +113,10 @@ void main() {
       findsOneWidget);
     expect(find.text('إدارة المحطة'), findsOneWidget);
     expect(find.text('الإشعارات'), findsOneWidget);
-    expect(find.text('مراكز التنبؤ'), findsOneWidget);
+    expect(find.byTooltip('مراكز التنبؤ'), findsOneWidget);
 
-    await tester.tap(find.text('مراكز التنبؤ').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('مراكز التنبؤ'));
+    await tester.pumpAndSettle();
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
 
