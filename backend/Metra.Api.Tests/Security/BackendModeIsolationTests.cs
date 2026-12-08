@@ -36,6 +36,33 @@ public sealed class BackendModeIsolationTests
         Assert.False(new SupabaseStationAuthorizationService(clients, configuration).IsConfigured);
     }
 
+
+    [Theory]
+    [InlineData("local")]
+    [InlineData("nitc")]
+    [InlineData("unknown")]
+    public void Non_supabase_modes_never_consume_stale_supabase_credentials(string mode)
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["METRA_BACKEND_MODE"] = mode,
+            ["Supabase:Url"] = "https://stale-project.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "stale-test-secret",
+            ["Authentication:Authority"] = "https://stale-project.supabase.co/auth/v1"
+        });
+
+        Assert.Equal(mode, BackendModeConfiguration.Apply(configuration));
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
+
+        var clients = new TestHttpClientFactory();
+        Assert.False(new SupabaseStationDirectoryService(clients, configuration).IsConfigured);
+        Assert.False(new SupabaseObservationSubmissionService(clients, configuration).IsConfigured);
+        Assert.False(new SupabaseStationAuthorizationService(clients, configuration).IsConfigured);
+    }
+
     [Fact]
     public async Task Local_mode_does_not_disable_the_authenticated_by_default_boundary()
     {
