@@ -734,16 +734,20 @@ class ObservationFieldCatalogs {
       choices: ['بلاغ عطل جهاز', 'بلاغ عطل قياس يدوي'],
     ),
     MetraObservationField(
-      catalogId: 'FLD-FAULT_EQUIPMENT-001',
       id: 'stationType',
       label: 'نوع المحطة',
       kind: MetraFieldKind.choice,
       required: false,
       choices: ['automatic', 'classic', 'special'],
+      choiceLabels: {
+        'automatic': 'محطة أوتوماتيكية',
+        'classic': 'محطة كلاسيكية',
+        'special': 'محطة متخصصة',
+      },
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
-      catalogId: 'FLD-FAULT_EQUIPMENT-002',
+      catalogId: 'FLD-FAULT_EQUIPMENT-001',
       id: 'measurementType',
       label: 'نوع الجهاز أو أداة القياس المعطلة',
       kind: MetraFieldKind.choice,
