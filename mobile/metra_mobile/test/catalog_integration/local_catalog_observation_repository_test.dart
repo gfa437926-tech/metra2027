@@ -269,6 +269,35 @@ void main() {
     expect(result.claimsServerPersistence, isFalse);
   });
 
+  test('hidden and unknown caller values are excluded from result and draft', () async {
+    const visible = {
+      'reportMode': 'بلاغ عطل قياس يدوي',
+      'manualMeasurementType': 'مقياس الحرارة',
+      'manualMeasurementProblem': 'عدم دقة',
+      'manualMeasurementDescription': 'توجد قراءة غير دقيقة في القياس اليدوي',
+      'manualMeasurementDate': '2026-12-08T10:00',
+      'manualMeasurementSeverity': 'متوسطة',
+    };
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        ...visible,
+        'stationType': 'automatic',
+        'measurementType': 'temperature_sensor',
+        'failureDescription': 'قيمة قديمة من فرع مخفي',
+        'unknownInjectedKey': 'must-not-persist',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.values.keys, unorderedEquals(visible.keys));
+    final saved = drafts.get('station-a', CatalogFormType.faultEquipment.code)!;
+    expect(saved.keys, unorderedEquals(visible.keys));
+    expect(saved, isNot(contains('unknownInjectedKey')));
+    expect(saved, isNot(contains('failureDescription')));
+  });
+
   test('fault form required fields follow selected device or report mode',
       () {
     final equipment = repo.fieldsFor(CatalogFormType.faultEquipment);
