@@ -814,4 +814,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+
+  test('agricultural numeric bounds match the legacy validation rules', () {
+    final fields = {
+      for (final field in ObservationFieldCatalogs.agricultural)
+        field.id: field,
+    };
+
+    const temperatureFields = [
+      'avgAirTemp',
+      'maxAirTemp',
+      'minAirTemp',
+      'minTemp2m',
+      'maxSoilSurfaceTemp',
+      'minSoilSurfaceTemp',
+      'avgSoilTemp5cm',
+      'avgSoilTemp10cm',
+      'avgSoilTemp20cm',
+      'avgSoilTemp50cm',
+      'fieldSoilTemp5cm',
+      'fieldSoilTemp10cm',
+    ];
+    for (final id in temperatureFields) {
+      expect(fields[id]?.minimum, -20, reason: id);
+      expect(fields[id]?.maximum, 60, reason: id);
+    }
+
+    const expectedBounds = {
+      'avgEsE': [0, 99.9],
+      'minEsE': [0, 99.9],
+      'sunshineHours': [0, 12],
+      'classAEvaporation': [0, 99.9],
+      'avgWindSpeed2m': [0, 36],
+      'logEvaporation': [0, 99.9],
+      'totalCloudCover': [0, 8],
+      'lowCloudCover': [0, 8],
+      'precipitation': [0, 999.9],
+      'maxWindSpeed': [0, 36],
+    };
+    for (final entry in expectedBounds.entries) {
+      expect(fields[entry.key]?.minimum, entry.value[0], reason: entry.key);
+      expect(fields[entry.key]?.maximum, entry.value[1], reason: entry.key);
+    }
+  });
+
+  testWidgets('agricultural fields reject values outside legacy numeric bounds',
+      (tester) async {
+    const cases = [
+      ('avgAirTemp', '61', 'القيمة أكبر من الحد الأقصى (60)'),
+      ('maxSoilSurfaceTemp', '-21', 'القيمة أقل من الحد الأدنى (-20)'),
+      ('avgEsE', '100', 'القيمة أكبر من الحد الأقصى (99.9)'),
+      ('sunshineHours', '12.1', 'القيمة أكبر من الحد الأقصى (12)'),
+      ('precipitation', '1000', 'القيمة أكبر من الحد الأقصى (999.9)'),
+      ('maxWindSpeed', '36.1', 'القيمة أكبر من الحد الأقصى (36)'),
+    ];
+
+    final catalog = {
+      for (final field in ObservationFieldCatalogs.agricultural)
+        field.id: field,
+    };
+    for (final (fieldId, value, expectedError) in cases) {
+      final field = catalog[fieldId]!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MetraObservationForm(
+              key: ValueKey('agricultural-bound-$fieldId'),
+              title: 'اختبار حدود الحقول الزراعية',
+              fields: [field],
+              initialValues: {fieldId: value},
+              embedded: true,
+              onSubmit: (_) async {},
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pumpAndSettle();
+      expect(find.text(expectedError), findsOneWidget, reason: fieldId);
+    }
+  });
+
 }
