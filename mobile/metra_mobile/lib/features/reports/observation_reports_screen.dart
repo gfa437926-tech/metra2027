@@ -81,6 +81,68 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     }
   }
 
+  List<Widget> _specificFilters() {
+    Widget select(String label, List<String> values) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DropdownButtonFormField<String>(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+        items: values.map((value) =>
+          DropdownMenuItem(value: value, child: Text(value))).toList(),
+        onChanged: null,
+      ),
+    );
+
+    if (_selectedType == 'التحليل المناخي') {
+      return [
+        const SizedBox(height: 12),
+        const TextField(
+          enabled: false,
+          decoration: InputDecoration(
+            labelText: 'محطات المقارنة المتعددة',
+            prefixIcon: Icon(Icons.compare_arrows),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        select('النطاق الساعي UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
+        select('المتغير المناخي', ['الحرارة', 'نقطة الندى', 'الرطوبة', 'سرعة الرياح', 'الضغط', 'السطوع الشمسي']),
+      ];
+    }
+    if (_selectedType == 'المناخ الساعي') {
+      return [
+        select('ساعة الرصد UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
+        select('حالة الاعتماد', ['الكل', 'مسودة', 'مرسل', 'معتمد', 'مرفوض']),
+      ];
+    }
+    if (_selectedType == 'الأمطار') {
+      return [
+        select('المحافظة', ['كل المحافظات']),
+        select('فئة كمية الهطول', ['كل الكميات', 'منخفضة', 'متوسطة', 'عالية']),
+        select('حالة البيانات', ['جميع البيانات', 'متوفرة', 'مفقودة', 'محسوبة']),
+      ];
+    }
+    if (_selectedType == 'حرارة التربة') {
+      return [
+        select('عمق القياس', ['كل الأعماق', '5 سم', '10 سم', '20 سم', '50 سم']),
+        select('ساعة الرصد UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
+      ];
+    }
+    if (_selectedType == 'الظواهر الجوية') {
+      return [
+        select('نوع الظاهرة', ['كل الظواهر', 'مطر', 'ثلج', 'برد', 'ضباب', 'عاصفة']),
+        select('الشدة', ['كل الشدات', 'خفيفة', 'متوسطة', 'شديدة']),
+      ];
+    }
+    if (_selectedType == 'الرصد الساعي' || _selectedType == 'الرصد اليومي' || _selectedType == 'الرصد الزراعي') {
+      return [
+        select('حالة الاعتماد', ['الكل', 'مسودة', 'مرسل', 'معتمد', 'مرفوض']),
+      ];
+    }
+    return [];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -181,6 +243,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                         );
                       },
                     ),
+                  ..._specificFilters(),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
