@@ -118,6 +118,24 @@ void main() {
     expect(result.validationErrors, isNotEmpty);
   });
 
+
+  test('fault form required fields follow selected device or report mode',
+      () {
+    final equipment = repo.fieldsFor(CatalogFormType.faultEquipment);
+    final telecom = repo.fieldsFor(CatalogFormType.faultTelecom);
+    bool required(List<MetraObservationField> fields, String id) =>
+        fields.singleWhere((field) => field.id == id).required;
+
+    expect(required(equipment, 'reportMode'), isTrue);
+    expect(required(equipment, 'failureType'), isFalse);
+    expect(required(equipment, 'manualMeasurementDescription'), isFalse);
+    expect(required(telecom, 'deviceCategory'), isTrue);
+    expect(required(telecom, 'problemType'), isTrue);
+    expect(required(telecom, 'description'), isTrue);
+    expect(required(telecom, 'phoneBrand'), isFalse);
+    expect(required(telecom, 'towerHeight'), isFalse);
+  });
+
   test('fault equipment rejects unknown choice values', () async {
     final fields = repo.fieldsFor(CatalogFormType.faultEquipment);
     final values = <String, Object?>{};
