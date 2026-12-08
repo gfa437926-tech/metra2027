@@ -161,6 +161,13 @@ class LocalCatalogObservationRepository
 
     for (final field in fields) {
       if (errors.containsKey(field.id)) continue;
+      final dependencyId = field.visibleWhenField;
+      if (dependencyId != null &&
+          !field.visibleWhenValues.contains(values[dependencyId]?.toString())) {
+        // Ignore hidden conditional values, including stale values supplied by
+        // callers outside the widget. They are not part of this submission.
+        continue;
+      }
       final raw = values[field.id];
       if (field.kind == MetraFieldKind.boolean) {
         if (field.required && raw != true) {
