@@ -425,7 +425,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               ),
             ),
           ),
-          if (_rainfallWindowNotice() case final notice?) notice,
+          if (_isRainfallForm) _rainfallWindowNotice()!,
           if (ObservationDraftStore.instance.lastPersistError != null ||
               LocalCatalogRecordStore.instance.lastPersistError != null)
             Material(
