@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+
+/// Reporting workspace shell. It intentionally does not fabricate report
+/// rows or call undocumented endpoints; live reports remain unavailable until
+/// the server exposes an approved reporting contract.
+class ObservationReportsScreen extends StatefulWidget {
+  const ObservationReportsScreen({super.key});
+
+  @override
+  State<ObservationReportsScreen> createState() =>
+      _ObservationReportsScreenState();
+}
+
+class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
+  static const _types = <String>[
+    'كل الأنواع',
+    'الرصد الساعي',
+    'الرصد اليومي',
+    'الأمطار',
+    'حرارة التربة',
+    'المناخ الساعي',
+    'الرصد الزراعي',
+    'الظواهر الجوية',
+  ];
+
+  String _selectedType = _types.first;
+  DateTimeRange? _period;
+
+  String _dateLabel() {
+    final period = _period;
+    if (period == null) return 'كل الفترات';
+    final start = MaterialLocalizations.of(context).formatShortDate(period.start);
+    final end = MaterialLocalizations.of(context).formatShortDate(period.end);
+    return '$start — $end';
+  }
+
+  Future<void> _choosePeriod() async {
+    final now = DateTime.now();
+    final initial = _period ??
+        DateTimeRange(
+          start: DateTime(now.year, now.month, 1),
+          end: DateTime(now.year, now.month, now.day),
+        );
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 1),
+      initialDateRange: initial,
+      helpText: 'تحديد فترة التقرير',
+      saveText: 'تطبيق الفترة',
+      cancelText: 'إلغاء',
+      confirmText: 'تطبيق',
+    );
+    if (selected != null && mounted) {
+      setState(() => _period = selected);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.assessment_outlined, color: Color(0xFF087CF0)),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'تقارير الرصد',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'حدد نوع البيانات والفترة المطلوبة. ستُعرض النتائج عند تفعيل مصدر التقارير المعتمد.',
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _selectedType,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'نوع التقرير',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _types
+                        .map((type) => DropdownMenuItem(
+                              value: type,
+                              child: Text(type),
+                            ))
+                        .toList(growable: false),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _selectedType = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _choosePeriod,
+                    icon: const Icon(Icons.date_range_outlined),
+                    label: Text(_dateLabel()),
+                  ),
+                  if (_period != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => _period = null),
+                        icon: const Icon(Icons.clear),
+                        label: const Text('مسح الفترة'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: const Padding(
+              padding: EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline),
+                      SizedBox(width: 8),
+                      Text(
+                        'مصدر التقارير غير مفعّل',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    'لم يتم العثور ضمن عقود الخادم الحالية على واجهة موثقة لجلب التقارير المعتمدة وأرشفتها. لذلك لا توجد نتائج أو أرقام أو ملفات تصدير معروضة هنا حالياً.',
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'لن تُستخدم السجلات المحفوظة على الجهاز بديلاً عن الأرشيف المركزي، ولن تُعرض بيانات تجريبية على أنها رصدات رسمية.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const ListTile(
+            leading: Icon(Icons.verified_user_outlined),
+            title: Text('اعتماد البيانات'),
+            subtitle: Text(
+              'تعتمد التقارير النهائية على الرصدات التي يجيزها الخادم وصلاحيات الحساب والمحطة.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
