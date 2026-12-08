@@ -4,6 +4,7 @@ import '../../core/api/metra_api_client.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/observation_review_screen.dart';
+import '../reports/observation_reports_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -33,14 +34,14 @@ class LegacyOperationsHubScreen extends StatelessWidget {
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
     _LegacyModule(title: 'إدارة الاتصالات', subtitle: 'متابعة بلاغات الاتصالات وجودة المعالجة', icon: Icons.settings_input_antenna_outlined, source: 'managers/telecom-manager.html', sections: ['بلاغات الاتصالات', 'حالة البلاغات', 'الأولوية ومدة المعالجة', 'توزيع البلاغات حسب المحطة', 'سجل الإجراءات']),
     _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'متابعة أعطال الأجهزة وأعمال الصيانة', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', sections: ['بلاغات أعطال المعدات', 'حالة أعمال الصيانة', 'توزيع الأعطال حسب المحطة', 'الأجهزة المتكررة الأعطال', 'سجل الصيانة']),
-    _LegacyModule(title: 'تقارير الرصد الساعي', subtitle: 'البحث في النشرات الساعية المعتمدة', icon: Icons.schedule_outlined, source: 'view-data/pages/hourly_reports.html', sections: ['المحطة والفترة الزمنية', 'وقت الرصد UTC', 'عناصر الرصد الساعي', 'حالة الاعتماد', 'تفاصيل السجل']),
-    _LegacyModule(title: 'تقارير الرصد اليومي', subtitle: 'عرض النشرات اليومية وفتراتها', icon: Icons.calendar_month_outlined, source: 'view-data/pages/daily_reports.html', sections: ['المحطة وتاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول', 'الظواهر والثلوج', 'حالة الاعتماد']),
-    _LegacyModule(title: 'تقارير المناخ الساعي', subtitle: 'استعراض بيانات الرصد المناخي الساعي', icon: Icons.cloud_outlined, source: 'view-data/pages/climate_hourly_reports.html', sections: ['المحطة والتاريخ والساعة UTC', 'الحرارة والرطوبة', 'ضغط البخار ونقطة الندى', 'الرياح والغيوم', 'حالة الاعتماد']),
-    _LegacyModule(title: 'التقارير الزراعية', subtitle: 'عرض المؤشرات الزراعية والحرارية', icon: Icons.agriculture_outlined, source: 'view-data/pages/agricultural_reports.html', sections: ['المحطة والفترة', 'درجات حرارة الهواء والتربة', 'الرطوبة والضغط البخاري', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية']),
-    _LegacyModule(title: 'تقارير حرارة التربة', subtitle: 'استعراض القياسات حسب أعماق التربة', icon: Icons.thermostat_outlined, source: 'view-data/pages/soil_temperature.html', sections: ['المحطة والتاريخ والوقت UTC', 'عمق 5 سم', 'عمق 10 سم', 'عمق 20 سم', 'عمق 50 سم']),
-    _LegacyModule(title: 'تقارير الأمطار', subtitle: 'مقارنة كميات الهطول حسب المحطة والفترة', icon: Icons.water_drop_outlined, source: 'view-data/pages/rainfall_reports.html', sections: ['تاريخ الرصد', 'المحطة والمحافظة', 'كمية الهطول', 'الثلوج وقياسات الأثر', 'التصفية والترتيب']),
-    _LegacyModule(title: 'تقارير الظواهر الجوية', subtitle: 'البحث في الظواهر المطرية والثلجية', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', sections: ['نوع الظاهرة', 'المحطة والفترة', 'الشدة ووقت الحدوث', 'تفاصيل الرصد', 'جدول التأشيرات']),
-    _LegacyModule(title: 'التحليل المناخي', subtitle: 'مقارنة السلاسل المناخية بين المحطات والفترات', icon: Icons.query_stats_outlined, source: 'view-data/pages/weather_analytics.html', sections: ['اختيار محطة واحدة أو عدة محطات', 'الفترة من/إلى', 'النطاق الساعي UTC', 'الحرارة ونقطة الندى', 'الرياح والنشاط الجوي', 'الضغط والسطوع الشمسي', 'الرطوبة والمقارنات الإحصائية']),
+    _LegacyModule(title: 'تقارير الرصد الساعي', subtitle: 'البحث في النشرات الساعية المعتمدة', icon: Icons.schedule_outlined, source: 'view-data/pages/hourly_reports.html', reportType: 'الرصد الساعي', sections: ['المحطة والفترة الزمنية', 'وقت الرصد UTC', 'عناصر الرصد الساعي', 'حالة الاعتماد', 'تفاصيل السجل']),
+    _LegacyModule(title: 'تقارير الرصد اليومي', subtitle: 'عرض النشرات اليومية وفتراتها', icon: Icons.calendar_month_outlined, source: 'view-data/pages/daily_reports.html', reportType: 'الرصد اليومي', sections: ['المحطة وتاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول', 'الظواهر والثلوج', 'حالة الاعتماد']),
+    _LegacyModule(title: 'تقارير المناخ الساعي', subtitle: 'استعراض بيانات الرصد المناخي الساعي', icon: Icons.cloud_outlined, source: 'view-data/pages/climate_hourly_reports.html', reportType: 'المناخ الساعي', sections: ['المحطة والتاريخ والساعة UTC', 'الحرارة والرطوبة', 'ضغط البخار ونقطة الندى', 'الرياح والغيوم', 'حالة الاعتماد']),
+    _LegacyModule(title: 'التقارير الزراعية', subtitle: 'عرض المؤشرات الزراعية والحرارية', icon: Icons.agriculture_outlined, source: 'view-data/pages/agricultural_reports.html', reportType: 'الرصد الزراعي', sections: ['المحطة والفترة', 'درجات حرارة الهواء والتربة', 'الرطوبة والضغط البخاري', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية']),
+    _LegacyModule(title: 'تقارير حرارة التربة', subtitle: 'استعراض القياسات حسب أعماق التربة', icon: Icons.thermostat_outlined, source: 'view-data/pages/soil_temperature.html', reportType: 'حرارة التربة', sections: ['المحطة والتاريخ والوقت UTC', 'عمق 5 سم', 'عمق 10 سم', 'عمق 20 سم', 'عمق 50 سم']),
+    _LegacyModule(title: 'تقارير الأمطار', subtitle: 'مقارنة كميات الهطول حسب المحطة والفترة', icon: Icons.water_drop_outlined, source: 'view-data/pages/rainfall_reports.html', reportType: 'الأمطار', sections: ['تاريخ الرصد', 'المحطة والمحافظة', 'كمية الهطول', 'الثلوج وقياسات الأثر', 'التصفية والترتيب']),
+    _LegacyModule(title: 'تقارير الظواهر الجوية', subtitle: 'البحث في الظواهر المطرية والثلجية', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', reportType: 'الظواهر الجوية', sections: ['نوع الظاهرة', 'المحطة والفترة', 'الشدة ووقت الحدوث', 'تفاصيل الرصد', 'جدول التأشيرات']),
+    _LegacyModule(title: 'التحليل المناخي', subtitle: 'مقارنة السلاسل المناخية بين المحطات والفترات', icon: Icons.query_stats_outlined, source: 'view-data/pages/weather_analytics.html', reportType: 'التحليل المناخي', sections: ['اختيار محطة واحدة أو عدة محطات', 'الفترة من/إلى', 'النطاق الساعي UTC', 'الحرارة ونقطة الندى', 'الرياح والنشاط الجوي', 'الضغط والسطوع الشمسي', 'الرطوبة والمقارنات الإحصائية']),
   ];
 
   @override
@@ -66,7 +67,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
 }
 
 class _LegacyModule {
-  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType});
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType, this.reportType});
   final String title;
   final String subtitle;
   final IconData icon;
@@ -74,6 +75,7 @@ class _LegacyModule {
   final List<String> sections;
   final CatalogFormType? formType;
   final String? serverForm;
+  final String? reportType;
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
@@ -84,6 +86,12 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (module.reportType != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: ObservationReportsScreen(initialType: module.reportType!),
+      );
+    }
     if (module.serverForm != null && api != null && (stationId?.trim().isNotEmpty ?? false)) {
       final screen = switch (module.serverForm) {
         'hourly' => HourlyObservationScreen(api: api!, stationId: stationId!),
