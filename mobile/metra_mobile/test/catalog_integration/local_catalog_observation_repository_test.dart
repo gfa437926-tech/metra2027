@@ -149,7 +149,8 @@ void main() {
         fields.singleWhere((field) => field.id == id).required;
 
     expect(required(equipment, 'reportMode'), isTrue);
-    expect(required(equipment, 'failureType'), isFalse);
+    expect(required(equipment, 'stationType'), isTrue);
+    expect(required(equipment, 'measurementType'), isFalse);
     expect(required(equipment, 'manualMeasurementDescription'), isFalse);
     expect(required(telecom, 'deviceCategory'), isTrue);
     expect(required(telecom, 'problemType'), isTrue);
@@ -223,7 +224,8 @@ void main() {
       stationId: 'station-a',
       values: {
         'reportMode': 'بلاغ عطل جهاز',
-        'failureType': 'مستشعر درجة الحرارة',
+        'stationType': 'automatic',
+        'measurementType': 'temperature_sensor',
         'failureDescription': 'انقطاع القراءة',
         'failureDate': '2026-12-08T02:00',
         'failureSeverity': 'متوسط',
