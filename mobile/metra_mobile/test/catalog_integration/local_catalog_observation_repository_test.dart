@@ -102,8 +102,8 @@ void main() {
         'reporterName': 'مستخدم الاختبار',
         'reporterPosition': 'راصد',
         'reporterPhone': '0912345678',
-        'bulletinType': 'ساعي مناخي',
-        'problemField': 'درجة الحرارة',
+        'bulletinType': 'يومي مناخي',
+        'problemField': 'القيمة الصغرى في النهايات',
         'problemType': 'قيمة الحقل',
         'problemDescription': 'القيمة المسجلة غير صحيحة',
         'problemUrgency': 'عالية',
@@ -112,6 +112,26 @@ void main() {
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
     expect(result.validationErrors.containsKey('maxValue'), isTrue);
+  });
+
+  test('IT fault fails closed for hourly climate bulletin with no legacy field list', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultIt,
+      stationId: 'station-a',
+      values: const {
+        'reporterName': 'مستخدم الاختبار',
+        'reporterPosition': 'راصد',
+        'reporterPhone': '0912345678',
+        'bulletinType': 'ساعي مناخي',
+        'problemType': 'مشكلة أخرى',
+        'problemDescription': 'توجد مشكلة في حقول النشرة',
+        'problemUrgency': 'متوسطة',
+        'otherProblemDetails': 'لا تتوفر قائمة حقول مرجعية لهذا النوع في المصدر القديم',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('problemField'), isTrue);
+    expect(result.claimsServerPersistence, isFalse);
   });
 
   test('IT fault enforces legacy minimum lengths and phone format', () async {
