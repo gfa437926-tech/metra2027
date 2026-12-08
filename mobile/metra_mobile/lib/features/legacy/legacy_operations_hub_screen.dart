@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/api/metra_api_client.dart';
+import '../observations/daily_observation_screen.dart';
+import '../observations/hourly_observation_screen.dart';
+import '../observations/phenomenon_observation_screen.dart';
+
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
 import '../../core/catalog_integration/local_catalog_observation_repository.dart';
@@ -7,11 +12,15 @@ import '../observations/catalog_observation_screen.dart';
 
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
 class LegacyOperationsHubScreen extends StatelessWidget {
-  const LegacyOperationsHubScreen({super.key, this.stationId});
+  const LegacyOperationsHubScreen({super.key, this.stationId, this.api});
 
   final String? stationId;
+  final MetraApiClient? api;
 
   static const _modules = <_LegacyModule>[
+    _LegacyModule(title: 'الرصد الساعي', subtitle: 'نموذج الرصد الساعي المعتمد وإرساله للتحقق الخادمي', icon: Icons.schedule_outlined, source: 'pages/hourly/hourly_send/hourly_reports.html', serverForm: 'hourly', sections: ['وقت الرصد UTC', 'عناصر الرصد الساعي', 'التحقق والإرسال إلى الخادم', 'المسودة وحالة الإرسال']),
+    _LegacyModule(title: 'الرصد اليومي', subtitle: 'نموذج النشرة اليومية وفترات الرصد', icon: Icons.calendar_today_outlined, source: 'pages/daily/daily_send/daily.html', serverForm: 'daily', sections: ['تاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول والثلوج', 'الظواهر والإقرار', 'التحقق والإرسال إلى الخادم']),
+    _LegacyModule(title: 'بلاغ الظواهر الجوية', subtitle: 'تسجيل الظواهر الجوية وإرسالها للمراجعة', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', serverForm: 'phenomenon', sections: ['نوع الظاهرة', 'وقت ومكان الحدوث', 'الشدة والوصف', 'التحقق والإرسال إلى الخادم']),
     _LegacyModule(title: 'الرصد الزراعي', subtitle: 'نموذج الرصد الزراعي المحلي وحفظ المسودة', icon: Icons.agriculture_outlined, source: 'pages/arg/send-argicultural/agricultural_reports.html', formType: CatalogFormType.agricultural, sections: ['تاريخ التقرير', 'درجات حرارة الهواء والتربة', 'الرطوبة وضغط البخار', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'الرصد المناخي الساعي', subtitle: 'نموذج الرصد المناخي الساعي المحلي', icon: Icons.cloud_outlined, source: 'pages/h_climate/h_climate_send/h_climate_send.html', formType: CatalogFormType.hourlyClimate, sections: ['وقت الرصد UTC', 'درجات الحرارة الجافة والرطبة', 'الرطوبة وضغط البخار ونقطة الندى', 'الرياح والغيوم', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'رصد الأمطار', subtitle: 'نموذج قياس الهطول المحلي', icon: Icons.water_drop_outlined, source: 'pages/rain/rain_send/rainfall_reports.html', formType: CatalogFormType.rainfall, sections: ['تاريخ ووقت الرصد', 'كمية الهطول', 'عمق الثلوج', 'إقرار المسؤولية']),
@@ -50,7 +59,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
           title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(module.subtitle),
           trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId))),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId, api: api))),
         )),
     ]),
   );
@@ -64,15 +73,32 @@ class _LegacyModule {
   final String source;
   final List<String> sections;
   final CatalogFormType? formType;
+  final String? serverForm;
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({super.key, required this.module, this.stationId});
+  const _LegacyOperationsModuleScreen({super.key, required this.module, this.api, this.stationId});
   final _LegacyModule module;
+  final MetraApiClient? api;
   final String? stationId;
 
   @override
   Widget build(BuildContext context) {
+    if (module.serverForm != null && api != null && (stationId?.trim().isNotEmpty ?? false)) {
+      final screen = switch (module.serverForm) {
+        'hourly' => HourlyObservationScreen(api: api!, stationId: stationId!),
+        'daily' => DailyObservationScreen(api: api!, stationId: stationId!),
+        'phenomenon' => PhenomenonObservationScreen(api: api!, stationId: stationId!),
+        _ => const SizedBox.shrink(),
+      };
+      return Scaffold(appBar: AppBar(title: Text(module.title)), body: screen);
+    }
+    if (module.serverForm != null && (stationId?.trim().isNotEmpty ?? false) && api == null) {
+      return Scaffold(appBar: AppBar(title: Text(module.title)), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('تعذر فتح نموذج الإرسال: لم يتم تمرير عميل API موثوق. أُوقف الإرسال احترازياً.', textAlign: TextAlign.center))));
+    }
+    if (module.serverForm != null && !(stationId?.trim().isNotEmpty ?? false)) {
+      return Scaffold(appBar: AppBar(title: Text(module.title)), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('اختر محطة من دليل المحطات أولاً لفتح نموذج الرصد.', textAlign: TextAlign.center))));
+    }
     if (module.formType != null && (stationId?.trim().isNotEmpty ?? false)) {
       final type = module.formType!;
       final fields = switch (type) {
