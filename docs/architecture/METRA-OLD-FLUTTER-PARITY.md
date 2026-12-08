@@ -132,3 +132,10 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 - Do not invent endpoints, permission rules, data, or sample operational records.
 - Keep server authorization and validation authoritative; fail closed when identity or permission context is missing.
 - Keep local-only catalog storage clearly labelled until a real approved server workflow exists.
+
+
+## Flutter legacy workspace index checkpoint (2026-12-08)
+
+A new Flutter entry point is available from the app bar in the stacked change set for PR #60. It exposes the following 13 legacy destinations as navigable UI workspaces: manager dashboard, network/station management, IT management, telecom management, workshop/maintenance, hourly reports, daily reports, hourly-climate reports, agricultural reports, soil-temperature reports, rainfall reports, phenomena reports, and weather-observation analytics.
+
+This is **navigation and UI inventory coverage only**. Each destination currently lists its source-derived functional sections and clearly states that data access/actions are disabled until a matching documented .NET contract and server-side permission check are implemented and tested. It must not be counted as completed operational parity, report delivery, or backend integration. The manager dashboards still require actual server-backed metrics and workflows; report pages still require approved query/filter/result/export contracts. No schema, RLS, RPC, migration, or legacy repository changes were made.
