@@ -246,14 +246,30 @@ void main() {
     expect(result.validationErrors.containsKey('faxBrand'), isTrue);
   });
 
-  test('hourly climate rejects future observationDate', () async {
-    final result = await repo.submitLocal(
-      type: CatalogFormType.hourlyClimate,
-      stationId: 'station-a',
-      values: {'observationDate': '2099-01-01'},
-    );
-    expect(result.phase, CatalogSubmissionPhase.failed);
-    expect(result.validationErrors.containsKey('observationDate'), isTrue);
-    expect(result.claimsServerPersistence, isFalse);
+  test('agricultural catalogue uses the legacy field IDs', () {
+    final ids = repo.fieldsFor(CatalogFormType.agricultural)
+        .map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'reportDate', 'avgAirTemp', 'maxAirTemp', 'minAirTemp', 'minTemp2m',
+      'maxSoilSurfaceTemp', 'minSoilSurfaceTemp', 'avgHumidity', 'minHumidity',
+      'avgEsE', 'minEsE', 'sunshineHours', 'totalCloudCover', 'lowCloudCover',
+      'precipitation', 'maxWindSpeed', 'classAEvaporation', 'avgWindSpeed2m',
+      'avgSoilTemp5cm', 'avgSoilTemp10cm', 'avgSoilTemp20cm', 'avgSoilTemp50cm',
+      'fieldSoilTemp5cm', 'fieldSoilTemp10cm', 'logEvaporation', 'dew', 'fog',
+      'hail', 'sandstorm', 'observerNotes', 'responsibilityAgreement',
+    ]));
+    expect(ids.length, 31);
+  });
+
+  test('hourly climate catalogue matches the legacy field IDs', () {
+    final ids = repo.fieldsFor(CatalogFormType.hourlyClimate)
+        .map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'utcTime', 'dryTemp', 'wetTemp', 'relativeHumidity', 'vaporPressure',
+      'dewPoint', 'windDirection', 'windSpeed', 'avgWindDirection',
+      'avgWindSpeed', 'totalCloudCover', 'observerNotes',
+      'responsibilityAgreement',
+    ]));
+    expect(ids.length, 13);
   });
 }
