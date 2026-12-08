@@ -138,6 +138,7 @@ class LocalCatalogObservationRepository
         continue;
       }
       if (text.isEmpty) continue;
+      if (field.specialValues.contains(text)) continue;
 
       if (field.kind == MetraFieldKind.integer) {
         final parsed = int.tryParse(text);
