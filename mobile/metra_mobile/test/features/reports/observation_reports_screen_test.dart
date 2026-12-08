@@ -51,6 +51,8 @@ void main() {
     );
 
     expect(find.text('التحليل المناخي'), findsOneWidget);
+    expect(find.text('محطات المقارنة المتعددة'), findsOneWidget);
+    expect(find.text('النطاق الساعي UTC'), findsOneWidget);
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
   });
 
