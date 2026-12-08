@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 
@@ -214,6 +219,47 @@ void main() {
     expect(find.text('نسبة تقدم الإصلاح'), findsOneWidget);
     expect(find.text('الفني المسؤول'), findsOneWidget);
     expect(find.text('تاريخ الإصلاح المتوقع'), findsOneWidget);
+  });
+
+
+  testWidgets('network manager dashboard counts actual station API records',
+      (tester) async {
+    const station = {
+      'id': '11111111-1111-4111-8111-111111111111',
+      'name_ar': 'محطة اختبار',
+      'name_en': 'Test Station',
+      'station_type': 'automatic',
+      'operational_status': 'operational',
+      'approval_status': 'approved',
+      'is_demo': false,
+      'local_station_code': 'T-01',
+    };
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async => http.Response.bytes(
+        utf8.encode(jsonEncode([station])),
+        200,
+        headers: const {'content-type': 'application/json; charset=utf-8'},
+      )),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(api: api),
+        ),
+      ),
+    );
+    await tester.tap(find.text('إدارة الشبكة والمحطات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مؤشرات دليل المحطات'), findsOneWidget);
+    expect(find.text('إجمالي المحطات المعروضة'), findsOneWidget);
+    expect(find.text('حسب نوع المحطة'), findsOneWidget);
+    expect(find.text('automatic'), findsOneWidget);
+    expect(find.text('حسب الحالة التشغيلية المسجلة'), findsOneWidget);
+    api.close();
   });
 
 }
