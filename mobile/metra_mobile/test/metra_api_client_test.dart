@@ -416,12 +416,22 @@ void main() {
         (error) => error.code, 'code', 'invalid_idempotency_key')),
     );
     await expectLater(
+      submit(key: 'invalid\u0085key'),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code, 'code', 'invalid_idempotency_key')),
+    );
+    await expectLater(
       submit(type: 'unapproved'),
       throwsA(isA<MetraApiException>().having(
         (error) => error.code, 'code', 'unsupported_observation_type')),
     );
     await expectLater(
       submit(payload: {'notes': 'x' * 65537}),
+      throwsA(isA<MetraApiException>().having(
+        (error) => error.code, 'code', 'observation_payload_too_large')),
+    );
+    await expectLater(
+      submit(payload: {'notes': 'ا' * 33000}),
       throwsA(isA<MetraApiException>().having(
         (error) => error.code, 'code', 'observation_payload_too_large')),
     );
