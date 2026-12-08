@@ -159,6 +159,8 @@ void main() {
           };
         }
       }
+      values['phoneType'] = 'ثابت';
+      values['phoneBrand'] = 'Cisco';
       final result = await repo.submitLocal(
         type: CatalogFormType.faultTelecom,
         stationId: 'station-a',
@@ -172,6 +174,59 @@ void main() {
       );
     },
   );
+
+
+  test('equipment fault requires only fields for the selected report mode',
+      () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        'reportMode': 'بلاغ عطل جهاز',
+        'failureType': 'مستشعر درجة الحرارة',
+        'failureDescription': 'انقطاع القراءة',
+        'failureDate': '2026-12-08T02:00',
+        'failureSeverity': 'متوسطة',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.claimsServerPersistence, isFalse);
+  });
+
+  test('telecom fault requires the selected device category fields only',
+      () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultTelecom,
+      stationId: 'station-a',
+      values: {
+        'deviceCategory': 'برج اتصالات',
+        'problemType': 'تلف ميكانيكي',
+        'description': 'تضرر هيكل البرج',
+        'towerType': 'برج اتصالات',
+        'towerHeight': '25',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.claimsServerPersistence, isFalse);
+  });
+
+  test('telecom fault rejects missing selected device details', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultTelecom,
+      stationId: 'station-a',
+      values: {
+        'deviceCategory': 'فاكس',
+        'problemType': 'لا يستقبل',
+        'description': 'لا يستقبل المستندات',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('faxType'), isTrue);
+    expect(result.validationErrors.containsKey('faxBrand'), isTrue);
+  });
 
   test('hourly climate rejects future observationDate', () async {
     final result = await repo.submitLocal(
