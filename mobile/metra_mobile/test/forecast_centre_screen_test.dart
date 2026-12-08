@@ -83,6 +83,8 @@ void main() {
 
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('111.2 كم'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pump();
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
@@ -194,6 +196,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(requestCount, 2);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
     expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
     expect(find.text('المقارنة الجغرافية'), findsNothing);
   });
