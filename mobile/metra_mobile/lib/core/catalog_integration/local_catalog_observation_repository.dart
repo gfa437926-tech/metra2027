@@ -204,7 +204,12 @@ class LocalCatalogObservationRepository
         continue;
       }
       if (field.kind == MetraFieldKind.phone &&
-          !RegExp(r'^09\d{8}
+          (text.length != 10 ||
+              !text.startsWith('09') ||
+              text.substring(2).codeUnits.any((unit) => unit < 48 || unit > 57))) {
+        errors[field.id] = 'أدخل رقم هاتف صحيحاً بصيغة 09XXXXXXXX';
+        continue;
+      }
         final parsed = int.tryParse(text);
         if (parsed == null) {
           errors[field.id] = 'أدخل قيمة رقمية صحيحة';
