@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,7 @@ class ObservationDraftStore extends ChangeNotifier {
   final Set<String> _dirtyKeys = <String>{};
   bool _loaded = false;
   Future<void>? _loadFuture;
-  static Future<void> _globalPersistTail = Future<void>.value();
+  static final Map<Object, Future<void>> _persistTails = HashMap<Object, Future<void>>.identity();
   final List<_PendingStationClear> _pendingStationClears = <_PendingStationClear>[];
   int _writeGeneration = 0;
   DateTime? _pendingClearAllBefore;
@@ -180,7 +181,9 @@ class ObservationDraftStore extends ChangeNotifier {
     // One queue per Dart isolate coordinates every store instance. Inside
     // the queue, refresh the persisted snapshot and merge only keys changed
     // by this transaction; never write a stale whole-store memory snapshot.
-    final operation = _globalPersistTail.then((_) async {
+    final coordinationKey = _secureStore.coordinationKey;
+    final previousWrite = _persistTails[coordinationKey] ?? Future<void>.value();
+    final operation = previousWrite.then((_) async {
       if (generation != _writeGeneration) return;
       try {
         final raw = await _secureStore.read(key: _prefsKey);
@@ -253,7 +256,7 @@ class ObservationDraftStore extends ChangeNotifier {
         notifyListeners();
       }
     });
-    _globalPersistTail = operation;
+    _persistTails[coordinationKey] = operation;
     await operation;
   }
 
