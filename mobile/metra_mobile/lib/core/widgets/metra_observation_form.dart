@@ -27,6 +27,9 @@ class MetraObservationField {
     this.maxLength = 256,
     this.choices = const [],
     this.specialValues = const [],
+    this.visibleWhenField,
+    this.visibleWhenValues = const [],
+    this.choiceLabels = const {},
   });
 
   final String? catalogId;
@@ -41,6 +44,9 @@ class MetraObservationField {
   final List<String> choices;
   /// Explicit non-numeric values accepted by numeric legacy fields (e.g. '#').
   final List<String> specialValues;
+  final String? visibleWhenField;
+  final List<String> visibleWhenValues;
+  final Map<String, String> choiceLabels;
 }
 
 /// Reusable RTL entry form. The host supplies approved fields and owns
@@ -141,7 +147,15 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   }
 
   void _notifyValuesChanged() {
+    if (mounted) setState(() {});
     widget.onValuesChanged?.call(_collectValues());
+  }
+
+  bool _isVisible(MetraObservationField field) {
+    final dependency = field.visibleWhenField;
+    if (dependency == null) return true;
+    final value = _typedValue(widget.fields.firstWhere((item) => item.id == dependency));
+    return field.visibleWhenValues.contains(value?.toString());
   }
 
   bool _isValidCalendarDate(String value) {
@@ -313,7 +327,10 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           border: const OutlineInputBorder(),
         ),
         items: field.choices
-            .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+            .map((c) => DropdownMenuItem(
+              value: c,
+              child: Text(field.choiceLabels[c] ?? c),
+            ))
             .toList(),
         onChanged: (v) {
           setState(() => _choices[field.id] = v);
@@ -391,7 +408,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final field in widget.fields) ...[
+                  for (final field in widget.fields.where(_isVisible)) ...[
                     _buildField(field),
                     const SizedBox(height: 14),
                   ],
