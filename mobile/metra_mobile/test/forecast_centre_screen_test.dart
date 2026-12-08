@@ -133,4 +133,69 @@ void main() {
 
     expect(find.textContaining('غير قابلة للحساب'), findsOneWidget);
   });
+  testWidgets('clears a previous comparison when the station directory is refreshed',
+      (tester) async {
+    var requestCount = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async {
+        requestCount++;
+        final rows = requestCount == 1
+            ? [
+                _station(
+                  id: '11111111-1111-4111-8111-111111111111',
+                  code: 'ST-01',
+                  name: 'محطة أولى',
+                  latitude: 0,
+                  longitude: 0,
+                ),
+                _station(
+                  id: '22222222-2222-4222-8222-222222222222',
+                  code: 'ST-02',
+                  name: 'محطة ثانية',
+                  latitude: 0,
+                  longitude: 1,
+                ),
+              ]
+            : [
+                _station(
+                  id: '11111111-1111-4111-8111-111111111111',
+                  code: 'ST-01',
+                  name: 'محطة أولى',
+                  latitude: 0,
+                  longitude: 0,
+                ),
+              ];
+        return http.Response(jsonEncode(rows), 200);
+      }),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ForecastCentreScreen(api: api)),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.ensureVisible(find.text('محطة أولى'));
+    await tester.tap(find.text('محطة أولى'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('محطة ثانية'));
+    await tester.tap(find.text('محطة ثانية'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('تحديث الدليل'));
+    await tester.tap(find.text('تحديث الدليل'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(requestCount, 2);
+    expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
+    expect(find.text('المقارنة الجغرافية'), findsNothing);
+  });
+
 }
