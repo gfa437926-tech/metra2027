@@ -139,7 +139,10 @@ class _MetraHomeState extends State<MetraHome> {
                   body: AccountHubScreen(
                     userEmail: widget.userEmail,
                     api: widget.api,
-                    onOpenNotifications: () => Navigator.of(context).pop(),
+                    onOpenNotifications: () {
+                      Navigator.of(context).pop();
+                      setState(() => _index = 3);
+                    },
                   ),
                 ),
               ),
