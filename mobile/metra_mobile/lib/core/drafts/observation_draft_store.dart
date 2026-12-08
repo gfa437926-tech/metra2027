@@ -274,6 +274,23 @@ class ObservationDraftStore extends ChangeNotifier {
     )];
   }
 
+  /// Reads a draft from the account captured when an asynchronous operation
+  /// began, even if the active account has since changed. This is used only
+  /// to verify/retain the original operation's durable snapshot; it never
+  /// changes the currently visible account scope.
+  ObservationDraft? getForAccount(
+    String stationId,
+    String formType, {
+    required String? accountKey,
+  }) {
+    if (stationId.trim().isEmpty || formType.trim().isEmpty) return null;
+    return _drafts[keyFor(
+      stationId,
+      formType,
+      accountKey: accountKey,
+    )];
+  }
+
   void save({
     required String stationId,
     required String formType,
