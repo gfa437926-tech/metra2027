@@ -430,13 +430,8 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     final effectiveChoices = _effectiveChoices(field);
     if (field.kind == MetraFieldKind.choice &&
         (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
-      final dependencyValue = field.visibleWhenField == null
-          ? null
-          : _choices[field.visibleWhenField];
       final hasUnavailableDependencyChoices =
-          field.choicesByDependency.isNotEmpty &&
-          dependencyValue != null &&
-          effectiveChoices.isEmpty;
+          field.choicesByDependency.isNotEmpty && effectiveChoices.isEmpty;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
