@@ -33,7 +33,18 @@ class RainfallSoilLocalRules {
   /// Validates the local time entered for a legacy rainfall bulletin.
   /// The permitted interval is inclusive: 08:30 through 09:30.
   static bool isValidRainfallReportTime(String value) {
-    if (!RegExp(r'^\\d{2}:\\d{2}
+    if (value.length != 5 || value.codeUnitAt(2) != 58) return false;
+    for (final index in [0, 1, 3, 4]) {
+      final digit = value.codeUnitAt(index);
+      if (digit < 48 || digit > 57) return false;
+    }
+    final hour = int.parse(value.substring(0, 2));
+    final minute = int.parse(value.substring(3, 5));
+    if (hour > 23 || minute > 59) return false;
+    final totalMinutes = hour * 60 + minute;
+    return totalMinutes >= (8 * 60 + 30) &&
+        totalMinutes <= (9 * 60 + 30);
+  }
   static bool isFutureObservationDate(String value) {
     if (!isValidObservationDate(value)) return false;
     final parsed = DateTime.parse(value);
