@@ -33,7 +33,7 @@ public sealed class SupabaseStationDirectoryServiceTests
             capturedUri = request.RequestUri!.ToString();
             capturedAuthorization = request.Headers.Authorization?.ToString();
             capturedApiKey = request.Headers.GetValues("apikey").Single();
-            return Ok("[{\\"id\\":\\"station-1\\"}]");
+            return Ok("[{\"id\":\"station-1\"}]");
         }));
 
         var result = await service.GetStationsAsync(100, 200, "automatic", CancellationToken.None);
