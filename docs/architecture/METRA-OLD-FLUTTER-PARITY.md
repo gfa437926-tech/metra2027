@@ -166,3 +166,18 @@ Two manager entry points now reuse existing verified .NET-backed Flutter screens
 Both manager routes fail closed when required API/station context is absent. These are partial functional reuse paths, not complete parity with legacy KPI dashboards or all manager actions. The IT, telecom, and workshop manager destinations remain non-operational UI scaffolds because the current .NET API has no corresponding ticketing/dispatch/repair lifecycle endpoints. The remaining seven local catalogue forms also remain local-only pending field-ID/unit/validation reconciliation and approved server contracts.
 
 New widget coverage includes report-category deep links and fail-closed manager navigation. CI has not yet run on the latest head; no test or build success is claimed.
+
+## Manager and report presentation completion pass (2026-12-08)
+
+The IT, telecom, and workshop manager destinations now render dedicated three-tab Flutter layouts matching the legacy page structure:
+- **IT manager:** KPI slots, period chips, category/status breakdown sections, and a report list/filter workspace.
+- **Telecom manager:** total/pending/in-progress/resolved/urgent KPI slots; device type, status, urgency, station and search filters; report detail/editor layout; JSON/device details, update notes, and export/print actions.
+- **Workshop manager:** failure list, status/severity/station/date filters, urgent/recent/my-station shortcuts, repair progress, technician assignment, expected repair date, update notes, attachments, and resolve/update actions.
+
+All live metrics are explicitly shown as unavailable placeholders (—), and data-changing or export actions remain disabled. This is a complete presentation of the major legacy manager controls, **not an operational ticket-management implementation**. The current .NET API has no ticket/incident list, create, update, assign, attachment, resolve, or delete contract. No endpoints or storage tables were invented.
+
+The reports workspace now also carries station context, obtains the station directory through the existing approved stations API, and exposes station/date/category/search and export control surfaces. Report search/application/export remain disabled because the API has no approved reporting query contract. It does not use local draft records as report results.
+
+The seven additional catalog forms remain device-local drafts. The operational submission endpoint explicitly accepts only `hourly`, `daily`, and `phenomenon`; server validation rejects other observation types. Therefore these seven forms cannot be safely submitted to the current API. No change was made to that contract or to the database. They must remain clearly labelled local-only until their field mappings and server-side contracts are approved and implemented.
+
+Latest source review confirms the API currently registers observation validation/submission/review, station directory, station user/assignment/audit, registration review, and authority access endpoints only; no reporting or incident-management endpoints are registered. The PR remains unmerged and no CI run is available for this stacked draft branch.
