@@ -308,4 +308,40 @@ void main() {
     expect(submitted, isNull);
   });
 
+
+  testWidgets('IT reporter phone must match the legacy 09XXXXXXXX format',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار رقم الهاتف',
+            fields: const [
+              MetraObservationField(
+                id: 'reporterPhone',
+                label: 'رقم الهاتف للتواصل',
+                kind: MetraFieldKind.phone,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), '091234567');
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('أدخل رقم هاتف من 10 أرقام يبدأ بـ 09'), findsOneWidget);
+    expect(submitted, isNull);
+
+    await tester.enterText(find.byType(TextFormField), '0912345678');
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, containsPair('reporterPhone', '0912345678'));
+  });
+
 }
