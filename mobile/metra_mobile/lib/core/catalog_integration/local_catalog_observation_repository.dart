@@ -69,7 +69,7 @@ class LocalCatalogObservationRepository
     if (type == CatalogFormType.faultEquipment) {
       final mode = values['reportMode']?.toString().trim();
       final requiredForMode = mode == 'بلاغ عطل جهاز'
-          ? const ['failureType', 'failureDescription', 'failureDate', 'failureSeverity']
+          ? const ['stationType', 'measurementType', 'failureDescription', 'failureDate', 'failureSeverity']
           : mode == 'بلاغ عطل قياس يدوي'
               ? const [
                   'manualMeasurementType',
