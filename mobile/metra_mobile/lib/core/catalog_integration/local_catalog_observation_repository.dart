@@ -172,10 +172,18 @@ class LocalCatalogObservationRepository
         final text = raw?.toString().trim() ?? '';
         if (field.required && text.isEmpty) {
           errors[field.id] = 'هذا الحقل مطلوب';
-        } else if (text.isNotEmpty &&
-            field.choices.isNotEmpty &&
-            !field.choices.contains(text)) {
-          errors[field.id] = 'قيمة غير معتمدة في القائمة';
+        } else if (text.isNotEmpty) {
+          final allowedChoices = field.choicesByDependency.isEmpty
+              ? field.choices
+              : field.choicesByDependency[
+                    values[field.visibleWhenField]?.toString()] ??
+                  const <String>[];
+          if (allowedChoices.isNotEmpty && !allowedChoices.contains(text)) {
+            errors[field.id] = 'قيمة غير معتمدة في القائمة';
+          } else if (field.choicesByDependency.isNotEmpty &&
+              allowedChoices.isEmpty) {
+            errors[field.id] = 'لا توجد قائمة معتمدة لهذا الاختيار';
+          }
         }
         continue;
       }
