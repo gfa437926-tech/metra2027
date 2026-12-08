@@ -178,7 +178,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       // The form intentionally shows an animated progress indicator while
       // durable storage and draft retirement complete. pumpAndSettle would
