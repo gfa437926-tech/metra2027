@@ -23,6 +23,15 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
     _queue = widget.api.getReviewQueue(widget.stationId);
   }
 
+  @override
+  void didUpdateWidget(covariant ObservationReviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api || oldWidget.stationId != widget.stationId) {
+      _pendingObservationIds.clear();
+      _queue = widget.api.getReviewQueue(widget.stationId);
+    }
+  }
+
   Future<void> _refresh() async {
     if (!mounted) return;
     final nextQueue = widget.api.getReviewQueue(widget.stationId);
