@@ -224,3 +224,8 @@ The rainfall amount and snow-depth controls also explicitly accept the legacy `#
 ## Fault form conditional UI parity (2026-12-09)
 
 The reusable Flutter catalogue form now supports conditional field visibility and display labels that preserve underlying option values. The equipment-fault form switches between device-fault and manual-measurement branches; the device branch requires a station class and validates the selected measurement device against that class (automatic, classic, or special). The telecom-fault form displays only the selected device-category fields rather than presenting all nine device forms simultaneously. These are still local-only forms: file attachments and central incident submission/assignment/repair remain unavailable until approved contracts and storage permissions exist.
+
+
+### Stacked Flutter CI trigger (2026-12-09)
+
+The client workflow's pull-request target-branch filter was extended on the PR #59 base branch to include `feature/flutter-observation-reports-ui`, so the stacked PR #60 can receive the normal Flutter analyze/test and Web/Android/iOS validation when its head is updated. No workflow dispatch or test result is assumed; check the exact PR head's Actions runs before accepting the release candidate.
