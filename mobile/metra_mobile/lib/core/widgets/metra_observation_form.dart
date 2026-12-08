@@ -278,7 +278,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               : field.id == 'maxAirTemp'
                   ? 'حرارة الهواء الصغرى'
                   : 'حرارة سطح التربة الصغرى';
-          return 'يجب ألا تقل $label عن $minimumLabel';
+          return field.id == 'avgHumidity'
+              ? 'يجب ألا يقل $label عن $minimumLabel'
+              : 'يجب ألا تقل $label عن $minimumLabel';
         }
       }
     }
