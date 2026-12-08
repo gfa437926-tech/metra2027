@@ -195,6 +195,71 @@ class LocalCatalogObservationRepository
       }
       if (text.isEmpty) continue;
       if (field.specialValues.contains(text)) continue;
+      if (text.length < field.minLength) {
+        errors[field.id] = 'الحد الأدنى ${field.minLength} محرف';
+        continue;
+      }
+      if (text.length > field.maxLength) {
+        errors[field.id] = 'الحد الأقصى ${field.maxLength} محرف';
+        continue;
+      }
+      if (field.kind == MetraFieldKind.phone &&
+          !RegExp(r'^09\\d{8}
+        final parsed = int.tryParse(text);
+        if (parsed == null) {
+          errors[field.id] = 'أدخل قيمة رقمية صحيحة';
+        } else if (field.minimum != null && parsed < field.minimum!) {
+          errors[field.id] = 'القيمة أقل من الحد الأدنى (${field.minimum})';
+        } else if (field.maximum != null && parsed > field.maximum!) {
+          errors[field.id] = 'القيمة أكبر من الحد الأعلى (${field.maximum})';
+        }
+      } else if (field.kind == MetraFieldKind.decimal) {
+        final parsed = num.tryParse(text);
+        if (parsed == null || !parsed.isFinite) {
+          errors[field.id] = 'أدخل رقماً منتهياً وصالحاً';
+        } else if (field.minimum != null && parsed < field.minimum!) {
+          errors[field.id] = 'القيمة أقل من الحد الأدنى (${field.minimum})';
+        } else if (field.maximum != null && parsed > field.maximum!) {
+          errors[field.id] = 'القيمة أكبر من الحد الأعلى (${field.maximum})';
+        }
+      }
+    }
+
+    if (errors.isNotEmpty) {
+      _drafts.save(
+        stationId: trimmedStation,
+        formType: type.code,
+        values: values,
+      );
+      final first = errors.entries.first;
+      return CatalogSubmissionResult(
+        phase: CatalogSubmissionPhase.failed,
+        messageAr:
+            'تحقق من الحقول قبل المتابعة (${errors.length}): ${first.value}',
+        values: values,
+        validationErrors: errors,
+      );
+    }
+
+    // Validated locally; server persistence still requires approved API contract.
+    // Keep a station-scoped draft so the operator can resume after the contract lands.
+    _drafts.save(
+      stationId: trimmedStation,
+      formType: type.code,
+      values: values,
+    );
+    return CatalogSubmissionResult(
+      phase: CatalogSubmissionPhase.awaitingApiContract,
+      messageAr:
+          'اكتمل التحقق المحلي لـ«${type.arabicTitle}». بانتظار عقد API معتمد قبل أي إرسال للخادم.',
+      values: Map<String, Object?>.from(values),
+    );
+  }
+}
+).hasMatch(text)) {
+        errors[field.id] = 'أدخل رقم هاتف صحيحاً بصيغة 09XXXXXXXX';
+        continue;
+      }
 
       if (field.kind == MetraFieldKind.integer) {
         final parsed = int.tryParse(text);
