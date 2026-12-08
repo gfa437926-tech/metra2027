@@ -139,3 +139,10 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 A new Flutter entry point is available from the app bar in the stacked change set for PR #60. It exposes the following 13 legacy destinations as navigable UI workspaces: manager dashboard, network/station management, IT management, telecom management, workshop/maintenance, hourly reports, daily reports, hourly-climate reports, agricultural reports, soil-temperature reports, rainfall reports, phenomena reports, and weather-observation analytics.
 
 This is **navigation and UI inventory coverage only**. Each destination currently lists its source-derived functional sections and clearly states that data access/actions are disabled until a matching documented .NET contract and server-side permission check are implemented and tested. It must not be counted as completed operational parity, report delivery, or backend integration. The manager dashboards still require actual server-backed metrics and workflows; report pages still require approved query/filter/result/export contracts. No schema, RLS, RPC, migration, or legacy repository changes were made.
+
+
+### Local capture workspace routing update (2026-12-08)
+
+The Flutter legacy hub now routes the seven existing local catalogue workflows directly to their corresponding forms when a station is selected: agricultural, hourly climate, rainfall, soil temperature, equipment faults, telecom faults, and IT faults. The hub receives the active station selection from `MetraHome`; opening one of these forms without a selected station is blocked. These forms continue to use `LocalCatalogObservationRepository` and the existing station-scoped local draft mechanism. The UI explicitly states that saves are device-local and that no METRA server connection occurs.
+
+This routing does not close field parity: the agricultural and hourly-climate field-ID mismatches described above remain open, and the fault forms do not yet have dispatch, assignment, repair, or closure workflows. No production submission or report browsing is implied.
