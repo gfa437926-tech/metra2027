@@ -137,7 +137,7 @@ class _MetraHomeState extends State<MetraHome> {
               MaterialPageRoute(
                 builder: (_) => Scaffold(
                   appBar: AppBar(title: const Text('مركز العمليات والتقارير')),
-                  body: LegacyOperationsHubScreen(stationId: _selectedStationId),
+                  body: LegacyOperationsHubScreen(api: widget.api, stationId: _selectedStationId),
                 ),
               ),
             ),
