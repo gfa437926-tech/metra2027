@@ -97,6 +97,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     Widget select(String label, List<String> values) => Padding(
       padding: const EdgeInsets.only(top: 12),
       child: DropdownButtonFormField<String>(
+        enabled: false,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
@@ -105,7 +106,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
         hint: const Text('الكل'),
         items: values.map((value) =>
           DropdownMenuItem(value: value, child: Text(value))).toList(),
-        onChanged: (value) => setState(() => _filterValues[label] = value),
+        onChanged: null,
       ),
     );
 
@@ -188,7 +189,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'حدد نوع البيانات والفترة المطلوبة. ستُعرض النتائج عند تفعيل مصدر التقارير المعتمد.',
+                    'اختر نوع التقرير لمعاينة حقوله. البحث والفترة والمحطة وعوامل التصفية والتصدير ستُفعّل بعد توفير واجهة التقارير المعتمدة.',
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -210,7 +211,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _choosePeriod,
+                    onPressed: null,
                     icon: const Icon(Icons.date_range_outlined),
                     label: Text(_dateLabel()),
                   ),
@@ -218,13 +219,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
-                        onPressed: () => setState(() => _period = null),
+                        onPressed: null,
                         icon: const Icon(Icons.clear),
                         label: const Text('مسح الفترة'),
                       ),
                     ),
                   const SizedBox(height: 12),
                   TextFormField(
+                    enabled: false,
                     controller: _searchController,
                     decoration: const InputDecoration(
                       labelText: 'بحث باسم المحطة أو الرمز أو ملاحظة (بانتظار مصدر النتائج)',
@@ -240,6 +242,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       builder: (context, snapshot) {
                         final stations = snapshot.data ?? const <StationDirectoryItem>[];
                         return DropdownButtonFormField<String>(
+                          enabled: false,
                           value: stations.any((station) => station.id == _stationId)
                               ? _stationId
                               : null,
