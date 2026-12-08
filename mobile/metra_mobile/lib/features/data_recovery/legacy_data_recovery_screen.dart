@@ -94,13 +94,22 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
       _toast('تغير الحساب أثناء التأكيد. لم يتم الاسترداد.');
       return;
     }
-    final claimed =
-        LocalCatalogRecordStore.instance.claimToAccount(record.id, account);
+    final store = LocalCatalogRecordStore.instance;
+    final claimed = store.claimToAccount(record.id, account);
     if (claimed == null) {
       _toast('تعذر الاسترداد. قد يكون السجل منسوبًا مسبقًا أو غير موجود.');
       return;
     }
-    _toast('تم استرداد السجل محليًا إلى حسابك (بدون مزامنة خادمية).');
+    // Do not report a durable recovery until the protected snapshot has been
+    // written and read back successfully.
+    final durable = await store.flush();
+    if (!mounted) return;
+    _toast(
+      durable
+          ? 'تم استرداد السجل وحفظه محليًا على هذا الجهاز (بدون مزامنة خادمية).'
+          : 'تم تغيير نسبة السجل في الجلسة، لكن تعذر التحقق من حفظه الدائم. '
+              'لا تغلق التطبيق قبل معالجة مشكلة التخزين.',
+    );
   }
 
   Future<void> _claimDraft(ObservationDraft draft) async {
@@ -138,14 +147,23 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
       _toast('تغير الحساب أثناء التأكيد. لم يتم الاسترداد.');
       return;
     }
-    final ok = ObservationDraftStore.instance.claimUnassignedDraft(
-      draft.stationId,
-      draft.formType,
-    );
+    final store = ObservationDraftStore.instance;
+    final ok = store.claimUnassignedDraft(draft.stationId, draft.formType);
+    if (!ok) {
+      _toast(
+        'تعذر الاسترداد. قد تكون هناك مسودة لنفس النموذج أو لم تعد المسودة غير منسوبة.',
+      );
+      return;
+    }
+    // Wait for the secure-store queue and surface persistence failures instead
+    // of treating an in-memory reassignment as a completed recovery.
+    await store.flush();
+    if (!mounted) return;
     _toast(
-      ok
-          ? 'تم استرداد المسودة إلى حسابك (محليًا فقط).'
-          : 'تعذر الاسترداد. قد تكون هناك مسودة لنفس النموذج أو لم تعد المسودة حجرية.',
+      store.isPersistenceHealthy
+          ? 'تم استرداد المسودة وحفظها محليًا على هذا الجهاز (بدون مزامنة خادمية).'
+          : 'تم تغيير نسبة المسودة في الجلسة، لكن تعذر التحقق من حفظها الدائم. '
+              'لا تغلق التطبيق قبل معالجة مشكلة التخزين.',
     );
   }
 
