@@ -293,7 +293,7 @@ void main() {
     );
 
     expect(
-      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
       findsOneWidget,
     );
     final problemField = tester.widget<DropdownButtonFormField<String>>(
@@ -364,7 +364,7 @@ void main() {
 
     expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
     expect(
-      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
       findsOneWidget,
     );
     final problemField = tester.widget<DropdownButtonFormField<String>>(
@@ -761,7 +761,7 @@ void main() {
     );
 
     expect(
-      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
       findsOneWidget,
     );
     final dependent = tester.widget<DropdownButtonFormField<String>>(
@@ -771,6 +771,46 @@ void main() {
       ),
     );
     expect(dependent.onChanged, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('empty choice catalogue stays a disabled dropdown', (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار قائمة بلا خيارات',
+            fields: const [
+              MetraObservationField(
+                id: 'unmappedChoice',
+                label: 'اختيار غير موثق',
+                kind: MetraFieldKind.choice,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
+      findsOneWidget,
+    );
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    final dropdown = tester.widget<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>),
+    );
+    expect(dropdown.onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
     expect(tester.takeException(), isNull);
   });
 
