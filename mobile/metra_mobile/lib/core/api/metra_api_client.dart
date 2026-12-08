@@ -547,7 +547,9 @@ class MetraApiClient {
   }) async {
     _requireUuid(stationId, 'invalid_station_id');
     if (idempotencyKey.trim().isEmpty || idempotencyKey.length > 128 ||
-        idempotencyKey != idempotencyKey.trim()) {
+        idempotencyKey != idempotencyKey.trim() ||
+        idempotencyKey.runes.any((rune) =>
+            rune <= 0x1f || (rune >= 0x7f && rune <= 0x9f))) {
       throw const MetraApiException(400, 'invalid_idempotency_key');
     }
     if (!const {'hourly', 'daily', 'phenomenon'}.contains(observationType)) {
@@ -555,7 +557,9 @@ class MetraApiClient {
     }
     // Snapshot and bound the object before crossing the asynchronous token/network boundary.
     final encodedPayload = jsonEncode(payload);
-    if (encodedPayload.length > 65536) {
+    // The API enforces a UTF-8 byte limit; Dart String.length counts UTF-16
+    // code units and would undercount Arabic and other multibyte text.
+    if (utf8.encode(encodedPayload).length > 65536) {
       throw const MetraApiException(413, 'observation_payload_too_large');
     }
     final frozenPayload = jsonDecode(encodedPayload) as Map<String, dynamic>;
