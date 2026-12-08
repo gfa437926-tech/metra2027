@@ -114,6 +114,27 @@ void main() {
     expect(result.validationErrors.containsKey('maxValue'), isTrue);
   });
 
+  test('IT fault enforces legacy minimum lengths and phone format', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultIt,
+      stationId: 'station-a',
+      values: const {
+        'reporterName': 'أ',
+        'reporterPosition': 'راصد',
+        'reporterPhone': '12345',
+        'bulletinType': 'يومي مناخي',
+        'problemType': 'اسم الحقل',
+        'problemDescription': 'قصير',
+        'problemUrgency': 'متوسطة',
+        'correctFieldName': 'حقل صحيح',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('reporterName'), isTrue);
+    expect(result.validationErrors.containsKey('reporterPhone'), isTrue);
+    expect(result.validationErrors.containsKey('problemDescription'), isTrue);
+  });
+
   test('IT fault rejects a field that is not in the selected bulletin', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.faultIt,
