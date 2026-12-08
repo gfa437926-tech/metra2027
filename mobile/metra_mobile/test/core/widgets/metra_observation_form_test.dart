@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
+import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
 
 void main() {
 
@@ -342,6 +343,38 @@ void main() {
     await tester.tap(find.byKey(const Key('metra-observation-submit')));
     await tester.pumpAndSettle();
     expect(submitted, containsPair('reporterPhone', '0912345678'));
+  });
+
+
+  testWidgets('real IT catalogue exposes the unsupported hourly-climate mapping safely',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'بلاغ عطل تقنية المعلومات',
+            fields: ObservationFieldCatalogs.faultit,
+            initialValues: const {'bulletinType': 'ساعي مناخي'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      findsOneWidget,
+    );
+    final problemField = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'الحقل الذي به المشكلة',
+      ),
+    );
+    expect(problemField.onChanged, isNull);
+    expect(tester.takeException(), isNull);
   });
 
 }
