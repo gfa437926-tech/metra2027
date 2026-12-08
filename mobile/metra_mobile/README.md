@@ -1,70 +1,65 @@
 # METRA 2027 — Mobile (Flutter)
 
-Independent Flutter client for Android and iOS.
+Independent Flutter client for Android, iOS and Web.
 
 ## Requirements
-- Flutter stable SDK (Dart 3.6+)
-- Android Studio / Android SDK for Android
-- Xcode on macOS for iOS builds
+- Use the Flutter SDK version pinned by `.github/workflows/client-ci.yml` (currently Flutter 3.47.5); use the committed `pubspec.lock`.
+- Android Studio / Android SDK for Android builds.
+- Xcode on macOS for iOS builds.
 
-## Generate native platform runners (first setup)
-The repository currently contains the Flutter source and package configuration. From this directory run:
-```bash
-flutter create --platforms=android,ios .
-```
+## Repository setup
+
+The Flutter project already exists in this directory. **Do not run `flutter create` and do not create a second Flutter project or duplicate directory.**
+
+The CI workflow currently generates temporary Android/iOS runners for smoke validation. Those generated runners are not committed native release projects. Until reviewed native runners and signing configuration are committed, use CI smoke artifacts for diagnostics only; they are not production release packages.
 
 ## Run and test
+
+From `mobile/metra_mobile/`:
+
 ```bash
 flutter pub get
 flutter analyze
-flutter test
-flutter run \\
-  --dart-define=METRA_API_BASE_URL=https://your-api-host \\
-  --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co \\
-  --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+flutter test --concurrency=1
 ```
 
-## Build
+For an operational Supabase-backed run, supply the real deployed HTTPS API origin and Supabase project settings through protected environment configuration:
+
 ```bash
-flutter build apk \\
-  --dart-define=METRA_API_BASE_URL=https://your-api-host \\
-  --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co \\
-  --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-flutter build appbundle \\
-  --dart-define=METRA_API_BASE_URL=https://your-api-host \\
-  --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co \\
-  --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-# On macOS:
-flutter build ios \
+flutter run \
   --dart-define=METRA_API_BASE_URL=https://your-api-host \
   --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co \
   --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
+The values above are placeholders. Do not commit real credentials. Never place a Supabase service-role/secret key in the Flutter client.
+
 ## API, authentication and operational boundaries
 
-The API client is in `lib/core/api/metra_api_client.dart`. Configure the HTTPS API **origin** (without `/api/v1`) using `METRA_API_BASE_URL`. The client requires an access-token provider supplied by the authentication layer, sends a Bearer token, and never embeds a Supabase service-role key.
+The API client is in `lib/core/api/metra_api_client.dart`. Configure the API **origin** (without `/api/v1`) using `METRA_API_BASE_URL`. Production builds require HTTPS. Non-release local mode accepts HTTP only for loopback hosts, but this is a URL-validation allowance—not evidence that a working local .NET persistence/authentication provider exists.
 
-Implemented client capabilities:
-- Read a station's submitted observation review queue.
-- Submit an observation with an idempotency key.
-- Approve or return a submitted observation, requiring a correction reason for returns.
-- Review screen with loading, empty, error, confirmation and refresh states.
+The app currently authenticates through Supabase and sends operational requests to the .NET API. It must not connect directly to PostgreSQL or operational Supabase tables. Server-side permissions and validation remain authoritative.
 
-Not yet connected end-to-end:
-- Station selection in the mobile shell. The API remains the authority for station-level permissions; selecting a catalogue record does not grant review rights.
-- Live weather feed, alerts and operational reports remain pending.
+Implemented client capabilities include:
+- Station directory and account/station workspaces.
+- Hourly, daily and phenomenon observation forms.
+- Account/station-isolated local drafts and idempotent observation submission.
+- Submitted-observation review queue, approval and return-for-correction flows where the existing API permissions/contracts allow them.
+- Local notification center and local catalogue records.
 
-The app requires both valid Supabase settings and a deployed HTTPS API origin before showing the login screen. If either side is missing, it displays the exact missing build-time settings instead of allowing a sign-in that cannot reach operational APIs. Email/password sign-in uses existing provisioned accounts; the app does not create users. The Supabase session is stored through flutter_secure_storage (Android encrypted storage / iOS Keychain), restored on startup, refreshed by the SDK, and removed on sign-out. The PKCE verifier storage remains managed by Supabase's Flutter adapter. The API token provider reads the current access token at request time. Configure the API origin separately with METRA_API_BASE_URL (without `/api/v1`). Only a Supabase publishable key belongs in the mobile binary; never pass a service-role or secret key to Flutter.
-
-The app deliberately shows explicit unavailable/connection states instead of sample temperatures, invented station coordinates, or fake operational records. Do not bypass authorization by inserting a fixed station ID or token.
+Important limitations:
+- Seven catalogue forms remain device-local because approved server contracts are not available for them.
+- Local notifications are not push notifications or server-synchronized alerts.
+- The local backend mode currently fails closed; it is not a functioning PostgreSQL-backed API.
+- CLIMATOL currently supports job setup/QC preparation; it does not claim to execute the R homogenization engine.
+- Do not display fabricated weather values, station coordinates, or operational records.
 
 ## Independence and security
-- No Node.js or Angular CLI is required.
-- No .NET SDK is required to run the mobile shell.
-- Mobile code calls the backend API; it must not connect directly to PostgreSQL/Supabase operational tables.
-- The Supabase service-role key belongs only in server-side API configuration.
-
+- No Node.js or Angular CLI is required for the Flutter client.
+- No .NET SDK is required to run Flutter analysis and unit/widget tests.
+- Database credentials and connections remain server-side.
+- Only a Supabase publishable key belongs in the mobile binary; never pass a service-role or secret key to Flutter.
 
 ## Station map
-The station directory defaults to a geographic map with separate symbols for classic and automatic stations, plus a list view and type filters. It fetches the paginated station catalogue (up to the API client's explicit 10,000-row safety ceiling), plots only validated catalogue coordinates, and reports records without coordinates rather than fabricating positions. Map tiles use OpenStreetMap; production deployments must follow the tile provider's usage policy and attribution requirements.
+
+The station directory supports a geographic map, list view and station-type filters. It plots only validated catalogue coordinates and reports records without coordinates rather than fabricating positions. Map tiles use OpenStreetMap; production deployments must follow the tile provider's usage policy and attribution requirements.

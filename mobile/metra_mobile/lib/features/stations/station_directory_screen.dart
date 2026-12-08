@@ -149,8 +149,21 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(station.nameArabic,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(station.nameArabic,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              )),
+                    ),
+                    IconButton(
+                      tooltip: 'إغلاق تفاصيل المحطة',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text(station.nameEnglish, style: Theme.of(context).textTheme.bodyMedium),
                 const Divider(height: 24),

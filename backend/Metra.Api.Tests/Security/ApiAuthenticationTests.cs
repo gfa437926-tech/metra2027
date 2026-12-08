@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
+using Metra.Api.Security;
 using System.Text.Json;
 using Xunit;
 
@@ -45,6 +46,104 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
 
         foreach (var name in names)
             Assert.Equal(TimeSpan.FromSeconds(8), clients.CreateClient(name).Timeout);
+    }
+
+    [Fact]
+    public void Supabase_services_remain_unconfigured_without_an_explicit_https_project_url()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
+    }
+
+    [Fact]
+    public void Supabase_services_reject_plain_http_even_when_a_service_key_is_present()
+    {
+        using var configuredFactory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Supabase:Url"] = "http://localhost:54321",
+                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                })));
+        using var scope = configuredFactory.Services.CreateScope();
+
+        Assert.False(scope.ServiceProvider.GetRequiredService<IStationDirectoryService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>().IsConfigured);
+        Assert.False(scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>().IsConfigured);
+    }
+
+    [Theory]
+    [InlineData("local")]
+    [InlineData("unknown-provider")]
+    public void Local_and_unknown_backend_modes_clear_remote_credentials(string mode)
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["METRA_BACKEND_MODE"] = mode,
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder",
+            ["Authentication:Authority"] = "https://remote-auth.example"
+        });
+
+        var selectedMode = BackendModeConfiguration.Apply(configuration);
+
+        Assert.Equal(mode, selectedMode);
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
+    }
+
+    [Fact]
+    public void Missing_backend_mode_keeps_legacy_supabase_default()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+        });
+
+        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
+        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+    }
+
+    [Fact]
+    public void Explicit_supabase_mode_preserves_remote_configuration()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["METRA_BACKEND_MODE"] = "supabase",
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+        });
+
+        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
+        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+    }
+
+    [Fact]
+    public void Nitc_mode_does_not_reuse_supabase_credentials()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["METRA_BACKEND_MODE"] = "nitc",
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder",
+            ["Authentication:Authority"] = "https://metra-test.supabase.co/auth/v1"
+        });
+
+        Assert.Equal("nitc", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
     [Fact]

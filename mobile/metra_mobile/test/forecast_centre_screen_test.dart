@@ -1,0 +1,205 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
+
+Map<String, Object?> _station({
+  required String id,
+  required String code,
+  required String name,
+  required double latitude,
+  required double longitude,
+}) => {
+      'id': id,
+      'local_station_code': code,
+      'name_ar': name,
+      'name_en': name,
+      'station_type': 'classic',
+      'operational_status': 'active',
+      'approval_status': 'approved',
+      'is_demo': false,
+      'station_coordinates': [
+        {'latitude': latitude, 'longitude': longitude}
+      ],
+    };
+
+void main() {
+  testWidgets('compares selected stations using their directory coordinates only',
+      (tester) async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/stations');
+      expect(request.url.queryParameters['limit'], '500');
+      expect(request.url.queryParameters['offset'], '0');
+      return http.Response(
+        jsonEncode([
+          _station(
+            id: '11111111-1111-4111-8111-111111111111',
+            code: 'ST-01',
+            name: 'محطة المرجع',
+            latitude: 0,
+            longitude: 0,
+          ),
+          _station(
+            id: '22222222-2222-4222-8222-222222222222',
+            code: 'ST-02',
+            name: 'محطة المقارنة',
+            latitude: 0,
+            longitude: 1,
+          ),
+        ]),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: client,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ForecastCentreScreen(api: api)),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('محطة المرجع'), findsOneWidget);
+    expect(find.text('محطة المقارنة'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('محطة المرجع'));
+    await tester.tap(find.text('محطة المرجع'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('محطة المقارنة'));
+    await tester.tap(find.text('محطة المقارنة'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
+
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    expect(find.text('111.2 كم'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pump();
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
+  });
+
+  testWidgets('does not calculate a distance when station coordinates are absent',
+      (tester) async {
+    final rows = [
+      _station(
+        id: '11111111-1111-4111-8111-111111111111',
+        code: 'ST-01',
+        name: 'محطة بإحداثيات',
+        latitude: 0,
+        longitude: 0,
+      ),
+      {
+        'id': '22222222-2222-4222-8222-222222222222',
+        'local_station_code': 'ST-02',
+        'name_ar': 'محطة بلا إحداثيات',
+        'name_en': 'Station without coordinates',
+        'station_type': 'classic',
+        'operational_status': 'active',
+        'approval_status': 'approved',
+        'is_demo': false,
+        'station_coordinates': <Object>[],
+      },
+    ];
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response(jsonEncode(rows), 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ForecastCentreScreen(api: api)),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.ensureVisible(find.text('محطة بإحداثيات'));
+    await tester.tap(find.text('محطة بإحداثيات'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('محطة بلا إحداثيات'));
+    await tester.tap(find.text('محطة بلا إحداثيات'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
+
+    expect(find.textContaining('غير قابلة للحساب'), findsOneWidget);
+  });
+  testWidgets('clears a previous comparison when the station directory is refreshed',
+      (tester) async {
+    var requestCount = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async {
+        requestCount++;
+        final rows = requestCount == 1
+            ? [
+                _station(
+                  id: '11111111-1111-4111-8111-111111111111',
+                  code: 'ST-01',
+                  name: 'محطة أولى',
+                  latitude: 0,
+                  longitude: 0,
+                ),
+                _station(
+                  id: '22222222-2222-4222-8222-222222222222',
+                  code: 'ST-02',
+                  name: 'محطة ثانية',
+                  latitude: 0,
+                  longitude: 1,
+                ),
+              ]
+            : [
+                _station(
+                  id: '11111111-1111-4111-8111-111111111111',
+                  code: 'ST-01',
+                  name: 'محطة أولى',
+                  latitude: 0,
+                  longitude: 0,
+                ),
+              ];
+        return http.Response(jsonEncode(rows), 200);
+      }),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ForecastCentreScreen(api: api)),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.ensureVisible(find.text('محطة أولى'));
+    await tester.tap(find.text('محطة أولى'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('محطة ثانية'));
+    await tester.tap(find.text('محطة ثانية'));
+    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('تحديث الدليل'));
+    await tester.tap(find.text('تحديث الدليل'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(requestCount, 2);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pump();
+    expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
+    expect(find.text('المقارنة الجغرافية'), findsNothing);
+  });
+
+}

@@ -27,8 +27,22 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
     _stationsFuture = widget.api.getAllStationDirectory();
   }
 
+  @override
+  void didUpdateWidget(covariant ForecastCentreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      _selectedIds.clear();
+      _referenceId = null;
+      _stationsFuture = widget.api.getAllStationDirectory();
+    }
+  }
+
   void _reload() {
     setState(() {
+      // A refreshed directory may reflect changed permissions or station
+      // metadata. Never carry a previous comparison selection into it.
+      _selectedIds.clear();
+      _referenceId = null;
       _stationsFuture = widget.api.getAllStationDirectory();
     });
   }
@@ -139,11 +153,11 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
             children: const [
               Icon(Icons.query_stats, size: 30, color: Color(0xFF087CF0)),
               SizedBox(height: 10),
-              Text('مراكز التنبؤ الجوي',
+              Text('مقارنة المحطات',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               SizedBox(height: 6),
               Text(
-                'مساحة مقارنة المحطات والمناطق حسب الموقع والارتفاع، تمهيداً لعرض الرصدات الفعلية والنشرات بعد اعتماد مصدرها.',
+                'مساحة لمقارنة مواقع المحطات وارتفاعاتها، مع إبقاء الرصدات الفعلية والنشرات ضمن شاشات الرصد المعتمدة.',
                 style: TextStyle(height: 1.5),
               ),
             ],

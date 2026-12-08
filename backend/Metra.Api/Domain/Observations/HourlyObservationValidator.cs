@@ -48,15 +48,29 @@ public static class HourlyObservationValidator
 
     private static readonly string[] AlwaysRequired =
     [
-        "dryTemp", "wetTemp", "stationPressure", "seaLevelPressure",
-        "windDirection", "windSpeed", "visibility", "totalCloudCover",
-        "relativeHumidity", "dewPoint", "cover12", "cover123"
+        "currentDate", "utcTime", "dryTemp", "wetTemp", "stationPressure",
+        "seaLevelPressure", "windDirection", "windSpeed", "visibility",
+        "totalCloudCover", "relativeHumidity", "dewPoint", "cover12",
+        "cover123", "responsibilityAgreement"
     ];
 
     public static IReadOnlyList<ValidationIssue> Validate(IReadOnlyDictionary<string, string?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
         var issues = new List<ValidationIssue>();
+
+        var dateText = GetValue(values, "currentDate");
+        if (string.IsNullOrWhiteSpace(dateText))
+        {
+            issues.Add(new("currentDate", "تاريخ الرصد مطلوب."));
+            return issues;
+        }
+        if (!DateOnly.TryParseExact(dateText, "yyyy-MM-dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            issues.Add(new("currentDate", "تاريخ الرصد يجب أن يكون بالتنسيق yyyy-MM-dd."));
+            return issues;
+        }
 
         var utcText = GetValue(values, "utcTime");
         if (string.IsNullOrWhiteSpace(utcText))
@@ -100,6 +114,10 @@ public static class HourlyObservationValidator
                 issues.Add(new(field, $"قيمة {rule.Label} غير صالحة؛ تحقق من التنسيق والمجال المسموح."));
             }
         }
+
+        var agreement = GetValue(values, "responsibilityAgreement");
+        if (!bool.TryParse(agreement, out var accepted) || !accepted)
+            issues.Add(new("responsibilityAgreement", "يجب الإقرار بصحة بيانات الرصد."));
 
         ValidateTemperatureRelationship(values, issues);
         return issues;

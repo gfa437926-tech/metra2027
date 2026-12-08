@@ -1,0 +1,197 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/features/home/metra_home.dart';
+import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/notifications/local_notification_store.dart';
+import 'package:metra_mobile/features/stations/station_directory_screen.dart';
+
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  expect(finder, findsOneWidget);
+}
+
+void main() {
+  testWidgets('padded auth subject is not normalized into a local account scope',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: ' account-a '),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(ObservationDraftStore.instance.activeAccountKey, isNull);
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, isNull);
+    expect(LocalNotificationStore.instance.activeAccountKey, isNull);
+  });
+
+  testWidgets('disposing the signed-in workspace clears the active account scope',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-a'),
+    ));
+    await tester.pump();
+    expect(ObservationDraftStore.instance.activeAccountKey, 'account-a');
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, 'account-a');
+    expect(LocalNotificationStore.instance.activeAccountKey, 'account-a');
+
+    // Replacing the authenticated workspace simulates sign-out to the login
+    // tree. Account-owned records remain stored but are no longer the active
+    // visible namespace while no user is signed in.
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: Text('تسجيل الدخول')),
+    ));
+    await tester.pump();
+
+    expect(ObservationDraftStore.instance.activeAccountKey, isNull);
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, isNull);
+    expect(LocalNotificationStore.instance.activeAccountKey, isNull);
+  });
+
+  testWidgets('account switch clears the previously selected station context',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response(
+            jsonEncode([
+              {
+                'id': '11111111-1111-4111-8111-111111111111',
+                'local_station_code': 'ST-01',
+                'name_ar': 'محطة الاختبار',
+                'name_en': 'Test station',
+                'station_type': 'classic',
+                'operational_status': 'active',
+                'approval_status': 'approved',
+                'is_demo': false,
+                'station_coordinates': [
+                  {'latitude': 35.0, 'longitude': 36.0}
+                ],
+              }
+            ]),
+            200,
+          )),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-a'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-a'),
+      skipOffstage: false),
+      findsOneWidget);
+    expect(find.text('إدارة المحطة'), findsOneWidget);
+    expect(find.text('الإشعارات'), findsOneWidget);
+    expect(find.byTooltip('مقارنة المحطات'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('مقارنة المحطات'));
+    await tester.pumpAndSettle();
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إدارة المحطة').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.textContaining('اختر محطة من دليل المحطات أولاً'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('المحطات').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // Switch the station directory from map to list using the segment's
+    // stable icon rather than relying on its localized label hit target.
+    await tester.tap(find.text('القائمة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await _pumpUntilFound(tester, find.text('محطة الاختبار'));
+    await tester.tap(find.text('محطة الاختبار'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('الرصد').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('نماذج محلية'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-b'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byWidgetPredicate((widget) =>
+      widget is StationDirectoryScreen &&
+      widget.key == const ValueKey('station-directory:account-b'),
+      skipOffstage: false),
+      findsOneWidget);
+    await tester.tap(find.text('الرصد').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.textContaining('اختر محطة أولاً من دليل المحطات'),
+      findsOneWidget,
+    );
+  });
+  testWidgets('opens the account hub from the workspace app bar',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(
+        api: api,
+        userId: 'account-a',
+        userEmail: 'operator@example.test',
+      ),
+    ));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('الحساب الشخصي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('operator@example.test'), findsOneWidget);
+    expect(find.text('طلب تسجيل على محطة'), findsOneWidget);
+    expect(find.text('حالة طلب التسجيل'), findsOneWidget);
+    expect(find.text('تغيير كلمة المرور'), findsOneWidget);
+  });
+
+}

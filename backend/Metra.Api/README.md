@@ -4,7 +4,7 @@
 
 The API validates Supabase Auth access tokens using ASP.NET Core JWT Bearer authentication.
 
-- Issuer: `https://tbdnklyxjvbrilvnwgmq.supabase.co/auth/v1`
+- Issuer: `{Supabase:Url}/auth/v1` unless `Authentication:Authority` explicitly overrides it. `Supabase:Url` has no source-code fallback; if it is absent or invalid, authentication and Supabase-backed services remain unavailable.
 - Audience: `authenticated`
 - Signature, issuer, audience, and expiration are validated.
 - All endpoints require an authenticated user by default. Only health and readiness endpoints are anonymous.
@@ -30,6 +30,14 @@ docker run --rm -p 8080:8080 \
 ```
 
 The container listens on port 8080 and runs as the non-root `app` user supplied by the official .NET runtime image. The platform must terminate TLS and forward traffic securely to the container. Configure an HTTPS public API origin before setting `METRA_API_BASE_URL` in Angular/Flutter clients.
+
+## Provider implementation status
+
+- `supabase`: supported service registration; requires server-side Supabase URL/service-role secret and Supabase Auth JWT issuer.
+- `supabase`: the only currently registered operational provider. It requires the server-side Supabase URL/service-role secret and the matching Supabase Auth JWT issuer.
+- `local`, `nitc`, and unknown values: `BackendModeConfiguration` clears the Supabase URL, service-role key, and remote JWT authority before service registration. No native PostgreSQL persistence provider, local identity/token issuer, or corresponding authorization adapter is registered for these modes; readiness therefore remains unavailable (503). `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
+
+A native local/NITC provider requires a separately reviewed implementation of durable transactional persistence, authentication, authorization, readiness probes, and integration tests. The current mode switch is an isolation boundary only; it does not create a database, migrate schema, add RPCs, or modify production data.
 
 ## Hosting configuration
 

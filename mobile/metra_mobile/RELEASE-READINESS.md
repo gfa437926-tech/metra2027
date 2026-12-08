@@ -1,0 +1,75 @@
+# METRA 2027 Flutter Release Readiness
+
+This document covers only the Flutter application in `mobile/metra_mobile/`. Angular is outside this delivery scope.
+
+## Current application boundaries
+
+- The Flutter client authenticates through Supabase and sends operational requests to the .NET API.
+- Deployed API origins must use HTTPS. HTTP is accepted only for loopback hosts in an explicit non-release `local` build; this does not imply that the local backend provider is implemented. Embedded credentials, paths, query strings and fragments are rejected.
+- Use a Supabase publishable key or the legacy `anon` JWT key. Never embed a Supabase `service_role` key or any server secret in a mobile/web client.
+- The client does not contain production API credentials. Configuration is supplied at build time.
+- Local catalogue records and local notifications are device-local features. They are not server synchronization, push delivery, or an operational server archive.
+- CLIMATOL currently provides job setup/QC preparation only. It does not claim to run the R homogenization engine.
+- Forecast-only screens are excluded from the METRA observation workflow and main navigation; METRA is for observation collection, validation, review, reporting and archiving.
+- Server-side permissions and validation remain authoritative. The client fails closed when identity or configuration is missing.
+
+## Required build-time configuration
+
+Provide these values through a protected CI/release environment; do not commit secrets:
+
+- `METRA_API_BASE_URL`: HTTPS origin of the deployed .NET API, for example `https://api.example.org`.
+- `METRA_SUPABASE_URL`: HTTPS Supabase project origin.
+- `METRA_SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key, or a legacy anon JWT key whose role claim is `anon`.
+
+Never use a Supabase secret/service-role key in Flutter. Never use a localhost, emulator-only, or plaintext HTTP endpoint for a production build.
+
+## Local/CI build commands
+
+Run from `mobile/metra_mobile/`:
+
+```sh
+flutter pub get
+flutter analyze --no-fatal-infos
+flutter test
+flutter build web --release \
+  --dart-define=METRA_API_BASE_URL=https://api.example.org \
+  --dart-define=METRA_SUPABASE_URL=https://project.example.supabase.co \
+  --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+```
+
+Use actual protected deployment values in CI. The example values above are placeholders and must not be shipped.
+
+## Verified in repository/CI
+
+- Flutter source, RTL application shell, authentication gate, station directory and account/station workspaces.
+- Hourly, daily and phenomenon observation flows use existing .NET validation/submission contracts.
+- Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
+- Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
+- Authenticated API calls have bounded token/send/read waits and do not follow redirects.
+- API and Supabase client configuration are validated before the authenticated application is opened.
+- Backend observation validators and submission domain validation have corresponding .NET tests.
+
+## Additional hardening in the current PR
+
+- Pending-submit account-switch and station-switch regression tests preserve the original account/station draft and retry identity when a response arrives after the active context changes.
+- The .NET submission request guard measures the 64 KiB payload ceiling in UTF-8 bytes and has regression cases for the exact boundary and multibyte payloads.
+- Named privileged Supabase HTTP clients disable automatic redirects so service-role credentials are not forwarded to a redirect destination.
+- The draft sanitizer now preserves legitimate meteorological names such as `refreshRate` while still rejecting decorated credential names such as `refreshToken` and `access_token_expires_at`.
+- Android CI hardening adds the release INTERNET permission, disables app backup for Keystore-bound values, and disables cleartext traffic; a standard-library XML test checks the generated manifest.
+- Client CI pins Flutter 3.47.5 to the committed lockfile and runs widget tests serially with bounded test/process timeouts. It also generates temporary Android/iOS runners for build validation and uploads Web/Android smoke artifacts even when the test step fails, so a non-release diagnostic build can be inspected independently. The Android artifact uses only the generated template signing configuration and is not a production-signed release; native runner projects are not yet committed to the application.
+- These latest changes are committed on the PR branch; their current CI run must complete successfully before treating the new regression coverage and native build checks as verified.
+
+## Not yet a production release
+
+The following are release blockers, not assumed completed:
+
+1. CI now generates temporary Android/iOS runners for unsigned smoke builds, but the native runner projects are not yet committed. Confirm the permanent application/bundle identifier, generate and commit reviewed native projects, then verify reproducible builds from a clean checkout.
+2. Produce and verify an Android release APK/AAB and an iOS archive/IPA with the approved signing identities and provisioning profiles.
+3. Supply production API/Supabase configuration through protected release secrets and verify the deployed HTTPS endpoint, TLS, authentication, and account lifecycle.
+4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
+5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, and instrument/device management before enabling those workflows.
+6. Complete deployment, monitoring, backup/restore, incident response and NITC hosting acceptance.
+
+## Change control
+
+No production database, schema, RLS, RPC, migration, secret, or cloud deployment change is authorized by this readiness document. Those actions require separate approval. No PR is merged automatically.

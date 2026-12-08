@@ -24,6 +24,17 @@ public sealed class WeatherPhenomenonValidatorTests
     }
 
     [Fact]
+    public void Accepts_hour_and_minute_times_supported_by_mobile_form()
+    {
+        var request = new WeatherPhenomenonRequest(
+            "مطر", "2026-11-01", "06:15", "07:45", null);
+
+        var issues = WeatherPhenomenonValidator.Validate(request);
+
+        Assert.Empty(issues);
+    }
+
+    [Fact]
     public void Accepts_valid_ended_phenomenon()
     {
         var request = new WeatherPhenomenonRequest(
@@ -60,7 +71,7 @@ public sealed class WeatherPhenomenonValidatorTests
     [Theory]
     [InlineData("6:15:00")]
     [InlineData("25:00:00")]
-    [InlineData("06:15")]
+    [InlineData("06:15:60")]
     public void Rejects_invalid_start_time(string time)
     {
         var request = new WeatherPhenomenonRequest("مطر", "2026-11-01", time, null, null);

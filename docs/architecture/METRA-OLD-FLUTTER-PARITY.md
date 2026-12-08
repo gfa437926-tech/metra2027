@@ -1,0 +1,134 @@
+# METRA OLD → METRA 2027 Flutter parity register
+
+**Baseline:** legacy repository `gfa437926-tech/metra-old`, default branch `main`, tree `cd96e9e3ce68b0c109b4e47815a03ac68748afad`.
+**Flutter comparison:** `gfa437926-tech/metra2027`, commit `9587929e77f9921db312abab3b58414de83fef18`, app path `mobile/metra_mobile/`.
+**Purpose:** prevent loss of any required legacy observation, review, reporting, or operations workflow during the Flutter rebuild.
+
+This is a source inventory and initial parity assessment, **not** a claim that every legacy workflow has been fully inspected or migrated. The legacy repository is read-only and must not be changed.
+
+## Product boundary
+
+METRA is an observation-data collection, validation, review, management, and archive system. Weather forecasting is not part of the required product scope. Forecast-centre screens or menu entries must not be counted as legacy parity or as a substitute for observation/reporting workflows.
+
+## Legacy inventory
+
+The legacy tree contains 111 files, including 26 HTML pages:
+
+| Legacy area | Legacy entry pages | Flutter status at comparison commit |
+|---|---|---|
+| Authentication and main shell | `index.html`, `main.html`, `sidebar.html` | Authentication gate and Flutter shell exist; role-specific navigation parity still needs verification |
+| Manager dashboard | `managers/manager-dashboard.html` | **Missing/partial:** Flutter home is a simple landing page, not the full manager dashboard |
+| Network management | `managers/manag-net.html` | **Missing:** no equivalent complete network-management workspace identified |
+| IT management | `managers/it-maneger.html` | **Missing:** no equivalent complete IT-management workspace identified |
+| Telecom management | `managers/telecom-manager.html` | **Missing:** no equivalent complete telecom-management workspace identified |
+| Workshop management | `managers/workshop-manager.html` | **Missing:** no equivalent complete workshop/maintenance workspace identified |
+| Agricultural observations and reports | `pages/arg/send-argicultural/agricultural_reports.html` | **Partial:** agricultural catalog form exists in local-only catalog; server submission, report review, statistics, export and share parity not established |
+| Daily observations | `pages/daily/daily_send/daily.html` | **Partial:** Flutter daily form and draft/submit flow exist; full field/rule/report parity still requires comparison |
+| Equipment/telecom/IT fault reporting | `pages/fix/fix.html`, `pages/fix/fix-tel.html`, `pages/fix/it.html` | **Partial:** fault equipment, telecom and IT catalog forms exist locally; operational assignment, dispatch, lifecycle and reports are not equivalent yet |
+| Hourly climate observations | `pages/h_climate/h_climate_send/h_climate_send.html` | **Partial:** hourly-climate catalog form exists locally; server lifecycle and report parity not established |
+| Hourly observations | `pages/hourly/hourly_send/hourly_reports.html` | **Partial:** Flutter hourly form and draft/submit flow exist; full field/rule/report parity still requires comparison |
+| Rainfall observations | `pages/rain/rain_send/rainfall_reports.html` | **Partial:** rainfall catalog form exists locally; server submission/review/report lifecycle not established |
+| Soil observations | `pages/soil/soil_send/soil-send.html` | **Partial:** soil catalog form exists locally; server submission/review/report lifecycle not established |
+| Data review shell | `view-data/rec-main.html` | **Partial:** Flutter observation review screen exists for the server queue; complete reviewer dashboard parity not established |
+| Hourly report viewing | `view-data/pages/hourly_reports.html` | **Missing/partial:** Flutter reports tab currently states that operational reports are not enabled |
+| Daily report viewing | `view-data/pages/daily_reports.html` | **Missing/partial:** no equivalent operational report page confirmed |
+| Climate-hourly report viewing | `view-data/pages/climate_hourly_reports.html` | **Missing:** no equivalent report page confirmed |
+| Agricultural report viewing | `view-data/pages/agricultural_reports.html` | **Missing:** no equivalent report page confirmed |
+| Soil-temperature report viewing | `view-data/pages/soil_temperature.html` | **Missing:** no equivalent report page confirmed |
+| Rainfall report viewing | `view-data/pages/rainfall_reports.html` | **Missing:** no equivalent report page confirmed |
+| Phenomena report viewing | `view-data/pages/phenomena.html` | **Partial:** phenomenon capture/review exists; complete report/search/export parity not established |
+| Weather analytics | `view-data/pages/weather_analytics.html` | **Missing:** no equivalent observation analytics workspace confirmed |
+
+## Flutter capabilities confirmed at the comparison commit
+
+- Hourly, daily, and phenomenon observation screens are present.
+- Draft persistence, account/station scoping, submit identity/idempotency handling, and review queue UI are present.
+- The local catalogue selector exposes agricultural, hourly-climate, rainfall, soil, equipment-fault, telecom-fault, and IT-fault form definitions.
+- Local catalogue records are explicitly local-only; they are not evidence of server persistence or a completed end-to-end workflow.
+- Station directory/map, station administration, authority access, registration, notifications, and settings screens exist.
+- The reports destination in `MetraHome` is explicitly a placeholder saying operational reports are not enabled.
+- The legacy recovery screen is not a substitute for implementing all legacy screens and workflows.
+
+
+
+## Legacy observation form field inventory (HTML source extraction)
+
+A first-pass control extraction was performed directly against the read-only legacy HTML files on 2026-12-07. Counts include form controls and interactive buttons in each page; they are source-control counts, not counts of meteorological data fields. Error/status elements, navigation, statistics and sharing controls are included where present, so these counts must not be interpreted as field counts.
+
+| Legacy form | Source revision | Control elements found | Meteorological field groups confirmed in source |
+|---|---|---:|---|
+| Hourly | `b5a78f633a3f8456bbf20c57cac7e4889a7bc889` | 51 | UTC observation time; dry/wet temperature; station/sea-level pressure, pressure tendency and characteristic; humidity, vapour pressure, dew point and vapour-pressure difference; wind direction/speed and averages; visibility; present/past weather; precipitation; total and layered cloud amount/type/height; cloud-cover combinations; observer notes; responsibility acknowledgement |
+| Daily | `5c4126b6186d9d51f14a224302fa676acdcb4a32` | 54 | report date and 24h/06UTC/18UTC period; minimum/maximum temperature; precipitation, snow depth and trace; weather phenomena checklist; evaporation; sunshine duration/percentage; maximum gust speed/direction/time; maximum/minimum humidity and times; observer notes; responsibility acknowledgement |
+| Rainfall | `eca4c78e3ae9b922cd30dbe8b8a6eb83ea2e6be1` | 12 | local observation time and derived UTC; rainfall amount; snow depth; observation date; responsibility acknowledgement |
+| Soil temperature | `a2c08acad658522264686c292c558b0a285dc9f2` | 26 | UTC time; soil temperatures at 5, 10, 20 and 50 cm; observer notes; responsibility confirmation |
+| Hourly climate | `d86c73be1d61c840229be199d61d4fb2b49c1773` | 40 | UTC time; dry/wet temperature; relative humidity; vapour pressure; dew point; wind direction/speed and averages; total cloud cover; observer notes; responsibility acknowledgement; optional WhatsApp preview/share controls |
+| Agricultural | `eef380257ec24a820190470387a3017bea7616c6` | 62 | report date; average/maximum/minimum air temperature; 2m minimum temperature; maximum/minimum soil-surface temperature; average/minimum humidity; average/minimum vapour pressure; sunshine hours; total/low cloud cover; precipitation; maximum wind speed; Class-A evaporation; 2m average wind speed; average soil temperatures at 5/10/20/50 cm; field soil temperatures at 5/10 cm; log evaporation; dew/fog/hail/sandstorm indicators |
+
+
+### Initial Flutter-to-legacy field-ID comparison findings
+
+The current Flutter catalogue source was also inspected at commit `f25039c67a7134c0e559e36bb523bbd8a9d4b21e`. It contains 36 hourly fields and 32 daily fields, matching the established catalogue counts, and the soil/rainfall arrays contain 7 entries each. However, **count equality is not field parity**. In particular, the agricultural Flutter catalogue currently has 31 entries but uses IDs such as `avgTemp` and `soilTemp`, while the legacy form uses a richer set including `avgAirTemp`, `minTemp2m`, `maxSoilSurfaceTemp`, `minSoilSurfaceTemp`, `avgSoilTemp5cm/10cm/20cm/50cm`, `fieldSoilTemp5cm/10cm`, and other distinct measurements. These are not safely interchangeable by label or count. The current hourly-climate catalogue also differs from the legacy HTML's visible control set and must be reconciled against the actual source scripts and approved server contract before it can be considered equivalent.
+
+**Action:** keep agricultural, hourly-climate, rainfall, soil and fault catalogue entries explicitly local-only until a reviewed ID/unit/validation mapping is completed. Do not silently rename or collapse fields in a way that could lose observations. Do not submit these local-only payloads to the .NET API unless an existing approved contract explicitly supports that exact shape.
+
+This extraction confirms important legacy behavior that must be preserved in a field-by-field migration: UTC/report-period choices, signed and missing-value encodings (including `#` and trace `T`), multi-layer cloud coding, phenomenon checklists, observation-time conversion, fixed soil depths, and responsibility acknowledgements. It does **not** yet establish every unit, validation edge case, JavaScript-derived rule, loaded external script behavior, report query, or server persistence behavior. Those require script and backend tracing before parity can be signed off.
+
+## Current implementation checkpoint (2026-12-07)
+
+The comparison table above is intentionally retained as the original source assessment at commit `9587929e77f9921db312abab3b58414de83fef18`; it must not be mistaken for a current completion score. Subsequent Flutter work has added account/station-scoped workspace keys, server-backed hourly/daily/phenomenon submission and review flows, secure draft/idempotency lifecycle handling, local-only catalog capture for the additional legacy form families, and removal of forecast destinations from the main navigation. The local catalogue remains explicitly non-server-persisted.
+
+The remaining report, analytics, manager, workshop, telecom/IT operations and fault-dispatch gaps are still open until matching legacy fields, transitions, permissions, server contracts and acceptance tests are demonstrated. The current reports destination is a truthful disabled-state message, not a completed report workspace. Do not mark a legacy workflow complete based only on a landing page, local form, or placeholder.
+
+The station/account pending-validation regression test was added to prevent a delayed local validation from writing into a changed workspace. On the latest checkpoint, Flutter static analysis passed; the serial Flutter test job and Web/Android smoke build were still running. These CI checks must finish successfully on the exact head before this checkpoint is treated as verified. An Android smoke APK built with template signing is diagnostic only and is not a production release.
+
+
+### Loaded-script and operational-control trace (2026-12-07)
+
+The HTML comparison was extended beyond static markup by resolving the scripts actually loaded by the two legacy pages. The legacy repository remains read-only.
+
+| Workflow | Loaded first-party scripts inspected | Confirmed behavior/functions from source |
+|---|---|---|
+| Agricultural | `agricultural_reports.js` (`0350030f23fe0582dcdd374cc9fb1051e527cba2`), `agricultural_send.js` (`9b4b8f43c556fb5add4c1bbc6d42c876edf2f7ee`), `agricultural_validation_fix.js` (`4c13b17caf2f514249d3400d774d93fcbe446e30`), `whatsapp-share.js` (`c5bbc608d72a5694bf2f222c52d2643f72335c16`), `agricultural_stats.js` (`f4ee4f7ebb884e24e59e48b7c8513323ad08dbf4`) | User/auth and station display; input auto-formatting and field validation; local draft save/load and local backup; test-data fill; report collection and submit/retry; station/all/my report views; station search; report detail; Excel export; WhatsApp sharing; station statistics. The page's table references include `agricultural_reports` and `user_profiles`. |
+| Hourly climate | `h_climate_send.js` (`d48242badb0ee48944f10c0ccdef27e9fd85f878`), `submit-handler.js` (`5dd150bbaf8c0bb46db54b77311b085ba79db595`), `h_climate_stats.js` (`ca78ad0a1f0b923b019236527752e9ef0cc8d731`) | Authentication/user display, UTC-only time handling, temperature relationship validation, numeric sanitization, submit/reset/test-data actions, WhatsApp preview/share controls, station statistics. The submit handler references `climate_reports`. |
+
+The source HTML's concrete agricultural data input IDs are `reportDate`, `avgAirTemp`, `maxAirTemp`, `minAirTemp`, `minTemp2m`, `maxSoilSurfaceTemp`, `minSoilSurfaceTemp`, `avgHumidity`, `minHumidity`, `avgEsE`, `minEsE`, `sunshineHours`, `totalCloudCover`, `lowCloudCover`, `precipitation`, `maxWindSpeed`, `classAEvaporation`, `avgWindSpeed2m`, `avgSoilTemp5cm`, `avgSoilTemp10cm`, `avgSoilTemp20cm`, `avgSoilTemp50cm`, `fieldSoilTemp5cm`, `fieldSoilTemp10cm`, `logEvaporation`, `dew`, `fog`, `hail`, `sandstorm`, `observerNotes`, and `responsibilityAgreement`. The current Flutter agricultural catalogue uses a different naming/shape (including `currentDate`, `avgTemp` and `soilTemp`); it is not a safe one-to-one mapping.
+
+The hourly-climate page's data IDs are `utcTime`, `dryTemp`, `wetTemp`, `relativeHumidity`, `vaporPressure`, `dewPoint`, `windDirection`, `windSpeed`, `avgWindDirection`, `avgWindSpeed`, `totalCloudCover`, `observerNotes`, and `responsibilityAgreement`. The current Flutter hourly-climate catalogue instead contains station/sea-level pressure, visibility, weather code and an observation date, and does not currently contain all of the legacy visible data controls above. This confirms a substantive parity gap, not merely a naming difference.
+
+The legacy agricultural page exposes operational actions beyond its entry form (report browsing, station filtering, detail views, Excel export and statistics). The current Flutter local catalogue form is not equivalent to those workflows. The hourly-climate page likewise has submit, draft, preview/share and station-statistics behaviors which need explicit parity decisions and approved server contracts.
+
+**Migration boundary:** legacy scripts directly reference legacy Supabase tables and include client-side configuration. Those table names and legacy client configuration are evidence for source tracing only; they are not approval to copy credentials, query the old database, reuse old tables, or introduce a new Flutter API contract. Do not migrate any of these writes/reads until a reviewed .NET contract and authorization model exist. No secret or key material is copied into this register.
+
+## Required parity acceptance for each legacy workflow
+
+A workflow is not complete merely because a similarly named screen exists. Before marking a row complete, verify:
+
+1. Every legacy field, label, unit, code list, missing-value marker, default and conditional requirement.
+2. Validation rules, cross-field constraints, date/time basis, UTC handling and reporting periods.
+3. Station, observer, account and role attribution.
+4. Draft, submit, retry, duplicate protection, correction, review, approval/rejection and archive transitions.
+5. Search, filters, pagination, historical views, statistics, print and export outputs where present in the legacy workflow.
+6. Server-side authorization and validation. Client UI visibility is not authorization.
+7. Automated Flutter widget/unit tests and backend contract/integration tests for the actual workflow.
+8. A staging acceptance test against a provisioned account and station, without touching legacy production data.
+
+## Work order
+
+- [x] Inventory the legacy repository tree and identify the 26 HTML entry pages.
+- [x] Compare the inventory against the Flutter source tree and current navigation.
+- [ ] Extract each legacy page's actual visible controls and all loaded scripts.
+- [ ] Build a field-by-field mapping for hourly, daily, rainfall, soil, agricultural and hourly-climate observations.
+- [ ] Build fault-management lifecycle mappings for equipment, telecom and IT.
+- [ ] Implement the missing Flutter report/reviewer workspaces using existing approved server contracts only.
+- [ ] Implement missing manager workspaces and role-scoped actions using existing approved contracts only.
+- [ ] Add parity tests and staging acceptance evidence for every workflow.
+- [x] Remove or exclude forecasting-only navigation from the METRA product scope (forecast-only destinations are excluded from the main Flutter navigation; residual source files are not counted as product parity).
+- [ ] Sign off each row only after the acceptance criteria above pass.
+
+## Safety boundaries
+
+- Do not modify `metra-old`, its database, or its production records.
+- Do not introduce schema, RLS, RPC, migration, or API contract changes without explicit approval.
+- Do not invent endpoints, permission rules, data, or sample operational records.
+- Keep server authorization and validation authoritative; fail closed when identity or permission context is missing.
+- Keep local-only catalog storage clearly labelled until a real approved server workflow exists.
