@@ -94,9 +94,9 @@ void main() {
   await tester.pumpAndSettle();
   // Wait for the loaded authority selector itself; the DropdownButton hint
   // is not a stable finder across Flutter Material rendering versions.
-  await _pumpUntilFound(tester, find.byType(DropdownButton<String>));
+  await _pumpUntilFound(tester, find.byWidgetPredicate((widget) => widget is DropdownButton));
 
-  await tester.tap(find.byType(DropdownButton<String>));
+  await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
   await tester.pumpAndSettle();
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
