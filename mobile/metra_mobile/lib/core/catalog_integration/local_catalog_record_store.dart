@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -38,7 +39,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   bool _loaded = false;
   bool _loading = false;
   Future<LocalCatalogLoadReport>? _loadFuture;
-  static Future<void> _globalPersistTail = Future<void>.value();
+  static final Map<Object, Future<void>> _persistTails = HashMap<Object, Future<void>>.identity();
   final Set<String> _dirtyIds = <String>{};
   bool _diskTrusted = true;
   int _lastSkippedCorrupt = 0;
@@ -179,7 +180,9 @@ class LocalCatalogRecordStore extends ChangeNotifier {
     // Serialize instances in this Dart isolate that share the same backing
     // store. This prevents stale whole-map snapshots from erasing one another's
     // writes; it is not a cross-isolate or cross-process locking mechanism.
-    final write = _globalPersistTail.then((_) async {
+    final coordinationKey = _secureStore.coordinationKey;
+    final previousWrite = _persistTails[coordinationKey] ?? Future<void>.value();
+    final write = previousWrite.then((_) async {
       await ensureLoaded();
       if (!_diskTrusted || generation != _writeGeneration) return;
       try {
@@ -244,7 +247,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
         notifyListeners();
       }
     });
-    _globalPersistTail = write.catchError((_) {});
+    _persistTails[coordinationKey] = write.catchError((_) {});
     return write;
   }
 
