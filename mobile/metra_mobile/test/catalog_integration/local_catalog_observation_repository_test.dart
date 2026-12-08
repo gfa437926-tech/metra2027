@@ -246,6 +246,29 @@ void main() {
   });
 
 
+  test('hidden equipment fields do not invalidate the selected report mode', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: const {
+        'reportMode': 'بلاغ عطل قياس يدوي',
+        'manualMeasurementType': 'مقياس الحرارة',
+        'manualMeasurementProblem': 'عدم دقة',
+        'manualMeasurementDescription': 'توجد قراءة غير دقيقة في القياس اليدوي',
+        'manualMeasurementDate': '2026-12-08T10:00',
+        'manualMeasurementSeverity': 'متوسطة',
+        // Stale values from the hidden automatic-device branch must be ignored.
+        'stationType': 'not-a-station-type',
+        'measurementType': 'not-a-device-for-this-station',
+        'failureSeverity': 'not-a-severity',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.validationErrors, isEmpty);
+    expect(result.claimsServerPersistence, isFalse);
+  });
+
   test('fault form required fields follow selected device or report mode',
       () {
     final equipment = repo.fieldsFor(CatalogFormType.faultEquipment);
