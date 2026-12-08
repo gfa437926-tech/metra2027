@@ -81,18 +81,27 @@ class RainfallSoilLocalRules {
     return errors;
   }
 
-  /// Soil: observationDate + agreement required; depths optional decimals (°C).
+  /// Soil: legacy UTC slot, four required depth values (or '#'), and acknowledgement.
   static Map<String, String> validateSoil(Map<String, Object?> values) {
     final errors = <String, String>{};
-    _requireObservationDate(values, errors);
-    if (values['responsibilityAgreement'] != true) {
-      errors['responsibilityAgreement'] =
-          'يجب الموافقة على الإقرار قبل المتابعة';
+    const utcTimes = ['00', '06', '12', '18'];
+    final utc = values['utcTime']?.toString().trim() ?? '';
+    if (!utcTimes.contains(utc)) {
+      errors['utcTime'] = 'اختر توقيت UTC من 00 أو 06 أو 12 أو 18';
     }
-    for (final id in ['depth5', 'depth10', 'depth20', 'depth50']) {
-      final parsed = parseOptionalDecimal(values[id]);
-      if (parsed.isInvalid) {
-        errors[id] = 'أدخل رقماً منتهياً وصالحاً، أو اترك الحقل فارغاً إن لم يتوفر القياس';
+    if (values['responsibilityConfirmed'] != true) {
+      errors['responsibilityConfirmed'] = 'يجب تأكيد المسؤولية قبل المتابعة';
+    }
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final raw = values[id]?.toString().trim() ?? '';
+      if (raw.isEmpty) {
+        errors[id] = 'درجة الحرارة مطلوبة أو أدخل # عند عدم توفر القياس';
+        continue;
+      }
+      if (raw == '#') continue;
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
       }
     }
     return errors;
