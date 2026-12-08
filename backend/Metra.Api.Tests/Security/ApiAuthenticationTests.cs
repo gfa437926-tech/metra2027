@@ -113,22 +113,37 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Supabase_and_nitc_modes_preserve_remote_configuration()
+    public void Explicit_supabase_mode_preserves_remote_configuration()
     {
-        foreach (var mode in new[] { "supabase", "nitc" })
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            var configuration = new ConfigurationManager();
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["METRA_BACKEND_MODE"] = mode,
-                ["Supabase:Url"] = "https://metra-test.supabase.co",
-                ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
-            });
+            ["METRA_BACKEND_MODE"] = "supabase",
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+        });
 
-            Assert.Equal(mode, BackendModeConfiguration.Apply(configuration));
-            Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
-            Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
-        }
+        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
+        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+    }
+
+    [Fact]
+    public void Nitc_mode_does_not_reuse_supabase_credentials()
+    {
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["METRA_BACKEND_MODE"] = "nitc",
+            ["Supabase:Url"] = "https://metra-test.supabase.co",
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder",
+            ["Authentication:Authority"] = "https://metra-test.supabase.co/auth/v1"
+        });
+
+        Assert.Equal("nitc", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
     [Fact]
