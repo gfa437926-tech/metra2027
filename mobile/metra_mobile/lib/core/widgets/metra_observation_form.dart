@@ -140,7 +140,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
   Map<String, Object?> _collectValues() {
     final values = <String, Object?>{};
-    for (final field in widget.fields) {
+    // Conditional fields are omitted while hidden. This prevents stale values
+    // from a previously selected branch being saved in a local draft.
+    for (final field in widget.fields.where(_isVisible)) {
       values[field.id] = _typedValue(field);
     }
     return values;
@@ -265,10 +267,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final values = <String, Object?>{};
-    for (final field in widget.fields) {
-      values[field.id] = _typedValue(field);
-    }
+    final values = _collectValues();
     setState(() => _saving = true);
     try {
       await widget.onSubmit(values);
