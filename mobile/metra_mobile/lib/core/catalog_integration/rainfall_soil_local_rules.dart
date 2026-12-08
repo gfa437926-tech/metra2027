@@ -69,13 +69,26 @@ class RainfallSoilLocalRules {
       errors['responsibilityAgreement'] =
           'يجب الموافقة على الإقرار قبل المتابعة';
     }
-    for (final id in ['rainAmount', 'snowDepth']) {
-      final parsed = parseOptionalDecimal(values[id]);
-      if (parsed.isInvalid) {
-        errors[id] = 'أدخل رقماً منتهياً وصالحاً، أو اترك الحقل فارغاً إن لم يتوفر القياس';
-      } else if (parsed.isPresent && parsed.value! < 0) {
-        errors[id] =
-            'لا تُقبل قيمة سالبة. اترك الحقل فارغاً إن لم يتوفر القياس';
+    const patterns = {
+      'rainAmount': r'^\\d{3}\\.\\d$',
+      'snowDepth': r'^\\d{3}$',
+    };
+    for (final entry in patterns.entries) {
+      final raw = values[entry.key]?.toString().trim() ?? '';
+      if (raw == '#') continue;
+      if (raw.isEmpty) {
+        errors[entry.key] = 'هذا الحقل مطلوب أو أدخل # لعدم توفر القياس';
+        continue;
+      }
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite ||
+          !RegExp(entry.value).hasMatch(raw)) {
+        errors[entry.key] = entry.key == 'rainAmount'
+            ? 'أدخل كمية الهطول بالتنسيق ###.# أو #'
+            : 'أدخل سماكة الثلوج بالتنسيق ### أو #';
+      } else if (parsed < 0 ||
+          parsed > (entry.key == 'rainAmount' ? 999.9 : 999)) {
+        errors[entry.key] = 'القيمة خارج النطاق المسموح';
       }
     }
     return errors;
