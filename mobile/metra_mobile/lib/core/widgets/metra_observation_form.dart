@@ -256,6 +256,31 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               : 'يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى';
         }
       }
+
+      const agriculturalMinimumFields = <String, String>{
+        'maxAirTemp': 'minAirTemp',
+        'maxSoilSurfaceTemp': 'minSoilSurfaceTemp',
+        'avgHumidity': 'minHumidity',
+      };
+      if (field.catalogId?.startsWith('FLD-AGRICULTURAL-') == true &&
+          agriculturalMinimumFields.containsKey(field.id)) {
+        final minimumId = agriculturalMinimumFields[field.id]!;
+        final minimumText = _controllers[minimumId]?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          final label = field.id == 'avgHumidity'
+              ? 'متوسط الرطوبة'
+              : field.id == 'maxAirTemp'
+                  ? 'حرارة الهواء العظمى'
+                  : 'حرارة سطح التربة العظمى';
+          final minimumLabel = field.id == 'avgHumidity'
+              ? 'الرطوبة الصغرى'
+              : field.id == 'maxAirTemp'
+                  ? 'حرارة الهواء الصغرى'
+                  : 'حرارة سطح التربة الصغرى';
+          return 'يجب ألا تقل $label عن $minimumLabel';
+        }
+      }
     }
 
     if (field.kind == MetraFieldKind.date && !_isValidCalendarDate(value)) {
