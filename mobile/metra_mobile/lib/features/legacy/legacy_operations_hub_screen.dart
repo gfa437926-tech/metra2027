@@ -107,7 +107,7 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
 
   void _refresh() => setState(() => _stations = widget.api.getAllStationDirectory());
 
-  Widget _metric(String label, String value, IconData icon) => Card(
+  Widget _metric(BuildContext context, String label, String value, IconData icon) => Card(
     elevation: 0,
     child: ListTile(
       leading: Icon(icon),
@@ -117,6 +117,7 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
   );
 
   Widget _groupMetrics(
+    BuildContext context,
     String title,
     List<StationDirectoryItem> stations,
     String Function(StationDirectoryItem) keyOf,
@@ -201,12 +202,12 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
                     const SizedBox(height: 6),
                     const Text('هذه الأرقام مستخرجة من دليل المحطات المصرح به، ولا تمثل حالة الرصد أو الأعطال.'),
                     const SizedBox(height: 12),
-                    _metric('إجمالي المحطات المعروضة', rows.length.toString(), Icons.location_on_outlined),
-                    _metric('محطات تجريبية', rows.where((row) => row.isDemo).length.toString(), Icons.science_outlined),
-                    _metric('محطات بإحداثيات صالحة', rows.where((row) => row.hasValidCoordinates).length.toString(), Icons.gps_fixed),
-                    _groupMetrics('حسب نوع المحطة', rows, (row) => row.stationType),
-                    _groupMetrics('حسب الحالة التشغيلية المسجلة', rows, (row) => row.operationalStatus),
-                    _groupMetrics('حسب حالة الاعتماد', rows, (row) => row.approvalStatus),
+                    _metric(context,'إجمالي المحطات المعروضة', rows.length.toString(), Icons.location_on_outlined),
+                    _metric(context,'محطات تجريبية', rows.where((row) => row.isDemo).length.toString(), Icons.science_outlined),
+                    _metric(context,'محطات بإحداثيات صالحة', rows.where((row) => row.hasValidCoordinates).length.toString(), Icons.gps_fixed),
+                    _groupMetrics(context, 'حسب نوع المحطة', rows, (row) => row.stationType),
+                    _groupMetrics(context, 'حسب الحالة التشغيلية المسجلة', rows, (row) => row.operationalStatus),
+                    _groupMetrics(context, 'حسب حالة الاعتماد', rows, (row) => row.approvalStatus),
                   ],
                 );
               },
@@ -330,12 +331,12 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             childAspectRatio: 1.8,
             children: [
-              _metric('إجمالي البلاغات', '—', Icons.assignment_outlined),
-              _metric('قيد المعالجة', '—', Icons.pending_actions_outlined),
+              _metric(context, 'إجمالي البلاغات', '—', Icons.assignment_outlined),
+              _metric(context, 'قيد المعالجة', '—', Icons.pending_actions_outlined),
               _metric(_it ? 'متوسط زمن الحل' : 'تم الإصلاح', '—', Icons.timer_outlined),
               _metric(_it ? 'نسبة الحل' : 'عاجل', '—', Icons.task_alt_outlined),
-              _metric('عدد المبلغين', '—', Icons.people_outline),
-              _metric('المحطات المتأثرة', '—', Icons.location_on_outlined),
+              _metric(context, 'عدد المبلغين', '—', Icons.people_outline),
+              _metric(context, 'المحطات المتأثرة', '—', Icons.location_on_outlined),
             ],
           ),
           const SizedBox(height: 12),
@@ -350,7 +351,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
         ],
       );
 
-  Widget _metric(String label, String value, IconData icon) => Card(
+  Widget _metric(BuildContext context, String label, String value, IconData icon) => Card(
         elevation: 0,
         child: Padding(
           padding: const EdgeInsets.all(12),
