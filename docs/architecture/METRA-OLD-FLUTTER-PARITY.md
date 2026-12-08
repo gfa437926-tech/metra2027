@@ -181,3 +181,14 @@ The reports workspace now also carries station context, obtains the station dire
 The seven additional catalog forms remain device-local drafts. The operational submission endpoint explicitly accepts only `hourly`, `daily`, and `phenomenon`; server validation rejects other observation types. Therefore these seven forms cannot be safely submitted to the current API. No change was made to that contract or to the database. They must remain clearly labelled local-only until their field mappings and server-side contracts are approved and implemented.
 
 Latest source review confirms the API currently registers observation validation/submission/review, station directory, station user/assignment/audit, registration review, and authority access endpoints only; no reporting or incident-management endpoints are registered. The PR remains unmerged and no CI run is available for this stacked draft branch.
+
+### Additional real-data manager dashboards
+
+The general-manager station workspace now has a station-scoped overview tab using only existing API calls for station users, registration requests, pending observation review, and audit records. Counts are derived from the actual response lengths; errors remain unavailable rather than being coerced to zero. The UI explicitly labels the scope as the selected station and does not claim network-wide totals.
+
+The network manager now has a dedicated three-tab workspace:
+- a live station-directory overview counting returned stations, demo stations, valid coordinates, and grouping by the raw station type, operational status, and approval status values returned by the API;
+- the existing station directory map/list;
+- a clear unavailable list for observation, incident, communications, reminder, and network activity analytics that have no corresponding approved query endpoints.
+
+These live station metrics do not imply that the network's observation or incident dashboards are complete.
