@@ -254,4 +254,58 @@ void main() {
     expect(find.text('حقل بلا اعتماد'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('shows a fail-closed explanation when a dependent choice list is missing',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الخيارات غير المعرفة',
+            fields: const [
+              MetraObservationField(
+                id: 'bulletinType',
+                label: 'نوع النشرة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                choices: ['ساعي سينوب', 'ساعي مناخي'],
+              ),
+              MetraObservationField(
+                id: 'problemField',
+                label: 'الحقل الذي به المشكلة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                visibleWhenField: 'bulletinType',
+                visibleWhenValues: ['ساعي سينوب', 'ساعي مناخي'],
+                choicesByDependency: {
+                  'ساعي سينوب': ['الرطوبة النسبية %'],
+                },
+              ),
+            ],
+            initialValues: const {'bulletinType': 'ساعي مناخي'},
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      findsOneWidget,
+    );
+    final problemField = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'الحقل الذي به المشكلة',
+      ),
+    );
+    expect(problemField.onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
+  });
+
 }
