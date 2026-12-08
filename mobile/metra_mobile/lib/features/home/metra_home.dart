@@ -107,7 +107,7 @@ class _MetraHomeState extends State<MetraHome> {
           ),
       const NotificationsCenterScreen(),
       ForecastCentreScreen(
-        key: ValueKey('forecast-centre:\${widget.userId ?? "signed-out"}'),
+        key: ValueKey('forecast-centre:${widget.userId ?? "signed-out"}'),
         api: widget.api,
       ),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
