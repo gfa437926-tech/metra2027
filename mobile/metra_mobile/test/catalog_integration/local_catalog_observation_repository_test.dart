@@ -149,7 +149,7 @@ void main() {
         fields.singleWhere((field) => field.id == id).required;
 
     expect(required(equipment, 'reportMode'), isTrue);
-    expect(required(equipment, 'stationType'), isTrue);
+    expect(required(equipment, 'stationType'), isFalse);
     expect(required(equipment, 'measurementType'), isFalse);
     expect(required(equipment, 'manualMeasurementDescription'), isFalse);
     expect(required(telecom, 'deviceCategory'), isTrue);
@@ -234,6 +234,23 @@ void main() {
 
     expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
     expect(result.claimsServerPersistence, isFalse);
+  });
+
+  test('equipment measurement selection must match selected station type', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: const {
+        'reportMode': 'بلاغ عطل جهاز',
+        'stationType': 'classic',
+        'measurementType': 'temperature_sensor',
+        'failureDescription': 'تعطل جهاز القياس',
+        'failureDate': '2026-12-08T02:00',
+        'failureSeverity': 'متوسط',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('measurementType'), isTrue);
   });
 
   test('telecom fault requires the selected device category fields only',
