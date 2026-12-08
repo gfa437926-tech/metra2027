@@ -110,4 +110,47 @@ void main() {
     api.close();
   });
 
+  testWidgets('reloads review queue when the selected station changes', (tester) async {
+    const nextStationId = '33333333-3333-4333-8333-333333333333';
+    final requestedStations = <String>[];
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        final match = RegExp(r'/stations/([^/]+)/observations').firstMatch(request.url.path);
+        if (request.method != 'GET' || match == null) {
+          return http.Response('not found', 404);
+        }
+        final requestedStation = match.group(1)!;
+        requestedStations.add(requestedStation);
+        final isNextStation = requestedStation == nextStationId;
+        return http.Response(jsonEncode(isNextStation ? [
+          {
+            'id': '44444444-4444-4444-8444-444444444444',
+            'station_id': nextStationId,
+            'observation_type': 'hourly',
+            'observed_at': '2026-11-03T13:00:00Z',
+            'status': 'submitted',
+            'payload': {}
+          }
+        ] : []), 200);
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: stationId),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد نشرات بانتظار المراجعة'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: nextStationId),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(requestedStations, [stationId, nextStationId]);
+    expect(find.text('نشرة ساعية'), findsOneWidget);
+    api.close();
+  });
+
 }
