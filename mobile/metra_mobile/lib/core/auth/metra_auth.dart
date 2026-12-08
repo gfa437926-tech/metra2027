@@ -54,10 +54,12 @@ bool isSupabasePublishableKey(String value) {
   }
 }
 
-/// Local backend mode must never initialize Supabase, even if stale remote
-/// credentials are also present in the build environment.
+/// Only explicit Supabase mode may initialize Supabase authentication.
+/// Local and NITC require their own authentication providers; until those
+/// providers are implemented, both modes must fail closed even when stale
+/// Supabase credentials are present in the build environment.
 bool isSupabaseAuthEnabledForMode(String backendMode) =>
-    backendMode == 'supabase' || backendMode == 'nitc';
+    backendMode == 'supabase';
 
 bool get isMetraSupabaseConfigured =>
     isSupabaseAuthEnabledForMode(ApiConfig.backendMode) &&
