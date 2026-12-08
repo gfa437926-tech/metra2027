@@ -46,6 +46,17 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ObservationReportsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialStationId != widget.initialStationId) {
+      _stationId = widget.initialStationId;
+    }
+    if (oldWidget.api != widget.api) {
+      _stationsFuture = widget.api?.getAllStationDirectory();
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
