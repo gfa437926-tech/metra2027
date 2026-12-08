@@ -35,12 +35,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       : _types.first;
   DateTimeRange? _period;
   String? _stationId;
+  Future<List<StationDirectoryItem>>? _stationsFuture;
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _stationId = widget.initialStationId;
+    if (widget.api != null) _stationsFuture = widget.api!.getAllStationDirectory();
   }
 
   @override
@@ -158,7 +160,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   const SizedBox(height: 12),
                   if (widget.api != null)
                     FutureBuilder<List<StationDirectoryItem>>(
-                      future: widget.api!.getAllStationDirectory(),
+                      future: _stationsFuture,
                       builder: (context, snapshot) {
                         final stations = snapshot.data ?? const <StationDirectoryItem>[];
                         return DropdownButtonFormField<String>(
