@@ -155,3 +155,14 @@ PR #60 now surfaces the seven local catalogue families plus the three existing s
 
 The current hub therefore exposes 23 business destinations: 2 existing server-backed capture forms, 7 local-only catalogue forms, 1 review workspace, 5 manager/operations workspaces, and 8 report/analysis destinations. **Exposure in the hub is not functional parity.** Manager dashboards, report queries/filters/results/exports, agricultural and hourly-climate field mapping, fault dispatch and repair lifecycle, and legacy shell role-based navigation remain open until source behavior, approved API contracts, permissions, and acceptance tests are matched.
 
+## Flutter legacy routing increment (2026-12-08, follow-up)
+
+The 8 legacy report/analytics destinations now open the existing typed observation-reports workspace with the corresponding category preselected (hourly, daily, hourly climate, agricultural, soil temperature, rainfall, phenomena, or climate analytics). The report workspace supports category and date-range selection but intentionally displays an unavailable state for result retrieval/export because Program.cs currently registers no reporting query endpoints. No local drafts are presented as official archived reports.
+
+Two manager entry points now reuse existing verified .NET-backed Flutter screens:
+- `managers/manag-net.html` opens the station directory (station type filters, map/list presentation, API-backed station data).
+- `managers/manager-dashboard.html` opens station administration (station users, registration requests, observation review, audit log, and assignment operations) when an API client and selected station are present.
+
+Both manager routes fail closed when required API/station context is absent. These are partial functional reuse paths, not complete parity with legacy KPI dashboards or all manager actions. The IT, telecom, and workshop manager destinations remain non-operational UI scaffolds because the current .NET API has no corresponding ticketing/dispatch/repair lifecycle endpoints. The remaining seven local catalogue forms also remain local-only pending field-ID/unit/validation reconciliation and approved server contracts.
+
+New widget coverage includes report-category deep links and fail-closed manager navigation. CI has not yet run on the latest head; no test or build success is claimed.
