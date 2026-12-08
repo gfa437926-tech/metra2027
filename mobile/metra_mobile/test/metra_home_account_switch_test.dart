@@ -128,7 +128,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     // Switch the station directory from map to list using the segment's
     // stable icon rather than relying on its localized label hit target.
-    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.tap(find.text('القائمة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await _pumpUntilFound(tester, find.text('محطة الاختبار'));
