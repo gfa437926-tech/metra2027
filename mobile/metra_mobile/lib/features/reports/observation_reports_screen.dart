@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../core/api/metra_api_client.dart';
+
 /// Reporting workspace shell. It intentionally does not fabricate report
 /// rows or call undocumented endpoints; live reports remain unavailable until
 /// the server exposes an approved reporting contract.
 class ObservationReportsScreen extends StatefulWidget {
-  const ObservationReportsScreen({super.key, this.initialType = 'كل الأنواع'});
+  const ObservationReportsScreen({super.key, this.initialType = 'كل الأنواع', this.api, this.initialStationId});
 
   final String initialType;
+  final MetraApiClient? api;
+  final String? initialStationId;
 
   @override
   State<ObservationReportsScreen> createState() =>
@@ -30,6 +34,20 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       ? widget.initialType
       : _types.first;
   DateTimeRange? _period;
+  String? _stationId;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _stationId = widget.initialStationId;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   String _dateLabel() {
     final period = _period;
@@ -127,6 +145,67 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                         label: const Text('مسح الفترة'),
                       ),
                     ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _searchController,
+                    decoration: const InputDecoration(
+                      labelText: 'بحث باسم المحطة أو الرمز أو ملاحظة',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  if (widget.api != null)
+                    FutureBuilder<List<StationDirectoryItem>>(
+                      future: widget.api!.getAllStationDirectory(),
+                      builder: (context, snapshot) {
+                        final stations = snapshot.data ?? const <StationDirectoryItem>[];
+                        return DropdownButtonFormField<String>(
+                          value: stations.any((station) => station.id == _stationId)
+                              ? _stationId
+                              : null,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'المحطة',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            const DropdownMenuItem<String>(
+                              value: null,
+                              child: Text('جميع المحطات'),
+                            ),
+                            ...stations.map((station) => DropdownMenuItem<String>(
+                              value: station.id,
+                              child: Text('${station.nameArabic} — ${station.localCode}'),
+                            )),
+                          ],
+                          onChanged: (value) => setState(() => _stationId = value),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const Icon(Icons.filter_alt_outlined),
+                        label: const Text('تطبيق عوامل التصفية'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const Icon(Icons.file_download_outlined),
+                        label: const Text('تصدير Excel'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        label: const Text('تصدير PDF'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
