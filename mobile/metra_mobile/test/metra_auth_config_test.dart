@@ -15,9 +15,9 @@ void main() {
       expect(isSupabaseAuthEnabledForMode('local'), isFalse);
     });
 
-    test('remote modes retain Supabase authentication support', () {
+    test('only explicit Supabase mode enables Supabase authentication', () {
       expect(isSupabaseAuthEnabledForMode('supabase'), isTrue);
-      expect(isSupabaseAuthEnabledForMode('nitc'), isTrue);
+      expect(isSupabaseAuthEnabledForMode('nitc'), isFalse);
     });
 
     test('unknown modes fail closed instead of enabling remote auth', () {
