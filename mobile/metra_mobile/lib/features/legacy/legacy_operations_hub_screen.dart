@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+
+/// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
+class LegacyOperationsHubScreen extends StatelessWidget {
+  const LegacyOperationsHubScreen({super.key});
+
+  static const modules = <_LegacyModule>[
+    _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
+    _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
+    _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
+    _LegacyModule(title: 'إدارة الاتصالات', subtitle: 'متابعة بلاغات الاتصالات وجودة المعالجة', icon: Icons.settings_input_antenna_outlined, source: 'managers/telecom-manager.html', sections: ['بلاغات الاتصالات', 'حالة البلاغات', 'الأولوية ومدة المعالجة', 'توزيع البلاغات حسب المحطة', 'سجل الإجراءات']),
+    _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'متابعة أعطال الأجهزة وأعمال الصيانة', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', sections: ['بلاغات أعطال المعدات', 'حالة أعمال الصيانة', 'توزيع الأعطال حسب المحطة', 'الأجهزة المتكررة الأعطال', 'سجل الصيانة']),
+    _LegacyModule(title: 'تقارير الرصد الساعي', subtitle: 'البحث في النشرات الساعية المعتمدة', icon: Icons.schedule_outlined, source: 'view-data/pages/hourly_reports.html', sections: ['المحطة والفترة الزمنية', 'وقت الرصد UTC', 'عناصر الرصد الساعي', 'حالة الاعتماد', 'تفاصيل السجل']),
+    _LegacyModule(title: 'تقارير الرصد اليومي', subtitle: 'عرض النشرات اليومية وفتراتها', icon: Icons.calendar_month_outlined, source: 'view-data/pages/daily_reports.html', sections: ['المحطة وتاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول', 'الظواهر والثلوج', 'حالة الاعتماد']),
+    _LegacyModule(title: 'تقارير المناخ الساعي', subtitle: 'استعراض بيانات الرصد المناخي الساعي', icon: Icons.cloud_outlined, source: 'view-data/pages/climate_hourly_reports.html', sections: ['المحطة والتاريخ والساعة UTC', 'الحرارة والرطوبة', 'ضغط البخار ونقطة الندى', 'الرياح والغيوم', 'حالة الاعتماد']),
+    _LegacyModule(title: 'التقارير الزراعية', subtitle: 'عرض المؤشرات الزراعية والحرارية', icon: Icons.agriculture_outlined, source: 'view-data/pages/agricultural_reports.html', sections: ['المحطة والفترة', 'درجات حرارة الهواء والتربة', 'الرطوبة والضغط البخاري', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية']),
+    _LegacyModule(title: 'تقارير حرارة التربة', subtitle: 'استعراض القياسات حسب أعماق التربة', icon: Icons.thermostat_outlined, source: 'view-data/pages/soil_temperature.html', sections: ['المحطة والتاريخ والوقت UTC', 'عمق 5 سم', 'عمق 10 سم', 'عمق 20 سم', 'عمق 50 سم']),
+    _LegacyModule(title: 'تقارير الأمطار', subtitle: 'مقارنة كميات الهطول حسب المحطة والفترة', icon: Icons.water_drop_outlined, source: 'view-data/pages/rainfall_reports.html', sections: ['تاريخ الرصد', 'المحطة والمحافظة', 'كمية الهطول', 'الثلوج وقياسات الأثر', 'التصفية والترتيب']),
+    _LegacyModule(title: 'تقارير الظواهر الجوية', subtitle: 'البحث في الظواهر المطرية والثلجية', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', sections: ['نوع الظاهرة', 'المحطة والفترة', 'الشدة ووقت الحدوث', 'تفاصيل الرصد', 'جدول التأشيرات']),
+    _LegacyModule(title: 'التحليل المناخي', subtitle: 'مقارنة السلاسل المناخية بين المحطات والفترات', icon: Icons.query_stats_outlined, source: 'view-data/pages/weather_analytics.html', sections: ['اختيار محطة واحدة أو عدة محطات', 'الفترة من/إلى', 'النطاق الساعي UTC', 'الحرارة ونقطة الندى', 'الرياح والنشاط الجوي', 'الضغط والسطوع الشمسي', 'الرطوبة والمقارنات الإحصائية']),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
+        const SizedBox(height: 8),
+        Text('تم حصر \${modules.length} مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
+      ]))),
+      const SizedBox(height: 12),
+      for (final module in modules)
+        Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+          leading: CircleAvatar(child: Icon(module.icon)),
+          title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(module.subtitle),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => LegacyOperationsModuleScreen(module: module))),
+        )),
+    ]),
+  );
+}
+
+class _LegacyModule {
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections});
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String source;
+  final List<String> sections;
+}
+
+class LegacyOperationsModuleScreen extends StatelessWidget {
+  const LegacyOperationsModuleScreen({super.key, required this.module});
+  final _LegacyModule module;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(module.icon, color: const Color(0xFF087CF0)), const SizedBox(width: 10), Expanded(child: Text(module.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
+        const SizedBox(height: 8),
+        Text(module.subtitle),
+      ]))),
+      const SizedBox(height: 12),
+      const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(Icons.lock_outline), SizedBox(width: 8), Expanded(child: Text('التشغيل والبيانات غير موصولين بعد', style: TextStyle(fontWeight: FontWeight.bold)))]),
+        SizedBox(height: 8),
+        Text('هذه مساحة واجهة محصورة من النظام القديم. لم يُعثر بعد على عقد خادم 2027 موثق ومختبر لهذه الوظائف؛ لذلك تبقى القراءة والتعديل والتصدير معطلة حتى لا تُعرض بيانات وهمية أو تُتجاوز صلاحيات الخادم.'),
+      ]))),
+      const SizedBox(height: 12),
+      Text('عناصر الواجهة المطلوبة', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      for (final section in module.sections)
+        Card(elevation: 0, child: ListTile(dense: true, leading: const Icon(Icons.view_agenda_outlined), title: Text(section), trailing: const Icon(Icons.hourglass_top, size: 18), subtitle: const Text('بانتظار عقد البيانات والصلاحيات المعتمد'))),
+      const SizedBox(height: 12),
+      SelectableText('مرجع المطابقة: \${module.source}', style: Theme.of(context).textTheme.bodySmall),
+    ]),
+  );
+}
