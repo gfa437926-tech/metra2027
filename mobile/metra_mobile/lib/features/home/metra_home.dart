@@ -22,6 +22,7 @@ import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../reports/observation_reports_screen.dart';
+import '../legacy/legacy_operations_hub_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -130,6 +131,18 @@ class _MetraHomeState extends State<MetraHome> {
       appBar: AppBar(backgroundColor: _navy, foregroundColor: Colors.white,
         title: const Text('METRA 2027'),
         actions: [
+          IconButton(
+            tooltip: 'واجهات الإدارة والتقارير القديمة',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('مركز العمليات والتقارير')),
+                  body: const LegacyOperationsHubScreen(),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.account_tree_outlined),
+          ),
           IconButton(
             tooltip: 'الحساب الشخصي',
             onPressed: () => Navigator.of(context).push<void>(
