@@ -1,10 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../../core/catalog/observation_field_catalogs.dart';
+import '../../core/catalog_integration/catalog_form_type.dart';
+import '../../core/catalog_integration/local_catalog_observation_repository.dart';
+import '../observations/catalog_observation_screen.dart';
+
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
 class LegacyOperationsHubScreen extends StatelessWidget {
-  const LegacyOperationsHubScreen({super.key});
+  const LegacyOperationsHubScreen({super.key, this.stationId});
+
+  final String? stationId;
 
   static const _modules = <_LegacyModule>[
+    _LegacyModule(title: 'الرصد الزراعي', subtitle: 'نموذج الرصد الزراعي المحلي وحفظ المسودة', icon: Icons.agriculture_outlined, source: 'pages/arg/send-argicultural/agricultural_reports.html', formType: CatalogFormType.agricultural, sections: ['تاريخ التقرير', 'درجات حرارة الهواء والتربة', 'الرطوبة وضغط البخار', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية', 'ملاحظات الراصد وإقرار المسؤولية']),
+    _LegacyModule(title: 'الرصد المناخي الساعي', subtitle: 'نموذج الرصد المناخي الساعي المحلي', icon: Icons.cloud_outlined, source: 'pages/h_climate/h_climate_send/h_climate_send.html', formType: CatalogFormType.hourlyClimate, sections: ['وقت الرصد UTC', 'درجات الحرارة الجافة والرطبة', 'الرطوبة وضغط البخار ونقطة الندى', 'الرياح والغيوم', 'ملاحظات الراصد وإقرار المسؤولية']),
+    _LegacyModule(title: 'رصد الأمطار', subtitle: 'نموذج قياس الهطول المحلي', icon: Icons.water_drop_outlined, source: 'pages/rain/rain_send/rainfall_reports.html', formType: CatalogFormType.rainfall, sections: ['تاريخ ووقت الرصد', 'كمية الهطول', 'عمق الثلوج', 'إقرار المسؤولية']),
+    _LegacyModule(title: 'رصد التربة', subtitle: 'نموذج درجات حرارة التربة المحلي', icon: Icons.thermostat_outlined, source: 'pages/soil/soil_send/soil-send.html', formType: CatalogFormType.soil, sections: ['وقت الرصد UTC', 'حرارة التربة عند 5 سم', 'حرارة التربة عند 10 سم', 'حرارة التربة عند 20 سم', 'حرارة التربة عند 50 سم', 'ملاحظات الراصد']),
+    _LegacyModule(title: 'بلاغ أعطال الأجهزة', subtitle: 'نموذج بلاغ عطل المعدات المحلي', icon: Icons.build_outlined, source: 'pages/fix/fix.html', formType: CatalogFormType.faultEquipment, sections: ['بيانات الجهاز والعطل', 'وصف المشكلة', 'ملاحظات المبلّغ']),
+    _LegacyModule(title: 'بلاغ أعطال الاتصالات', subtitle: 'نموذج بلاغ الاتصالات المحلي', icon: Icons.settings_input_antenna_outlined, source: 'pages/fix/fix-tel.html', formType: CatalogFormType.faultTelecom, sections: ['نوع عطل الاتصالات', 'وصف المشكلة', 'ملاحظات المبلّغ']),
+    _LegacyModule(title: 'بلاغات تقنية المعلومات', subtitle: 'نموذج البلاغ التقني المحلي', icon: Icons.computer_outlined, source: 'pages/fix/it.html', formType: CatalogFormType.faultIt, sections: ['نوع المشكلة التقنية', 'وصف المشكلة', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
     _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
@@ -21,7 +35,42 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) {
+    if (module.formType != null && (stationId?.trim().isNotEmpty ?? false)) {
+      final type = module.formType!;
+      final fields = switch (type) {
+        CatalogFormType.agricultural => ObservationFieldCatalogs.agricultural,
+        CatalogFormType.hourlyClimate => ObservationFieldCatalogs.hourlyclimate,
+        CatalogFormType.rainfall => ObservationFieldCatalogs.rainfall,
+        CatalogFormType.soil => ObservationFieldCatalogs.soil,
+        CatalogFormType.faultEquipment => ObservationFieldCatalogs.faultequipment,
+        CatalogFormType.faultTelecom => ObservationFieldCatalogs.faulttelecom,
+        CatalogFormType.faultIt => ObservationFieldCatalogs.faultit,
+      };
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: CatalogObservationScreen(
+          title: module.title,
+          fields: fields,
+          formCode: type.code,
+          stationId: stationId,
+          formType: type,
+          repository: LocalCatalogObservationRepository(),
+        ),
+      );
+    }
+    if (module.formType != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('اختر محطة من دليل المحطات أولاً لفتح نموذج الرصد. لا يمكن حفظ مسودة دون نطاق محطة وحساب صالح.', textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
+    return Directionality(
     textDirection: TextDirection.rtl,
     child: ListView(padding: const EdgeInsets.all(16), children: [
       Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -36,24 +85,26 @@ class LegacyOperationsHubScreen extends StatelessWidget {
           title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(module.subtitle),
           trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module))),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId))),
         )),
     ]),
   );
 }
 
 class _LegacyModule {
-  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections});
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType});
   final String title;
   final String subtitle;
   final IconData icon;
   final String source;
   final List<String> sections;
+  final CatalogFormType? formType;
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({super.key, required this.module});
+  const _LegacyOperationsModuleScreen({super.key, required this.module, this.stationId});
   final _LegacyModule module;
+  final String? stationId;
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -78,5 +129,6 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
       const SizedBox(height: 12),
       SelectableText('مرجع المطابقة: ' + module.source, style: Theme.of(context).textTheme.bodySmall),
     ]),
-  );
+    );
+  }
 }
