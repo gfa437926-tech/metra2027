@@ -20,6 +20,7 @@ void main() {
     expect(find.text('الرصد الساعي'), findsOneWidget);
     expect(find.text('الرصد اليومي'), findsOneWidget);
     expect(find.text('مراجعة الرصدات الواردة'), findsOneWidget);
+    expect(find.text('تسجيل ظاهرة جوية'), findsOneWidget);
     expect(find.text('الرصد الزراعي'), findsOneWidget);
     expect(find.text('الرصد المناخي الساعي'), findsOneWidget);
     expect(find.text('رصد الأمطار'), findsOneWidget);
