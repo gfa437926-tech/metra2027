@@ -219,3 +219,8 @@ Added catalogue tests assert the complete field-ID sets and counts. This is loca
 The soil-temperature Flutter catalogue now follows the legacy form's seven data controls exactly: `utcTime` (00/06/12/18), `soilTemp5cm`, `soilTemp10cm`, `soilTemp20cm`, `soilTemp50cm`, `observerNotes`, and `responsibilityConfirmed`. The previous non-legacy `observationDate` and `depth5/depth10/depth20/depth50` IDs were removed. The four temperature inputs are required, accept the legacy `#` missing-value marker, and enforce the source range -20 to +50 °C. The marker is preserved as a string in local drafts and is not coerced to zero or null.
 
 The rainfall amount and snow-depth controls also explicitly accept the legacy `#` sentinel in the shared form widget. These catalogue forms remain local-only and do not submit to the server.
+
+
+## Fault form conditional UI parity (2026-12-09)
+
+The reusable Flutter catalogue form now supports conditional field visibility and display labels that preserve underlying option values. The equipment-fault form switches between device-fault and manual-measurement branches; the device branch requires a station class and validates the selected measurement device against that class (automatic, classic, or special). The telecom-fault form displays only the selected device-category fields rather than presenting all nine device forms simultaneously. These are still local-only forms: file attachments and central incident submission/assignment/repair remain unavailable until approved contracts and storage permissions exist.
