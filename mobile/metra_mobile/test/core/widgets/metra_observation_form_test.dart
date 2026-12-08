@@ -569,7 +569,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('metra-observation-submit')));
     await tester.pumpAndSettle();
-    expect(find.text('يجب ألا تقل متوسط الرطوبة عن الرطوبة الصغرى'), findsOneWidget);
+    expect(find.text('يجب ألا يقل متوسط الرطوبة عن الرطوبة الصغرى'), findsOneWidget);
   });
 
   testWidgets('agricultural maximum soil surface temperature cannot be below minimum',
