@@ -229,3 +229,16 @@ The reusable Flutter catalogue form now supports conditional field visibility an
 ### Stacked Flutter CI trigger (2026-12-09)
 
 The client workflow's pull-request target-branch filter was extended on the PR #59 base branch to include `feature/flutter-observation-reports-ui`, so the stacked PR #60 can receive the normal Flutter analyze/test and Web/Android/iOS validation when its head is updated. No workflow dispatch or test result is assumed; check the exact PR head's Actions runs before accepting the release candidate.
+
+
+## IT reporter form legacy field reconciliation (2026-12-09)
+
+The Flutter IT reporter form was reconciled against the checked-in `it-form-handler.js` and `it.html` sources:
+
+- The affected-field selector now changes its options according to the selected bulletin, using the five field lists actually present in the legacy handler (synoptic, daily climate, agricultural, soil temperature, and monthly agricultural).
+- The legacy HTML offers a sixth option, `ساعي مناخي`, but the legacy handler contains no corresponding field list. Flutter therefore fails closed for this selection instead of inventing field names or accepting an arbitrary value.
+- The eight legacy problem categories now render the exact legacy detail controls: `correctFieldName`; `minValue` + `maxValue`; `correctUnit`; `inputMask`; `missingConditions`; `extraFieldDetails`; `missingFieldDetails`; and `otherProblemDetails`.
+- Local validation now checks the legacy phone format (`09XXXXXXXX`), reporter name/position minimum lengths, description minimum length, and the category-specific detail minimum lengths. Numeric minimum/maximum values are parsed as numbers.
+- Added widget and repository tests for dependent bulletin options, hidden stale values, unsupported bulletin handling, exact detail-field IDs, minimum lengths, and phone formatting.
+
+This closes a verified Flutter-side field-mapping gap only. The IT form remains a local draft workflow; no WhatsApp automation, server ticket API, central persistence, attachment upload, or manager-side ticket lifecycle is claimed.
