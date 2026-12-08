@@ -210,6 +210,7 @@ class LocalCatalogObservationRepository
         errors[field.id] = 'أدخل رقم هاتف صحيحاً بصيغة 09XXXXXXXX';
         continue;
       }
+      if (field.kind == MetraFieldKind.integer) {
         final parsed = int.tryParse(text);
         if (parsed == null) {
           errors[field.id] = 'أدخل قيمة رقمية صحيحة';
