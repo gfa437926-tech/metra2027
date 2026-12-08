@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
+
+void main() {
+  testWidgets('lists all inventoried legacy manager and reporting workspaces',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1800));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    expect(find.text('مركز واجهات METRA القديم'), findsOneWidget);
+    expect(find.text('لوحة المدير العام'), findsOneWidget);
+    expect(find.text('إدارة الشبكة والمحطات'), findsOneWidget);
+    expect(find.text('إدارة تقنية المعلومات'), findsOneWidget);
+    expect(find.text('إدارة الاتصالات'), findsOneWidget);
+    expect(find.text('إدارة الورش والصيانة'), findsOneWidget);
+    expect(find.text('تقارير الرصد الساعي'), findsOneWidget);
+    expect(find.text('تقارير الرصد اليومي'), findsOneWidget);
+    expect(find.text('تقارير المناخ الساعي'), findsOneWidget);
+    expect(find.text('التقارير الزراعية'), findsOneWidget);
+    expect(find.text('تقارير حرارة التربة'), findsOneWidget);
+    expect(find.text('تقارير الأمطار'), findsOneWidget);
+    expect(find.text('تقارير الظواهر الجوية'), findsOneWidget);
+    expect(find.text('التحليل المناخي'), findsOneWidget);
+  });
+
+  testWidgets('opens a module and clearly disables unverified data actions',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1800));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('إدارة تقنية المعلومات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('إجمالي البلاغات'), findsOneWidget);
+    expect(find.text('التشغيل والبيانات غير موصولين بعد'), findsOneWidget);
+    expect(find.textContaining('عقد خادم 2027 موثق ومختبر'), findsOneWidget);
+  });
+}
