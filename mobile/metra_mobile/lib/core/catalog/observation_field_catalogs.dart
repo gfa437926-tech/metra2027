@@ -1137,7 +1137,7 @@ class ObservationFieldCatalogs {
       id: 'phoneType',
       label: 'هاتف',
       kind: MetraFieldKind.choice,
-            choices: ['ثابت', 'محمول', 'لاسلكي', 'أخرى'],
+            choices: ['هاتف أرضي', 'هاتف لاسلكي', 'هاتف IP', 'هاتف مؤتمرات'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-002',
@@ -1186,7 +1186,7 @@ class ObservationFieldCatalogs {
       id: 'towerType',
       label: 'برج',
       kind: MetraFieldKind.choice,
-            choices: ['اتصالات', 'أخرى'],
+            choices: ['برج اتصالات', 'هوائي', 'ماست', 'برج مراقبة'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-007',
@@ -1199,7 +1199,7 @@ class ObservationFieldCatalogs {
       id: 'satelliteType',
       label: 'قمر',
       kind: MetraFieldKind.choice,
-            choices: ['VSAT', 'أخرى'],
+            choices: ['VSAT', 'بث مباشر', 'استقبال بيانات', 'اتصالات عسكرية'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-009',
@@ -1212,7 +1212,7 @@ class ObservationFieldCatalogs {
       id: 'faxType',
       label: 'فاكس',
       kind: MetraFieldKind.choice,
-            choices: ['عادي', 'أخرى'],
+            choices: ['فاكس تناظري', 'فاكس رقمي', 'فاكس متعدد الوظائف'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-011',
@@ -1225,7 +1225,7 @@ class ObservationFieldCatalogs {
       id: 'computerType',
       label: 'حاسوب',
       kind: MetraFieldKind.choice,
-            choices: ['مكتبي', 'خادم', 'أخرى'],
+            choices: ['كمبيوتر مكتبي', 'محطة عمل', 'خادم', 'كمبيوتر مركزي'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-013',
@@ -1238,7 +1238,7 @@ class ObservationFieldCatalogs {
       id: 'laptopType',
       label: 'لابتوب',
       kind: MetraFieldKind.choice,
-            choices: ['محمول', 'أخرى'],
+            choices: ['لابتوب عادي', 'لابتوب للأعمال', 'لابتوب للألعاب', 'لابتوب محمول'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-015',
@@ -1251,7 +1251,7 @@ class ObservationFieldCatalogs {
       id: 'printerType',
       label: 'طابعة',
       kind: MetraFieldKind.choice,
-            choices: ['ليزر', 'نافثة', 'أخرى'],
+            choices: ['طابعة ليزر', 'طابعة حبر', 'طابعة متعددة الوظائف', 'طابعة سلكية'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-017',
@@ -1264,7 +1264,7 @@ class ObservationFieldCatalogs {
       id: 'networkType',
       label: 'شبكة',
       kind: MetraFieldKind.choice,
-            choices: ['سلكي', 'أخرى'],
+            choices: ['شبكة محلية (LAN)', 'شبكة واسعة (WAN)', 'شبكة إنترنت', 'شبكة داخلية'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-019',
@@ -1277,7 +1277,7 @@ class ObservationFieldCatalogs {
       id: 'wifiType',
       label: 'واي فاي',
       kind: MetraFieldKind.choice,
-            choices: ['نقطة وصول', 'أخرى'],
+            choices: ['واي فاي داخلي', 'واي فاي خارجي', 'شبكة لاسلكية', 'نقاط اتصال'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-021',
