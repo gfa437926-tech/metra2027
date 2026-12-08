@@ -333,8 +333,8 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
             children: [
               _metric(context, 'إجمالي البلاغات', '—', Icons.assignment_outlined),
               _metric(context, 'قيد المعالجة', '—', Icons.pending_actions_outlined),
-              _metric(_it ? 'متوسط زمن الحل' : 'تم الإصلاح', '—', Icons.timer_outlined),
-              _metric(_it ? 'نسبة الحل' : 'عاجل', '—', Icons.task_alt_outlined),
+              _metric(context, _it ? 'متوسط زمن الحل' : 'تم الإصلاح', '—', Icons.timer_outlined),
+              _metric(context, _it ? 'نسبة الحل' : 'عاجل', '—', Icons.task_alt_outlined),
               _metric(context, 'عدد المبلغين', '—', Icons.people_outline),
               _metric(context, 'المحطات المتأثرة', '—', Icons.location_on_outlined),
             ],
