@@ -81,14 +81,17 @@ public sealed class BackendModeIsolationTests
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Local_mode_reports_liveness_but_never_reports_dependency_readiness()
+    [Theory]
+    [InlineData("local")]
+    [InlineData("nitc")]
+    [InlineData("unknown")]
+    public async Task Non_supabase_modes_report_liveness_but_never_dependency_readiness(string mode)
     {
         using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["METRA_BACKEND_MODE"] = "local",
+                    ["METRA_BACKEND_MODE"] = mode,
                     ["Supabase:Url"] = "https://stale-project.supabase.co",
                     ["Supabase:ServiceRoleKey"] = "stale-test-secret"
                 })));
