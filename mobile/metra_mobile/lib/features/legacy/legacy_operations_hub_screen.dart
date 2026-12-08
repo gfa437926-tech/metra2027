@@ -120,7 +120,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
     if (module.reportType != null) {
       return Scaffold(
         appBar: AppBar(title: Text(module.title)),
-        body: ObservationReportsScreen(initialType: module.reportType!),
+        body: ObservationReportsScreen(initialType: module.reportType!, api: api, initialStationId: stationId),
       );
     }
     if (module.serverForm != null && api != null && (stationId?.trim().isNotEmpty ?? false)) {
