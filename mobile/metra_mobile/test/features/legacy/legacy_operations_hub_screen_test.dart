@@ -5,7 +5,7 @@ import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 void main() {
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
       (tester) async {
-    await tester.view.setPhysicalSize(const Size(1200, 1800));
+    await tester.view.setPhysicalSize(const Size(1200, 5000));
     await tester.view.setDevicePixelRatio(1);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -52,4 +52,45 @@ void main() {
     expect(find.text('التشغيل والبيانات غير موصولين بعد'), findsOneWidget);
     expect(find.textContaining('عقد خادم 2027 موثق ومختبر'), findsOneWidget);
   });
+  testWidgets('opens a legacy catalogue form for the selected station',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(stationId: 'station-test'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('الرصد الزراعي').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('حفظ على الجهاز فقط — لا اتصال بخادم METRA'), findsOneWidget);
+    expect(find.textContaining('الرمز: agricultural'), findsOneWidget);
+    expect(find.text('حفظ محلي (بدون خادم)'), findsOneWidget);
+  });
+
+  testWidgets('does not open a local form without a selected station',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+
+    await tester.tap(find.text('الرصد الزراعي').first);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('اختر محطة من دليل المحطات أولاً'), findsOneWidget);
+    expect(find.text('حفظ محلي (بدون خادم)'), findsNothing);
+  });
+
 }
