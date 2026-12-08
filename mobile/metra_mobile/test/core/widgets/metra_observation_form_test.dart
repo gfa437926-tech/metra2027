@@ -54,4 +54,67 @@ void main() {
     expect(find.text('نوع الجهاز'), findsNothing);
     expect(find.text('نوع المقياس اليدوي'), findsOneWidget);
   });
+
+  testWidgets('hidden conditional values are excluded from drafts and submit',
+      (tester) async {
+    final fields = <MetraObservationField>[
+      MetraObservationField(
+        id: 'reportMode',
+        label: 'نوع البلاغ',
+        kind: MetraFieldKind.choice,
+        required: true,
+        choices: ['بلاغ عطل جهاز', 'بلاغ عطل قياس يدوي'],
+      ),
+      MetraObservationField(
+        id: 'deviceType',
+        label: 'نوع الجهاز',
+        visibleWhenField: 'reportMode',
+        visibleWhenValues: ['بلاغ عطل جهاز'],
+      ),
+      MetraObservationField(
+        id: 'manualType',
+        label: 'نوع المقياس اليدوي',
+        visibleWhenField: 'reportMode',
+        visibleWhenValues: ['بلاغ عطل قياس يدوي'],
+      ),
+    ];
+    Map<String, Object?>? latestDraft;
+    Map<String, Object?>? submitted;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الفروع',
+            fields: fields,
+            initialValues: const {
+              'reportMode': 'بلاغ عطل جهاز',
+              'deviceType': 'مقياس حرارة',
+              'manualType': 'مقياس مطر قديم',
+            },
+            embedded: true,
+            onValuesChanged: (values) => latestDraft = values,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل قياس يدوي').last);
+    await tester.pumpAndSettle();
+
+    expect(latestDraft, isNotNull);
+    expect(latestDraft, containsPair('reportMode', 'بلاغ عطل قياس يدوي'));
+    expect(latestDraft!.containsKey('deviceType'), isFalse);
+    expect(latestDraft, containsPair('manualType', 'مقياس مطر قديم'));
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(submitted, isNotNull);
+    expect(submitted!.containsKey('deviceType'), isFalse);
+    expect(submitted, containsPair('manualType', 'مقياس مطر قديم'));
+  });
 }
