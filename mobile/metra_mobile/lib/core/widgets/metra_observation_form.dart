@@ -244,7 +244,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
       // Daily observation extremes must remain physically ordered.
       // These field IDs and labels are defined by the legacy daily catalogue.
-      if (field.catalogId.startsWith('FLD-DAILY-') &&
+      if (field.catalogId?.startsWith('FLD-DAILY-') == true &&
           (field.id == 'maxTemp' || field.id == 'maxHumidity')) {
         final minimumId =
             field.id == 'maxTemp' ? 'minTemp' : 'minHumidity';
