@@ -116,8 +116,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     super.initState();
     for (final field in widget.fields) {
       final initial = widget.initialValues[field.id];
-      if (field.kind == MetraFieldKind.choice &&
-          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+      if (field.kind == MetraFieldKind.choice) {
         final candidate = initial?.toString();
         final available = _effectiveChoices(field);
         _choices[field.id] =
@@ -351,8 +350,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (field.kind == MetraFieldKind.boolean) {
       return _booleans[field.id] ?? false;
     }
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+    if (field.kind == MetraFieldKind.choice) {
       return _choices[field.id];
     }
     final value = _controllers[field.id]!.text.trim();
@@ -428,10 +426,8 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       );
     }
     final effectiveChoices = _effectiveChoices(field);
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
-      final hasUnavailableDependencyChoices =
-          field.choicesByDependency.isNotEmpty && effectiveChoices.isEmpty;
+    if (field.kind == MetraFieldKind.choice) {
+      final hasUnavailableDependencyChoices = effectiveChoices.isEmpty;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -468,7 +464,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           if (hasUnavailableDependencyChoices) ...[
             const SizedBox(height: 6),
             Text(
-              'لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.',
+              'لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.',
               key: Key('unavailable-choice-${field.id}'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
