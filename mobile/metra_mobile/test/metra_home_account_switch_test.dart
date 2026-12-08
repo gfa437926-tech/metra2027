@@ -167,4 +167,31 @@ void main() {
       findsOneWidget,
     );
   });
+  testWidgets('opens the account hub from the workspace app bar',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(
+        api: api,
+        userId: 'account-a',
+        userEmail: 'operator@example.test',
+      ),
+    ));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('الحساب الشخصي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('operator@example.test'), findsOneWidget);
+    expect(find.text('طلب تسجيل على محطة'), findsOneWidget);
+    expect(find.text('حالة طلب التسجيل'), findsOneWidget);
+    expect(find.text('تغيير كلمة المرور'), findsOneWidget);
+  });
+
 }
