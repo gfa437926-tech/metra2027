@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 
@@ -83,6 +85,21 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                     subtitle: Text('${item.observedAt.toLocal()} • ${item.status}',
                       maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
+                  if (item.payload.isNotEmpty)
+                    ExpansionTile(
+                      title: const Text('تفاصيل الرصد'),
+                      leading: const Icon(Icons.subject_outlined),
+                      children: item.payload.entries.map((entry) => ListTile(
+                        dense: true,
+                        title: Text(entry.key, textDirection: TextDirection.ltr),
+                        subtitle: Text(
+                          _displayPayloadValue(entry.value),
+                          textDirection: TextDirection.rtl,
+                          maxLines: 5,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )).toList(growable: false),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: Row(children: [
@@ -201,6 +218,12 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
         setState(() => _pendingObservationIds.remove(item.id));
       }
     }
+  }
+
+  String _displayPayloadValue(Object? value) {
+    if (value == null) return '—';
+    if (value is Map || value is List) return jsonEncode(value);
+    return value.toString();
   }
 
   String _typeLabel(String type) => switch (type) {
