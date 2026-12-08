@@ -59,3 +59,25 @@ public sealed class BackendModeIsolationTests
         public HttpClient CreateClient(string name) => new();
     }
 }
+
+    [Fact]
+    public async Task Local_mode_reports_liveness_but_never_reports_dependency_readiness()
+    {
+        using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["METRA_BACKEND_MODE"] = "local",
+                    ["Supabase:Url"] = "https://stale-project.supabase.co",
+                    ["Supabase:ServiceRoleKey"] = "stale-test-secret"
+                })));
+
+        using var client = factory.CreateClient();
+
+        using var health = await client.GetAsync("/api/v1/health");
+        using var readiness = await client.GetAsync("/api/v1/ready");
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
+    }
+}
