@@ -2,14 +2,16 @@ namespace Metra.Api.Security;
 
 /// <summary>
 /// Applies the backend-provider isolation boundary before service registration.
-/// Unknown modes deliberately fail closed by removing remote Supabase settings.
+/// Local, NITC, and unknown modes deliberately fail closed until their own
+/// persistence and authentication providers are registered. Only explicit
+/// Supabase mode may consume Supabase credentials.
 /// </summary>
 public static class BackendModeConfiguration
 {
     public static string Apply(ConfigurationManager configuration)
     {
         var backendMode = configuration["METRA_BACKEND_MODE"] ?? "supabase";
-        if (backendMode is not ("supabase" or "nitc"))
+        if (backendMode != "supabase")
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
