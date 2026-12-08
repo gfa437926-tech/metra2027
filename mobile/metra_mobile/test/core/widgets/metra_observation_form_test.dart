@@ -895,4 +895,175 @@ void main() {
     }
   });
 
+
+  test('hourly conditional fields follow the server UTC-hour rules', () {
+    final fields = {
+      for (final field in ObservationFieldCatalogs.hourly) field.id: field,
+    };
+    const synopticHours = ['00', '03', '06', '09', '12', '15', '18', '21'];
+    const precipitationHours = ['00', '06', '12', '18'];
+
+    for (final id in ['pressureSlope', 'pressureShape', 'pastWeather']) {
+      expect(fields[id]?.required, isTrue, reason: id);
+      expect(fields[id]?.visibleWhenField, 'utcTime', reason: id);
+      expect(fields[id]?.visibleWhenValues, synopticHours, reason: id);
+    }
+    final precipitation = fields['precipitationAmount']!;
+    expect(precipitation.required, isTrue);
+    expect(precipitation.visibleWhenField, 'utcTime');
+    expect(precipitation.visibleWhenValues, precipitationHours);
+    expect(precipitation.minimum, 0);
+    expect(precipitation.maximum, 999.9);
+  });
+
+  testWidgets('hourly conditional fields are hidden outside their UTC windows',
+      (tester) async {
+    final conditionalIds = {
+      'utcTime',
+      'pressureSlope',
+      'pressureShape',
+      'pastWeather',
+      'precipitationAmount',
+    };
+    final fields = ObservationFieldCatalogs.hourly
+        .where((field) => conditionalIds.contains(field.id))
+        .toList();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            key: const ValueKey('hourly-non-synoptic'),
+            title: 'اختبار الرصد الساعي',
+            fields: fields,
+            initialValues: const {'utcTime': '01'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('ميل الضغط'), findsNothing);
+    expect(find.text('شكل الضغط'), findsNothing);
+    expect(find.text('الطقس الغابر'), findsNothing);
+    expect(find.text('كمية الهطول'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            key: const ValueKey('hourly-synoptic-six'),
+            title: 'اختبار الرصد الساعي',
+            fields: fields,
+            initialValues: const {'utcTime': '06'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('ميل الضغط'), findsOneWidget);
+    expect(find.text('شكل الضغط'), findsOneWidget);
+    expect(find.text('الطقس الغابر'), findsOneWidget);
+    expect(find.text('كمية الهطول'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            key: const ValueKey('hourly-synoptic-three'),
+            title: 'اختبار الرصد الساعي',
+            fields: fields,
+            initialValues: const {'utcTime': '03'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('ميل الضغط'), findsOneWidget);
+    expect(find.text('شكل الضغط'), findsOneWidget);
+    expect(find.text('الطقس الغابر'), findsOneWidget);
+    expect(find.text('كمية الهطول'), findsNothing);
+  });
+
+  testWidgets('hourly hidden conditional fields are omitted from submitted values',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    final conditionalIds = {
+      'utcTime',
+      'pressureSlope',
+      'pressureShape',
+      'pastWeather',
+      'precipitationAmount',
+    };
+    final fields = ObservationFieldCatalogs.hourly
+        .where((field) => conditionalIds.contains(field.id))
+        .toList();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حفظ الرصد الساعي',
+            fields: fields,
+            initialValues: const {
+              'utcTime': '01',
+              'pressureSlope': '2.3',
+              'pressureShape': '5',
+              'pastWeather': '0',
+              'precipitationAmount': '001.0',
+            },
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(submitted, isNotNull);
+    expect(submitted, containsPair('utcTime', '01'));
+    expect(submitted!.containsKey('pressureSlope'), isFalse);
+    expect(submitted!.containsKey('pressureShape'), isFalse);
+    expect(submitted!.containsKey('pastWeather'), isFalse);
+    expect(submitted!.containsKey('precipitationAmount'), isFalse);
+  });
+
+  testWidgets('hourly conditional fields become required only when visible',
+      (tester) async {
+    final conditionalIds = {
+      'utcTime',
+      'pressureSlope',
+      'pressureShape',
+      'pastWeather',
+      'precipitationAmount',
+    };
+    final fields = ObservationFieldCatalogs.hourly
+        .where((field) => conditionalIds.contains(field.id))
+        .toList();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الحقول الشرطية',
+            fields: fields,
+            initialValues: const {'utcTime': '06'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('هذا الحقل مطلوب'), findsNWidgets(4));
+  });
+
 }
