@@ -60,8 +60,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('إجمالي البلاغات'), findsOneWidget);
-    expect(find.text('التشغيل والبيانات غير موصولين بعد'), findsOneWidget);
-    expect(find.textContaining('عقد خادم 2027 موثق ومختبر'), findsOneWidget);
+    expect(find.text('المؤشرات'), findsOneWidget);
+    expect(find.text('قائمة البلاغات'), findsOneWidget);
+    expect(find.text('إدارة البلاغ'), findsOneWidget);
+    expect(find.text('متوسط زمن الحل'), findsOneWidget);
+    expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
   });
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
@@ -164,6 +167,53 @@ void main() {
     await tester.tap(find.text('إدارة الشبكة والمحطات').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('لا يوجد عميل API موثوق'), findsOneWidget);
+  });
+
+
+  testWidgets('shows telecom manager filters and disabled workflow actions',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1800));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await tester.tap(find.text('إدارة الاتصالات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('قائمة البلاغات'), findsOneWidget);
+    await tester.tap(find.text('قائمة البلاغات'));
+    await tester.pumpAndSettle();
+    expect(find.text('حالة البلاغ'), findsOneWidget);
+    expect(find.text('الأهمية / الشدة'), findsOneWidget);
+    expect(find.text('قائمة البلاغات غير متاحة'), findsOneWidget);
+
+    await tester.tap(find.text('إدارة البلاغ'));
+    await tester.pumpAndSettle();
+    expect(find.text('نوع الجهاز أو المشكلة'), findsOneWidget);
+    expect(find.text('إرفاق صور أو ملفات داعمة'), findsOneWidget);
+  });
+
+  testWidgets('shows workshop repair progress and assignment fields',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1800));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await tester.tap(find.text('إدارة الورش والصيانة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إدارة البلاغ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('نسبة تقدم الإصلاح'), findsOneWidget);
+    expect(find.text('الفني المسؤول'), findsOneWidget);
+    expect(find.text('تاريخ الإصلاح المتوقع'), findsOneWidget);
   });
 
 }
