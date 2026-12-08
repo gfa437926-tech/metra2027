@@ -34,10 +34,10 @@ The container listens on port 8080 and runs as the non-root `app` user supplied 
 ## Provider implementation status
 
 - `supabase`: supported service registration; requires server-side Supabase URL/service-role secret and Supabase Auth JWT issuer.
-- `nitc`: currently uses the same Supabase-backed service registrations as `supabase`. It is a configuration label only, **not** a separate NITC PostgreSQL integration. Do not deploy under the assumption that this selects a native PostgreSQL provider.
-- `local` and unknown values: fail closed by clearing remote Supabase settings. No local durable database or local authentication provider is registered; readiness remains unavailable.
+- `supabase`: the only currently registered operational provider. It requires the server-side Supabase URL/service-role secret and the matching Supabase Auth JWT issuer.
+- `local`, `nitc`, and unknown values: `BackendModeConfiguration` clears the Supabase URL, service-role key, and remote JWT authority before service registration. No native PostgreSQL persistence provider, local identity/token issuer, or corresponding authorization adapter is registered for these modes; readiness therefore remains unavailable (503). `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
 
-A native NITC or local provider requires a separately reviewed implementation of durable transactional persistence, authentication, authorization, readiness probes, and integration tests. No database schema, migration, RPC, or production data change is included in this repository configuration switch.
+A native local/NITC provider requires a separately reviewed implementation of durable transactional persistence, authentication, authorization, readiness probes, and integration tests. The current mode switch is an isolation boundary only; it does not create a database, migrate schema, add RPCs, or modify production data.
 
 ## Hosting configuration
 
