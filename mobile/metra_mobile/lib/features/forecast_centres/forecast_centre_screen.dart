@@ -27,8 +27,22 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
     _stationsFuture = widget.api.getAllStationDirectory();
   }
 
+  @override
+  void didUpdateWidget(covariant ForecastCentreScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      _selectedIds.clear();
+      _referenceId = null;
+      _stationsFuture = widget.api.getAllStationDirectory();
+    }
+  }
+
   void _reload() {
     setState(() {
+      // A refreshed directory may reflect changed permissions or station
+      // metadata. Never carry a previous comparison selection into it.
+      _selectedIds.clear();
+      _referenceId = null;
       _stationsFuture = widget.api.getAllStationDirectory();
     });
   }
