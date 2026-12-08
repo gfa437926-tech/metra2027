@@ -71,7 +71,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
 }
 
 class _LegacyModule {
-  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType, this.reportType, this.workspace});
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType, this.serverForm, this.reportType, this.workspace});
   final String title;
   final String subtitle;
   final IconData icon;
