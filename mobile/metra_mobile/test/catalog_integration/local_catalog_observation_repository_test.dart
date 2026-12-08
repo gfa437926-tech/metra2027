@@ -96,10 +96,12 @@ void main() {
       type: CatalogFormType.soil,
       stationId: 'station-a',
       values: {
-        'observationDate': '2026-11-17',
-        'responsibilityAgreement': true,
-        'depth5': '18.5',
-        'depth10': '17',
+        'utcTime': '06',
+        'responsibilityConfirmed': true,
+        'soilTemp5cm': '18.5',
+        'soilTemp10cm': '17',
+        'soilTemp20cm': '#',
+        'soilTemp50cm': '16.2',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
@@ -272,4 +274,51 @@ void main() {
     ]));
     expect(ids.length, 13);
   });
+  test('soil catalogue matches legacy controls and preserves missing marker', () async {
+    final fields = repo.fieldsFor(CatalogFormType.soil);
+    final ids = fields.map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'utcTime', 'soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm',
+      'soilTemp50cm', 'observerNotes', 'responsibilityConfirmed',
+    ]));
+    expect(ids.length, 7);
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final field = fields.singleWhere((field) => field.id == id);
+      expect(field.specialValues, contains('#'));
+      expect(field.required, isTrue);
+    }
+    final result = await repo.submitLocal(
+      type: CatalogFormType.soil,
+      stationId: 'station-a',
+      values: const {
+        'utcTime': '12',
+        'soilTemp5cm': '#',
+        'soilTemp10cm': '-2.5',
+        'soilTemp20cm': '0',
+        'soilTemp50cm': '50',
+        'responsibilityConfirmed': true,
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.values['soilTemp5cm'], '#');
+  });
+
+  test('soil rejects invalid UTC and out-of-range temperatures', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.soil,
+      stationId: 'station-a',
+      values: const {
+        'utcTime': '03',
+        'soilTemp5cm': '50.1',
+        'soilTemp10cm': '0',
+        'soilTemp20cm': '#',
+        'soilTemp50cm': '-20',
+        'responsibilityConfirmed': true,
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('utcTime'), isTrue);
+    expect(result.validationErrors.containsKey('soilTemp5cm'), isTrue);
+  });
+
 }
