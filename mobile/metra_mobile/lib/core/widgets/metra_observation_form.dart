@@ -24,6 +24,7 @@ class MetraObservationField {
     this.unit,
     this.minimum,
     this.maximum,
+    this.minLength = 0,
     this.maxLength = 256,
     this.choices = const [],
     this.specialValues = const [],
@@ -41,6 +42,7 @@ class MetraObservationField {
   final String? unit;
   final num? minimum;
   final num? maximum;
+  final int minLength;
   final int maxLength;
   final List<String> choices;
   /// Explicit non-numeric values accepted by numeric legacy fields (e.g. '#').
@@ -249,6 +251,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       }
     }
 
+    if (value.length < field.minLength) {
+      return 'الحد الأدنى ${field.minLength} محرف';
+    }
     if (value.length > field.maxLength) {
       return 'الحد الأقصى ${field.maxLength} محرف';
     }
