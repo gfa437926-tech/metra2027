@@ -15,6 +15,9 @@ void main() {
     expect(find.text('نوع التقرير'), findsOneWidget);
     expect(find.text('تحديد فترة التقرير'), findsNothing);
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+    expect(find.text('المحطة'), findsNothing);
+    expect(find.text('تصدير Excel'), findsOneWidget);
+    expect(find.text('تصدير PDF'), findsOneWidget);
     expect(
       find.textContaining('لا توجد نتائج أو أرقام أو ملفات تصدير'),
       findsOneWidget,
