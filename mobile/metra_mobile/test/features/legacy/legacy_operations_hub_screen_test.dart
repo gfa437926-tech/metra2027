@@ -17,6 +17,13 @@ void main() {
     );
 
     expect(find.text('مركز واجهات METRA القديم'), findsOneWidget);
+    expect(find.text('الرصد الزراعي'), findsOneWidget);
+    expect(find.text('الرصد المناخي الساعي'), findsOneWidget);
+    expect(find.text('رصد الأمطار'), findsOneWidget);
+    expect(find.text('رصد التربة'), findsOneWidget);
+    expect(find.text('بلاغ أعطال الأجهزة'), findsOneWidget);
+    expect(find.text('بلاغ أعطال الاتصالات'), findsOneWidget);
+    expect(find.text('بلاغات تقنية المعلومات'), findsOneWidget);
     expect(find.text('لوحة المدير العام'), findsOneWidget);
     expect(find.text('إدارة الشبكة والمحطات'), findsOneWidget);
     expect(find.text('إدارة تقنية المعلومات'), findsOneWidget);
