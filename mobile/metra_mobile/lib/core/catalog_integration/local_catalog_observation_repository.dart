@@ -82,6 +82,33 @@ class LocalCatalogObservationRepository
       if (requiredForMode.isEmpty) {
         errors['reportMode'] = 'اختر نوع البلاغ أولاً';
       }
+      if (mode == 'بلاغ عطل جهاز') {
+        const measurementTypesByStation = <String, Set<String>>{
+          'automatic': {
+            'temperature_sensor', 'humidity_sensor', 'pressure_sensor',
+            'wind_speed_sensor', 'wind_direction_sensor', 'rain_sensor',
+            'wireless_transmitter', 'communication_modem', 'solar_panel',
+          },
+          'classic': {
+            'thermometer', 'hygrometer', 'barometer', 'anemometer',
+            'windvane', 'rain_gauge', 'pyranometer', 'heliograph',
+            'visibility_meter',
+          },
+          'special': {
+            'agricultural', 'marine', 'aviation', 'environmental',
+            'research', 'early_warning',
+          },
+        };
+        final stationType = values['stationType']?.toString().trim();
+        final measurementType = values['measurementType']?.toString().trim();
+        final allowed = measurementTypesByStation[stationType];
+        if (allowed == null) {
+          errors['stationType'] = 'اختر نوع المحطة';
+        } else if (measurementType != null && measurementType.isNotEmpty &&
+            !allowed.contains(measurementType)) {
+          errors['measurementType'] = 'نوع الجهاز لا يتوافق مع نوع المحطة المختار';
+        }
+      }
       for (final fieldId in requiredForMode) {
         if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
           errors[fieldId] = 'هذا الحقل مطلوب لهذا النوع من البلاغ';
