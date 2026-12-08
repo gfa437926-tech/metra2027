@@ -117,4 +117,61 @@ void main() {
     expect(submitted!.containsKey('deviceType'), isFalse);
     expect(submitted, containsPair('manualType', 'مقياس مطر قديم'));
   });
+
+  testWidgets('partial numeric input does not crash draft collection',
+      (tester) async {
+    Object? latestValue;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الإدخال الرقمي',
+            fields: const [
+              MetraObservationField(
+                id: 'amount',
+                label: 'الكمية',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onValuesChanged: (values) => latestValue = values['amount'],
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), '-');
+    await tester.pump();
+
+    expect(latestValue, '-');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown conditional dependency hides the field safely',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الاعتماد',
+            fields: const [
+              MetraObservationField(
+                id: 'orphan',
+                label: 'حقل بلا اعتماد',
+                visibleWhenField: 'missingController',
+                visibleWhenValues: ['yes'],
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('حقل بلا اعتماد'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
