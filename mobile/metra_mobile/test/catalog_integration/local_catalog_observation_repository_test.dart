@@ -293,9 +293,9 @@ void main() {
     expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
     expect(result.values.keys, unorderedEquals(visible.keys));
     final saved = drafts.get('station-a', CatalogFormType.faultEquipment.code)!;
-    expect(saved.keys, unorderedEquals(visible.keys));
-    expect(saved, isNot(contains('unknownInjectedKey')));
-    expect(saved, isNot(contains('failureDescription')));
+    expect(saved.values.keys, unorderedEquals(visible.keys));
+    expect(saved.values, isNot(contains('unknownInjectedKey')));
+    expect(saved.values, isNot(contains('failureDescription')));
   });
 
   test('fault form required fields follow selected device or report mode',
