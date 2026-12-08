@@ -119,6 +119,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
