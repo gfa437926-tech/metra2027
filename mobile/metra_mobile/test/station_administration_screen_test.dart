@@ -35,7 +35,7 @@ void main() {
 
   http.Response emptyList() => http.Response('[]', 200);
 
-  testWidgets('renders four admin tabs in RTL shell', (tester) async {
+  testWidgets('renders station overview and four operational tabs in RTL shell', (tester) async {
     final api = apiWith((_) async => emptyList());
     await tester.pumpWidget(
       MaterialApp(
@@ -45,10 +45,50 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('ملخص المحطة'), findsOneWidget);
     expect(find.text('مستخدمو المحطة'), findsOneWidget);
     expect(find.text('طلبات التسجيل'), findsOneWidget);
     expect(find.text('أرصاد للمراجعة'), findsOneWidget);
     expect(find.text('سجل التدقيق'), findsOneWidget);
+    api.close();
+  });
+
+
+  testWidgets('station overview counts only records returned for that station',
+      (tester) async {
+    final api = apiWith((request) async {
+      if (request.url.path.contains('registration-requests')) {
+        return jsonOk([registrationRequest()]);
+      }
+      if (request.url.path.contains('/users')) {
+        return jsonOk([
+          {'id': 'user-1', 'name': 'مستخدم 1'},
+          {'id': 'user-2', 'name': 'مستخدم 2'},
+        ]);
+      }
+      if (request.url.path.contains('/observations')) {
+        return jsonOk([]);
+      }
+      if (request.url.path.contains('/audit')) {
+        return jsonOk([{'id': 'audit-1'}]);
+      }
+      return emptyList();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StationAdministrationScreen(api: api, stationId: stationId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ملخص المحطة المحددة'), findsOneWidget);
+    expect(find.text('مستخدمو المحطة'), findsOneWidget);
+    expect(find.text('طلبات التسجيل'), findsOneWidget);
+    expect(find.text('رصدات بانتظار المراجعة'), findsOneWidget);
+    expect(find.text('سجلات التدقيق'), findsOneWidget);
+    expect(find.textContaining('للمحطة المختارة فقط'), findsOneWidget);
     api.close();
   });
 
