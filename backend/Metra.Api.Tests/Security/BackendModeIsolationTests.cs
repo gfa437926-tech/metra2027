@@ -54,12 +54,6 @@ public sealed class BackendModeIsolationTests
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private sealed class TestHttpClientFactory : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new();
-    }
-}
-
     [Fact]
     public async Task Local_mode_reports_liveness_but_never_reports_dependency_readiness()
     {
@@ -79,5 +73,10 @@ public sealed class BackendModeIsolationTests
 
         Assert.Equal(System.Net.HttpStatusCode.OK, health.StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
+    }
+
+    private sealed class TestHttpClientFactory : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new();
     }
 }
