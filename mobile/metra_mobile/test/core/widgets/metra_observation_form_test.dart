@@ -3,6 +3,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 
 void main() {
+
+  testWidgets('IT problem field choices follow the selected bulletin', (tester) async {
+    final fields = <MetraObservationField>[
+      const MetraObservationField(
+        id: 'bulletinType',
+        label: 'نوع النشرة',
+        kind: MetraFieldKind.choice,
+        required: true,
+        choices: ['ساعي سينوب', 'يومي مناخي'],
+      ),
+      const MetraObservationField(
+        id: 'problemField',
+        label: 'الحقل الذي به المشكلة',
+        kind: MetraFieldKind.choice,
+        required: true,
+        visibleWhenField: 'bulletinType',
+        visibleWhenValues: ['ساعي سينوب', 'يومي مناخي'],
+        choicesByDependency: {
+          'ساعي سينوب': ['الرطوبة النسبية %', 'درجة الحرارة الجافة'],
+          'يومي مناخي': ['يوم الرصد', 'الهطول لأقرب عشر مم'],
+        },
+      ),
+    ];
+    Map<String, Object?>? latest;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MetraObservationForm(
+          title: 'اختبار حقول النشرات',
+          fields: fields,
+          initialValues: const {'bulletinType': 'ساعي سينوب'},
+          embedded: true,
+          onValuesChanged: (values) => latest = values,
+          onSubmit: (_) async {},
+        ),
+      ),
+    ));
+    expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('يومي مناخي').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.pumpAndSettle();
+    expect(find.text('الهطول لأقرب عشر مم'), findsOneWidget);
+    expect(find.text('الرطوبة النسبية %'), findsNothing);
+    expect(latest, isNotNull);
+    expect(latest!.containsKey('problemField'), isFalse);
+  });
+
+
   testWidgets('catalogue form renders only the selected conditional branch',
       (tester) async {
     final fields = <MetraObservationField>[
