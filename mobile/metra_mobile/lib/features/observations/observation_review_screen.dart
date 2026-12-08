@@ -194,21 +194,25 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
     }
 
     if (!mounted || _pendingObservationIds.contains(item.id)) return;
+    final requestApi = widget.api;
+    final requestStationId = widget.stationId;
     setState(() => _pendingObservationIds.add(item.id));
     try {
-      await widget.api.decideObservation(
-        stationId: widget.stationId,
+      await requestApi.decideObservation(
+        stationId: requestStationId,
         observationId: item.id,
         decision: decision,
         note: note,
       );
-      if (!mounted) return;
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إرسال قرار المراجعة')),
       );
       await _refresh();
     } on MetraApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
       final message = error.statusCode == 403
           ? 'ليست لديك صلاحية تنفيذ هذا القرار'
           : error.statusCode == 409
@@ -218,12 +222,14 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
         SnackBar(content: Text(message)),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('حدث خطأ غير متوقع أثناء إرسال القرار')),
       );
     } finally {
-      if (mounted) {
+      if (mounted && widget.api == requestApi &&
+          widget.stationId == requestStationId) {
         setState(() => _pendingObservationIds.remove(item.id));
       }
     }
