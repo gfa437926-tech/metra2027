@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 /// rows or call undocumented endpoints; live reports remain unavailable until
 /// the server exposes an approved reporting contract.
 class ObservationReportsScreen extends StatefulWidget {
-  const ObservationReportsScreen({super.key});
+  const ObservationReportsScreen({super.key, this.initialType = 'كل الأنواع'});
+
+  final String initialType;
 
   @override
   State<ObservationReportsScreen> createState() =>
@@ -21,9 +23,12 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     'المناخ الساعي',
     'الرصد الزراعي',
     'الظواهر الجوية',
+    'التحليل المناخي',
   ];
 
-  String _selectedType = _types.first;
+  late String _selectedType = _types.contains(widget.initialType)
+      ? widget.initialType
+      : _types.first;
   DateTimeRange? _period;
 
   String _dateLabel() {
