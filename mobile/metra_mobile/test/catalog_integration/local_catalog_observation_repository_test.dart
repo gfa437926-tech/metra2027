@@ -39,8 +39,12 @@ void main() {
       for (final field in fields) {
         if (field.kind == MetraFieldKind.boolean) {
           values[field.id] = true;
-        } else if (field.required) {
+        } else if (field.id == 'observationDate') {
           values[field.id] = '2026-11-17';
+        } else if (field.id == 'rainAmount') {
+          values[field.id] = '001.0';
+        } else if (field.id == 'snowDepth') {
+          values[field.id] = '001';
         } else {
           values[field.id] = '1';
         }
@@ -74,6 +78,22 @@ void main() {
     for (final type in CatalogFormType.values) {
       expect(repo.fieldsFor(type), isNotEmpty, reason: type.code);
     }
+  });
+
+
+  test('rainfall accepts legacy # marker without coercing it to zero', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.rainfall,
+      stationId: 'station-a',
+      values: const {
+        'observationDate': '2026-11-17',
+        'responsibilityAgreement': true,
+        'rainAmount': '#',
+        'snowDepth': '000',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.values['rainAmount'], '#');
   });
 
   test('rainfall rejects non-numeric rainAmount after decimal kind', () async {
