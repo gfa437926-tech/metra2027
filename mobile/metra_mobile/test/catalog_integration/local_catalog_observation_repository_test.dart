@@ -81,6 +81,37 @@ void main() {
   });
 
 
+
+  test('IT fault catalogue includes all conditional legacy detail fields', () {
+    final ids = ObservationFieldCatalogs.faultit.map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'fieldName', 'suggestedName', 'currentValue', 'expectedValue',
+      'currentUnit', 'correctUnit', 'currentMask', 'suggestedMask',
+      'fieldConditions', 'conditionIssue', 'extraFieldName', 'whyExtra',
+      'missingFieldName', 'fieldImportance', 'extraDetails',
+    ]));
+  });
+
+  test('IT fault validates details for the selected problem category', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultIt,
+      stationId: 'station-a',
+      values: const {
+        'reporterName': 'مستخدم الاختبار',
+        'reporterPosition': 'راصد',
+        'reporterPhone': '0912345678',
+        'bulletinType': 'ساعي مناخي',
+        'problemField': 'درجة الحرارة',
+        'problemType': 'قيمة الحقل',
+        'problemDescription': 'القيمة المسجلة غير صحيحة',
+        'problemUrgency': 'عالية',
+        'currentValue': '20',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('expectedValue'), isTrue);
+  });
+
   test('rainfall accepts legacy # marker without coercing it to zero', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.rainfall,
