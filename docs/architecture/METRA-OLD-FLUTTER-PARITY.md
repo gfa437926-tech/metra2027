@@ -200,3 +200,15 @@ The equipment-fault catalogue now distinguishes the legacy equipment-failure pat
 The telecom-fault catalogue now starts with a device category and conditionally validates the matching device-type/brand or tower-height fields for phone, tower, satellite, fax, computer, laptop, printer, network, or Wi-Fi. Its device and failure choices were aligned with the legacy page options. IT report filters were removed from the report-submission form because they belong to the manager/query UI, not the reporter form.
 
 These changes improve local form usability and field coverage only. The repository still saves device-local drafts/records; it does not submit faults to the server or create a central repair ticket.
+
+## Reporting and fault API contract design checkpoint (2026-12-09)
+
+Added `docs/architecture/LEGACY-REPORTING-AND-OPERATIONS-API-PROPOSAL.md` as a **proposal only**. It records the currently verified API surface, the existing station permission model, candidate (not active) report/fault permission codes, proposed bounded report search/pagination and export-job contracts, and a proposed fault ticket lifecycle with explicit transition/audit requirements. It also defines the approval gates needed before implementation.
+
+This does not create routes, DTOs, grants, database objects, RLS, RPCs, migrations, storage, or Flutter network calls. The current server remains limited to its existing observation, review, station, user, assignment, audit, registration and authority-access capabilities. All new report/incident actions remain unavailable.
+
+### Agricultural and hourly-climate local form field correction
+
+The Flutter agricultural catalogue now uses the 31 legacy data field IDs from the inspected source page rather than the earlier non-equivalent `currentDate`/`avgTemp`/`soilTemp` set. The hourly-climate catalogue now uses the 13 legacy visible data IDs (`utcTime`, dry/wet temperature, relative humidity, vapour pressure, dew point, wind direction/speed and averages, total cloud cover, notes and responsibility acknowledgement) rather than the unrelated station/sea-level pressure, visibility, weather-code and observation-date controls.
+
+Added catalogue tests assert the complete field-ID sets and counts. This is local capture-field parity only: no central submission, report browsing, approval lifecycle or server persistence is implied. Units/validation and any script-derived conditions still require full source-level sign-off before a server contract is frozen.
