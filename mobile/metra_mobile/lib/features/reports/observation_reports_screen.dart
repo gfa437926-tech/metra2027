@@ -97,7 +97,6 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     Widget select(String label, List<String> values) => Padding(
       padding: const EdgeInsets.only(top: 12),
       child: DropdownButtonFormField<String>(
-        enabled: false,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
@@ -242,7 +241,6 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       builder: (context, snapshot) {
                         final stations = snapshot.data ?? const <StationDirectoryItem>[];
                         return DropdownButtonFormField<String>(
-                          enabled: false,
                           value: stations.any((station) => station.id == _stationId)
                               ? _stationId
                               : null,
