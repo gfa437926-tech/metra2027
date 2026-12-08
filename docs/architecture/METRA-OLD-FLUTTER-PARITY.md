@@ -12,7 +12,7 @@ METRA is an observation-data collection, validation, review, management, and arc
 
 ## Legacy inventory
 
-The legacy tree contains 111 files, including 26 HTML pages:
+The legacy tree contains 111 files, including 27 HTML documents (23 business entry pages plus shell/navigation and a sidebar fragment):
 
 | Legacy area | Legacy entry pages | Flutter status at comparison commit |
 |---|---|---|
@@ -114,7 +114,7 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 
 ## Work order
 
-- [x] Inventory the legacy repository tree and identify the 26 HTML entry pages.
+- [x] Inventory the legacy repository tree and identify all 27 HTML documents and distinguish 23 business entry pages from shell/navigation and sidebar fragments.
 - [x] Compare the inventory against the Flutter source tree and current navigation.
 - [ ] Extract each legacy page's actual visible controls and all loaded scripts.
 - [ ] Build a field-by-field mapping for hourly, daily, rainfall, soil, agricultural and hourly-climate observations.
@@ -153,7 +153,7 @@ The legacy repository tree was enumerated at baseline `cd96e9e3ce68b0c109b4e4781
 
 PR #60 now surfaces the seven local catalogue families plus the three existing server-backed observation forms (hourly, daily, and phenomenon) in the legacy operations hub. The two capture forms route to the existing .NET-backed Flutter screens when both a selected station and the API client are supplied; the legacy review entry routes to the existing observation-review screen. If either prerequisite is absent, the screen fails closed. This is navigation reuse of existing workflows, not a claim that every legacy field, validation rule, report, or action has been migrated.
 
-The current hub therefore exposes 23 business destinations: 2 existing server-backed capture forms, 7 local-only catalogue forms, 1 review workspace, 5 manager/operations workspaces, and 8 report/analysis destinations. **Exposure in the hub is not functional parity.** Manager dashboards, report queries/filters/results/exports, agricultural and hourly-climate field mapping, fault dispatch and repair lifecycle, and legacy shell role-based navigation remain open until source behavior, approved API contracts, permissions, and acceptance tests are matched.
+The current hub exposes all 23 legacy business destinations: 2 existing server-backed capture forms, 7 local-only catalogue forms, 1 review workspace, 5 manager/operations workspaces, and 8 report/analysis destinations. **Exposure in the hub is not functional parity.** Manager dashboards, report queries/filters/results/exports, agricultural and hourly-climate field mapping, fault dispatch and repair lifecycle, and legacy shell role-based navigation remain open until source behavior, approved API contracts, permissions, and acceptance tests are matched.
 
 ## Flutter legacy routing increment (2026-12-08, follow-up)
 
