@@ -285,17 +285,21 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         final minimumText = _controllers[minimumId]?.text.trim() ?? '';
         final minimum = num.tryParse(minimumText);
         if (minimum != null && parsed < minimum) {
-          final label = field.id == 'avgHumidity'
-              ? 'متوسط الرطوبة'
-              : field.id == 'maxAirTemp'
-                  ? 'حرارة الهواء العظمى'
-                  : 'حرارة سطح التربة العظمى';
-          final minimumLabel = field.id == 'avgHumidity'
-              ? 'الرطوبة الصغرى'
-              : field.id == 'maxAirTemp'
-                  ? 'حرارة الهواء الصغرى'
-                  : 'حرارة سطح التربة الصغرى';
-          return field.id == 'avgHumidity'
+          final isAverage =
+              field.id == 'avgHumidity' || field.id == 'avgEsE';
+          final label = switch (field.id) {
+            'avgHumidity' => 'متوسط الرطوبة',
+            'avgEsE' => 'متوسط ضغط البخار الفعلي',
+            'maxAirTemp' => 'حرارة الهواء العظمى',
+            _ => 'حرارة سطح التربة العظمى',
+          };
+          final minimumLabel = switch (field.id) {
+            'avgHumidity' => 'الرطوبة الصغرى',
+            'avgEsE' => 'ضغط البخار الفعلي الأدنى',
+            'maxAirTemp' => 'حرارة الهواء الصغرى',
+            _ => 'حرارة سطح التربة الصغرى',
+          };
+          return isAverage
               ? 'يجب ألا يقل $label عن $minimumLabel'
               : 'يجب ألا تقل $label عن $minimumLabel';
         }
