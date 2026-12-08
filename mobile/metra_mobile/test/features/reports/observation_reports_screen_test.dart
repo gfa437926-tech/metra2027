@@ -36,4 +36,19 @@ void main() {
 
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
   });
+
+  testWidgets('opens a legacy report destination with its category selected',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(initialType: 'التحليل المناخي'),
+        ),
+      ),
+    );
+
+    expect(find.text('التحليل المناخي'), findsOneWidget);
+    expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+  });
+
 }
