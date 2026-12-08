@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
+import '../forecast_centres/forecast_centre_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
@@ -105,6 +106,10 @@ class _MetraHomeState extends State<MetraHome> {
             accountKey: widget.userId,
           ),
       const NotificationsCenterScreen(),
+      ForecastCentreScreen(
+        key: ValueKey('forecast-centre:\${widget.userId ?? "signed-out"}'),
+        api: widget.api,
+      ),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
       _selectedStationId == null
@@ -138,6 +143,7 @@ class _MetraHomeState extends State<MetraHome> {
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الرصد'),
           NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'الإشعارات'),
+          NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'مراكز التنبؤ'),
           NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'التقارير'),
           NavigationDestination(icon: Icon(Icons.manage_accounts_outlined), selectedIcon: Icon(Icons.manage_accounts), label: 'إدارة المحطة'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'الإعدادات'),
