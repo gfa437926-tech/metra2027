@@ -21,9 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Isolate each validation attempt so a stale run cannot block the latest commit.
-  group: client-ci-${{ github.run_id }}
-  cancel-in-progress: false
+  # Keep only the newest validation for a branch/PR; stale queued runs waste
+  # runner capacity and delay feedback for the candidate commit.
+  group: client-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   angular:
