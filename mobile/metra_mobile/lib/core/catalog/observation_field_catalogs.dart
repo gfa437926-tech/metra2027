@@ -1044,7 +1044,7 @@ class ObservationFieldCatalogs {
       id: 'failureSeverity',
       label: 'شدة عطل الجهاز',
       kind: MetraFieldKind.choice,
-      choices: ['منخفضة', 'متوسطة', 'عالية', 'حرجة'],
+      choices: ['منخفض', 'متوسط', 'مرتفع', 'حرج'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_EQUIPMENT-004',
@@ -1069,7 +1069,7 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementProblem',
       label: 'مشكلة القياس اليدوي',
       kind: MetraFieldKind.choice,
-      choices: ['لا يوجد', 'عطل جزئي', 'عطل كلي'],
+      choices: ['كسر', 'تلف', 'عدم دقة', 'عدم استجابة', 'تآكل', 'أخرى'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_EQUIPMENT-008',
@@ -1320,10 +1320,9 @@ class ObservationFieldCatalogs {
     MetraObservationField(
       catalogId: 'FLD-FAULT_IT-005',
       id: 'problemField',
-      label: 'حقل مشكلة',
-      kind: MetraFieldKind.choice,
+      label: 'الحقل الذي به المشكلة',
+      kind: MetraFieldKind.text,
       required: true,
-      choices: ['برمجيات', 'عتاد', 'شبكة', 'أخرى'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_IT-006',
@@ -1331,7 +1330,7 @@ class ObservationFieldCatalogs {
       label: 'نوع مشكلة',
       kind: MetraFieldKind.choice,
       required: true,
-      choices: ['توقف', 'بطء', 'خطأ بيانات', 'أخرى'],
+      choices: ['اسم الحقل', 'قيمة الحقل', 'الوحدة المستخدمة', 'قناع الإدخال', 'الشروط الخاصة بالحقل', 'حقل زائد', 'حقل ناقص', 'مشكلة أخرى'],
     ),
     MetraObservationField(
       catalogId: 'FLD-FAULT_IT-007',
@@ -1346,7 +1345,7 @@ class ObservationFieldCatalogs {
       label: 'أهمية',
       kind: MetraFieldKind.choice,
       required: true,
-      choices: ['عادي', 'عاجل', 'حرج'],
+      choices: ['منخفضة', 'متوسطة', 'عالية', 'حرجة'],
     ),
   ];
 }
