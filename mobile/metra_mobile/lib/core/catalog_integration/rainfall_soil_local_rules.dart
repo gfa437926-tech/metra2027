@@ -95,7 +95,7 @@ class RainfallSoilLocalRules {
       if (raw == '#') continue;
       final parsed = num.tryParse(raw);
       if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
-        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # عند عدم توفر القياس';
       }
     }
     return errors;
