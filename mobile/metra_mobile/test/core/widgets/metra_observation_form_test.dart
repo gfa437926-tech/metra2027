@@ -199,6 +199,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('minimum text length is validated before submit', (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الحد الأدنى',
+            fields: const [
+              MetraObservationField(
+                id: 'description',
+                label: 'وصف المشكلة',
+                required: true,
+                minLength: 10,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), 'قصير');
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الحد الأدنى 10 محرف'), findsOneWidget);
+    expect(submitted, isNull);
+  });
+
   testWidgets('unknown conditional dependency hides the field safely',
       (tester) async {
     await tester.pumpWidget(
