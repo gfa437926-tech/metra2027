@@ -70,8 +70,286 @@ class RainfallSoilLocalRules {
           'يجب الموافقة على الإقرار قبل المتابعة';
     }
     const patterns = {
-      'rainAmount': r'^\\d{3}\\.\\d$',
+      'rainAmount': r'^\d{3}\.\d,
+      'snowDepth': r'^\d{3},
+    };
+    for (final entry in patterns.entries) {
+      final raw = values[entry.key]?.toString().trim() ?? '';
+      if (raw == '#') continue;
+      if (raw.isEmpty) {
+        errors[entry.key] = 'هذا الحقل مطلوب أو أدخل # لعدم توفر القياس';
+        continue;
+      }
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite ||
+          !RegExp(entry.value).hasMatch(raw)) {
+        errors[entry.key] = entry.key == 'rainAmount'
+            ? 'أدخل كمية الهطول بالتنسيق ###.# أو #'
+            : 'أدخل سماكة الثلوج بالتنسيق ### أو #';
+      } else if (parsed < 0 ||
+          parsed > (entry.key == 'rainAmount' ? 999.9 : 999)) {
+        errors[entry.key] = 'القيمة خارج النطاق المسموح';
+      }
+    }
+    return errors;
+  }
+
+  /// Soil: legacy UTC slot, four required depth values (or '#'), and acknowledgement.
+  static Map<String, String> validateSoil(Map<String, Object?> values) {
+    final errors = <String, String>{};
+    const utcTimes = ['00', '06', '12', '18'];
+    final utc = values['utcTime']?.toString().trim() ?? '';
+    if (!utcTimes.contains(utc)) {
+      errors['utcTime'] = 'اختر توقيت UTC من 00 أو 06 أو 12 أو 18';
+    }
+    if (values['responsibilityConfirmed'] != true) {
+      errors['responsibilityConfirmed'] = 'يجب تأكيد المسؤولية قبل المتابعة';
+    }
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final raw = values[id]?.toString().trim() ?? '';
+      if (raw.isEmpty) {
+        errors[id] = 'درجة الحرارة مطلوبة أو أدخل # عند عدم توفر القياس';
+        continue;
+      }
+      if (raw == '#') continue;
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
+      }
+    }
+    return errors;
+  }
+}
+
+class DecimalFieldParse {
+  const DecimalFieldParse._(this.kind, this.value);
+
+  const DecimalFieldParse.absent() : this._(DecimalFieldParseKind.absent, null);
+  const DecimalFieldParse.invalid()
+    : this._(DecimalFieldParseKind.invalid, null);
+  const DecimalFieldParse.present(num value)
+    : this._(DecimalFieldParseKind.present, value);
+
+  final DecimalFieldParseKind kind;
+  final num? value;
+
+  bool get isAbsent => kind == DecimalFieldParseKind.absent;
+  bool get isInvalid => kind == DecimalFieldParseKind.invalid;
+  bool get isPresent => kind == DecimalFieldParseKind.present;
+  bool get isRecordedZero => isPresent && value == 0;
+}
+
+enum DecimalFieldParseKind { absent, invalid, present }
+,
       'snowDepth': r'^\\d{3}$',
+    };
+    for (final entry in patterns.entries) {
+      final raw = values[entry.key]?.toString().trim() ?? '';
+      if (raw == '#') continue;
+      if (raw.isEmpty) {
+        errors[entry.key] = 'هذا الحقل مطلوب أو أدخل # لعدم توفر القياس';
+        continue;
+      }
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite ||
+          !RegExp(entry.value).hasMatch(raw)) {
+        errors[entry.key] = entry.key == 'rainAmount'
+            ? 'أدخل كمية الهطول بالتنسيق ###.# أو #'
+            : 'أدخل سماكة الثلوج بالتنسيق ### أو #';
+      } else if (parsed < 0 ||
+          parsed > (entry.key == 'rainAmount' ? 999.9 : 999)) {
+        errors[entry.key] = 'القيمة خارج النطاق المسموح';
+      }
+    }
+    return errors;
+  }
+
+  /// Soil: legacy UTC slot, four required depth values (or '#'), and acknowledgement.
+  static Map<String, String> validateSoil(Map<String, Object?> values) {
+    final errors = <String, String>{};
+    const utcTimes = ['00', '06', '12', '18'];
+    final utc = values['utcTime']?.toString().trim() ?? '';
+    if (!utcTimes.contains(utc)) {
+      errors['utcTime'] = 'اختر توقيت UTC من 00 أو 06 أو 12 أو 18';
+    }
+    if (values['responsibilityConfirmed'] != true) {
+      errors['responsibilityConfirmed'] = 'يجب تأكيد المسؤولية قبل المتابعة';
+    }
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final raw = values[id]?.toString().trim() ?? '';
+      if (raw.isEmpty) {
+        errors[id] = 'درجة الحرارة مطلوبة أو أدخل # عند عدم توفر القياس';
+        continue;
+      }
+      if (raw == '#') continue;
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
+      }
+    }
+    return errors;
+  }
+}
+
+class DecimalFieldParse {
+  const DecimalFieldParse._(this.kind, this.value);
+
+  const DecimalFieldParse.absent() : this._(DecimalFieldParseKind.absent, null);
+  const DecimalFieldParse.invalid()
+    : this._(DecimalFieldParseKind.invalid, null);
+  const DecimalFieldParse.present(num value)
+    : this._(DecimalFieldParseKind.present, value);
+
+  final DecimalFieldParseKind kind;
+  final num? value;
+
+  bool get isAbsent => kind == DecimalFieldParseKind.absent;
+  bool get isInvalid => kind == DecimalFieldParseKind.invalid;
+  bool get isPresent => kind == DecimalFieldParseKind.present;
+  bool get isRecordedZero => isPresent && value == 0;
+}
+
+enum DecimalFieldParseKind { absent, invalid, present }
+,
+    };
+    for (final entry in patterns.entries) {
+      final raw = values[entry.key]?.toString().trim() ?? '';
+      if (raw == '#') continue;
+      if (raw.isEmpty) {
+        errors[entry.key] = 'هذا الحقل مطلوب أو أدخل # لعدم توفر القياس';
+        continue;
+      }
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite ||
+          !RegExp(entry.value).hasMatch(raw)) {
+        errors[entry.key] = entry.key == 'rainAmount'
+            ? 'أدخل كمية الهطول بالتنسيق ###.# أو #'
+            : 'أدخل سماكة الثلوج بالتنسيق ### أو #';
+      } else if (parsed < 0 ||
+          parsed > (entry.key == 'rainAmount' ? 999.9 : 999)) {
+        errors[entry.key] = 'القيمة خارج النطاق المسموح';
+      }
+    }
+    return errors;
+  }
+
+  /// Soil: legacy UTC slot, four required depth values (or '#'), and acknowledgement.
+  static Map<String, String> validateSoil(Map<String, Object?> values) {
+    final errors = <String, String>{};
+    const utcTimes = ['00', '06', '12', '18'];
+    final utc = values['utcTime']?.toString().trim() ?? '';
+    if (!utcTimes.contains(utc)) {
+      errors['utcTime'] = 'اختر توقيت UTC من 00 أو 06 أو 12 أو 18';
+    }
+    if (values['responsibilityConfirmed'] != true) {
+      errors['responsibilityConfirmed'] = 'يجب تأكيد المسؤولية قبل المتابعة';
+    }
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final raw = values[id]?.toString().trim() ?? '';
+      if (raw.isEmpty) {
+        errors[id] = 'درجة الحرارة مطلوبة أو أدخل # عند عدم توفر القياس';
+        continue;
+      }
+      if (raw == '#') continue;
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
+      }
+    }
+    return errors;
+  }
+}
+
+class DecimalFieldParse {
+  const DecimalFieldParse._(this.kind, this.value);
+
+  const DecimalFieldParse.absent() : this._(DecimalFieldParseKind.absent, null);
+  const DecimalFieldParse.invalid()
+    : this._(DecimalFieldParseKind.invalid, null);
+  const DecimalFieldParse.present(num value)
+    : this._(DecimalFieldParseKind.present, value);
+
+  final DecimalFieldParseKind kind;
+  final num? value;
+
+  bool get isAbsent => kind == DecimalFieldParseKind.absent;
+  bool get isInvalid => kind == DecimalFieldParseKind.invalid;
+  bool get isPresent => kind == DecimalFieldParseKind.present;
+  bool get isRecordedZero => isPresent && value == 0;
+}
+
+enum DecimalFieldParseKind { absent, invalid, present }
+,
+      'snowDepth': r'^\d{3},
+    };
+    for (final entry in patterns.entries) {
+      final raw = values[entry.key]?.toString().trim() ?? '';
+      if (raw == '#') continue;
+      if (raw.isEmpty) {
+        errors[entry.key] = 'هذا الحقل مطلوب أو أدخل # لعدم توفر القياس';
+        continue;
+      }
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite ||
+          !RegExp(entry.value).hasMatch(raw)) {
+        errors[entry.key] = entry.key == 'rainAmount'
+            ? 'أدخل كمية الهطول بالتنسيق ###.# أو #'
+            : 'أدخل سماكة الثلوج بالتنسيق ### أو #';
+      } else if (parsed < 0 ||
+          parsed > (entry.key == 'rainAmount' ? 999.9 : 999)) {
+        errors[entry.key] = 'القيمة خارج النطاق المسموح';
+      }
+    }
+    return errors;
+  }
+
+  /// Soil: legacy UTC slot, four required depth values (or '#'), and acknowledgement.
+  static Map<String, String> validateSoil(Map<String, Object?> values) {
+    final errors = <String, String>{};
+    const utcTimes = ['00', '06', '12', '18'];
+    final utc = values['utcTime']?.toString().trim() ?? '';
+    if (!utcTimes.contains(utc)) {
+      errors['utcTime'] = 'اختر توقيت UTC من 00 أو 06 أو 12 أو 18';
+    }
+    if (values['responsibilityConfirmed'] != true) {
+      errors['responsibilityConfirmed'] = 'يجب تأكيد المسؤولية قبل المتابعة';
+    }
+    for (final id in ['soilTemp5cm', 'soilTemp10cm', 'soilTemp20cm', 'soilTemp50cm']) {
+      final raw = values[id]?.toString().trim() ?? '';
+      if (raw.isEmpty) {
+        errors[id] = 'درجة الحرارة مطلوبة أو أدخل # عند عدم توفر القياس';
+        continue;
+      }
+      if (raw == '#') continue;
+      final parsed = num.tryParse(raw);
+      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
+        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # لعدم توفر القياس';
+      }
+    }
+    return errors;
+  }
+}
+
+class DecimalFieldParse {
+  const DecimalFieldParse._(this.kind, this.value);
+
+  const DecimalFieldParse.absent() : this._(DecimalFieldParseKind.absent, null);
+  const DecimalFieldParse.invalid()
+    : this._(DecimalFieldParseKind.invalid, null);
+  const DecimalFieldParse.present(num value)
+    : this._(DecimalFieldParseKind.present, value);
+
+  final DecimalFieldParseKind kind;
+  final num? value;
+
+  bool get isAbsent => kind == DecimalFieldParseKind.absent;
+  bool get isInvalid => kind == DecimalFieldParseKind.invalid;
+  bool get isPresent => kind == DecimalFieldParseKind.present;
+  bool get isRecordedZero => isPresent && value == 0;
+}
+
+enum DecimalFieldParseKind { absent, invalid, present }
+,
     };
     for (final entry in patterns.entries) {
       final raw = values[entry.key]?.toString().trim() ?? '';
