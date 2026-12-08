@@ -257,6 +257,22 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         }
       }
 
+      if (field.catalogId?.startsWith('FLD-AGRICULTURAL-') == true &&
+          field.id == 'avgAirTemp') {
+        final minimum = num.tryParse(
+          _controllers['minAirTemp']?.text.trim() ?? '',
+        );
+        final maximum = num.tryParse(
+          _controllers['maxAirTemp']?.text.trim() ?? '',
+        );
+        if (minimum != null && parsed < minimum) {
+          return 'يجب ألا يقل متوسط حرارة الهواء عن الحرارة الصغرى';
+        }
+        if (maximum != null && parsed > maximum) {
+          return 'يجب ألا يزيد متوسط حرارة الهواء عن الحرارة العظمى';
+        }
+      }
+
       const agriculturalMinimumFields = <String, String>{
         'maxAirTemp': 'minAirTemp',
         'maxSoilSurfaceTemp': 'minSoilSurfaceTemp',
