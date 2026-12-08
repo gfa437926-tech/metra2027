@@ -139,6 +139,10 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
     if (_pendingObservationIds.contains(item.id)) return;
+    // Bind the confirmation flow to the station/API that produced this row.
+    // The parent may switch station while the confirmation dialog is open.
+    final requestApi = widget.api;
+    final requestStationId = widget.stationId;
     String? note;
     if (decision == 'return_for_correction') {
       final controller = TextEditingController();
@@ -193,9 +197,12 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
       if (confirmed != true) return;
     }
 
-    if (!mounted || _pendingObservationIds.contains(item.id)) return;
-    final requestApi = widget.api;
-    final requestStationId = widget.stationId;
+    if (!mounted ||
+        widget.api != requestApi ||
+        widget.stationId != requestStationId ||
+        _pendingObservationIds.contains(item.id)) {
+      return;
+    }
     setState(() => _pendingObservationIds.add(item.id));
     try {
       await requestApi.decideObservation(
