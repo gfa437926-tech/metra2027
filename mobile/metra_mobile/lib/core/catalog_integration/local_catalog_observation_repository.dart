@@ -66,6 +66,51 @@ class LocalCatalogObservationRepository
       }
     }
 
+    if (type == CatalogFormType.faultEquipment) {
+      final mode = values['reportMode']?.toString().trim();
+      final requiredForMode = mode == 'بلاغ عطل جهاز'
+          ? const ['failureType', 'failureDescription', 'failureDate', 'failureSeverity']
+          : mode == 'بلاغ عطل قياس يدوي'
+              ? const [
+                  'manualMeasurementType',
+                  'manualMeasurementProblem',
+                  'manualMeasurementDescription',
+                  'manualMeasurementDate',
+                  'manualMeasurementSeverity',
+                ]
+              : const <String>[];
+      if (requiredForMode.isEmpty) {
+        errors['reportMode'] = 'اختر نوع البلاغ أولاً';
+      }
+      for (final fieldId in requiredForMode) {
+        if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
+          errors[fieldId] = 'هذا الحقل مطلوب لهذا النوع من البلاغ';
+        }
+      }
+    } else if (type == CatalogFormType.faultTelecom) {
+      final category = values['deviceCategory']?.toString().trim();
+      const requiredByCategory = <String, List<String>>{
+        'هاتف': ['phoneType', 'phoneBrand'],
+        'برج اتصالات': ['towerType', 'towerHeight'],
+        'قمر صناعي': ['satelliteType', 'satelliteBrand'],
+        'فاكس': ['faxType', 'faxBrand'],
+        'كمبيوتر': ['computerType', 'computerBrand'],
+        'لابتوب': ['laptopType', 'laptopBrand'],
+        'طابعة': ['printerType', 'printerBrand'],
+        'شبكة': ['networkType', 'networkBrand'],
+        'واي فاي': ['wifiType', 'wifiBrand'],
+      };
+      final requiredForCategory = requiredByCategory[category] ?? const <String>[];
+      if (requiredForCategory.isEmpty) {
+        errors['deviceCategory'] = 'اختر فئة جهاز معتمدة';
+      }
+      for (final fieldId in requiredForCategory) {
+        if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
+          errors[fieldId] = 'هذا الحقل مطلوب لفئة الجهاز المختارة';
+        }
+      }
+    }
+
     for (final field in fields) {
       if (errors.containsKey(field.id)) continue;
       final raw = values[field.id];
