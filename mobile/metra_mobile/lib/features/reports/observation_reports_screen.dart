@@ -71,28 +71,6 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     return '$start — $end';
   }
 
-  Future<void> _choosePeriod() async {
-    final now = DateTime.now();
-    final initial = _period ??
-        DateTimeRange(
-          start: DateTime(now.year, now.month, 1),
-          end: DateTime(now.year, now.month, now.day),
-        );
-    final selected = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 1),
-      initialDateRange: initial,
-      helpText: 'تحديد فترة التقرير',
-      saveText: 'تطبيق الفترة',
-      cancelText: 'إلغاء',
-      confirmText: 'تطبيق',
-    );
-    if (selected != null && mounted) {
-      setState(() => _period = selected);
-    }
-  }
-
   List<Widget> _specificFilters() {
     Widget select(String label, List<String> values) => Padding(
       padding: const EdgeInsets.only(top: 12),
