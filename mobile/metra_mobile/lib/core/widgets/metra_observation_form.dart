@@ -251,6 +251,306 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       }
     }
 
+    // The legacy IT fault form requires a Lebanese mobile number in 09XXXXXXXX
+    // format. This catalogue currently has one phone field, reporterPhone.
+    if (field.kind == MetraFieldKind.phone &&
+        !RegExp(r'^09\\d{8}
+      return 'الحد الأدنى ${field.minLength} محرف';
+    }
+    if (value.length > field.maxLength) {
+      return 'الحد الأقصى ${field.maxLength} محرف';
+    }
+    return null;
+  }
+
+  List<String> _effectiveChoices(MetraObservationField field) {
+    if (field.choicesByDependency.isEmpty) return field.choices;
+    final dependency = field.visibleWhenField;
+    if (dependency == null) return const [];
+    final selected = _choices[dependency];
+    if (selected == null) return const [];
+    return field.choicesByDependency[selected] ?? const [];
+  }
+
+  Object? _typedValue(MetraObservationField field) {
+    if (field.kind == MetraFieldKind.file) return null;
+    if (field.kind == MetraFieldKind.boolean) {
+      return _booleans[field.id] ?? false;
+    }
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+      return _choices[field.id];
+    }
+    final value = _controllers[field.id]!.text.trim();
+    if (value.isEmpty) return null;
+    if (field.specialValues.contains(value)) return value;
+    if (field.kind == MetraFieldKind.integer) {
+      // Keep partially typed/invalid input as text until validation runs.
+      return int.tryParse(value) ?? value;
+    }
+    if (field.kind == MetraFieldKind.decimal) {
+      return num.tryParse(value) ?? value;
+    }
+    return value;
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    if (!_attemptedSubmit) {
+      setState(() => _attemptedSubmit = true);
+    }
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    final values = _collectValues();
+    setState(() => _saving = true);
+    try {
+      await widget.onSubmit(values);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _buildField(MetraObservationField field) {
+    if (field.kind == MetraFieldKind.file) {
+      return const InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'مرفق',
+          border: OutlineInputBorder(),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.attach_file),
+            SizedBox(width: 8),
+            Text('رفع الملفات غير مفعّل في هذه النسخة'),
+          ],
+        ),
+      );
+    }
+    if (field.kind == MetraFieldKind.boolean) {
+      return FormField<bool>(
+        initialValue: _booleans[field.id] ?? false,
+        validator: (v) =>
+            field.required && v != true ? 'هذا الحقل مطلوب' : null,
+        builder: (state) {
+          return InputDecorator(
+            decoration: InputDecoration(
+              labelText: field.label,
+              errorText: state.errorText,
+              border: const OutlineInputBorder(),
+            ),
+            child: SwitchListTile(
+              contentPadding: const EdgeInsetsDirectional.only(start: 12),
+              title: Text(field.label),
+              value: state.value ?? false,
+              onChanged: (v) {
+                setState(() => _booleans[field.id] = v);
+                state.didChange(v);
+                _notifyValuesChanged();
+              },
+            ),
+          );
+        },
+      );
+    }
+    final effectiveChoices = _effectiveChoices(field);
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+      final dependencyValue = field.visibleWhenField == null
+          ? null
+          : _choices[field.visibleWhenField];
+      final hasUnavailableDependencyChoices =
+          field.choicesByDependency.isNotEmpty &&
+          dependencyValue != null &&
+          effectiveChoices.isEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _choices[field.id],
+            decoration: InputDecoration(
+              labelText: field.label,
+              border: const OutlineInputBorder(),
+            ),
+            items: effectiveChoices
+                .map((c) => DropdownMenuItem(
+                  value: c,
+                  child: Text(field.choiceLabels[c] ?? c),
+                ))
+                .toList(),
+            onChanged: effectiveChoices.isEmpty
+                ? null
+                : (v) {
+                    setState(() {
+                      _choices[field.id] = v;
+                      // Dependent selections are invalidated when their source changes.
+                      for (final dependent in widget.fields.where(
+                        (candidate) => candidate.visibleWhenField == field.id,
+                      )) {
+                        _choices.remove(dependent.id);
+                      }
+                    });
+                    _notifyValuesChanged();
+                  },
+            validator: (v) => field.required && (v == null || v.isEmpty)
+                ? 'هذا الحقل مطلوب'
+                : null,
+          ),
+          if (hasUnavailableDependencyChoices) ...[
+            const SizedBox(height: 6),
+            Text(
+              'لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.',
+              key: Key('unavailable-choice-${field.id}'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    return TextFormField(
+      controller: _controllers[field.id],
+      keyboardType: field.specialValues.isNotEmpty
+          ? TextInputType.text
+          : field.kind == MetraFieldKind.integer
+          ? const TextInputType.numberWithOptions(decimal: false, signed: true)
+          : field.kind == MetraFieldKind.decimal
+          ? const TextInputType.numberWithOptions(decimal: true, signed: true)
+          : field.kind == MetraFieldKind.multiline
+          ? TextInputType.multiline
+          : field.kind == MetraFieldKind.phone
+          ? TextInputType.phone
+          : field.kind == MetraFieldKind.date ||
+                field.kind == MetraFieldKind.time ||
+                field.kind == MetraFieldKind.datetime
+          ? TextInputType.datetime
+          : TextInputType.text,
+      maxLines: field.kind == MetraFieldKind.multiline ? 4 : 1,
+      maxLength: field.maxLength,
+      decoration: InputDecoration(
+        labelText: field.label,
+        suffixText: field.unit,
+        hintText: field.kind == MetraFieldKind.date
+            ? 'yyyy-MM-dd'
+            : field.kind == MetraFieldKind.time
+            ? (field.unit ?? 'HH:mm:ss')
+            : null,
+        border: const OutlineInputBorder(),
+      ),
+      validator: (raw) => _validate(field, raw),
+      onChanged: (_) => _notifyValuesChanged(),
+    );
+  }
+
+  Widget _formBody() {
+    return Form(
+      key: _formKey,
+      autovalidateMode: _attemptedSubmit
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
+      child: Column(
+        children: [
+          if (widget.embedded)
+            Material(
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF061B4A),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (widget.draftBanner != null) widget.draftBanner!,
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final field in widget.fields.where(_isVisible)) ...[
+                    _buildField(field),
+                    const SizedBox(height: 14),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  button: true,
+                  label: _saving ? 'جارٍ الإرسال' : widget.submitLabel,
+                  enabled: !_saving,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const Key('metra-observation-submit'),
+                      onPressed: _saving ? null : _submit,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send),
+                      label: Text(
+                        _saving ? 'جارٍ الإرسال...' : widget.submitLabel,
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.secondaryActionLabel != null &&
+                    widget.onSecondaryAction != null) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('metra-observation-discard-draft'),
+                      onPressed: _saving ? null : widget.onSecondaryAction,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(widget.secondaryActionLabel!),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final body = _formBody();
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: widget.embedded
+          ? body
+          : Scaffold(
+              appBar: AppBar(title: Text(widget.title)),
+              body: body,
+            ),
+    );
+  }
+}
+).hasMatch(value)) {
+      return 'أدخل رقم هاتف من 10 أرقام يبدأ بـ 09';
+    }
+
     if (value.length < field.minLength) {
       return 'الحد الأدنى ${field.minLength} محرف';
     }
