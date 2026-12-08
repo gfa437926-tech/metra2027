@@ -503,4 +503,110 @@ void main() {
     expect(find.text('يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى'), findsOneWidget);
   });
 
+
+  testWidgets('agricultural maximum air temperature cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حرارة الهواء الزراعية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-004',
+                id: 'minAirTemp',
+                label: 'درجة حرارة الهواء الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-003',
+                id: 'maxAirTemp',
+                label: 'درجة حرارة الهواء العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minAirTemp': '12', 'maxAirTemp': '10'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل حرارة الهواء العظمى عن حرارة الهواء الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('agricultural average humidity cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الرطوبة الزراعية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-009',
+                id: 'minHumidity',
+                label: 'الرطوبة النسبية الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-008',
+                id: 'avgHumidity',
+                label: 'متوسط الرطوبة النسبية',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minHumidity': '60', 'avgHumidity': '55'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل متوسط الرطوبة عن الرطوبة الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('agricultural maximum soil surface temperature cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حرارة سطح التربة',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-007',
+                id: 'minSoilSurfaceTemp',
+                label: 'درجة حرارة سطح التربة الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-006',
+                id: 'maxSoilSurfaceTemp',
+                label: 'درجة حرارة سطح التربة العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {
+              'minSoilSurfaceTemp': '14',
+              'maxSoilSurfaceTemp': '13',
+            },
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل حرارة سطح التربة العظمى عن حرارة سطح التربة الصغرى'), findsOneWidget);
+  });
+
 }
