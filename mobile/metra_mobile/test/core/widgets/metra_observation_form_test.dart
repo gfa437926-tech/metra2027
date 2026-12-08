@@ -737,4 +737,41 @@ void main() {
     expect(find.text('يجب ألا يقل متوسط ضغط البخار الفعلي عن ضغط البخار الفعلي الأدنى'), findsOneWidget);
   });
 
+
+  testWidgets('explains dependent choices when the controller is not configured',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار اعتماد غير مكتمل',
+            fields: const [
+              MetraObservationField(
+                id: 'dependent',
+                label: 'خيار تابع',
+                kind: MetraFieldKind.choice,
+                choicesByDependency: {'known-parent': ['option-a']},
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الاختيار؛ لا يمكن متابعة هذا الحقل حالياً.'),
+      findsOneWidget,
+    );
+    final dependent = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'خيار تابع',
+      ),
+    );
+    expect(dependent.onChanged, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
 }
