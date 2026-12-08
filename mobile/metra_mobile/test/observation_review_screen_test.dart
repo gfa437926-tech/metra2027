@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -49,4 +50,59 @@ void main() {
     expect(find.text('لا توجد نشرات بانتظار المراجعة'), findsOneWidget);
     api.close();
   });
+  testWidgets('disables duplicate review decisions while a request is pending', (tester) async {
+    final decisionGate = Completer<http.Response>();
+    var decisionCalls = 0;
+    var queueCalls = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
+          decisionCalls++;
+          return decisionGate.future;
+        }
+        if (request.method == 'GET' && request.url.path.endsWith('/observations')) {
+          queueCalls++;
+          return http.Response(jsonEncode(queueCalls == 1 ? [
+            {
+              'id': '22222222-2222-4222-8222-222222222222',
+              'station_id': stationId,
+              'observation_type': 'daily',
+              'observed_at': '2026-11-03T12:00:00Z',
+              'status': 'submitted',
+              'payload': {}
+            }
+          ] : []), 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(api: api, stationId: stationId),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('اعتماد').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعتماد').last);
+    await tester.pump();
+
+    expect(decisionCalls, 1);
+    final reviewButton = find.widgetWithText(FilledButton, 'اعتماد');
+    expect(tester.widget<FilledButton>(reviewButton).onPressed, isNull);
+
+    await tester.tap(reviewButton);
+    await tester.pump();
+    expect(decisionCalls, 1);
+
+    decisionGate.complete(http.Response('', 200));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(queueCalls, 2);
+    expect(find.text('لا توجد نشرات بانتظار المراجعة'), findsOneWidget);
+    api.close();
+  });
+
 }
