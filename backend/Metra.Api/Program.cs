@@ -10,7 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Backend mode is an explicit isolation boundary. The legacy default remains
 // Supabase for existing deployments. Local/unknown modes fail closed until a
-// real local persistence and authentication provider is registered.
+// real local/NITC persistence and authentication providers are registered.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 
 // Never silently select a remote database project. A missing URL must leave
