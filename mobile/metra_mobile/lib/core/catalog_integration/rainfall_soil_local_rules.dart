@@ -23,6 +23,13 @@ class RainfallSoilLocalRules {
         parsed.day.toString().padLeft(2, '0') == value.substring(8, 10);
   }
 
+  /// Legacy rainfall bulletin window, evaluated using the station device's
+  /// local clock (08:30–09:30 inclusive).
+  static bool isRainfallSubmissionWindowOpen(DateTime localNow) {
+    final minutes = localNow.hour * 60 + localNow.minute;
+    return minutes >= (8 * 60 + 30) && minutes <= (9 * 60 + 30);
+  }
+
   static bool isFutureObservationDate(String value) {
     if (!isValidObservationDate(value)) return false;
     final parsed = DateTime.parse(value);
