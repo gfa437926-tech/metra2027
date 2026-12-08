@@ -84,6 +84,167 @@ class _LegacyModule {
 }
 
 
+
+/// Network manager workspace using only the approved station-directory API.
+/// Observation, ticket, and communication analytics remain visibly unavailable.
+class _LegacyNetworkManagerScreen extends StatefulWidget {
+  const _LegacyNetworkManagerScreen({required this.api, this.stationId});
+  final MetraApiClient api;
+  final String? stationId;
+
+  @override
+  State<_LegacyNetworkManagerScreen> createState() => _LegacyNetworkManagerScreenState();
+}
+
+class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen> {
+  late Future<List<StationDirectoryItem>> _stations;
+
+  @override
+  void initState() {
+    super.initState();
+    _stations = widget.api.getAllStationDirectory();
+  }
+
+  void _refresh() => setState(() => _stations = widget.api.getAllStationDirectory());
+
+  Widget _metric(String label, String value, IconData icon) => Card(
+    elevation: 0,
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      trailing: Text(value, style: Theme.of(context).textTheme.titleLarge),
+    ),
+  );
+
+  Widget _groupMetrics(
+    String title,
+    List<StationDirectoryItem> stations,
+    String Function(StationDirectoryItem) keyOf,
+  ) {
+    final counts = <String, int>{};
+    for (final station in stations) {
+      final key = keyOf(station).trim().isEmpty ? 'غير محدد' : keyOf(station);
+      counts.update(key, (value) => value + 1, ifAbsent: () => 1);
+    }
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            for (final entry in counts.entries)
+              ListTile(
+                dense: true,
+                title: Text(entry.key),
+                trailing: Text(entry.value.toString()),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 3,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('إدارة الشبكة والمحطات'),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث بيانات المحطات',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        bottom: const TabBar(
+          isScrollable: true,
+          tabs: [
+            Tab(icon: Icon(Icons.dashboard_outlined), text: 'لوحة الشبكة'),
+            Tab(icon: Icon(Icons.map_outlined), text: 'دليل المحطات'),
+            Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'الرصد والأعطال'),
+          ],
+        ),
+      ),
+      body: Directionality(
+        textDirection: TextDirection.rtl,
+        child: TabBarView(
+          children: [
+            FutureBuilder<List<StationDirectoryItem>>(
+              future: _stations,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('تعذر تحميل مؤشرات دليل المحطات.'),
+                          TextButton(onPressed: _refresh, child: const Text('إعادة المحاولة')),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                final rows = snapshot.data ?? const <StationDirectoryItem>[];
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('مؤشرات دليل المحطات', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 6),
+                    const Text('هذه الأرقام مستخرجة من دليل المحطات المصرح به، ولا تمثل حالة الرصد أو الأعطال.'),
+                    const SizedBox(height: 12),
+                    _metric('إجمالي المحطات المعروضة', rows.length.toString(), Icons.location_on_outlined),
+                    _metric('محطات تجريبية', rows.where((row) => row.isDemo).length.toString(), Icons.science_outlined),
+                    _metric('محطات بإحداثيات صالحة', rows.where((row) => row.hasValidCoordinates).length.toString(), Icons.gps_fixed),
+                    _groupMetrics('حسب نوع المحطة', rows, (row) => row.stationType),
+                    _groupMetrics('حسب الحالة التشغيلية المسجلة', rows, (row) => row.operationalStatus),
+                    _groupMetrics('حسب حالة الاعتماد', rows, (row) => row.approvalStatus),
+                  ],
+                );
+              },
+            ),
+            StationDirectoryScreen(api: widget.api, selectedStationId: widget.stationId),
+            ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('متابعة الرصد والأعطال', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                for (final title in [
+                  'إحصائيات الرصدين والنشرات الجوية',
+                  'الأرصاد المرسلة والمعتمدة حسب المحطة',
+                  'بلاغات أعطال أجهزة الرصد',
+                  'بلاغات أعطال الاتصالات',
+                  'مشاكل تقنية المعلومات',
+                  'التذكيرات ورسائل المستخدمين',
+                  'سجل نشاط الشبكة',
+                ])
+                  Card(
+                    elevation: 0,
+                    child: ListTile(
+                      leading: const Icon(Icons.lock_outline),
+                      title: Text(title),
+                      subtitle: const Text('غير متاح — لا يوجد عقد استعلام معتمد في API الحالي'),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                const Text('لن تُستبدل هذه المؤشرات ببيانات محلية أو أرقام تجريبية.'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Complete legacy manager page layout. Live rows and actions remain disabled
 /// until the backend exposes approved, permission-checked incident contracts.
 class _LegacyManagerWorkspaceScreen extends StatelessWidget {
@@ -448,11 +609,8 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
       return _LegacyManagerWorkspaceScreen(module: module);
     }
     if (module.workspace == 'station_directory') {
-      if (api == null) return _unavailable(context, 'تعذر فتح دليل المحطات: لا يوجد عميل API موثوق.');
-      return Scaffold(
-        appBar: AppBar(title: Text(module.title)),
-        body: StationDirectoryScreen(api: api!, selectedStationId: stationId),
-      );
+      if (api == null) return _unavailable(context, 'تعذر فتح إدارة الشبكة: لا يوجد عميل API موثوق.');
+      return _LegacyNetworkManagerScreen(api: api!, stationId: stationId);
     }
     if (module.workspace == 'station_admin') {
       if (api == null || !(stationId?.trim().isNotEmpty ?? false)) {
