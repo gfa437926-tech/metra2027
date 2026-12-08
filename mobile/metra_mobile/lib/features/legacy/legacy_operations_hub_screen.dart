@@ -35,6 +35,43 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   ];
 
   @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
+        const SizedBox(height: 8),
+        Text('تم حصر ' + _modules.length.toString() + ' مساحة تشغيلية وتقارير ونماذج محلية من المستودع القديم. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
+      ]))),
+      const SizedBox(height: 12),
+      for (final module in _modules)
+        Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+          leading: CircleAvatar(child: Icon(module.icon)),
+          title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(module.subtitle),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId))),
+        )),
+    ]),
+  );
+}
+
+class _LegacyModule {
+  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType});
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String source;
+  final List<String> sections;
+  final CatalogFormType? formType;
+}
+
+class _LegacyOperationsModuleScreen extends StatelessWidget {
+  const _LegacyOperationsModuleScreen({super.key, required this.module, this.stationId});
+  final _LegacyModule module;
+  final String? stationId;
+
+  @override
   Widget build(BuildContext context) {
     if (module.formType != null && (stationId?.trim().isNotEmpty ?? false)) {
       final type = module.formType!;
@@ -71,64 +108,27 @@ class LegacyOperationsHubScreen extends StatelessWidget {
       );
     }
     return Directionality(
-    textDirection: TextDirection.rtl,
-    child: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
+      textDirection: TextDirection.rtl,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(module.icon, color: const Color(0xFF087CF0)), const SizedBox(width: 10), Expanded(child: Text(module.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
+          const SizedBox(height: 8),
+          Text(module.subtitle),
+        ]))),
+        const SizedBox(height: 12),
+        const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(Icons.lock_outline), SizedBox(width: 8), Expanded(child: Text('التشغيل والبيانات غير موصولين بعد', style: TextStyle(fontWeight: FontWeight.bold)))]),
+          SizedBox(height: 8),
+          Text('هذه مساحة واجهة محصورة من النظام القديم. لم يُعثر بعد على عقد خادم 2027 موثق ومختبر لهذه الوظائف؛ لذلك تبقى القراءة والتعديل والتصدير معطلة حتى لا تُعرض بيانات وهمية أو تُتجاوز صلاحيات الخادم.'),
+        ]))),
+        const SizedBox(height: 12),
+        Text('عناصر الواجهة المطلوبة', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Text('تم حصر ' + _modules.length.toString() + ' مساحة تشغيلية وتقارير من المستودع القديم لتكون ظاهرة ضمن Flutter. لا تُعرض أرقام أو سجلات مصطنعة، ولا تُنفّذ إجراءات إدارية قبل ربط صلاحيات وعقود الخادم المعتمدة.'),
-      ]))),
-      const SizedBox(height: 12),
-      for (final module in _modules)
-        Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
-          leading: CircleAvatar(child: Icon(module.icon)),
-          title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(module.subtitle),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId))),
-        )),
-    ]),
-  );
-}
-
-class _LegacyModule {
-  const _LegacyModule({required this.title, required this.subtitle, required this.icon, required this.source, required this.sections, this.formType});
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final String source;
-  final List<String> sections;
-  final CatalogFormType? formType;
-}
-
-class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({super.key, required this.module, this.stationId});
-  final _LegacyModule module;
-  final String? stationId;
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(module.icon, color: const Color(0xFF087CF0)), const SizedBox(width: 10), Expanded(child: Text(module.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
-        const SizedBox(height: 8),
-        Text(module.subtitle),
-      ]))),
-      const SizedBox(height: 12),
-      const Card(elevation: 0, child: Padding(padding: EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(Icons.lock_outline), SizedBox(width: 8), Expanded(child: Text('التشغيل والبيانات غير موصولين بعد', style: TextStyle(fontWeight: FontWeight.bold)))]),
-        SizedBox(height: 8),
-        Text('هذه مساحة واجهة محصورة من النظام القديم. لم يُعثر بعد على عقد خادم 2027 موثق ومختبر لهذه الوظائف؛ لذلك تبقى القراءة والتعديل والتصدير معطلة حتى لا تُعرض بيانات وهمية أو تُتجاوز صلاحيات الخادم.'),
-      ]))),
-      const SizedBox(height: 12),
-      Text('عناصر الواجهة المطلوبة', style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 8),
-      for (final section in module.sections)
-        Card(elevation: 0, child: ListTile(dense: true, leading: const Icon(Icons.view_agenda_outlined), title: Text(section), trailing: const Icon(Icons.hourglass_top, size: 18), subtitle: const Text('بانتظار عقد البيانات والصلاحيات المعتمد'))),
-      const SizedBox(height: 12),
-      SelectableText('مرجع المطابقة: ' + module.source, style: Theme.of(context).textTheme.bodySmall),
-    ]),
+        for (final section in module.sections)
+          Card(elevation: 0, child: ListTile(dense: true, leading: const Icon(Icons.view_agenda_outlined), title: Text(section), trailing: const Icon(Icons.hourglass_top, size: 18), subtitle: const Text('بانتظار عقد البيانات والصلاحيات المعتمد'))),
+        const SizedBox(height: 12),
+        SelectableText('مرجع المطابقة: ' + module.source, style: Theme.of(context).textTheme.bodySmall),
+      ]),
     );
   }
 }
