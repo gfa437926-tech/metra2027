@@ -192,3 +192,11 @@ The network manager now has a dedicated three-tab workspace:
 - a clear unavailable list for observation, incident, communications, reminder, and network activity analytics that have no corresponding approved query endpoints.
 
 These live station metrics do not imply that the network's observation or incident dashboards are complete.
+
+### Local fault-capture form usability correction
+
+The equipment-fault catalogue now distinguishes the legacy equipment-failure path from the manual-measurement-fault path and applies required-field validation only to the selected mode. The equipment selector now includes the legacy sensor/instrument families, the failure timestamp and severity fields are represented, and the manual-measurement path has its own problem/date/severity requirements.
+
+The telecom-fault catalogue now starts with a device category and conditionally validates the matching device-type/brand or tower-height fields for phone, tower, satellite, fax, computer, laptop, printer, network, or Wi-Fi. Its device and failure choices were aligned with the legacy page options. IT report filters were removed from the report-submission form because they belong to the manager/query UI, not the reporter form.
+
+These changes improve local form usability and field coverage only. The repository still saves device-local drafts/records; it does not submit faults to the server or create a central repair ticket.
