@@ -702,4 +702,39 @@ void main() {
     );
   });
 
+
+  testWidgets('agricultural average actual vapour pressure cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار ضغط البخار الفعلي',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-011',
+                id: 'minEsE',
+                label: 'ضغط البخار الفعلي الأدنى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-010',
+                id: 'avgEsE',
+                label: 'متوسط ضغط البخار الفعلي',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minEsE': '8.2', 'avgEsE': '7.9'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا يقل متوسط ضغط البخار الفعلي عن ضغط البخار الفعلي الأدنى'), findsOneWidget);
+  });
+
 }
