@@ -987,7 +987,6 @@ class ObservationFieldCatalogs {
 
   static const List<MetraObservationField> faultequipment = [
     MetraObservationField(
-      catalogId: 'FLD-FAULT_EQUIPMENT-000',
       id: 'reportMode',
       label: 'نوع البلاغ',
       kind: MetraFieldKind.choice,
@@ -1034,7 +1033,6 @@ class ObservationFieldCatalogs {
       kind: MetraFieldKind.multiline,
     ),
     MetraObservationField(
-      catalogId: 'FLD-FAULT_EQUIPMENT-002A',
       id: 'failureDate',
       label: 'تاريخ ووقت عطل الجهاز',
       kind: MetraFieldKind.datetime,
@@ -1125,7 +1123,6 @@ class ObservationFieldCatalogs {
 
   static const List<MetraObservationField> faulttelecom = [
     MetraObservationField(
-      catalogId: 'FLD-FAULT_TELECOM-000',
       id: 'deviceCategory',
       label: 'فئة جهاز الاتصالات',
       kind: MetraFieldKind.choice,
