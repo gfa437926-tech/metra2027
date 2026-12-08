@@ -103,4 +103,29 @@ void main() {
     expect(find.text('حفظ محلي (بدون خادم)'), findsNothing);
   });
 
+
+  testWidgets('fails closed for server-backed legacy forms without an API client',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(1200, 1200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(stationId: 'station-test'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('الرصد الساعي').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('لم يتم تمرير عميل API موثوق'),
+      findsOneWidget,
+    );
+  });
+
 }
