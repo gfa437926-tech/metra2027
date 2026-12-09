@@ -82,7 +82,10 @@ class ClimatolJobDraft {
         return null;
       }
       final referenceList = refs.cast<String>();
-      if (referenceList.toSet().length != referenceList.length) return null;
+      if (referenceList.toSet().length != referenceList.length ||
+          referenceList.contains(station)) {
+        return null;
+      }
       return ClimatolJobDraft(
         stationId: station,
         variableCodes: variableSet,
@@ -113,12 +116,19 @@ class ClimatolJobDraft {
     return a <= b;
   }
 
+  bool get hasValidReferences =>
+      referenceStationIds.toSet().length == referenceStationIds.length &&
+      !referenceStationIds.any(
+        (id) => id.isEmpty || id != id.trim() || id == stationId,
+      );
+
   /// Structural readiness for a job *request* — not evidence that analysis ran.
   bool get isStructurallyReady =>
       stationId.trim().isNotEmpty &&
       stationId == stationId.trim() &&
       hasVariables &&
-      hasValidYears;
+      hasValidYears &&
+      hasValidReferences;
 
   ClimatolJobDraft copyWith({
     Set<String>? variableCodes,
