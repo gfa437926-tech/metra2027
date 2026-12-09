@@ -1,3 +1,5 @@
+import 'climatol_variable_catalog.dart';
+
 /// Session-local draft for a future CLIMATOL job. Never claims server persistence.
 class ClimatolJobDraft {
   const ClimatolJobDraft({
@@ -71,7 +73,14 @@ class ClimatolJobDraft {
       );
       if (frequency.length != 1) return null;
       final variableSet = variables.cast<String>().toSet();
-      if (variableSet.length != variables.length) return null;
+      final supportedCodes = kClimatolVariableOptions
+          .where((option) => option.climatolCompatible)
+          .map((option) => option.code)
+          .toSet();
+      if (variableSet.length != variables.length ||
+          !supportedCodes.containsAll(variableSet)) {
+        return null;
+      }
       final referenceList = refs.cast<String>();
       if (referenceList.toSet().length != referenceList.length) return null;
       return ClimatolJobDraft(
@@ -88,7 +97,13 @@ class ClimatolJobDraft {
     }
   }
 
-  bool get hasVariables => variableCodes.isNotEmpty;
+  bool get hasVariables =>
+      variableCodes.isNotEmpty &&
+      kClimatolVariableOptions
+          .where((option) => option.climatolCompatible)
+          .map((option) => option.code)
+          .toSet()
+          .containsAll(variableCodes);
 
   bool get hasValidYears {
     final a = startYear;
@@ -100,7 +115,10 @@ class ClimatolJobDraft {
 
   /// Structural readiness for a job *request* — not evidence that analysis ran.
   bool get isStructurallyReady =>
-      stationId.trim().isNotEmpty && hasVariables && hasValidYears;
+      stationId.trim().isNotEmpty &&
+      stationId == stationId.trim() &&
+      hasVariables &&
+      hasValidYears;
 
   ClimatolJobDraft copyWith({
     Set<String>? variableCodes,
