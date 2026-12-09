@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
-import '../forecast_centres/forecast_centre_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
@@ -161,18 +160,6 @@ class _MetraHomeState extends State<MetraHome> {
               ),
             ),
             icon: const Icon(Icons.account_circle_outlined),
-          ),
-          IconButton(
-            tooltip: 'مقارنة المحطات',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('مقارنة المحطات')),
-                  body: ForecastCentreScreen(api: widget.api),
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.query_stats_outlined),
           ),
           Padding(padding: const EdgeInsetsDirectional.only(end: 16),
             child: Center(child: Text('منصة الأرصاد', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12)))),
