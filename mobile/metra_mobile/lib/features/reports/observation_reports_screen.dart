@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/metra_api_client.dart';
 
-/// Reporting workspace shell. It intentionally does not fabricate report
-/// rows or call undocumented endpoints; live reports remain unavailable until
-/// the server exposes an approved reporting contract.
+/// Reporting workspace shell. Local filter selection is available, but live
+/// report queries and exports stay disabled until an approved server contract
+/// exists. This screen never fabricates report rows.
 class ObservationReportsScreen extends StatefulWidget {
-  const ObservationReportsScreen({super.key, this.initialType = 'كل الأنواع', this.api, this.initialStationId});
+  const ObservationReportsScreen({
+    super.key,
+    this.initialType = 'كل الأنواع',
+    this.api,
+    this.initialStationId,
+  });
 
   final String initialType;
   final MetraApiClient? api;
@@ -43,7 +48,9 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   void initState() {
     super.initState();
     _stationId = widget.initialStationId;
-    if (widget.api != null) _stationsFuture = widget.api!.getAllStationDirectory();
+    if (widget.api != null) {
+      _stationsFuture = widget.api!.getAllStationDirectory();
+    }
   }
 
   @override
@@ -61,6 +68,29 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _choosePeriod() async {
+    final now = DateTime.now();
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _period,
+      helpText: 'تحديد فترة التقرير',
+      saveText: 'اختيار الفترة',
+    );
+    if (selected != null && mounted) {
+      setState(() => _period = selected);
+    }
+  }
+
+  void _clearLocalFilters() {
+    setState(() {
+      _period = null;
+      _stationId = widget.initialStationId;
+      _filterValues.clear();
+    });
   }
 
   String _dateLabel() {
@@ -83,7 +113,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
         hint: const Text('الكل'),
         items: values.map((value) =>
           DropdownMenuItem(value: value, child: Text(value))).toList(),
-        onChanged: null,
+        onChanged: (value) => setState(() => _filterValues[label] = value),
       ),
     );
 
@@ -156,17 +186,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       Expanded(
                         child: Text(
                           'تقارير الرصد',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'اختر نوع التقرير لمعاينة حقوله. البحث والفترة والمحطة وعوامل التصفية والتصدير ستُفعّل بعد توفير واجهة التقارير المعتمدة.',
+                    'يمكنك اختيار نوع التقرير والفترة والمحطة وعوامل التصفية محلياً. لن تُرسل هذه الاختيارات أو تُطبّق على نتائج فعلية حتى تتوفر واجهة التقارير المعتمدة.',
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -176,19 +203,22 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       labelText: 'نوع التقرير',
                       border: OutlineInputBorder(),
                     ),
-                    items: _types
-                        .map((type) => DropdownMenuItem(
-                              value: type,
-                              child: Text(type),
-                            ))
-                        .toList(growable: false),
+                    items: _types.map((type) => DropdownMenuItem(
+                      value: type,
+                      child: Text(type),
+                    )).toList(growable: false),
                     onChanged: (value) {
-                      if (value != null) setState(() => _selectedType = value);
+                      if (value != null) {
+                        setState(() {
+                          _selectedType = value;
+                          _filterValues.clear();
+                        });
+                      }
                     },
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: null,
+                    onPressed: _choosePeriod,
                     icon: const Icon(Icons.date_range_outlined),
                     label: Text(_dateLabel()),
                   ),
@@ -196,7 +226,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
-                        onPressed: null,
+                        onPressed: () => setState(() => _period = null),
                         icon: const Icon(Icons.clear),
                         label: const Text('مسح الفترة'),
                       ),
@@ -206,11 +236,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     enabled: false,
                     controller: _searchController,
                     decoration: const InputDecoration(
-                      labelText: 'بحث باسم المحطة أو الرمز أو ملاحظة (بانتظار مصدر النتائج)',
+                      labelText: 'البحث (بانتظار مصدر النتائج)',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
-                    onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
                   if (widget.api != null)
@@ -229,10 +258,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                           ),
                           hint: const Text('جميع المحطات'),
                           items: stations.map((station) => DropdownMenuItem<String>(
-                              value: station.id,
-                              child: Text('${station.nameArabic} — ${station.localCode}'),
-                            )).toList(),
-                          onChanged: null,
+                            value: station.id,
+                            child: Text('${station.nameArabic} — ${station.localCode}'),
+                          )).toList(),
+                          onChanged: (value) => setState(() => _stationId = value),
                         );
                       },
                     ),
@@ -257,6 +286,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                         icon: const Icon(Icons.picture_as_pdf_outlined),
                         label: const Text('تصدير PDF'),
                       ),
+                      TextButton.icon(
+                        onPressed: _clearLocalFilters,
+                        icon: const Icon(Icons.restart_alt),
+                        label: const Text('إعادة ضبط الاختيارات'),
+                      ),
                     ],
                   ),
                 ],
@@ -272,19 +306,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.info_outline),
-                      SizedBox(width: 8),
-                      Text(
-                        'مصدر التقارير غير مفعّل',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
+                  Row(children: [
+                    Icon(Icons.info_outline),
+                    SizedBox(width: 8),
+                    Text('مصدر التقارير غير مفعّل', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ]),
                   SizedBox(height: 10),
                   Text(
-                    'لم يتم العثور ضمن عقود الخادم الحالية على واجهة موثقة لجلب التقارير المعتمدة وأرشفتها. لذلك لا توجد نتائج أو أرقام أو ملفات تصدير معروضة هنا حالياً.',
+                    'لا توجد ضمن عقود الخادم الحالية واجهة موثقة لجلب التقارير المعتمدة وأرشفتها. لذلك لا توجد نتائج أو أرقام أو ملفات تصدير معروضة هنا حالياً.',
                   ),
                   SizedBox(height: 8),
                   Text(
@@ -298,9 +327,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           const ListTile(
             leading: Icon(Icons.verified_user_outlined),
             title: Text('اعتماد البيانات'),
-            subtitle: Text(
-              'تعتمد التقارير النهائية على الرصدات التي يجيزها الخادم وصلاحيات الحساب والمحطة.',
-            ),
+            subtitle: Text('تعتمد التقارير النهائية على الرصدات التي يجيزها الخادم وصلاحيات الحساب والمحطة.'),
           ),
         ],
       ),
