@@ -443,6 +443,54 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     setState(() => _stationsFuture = api.getAllStationDirectory());
   }
 
+  Future<void> _applyLocalFilters() async {
+    await _localStore.ensureLoaded();
+    final stationId = _stationId ?? _localStationId;
+    if (stationId == null || stationId.trim().isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حدد محطة لعرض نتائج المرشحات المحلية.')),
+      );
+      return;
+    }
+    final period = _period;
+    final count = _localStore
+        .list(
+          stationId: stationId,
+          formType: _localFormTypeForSelectedType(),
+          query: _searchController.text,
+        )
+        .where((record) {
+          if (period != null) {
+            final updated = record.updatedAt.toLocal();
+            final start = DateTime(
+              period.start.year,
+              period.start.month,
+              period.start.day,
+            );
+            final endExclusive = DateTime(
+              period.end.year,
+              period.end.month,
+              period.end.day + 1,
+            );
+            if (updated.isBefore(start) || !updated.isBefore(endExclusive)) {
+              return false;
+            }
+          }
+          return _matchesSpecificFilters(record);
+        })
+        .length;
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'طُبقت المرشحات المحلية: $count سجل مطابق. لا تشمل النتائج الأرشيف المركزي.',
+        ),
+      ),
+    );
+  }
+
   void _clearLocalFilters() {
     _searchController.clear();
     setState(() {
@@ -726,7 +774,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                         label: const Text('نسخ CSV للسجلات المحلية'),
                       ),
                       OutlinedButton.icon(
-                        onPressed: null,
+                        onPressed: _applyLocalFilters,
                         icon: const Icon(Icons.filter_alt_outlined),
                         label: const Text('تطبيق عوامل التصفية'),
                       ),
