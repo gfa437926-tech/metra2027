@@ -7,6 +7,7 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
 void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
@@ -334,5 +335,100 @@ void main() {
     expect(find.text('إظهار السجلات المؤرشفة'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
   });
+
+
+  testWidgets('local records can be searched, archived and restored durably',
+      (tester) async {
+    final store = LocalCatalogRecordStore.instance;
+    await store.ensureLoaded();
+    const station = 'local-record-lifecycle-station';
+    final record = store.upsert(
+      stationId: station,
+      formType: 'rainfall',
+      values: const {'amount': 12.5, 'notes': 'night rainfall lifecycle'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(
+            stationId: station,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('السجلات المحلية'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('rainfall'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'night rainfall lifecycle');
+    await tester.pumpAndSettle();
+    expect(find.text('rainfall'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إجراءات السجل المحلي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أرشفة محلية'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      expect(await store.flush(), isTrue);
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
+
+    await tester.tap(find.text('إظهار السجلات المؤرشفة'));
+    await tester.pumpAndSettle();
+    expect(find.text('rainfall'), findsOneWidget);
+    await tester.tap(find.byTooltip('إجراءات السجل المحلي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('استعادة'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      expect(await store.flush(), isTrue);
+    });
+    await tester.pumpAndSettle();
+    expect(store.getById(record.id)?.status.name, 'localSaved');
+  });
+
+  testWidgets('local record deletion requires confirmation and removes only local data',
+      (tester) async {
+    final store = LocalCatalogRecordStore.instance;
+    await store.ensureLoaded();
+    const station = 'local-record-delete-station';
+    final record = store.upsert(
+      stationId: station,
+      formType: 'soil',
+      values: const {'depth_5cm': 18.2},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(stationId: station),
+        ),
+      ),
+    );
+    await tester.tap(find.text('السجلات المحلية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إجراءات السجل المحلي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف محلي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حذف السجل المحلي؟'), findsOneWidget);
+    expect(store.getById(record.id), isNotNull);
+    await tester.tap(find.text('حذف محلياً'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      expect(await store.flush(), isTrue);
+    });
+    await tester.pumpAndSettle();
+    expect(store.getById(record.id), isNull);
+    expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
+  });
+
 
 }
