@@ -48,6 +48,28 @@ void main() {
       pattern: RegExp(r'\b(?:evaluateJavascript|runJavaScript)\s*\('),
     ),
     (
+      name: 'Dynamic JavaScript module import from a remote origin',
+      pattern: RegExp(r"\bimport\s*\(\s*['\"]https?://"),
+    ),
+    (
+      name: 'Worker script import',
+      pattern: RegExp(r'\bimportScripts\s*\('),
+    ),
+    (
+      name: 'Dynamic script element injection',
+      pattern: RegExp(r"""document\s*\.\s*createElement\s*\(\s*['"]script['"]\s*\)"""),
+    ),
+    (
+      name: 'Runtime WebAssembly compilation or instantiation',
+      pattern: RegExp(
+        r'\bWebAssembly\s*\.\s*(?:instantiate|instantiateStreaming|compile|compileStreaming)\s*\(',
+      ),
+    ),
+    (
+      name: 'Remote HTML script source',
+      pattern: RegExp(r"""<script\b[^>]*\bsrc\s*=\s*['"]https?://""", caseSensitive: false),
+    ),
+    (
       name: 'Remote executable asset URL',
       pattern: RegExp(
         r'https?://[^\s\x27"<>]+\.(?:js|mjs|dart|wasm|so|dll|dylib|dex|jar|apk)(?:[?#][^\s\x27"<>]*)?',
