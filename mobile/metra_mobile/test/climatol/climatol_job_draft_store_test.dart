@@ -142,4 +142,47 @@ void main() {
       isNull,
     );
   });
+
+  test('rejects empty or whitespace-padded storage scope identifiers', () async {
+    await expectLater(
+      store.load(accountKey: '', stationId: 'station-01'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      store.load(accountKey: 'user-a', stationId: ' station-01'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      store.clear(accountKey: 'user-a ', stationId: 'station-01'),
+      throwsArgumentError,
+    );
+  });
+
+  test('does not persist a draft under a different station scope', () async {
+    const draft = ClimatolJobDraft(stationId: 'station-02', notes: 'private');
+
+    await expectLater(
+      store.save(
+        accountKey: 'user-a',
+        stationId: 'station-01',
+        draft: draft,
+      ),
+      throwsArgumentError,
+    );
+    expect(backend.values, isEmpty);
+  });
+
+  test('rejects syntactically malformed secure payloads', () async {
+    final encodedScope =
+        base64Url.encode(utf8.encode('user-a\\u0000station-01'));
+    await backend.write(
+      'metra2027.climatol.draft.v1.$encodedScope',
+      '{not-json',
+    );
+
+    await expectLater(
+      store.load(accountKey: 'user-a', stationId: 'station-01'),
+      throwsFormatException,
+    );
+  });
 }
