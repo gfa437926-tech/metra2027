@@ -77,6 +77,40 @@ void main() {
     );
   });
 
+  test('clears only the selected account and station draft', () async {
+    await store.save(
+      accountKey: 'user-a',
+      stationId: 'station-01',
+      draft: const ClimatolJobDraft(stationId: 'station-01', notes: 'remove'),
+    );
+    await store.save(
+      accountKey: 'user-a',
+      stationId: 'station-02',
+      draft: const ClimatolJobDraft(stationId: 'station-02', notes: 'keep'),
+    );
+    await store.save(
+      accountKey: 'user-b',
+      stationId: 'station-01',
+      draft: const ClimatolJobDraft(stationId: 'station-01', notes: 'keep'),
+    );
+
+    await store.clear(accountKey: 'user-a', stationId: 'station-01');
+
+    expect(
+      await store.load(accountKey: 'user-a', stationId: 'station-01'),
+      isNull,
+    );
+    expect(
+      (await store.load(accountKey: 'user-a', stationId: 'station-02'))?.notes,
+      'keep',
+    );
+    expect(
+      (await store.load(accountKey: 'user-b', stationId: 'station-01'))?.notes,
+      'keep',
+    );
+    expect(backend.values, hasLength(2));
+  });
+
   test('rejects malformed or mismatched stored envelopes', () async {
     final encodedScope =
         base64Url.encode(utf8.encode('user-a\u0000station-01'));
