@@ -167,6 +167,26 @@ void main() {
     );
   });
 
+  test('readiness rejects out-of-range start and end years', () {
+    const invalidStart = ClimatolJobDraft(
+      stationId: 'station-01',
+      variableCodes: {'TX'},
+      startYear: 2201,
+      endYear: 2201,
+    );
+    const invalidEnd = ClimatolJobDraft(
+      stationId: 'station-01',
+      variableCodes: {'TX'},
+      startYear: 1799,
+      endYear: 1799,
+    );
+
+    expect(invalidStart.hasValidYears, isFalse);
+    expect(invalidStart.isStructurallyReady, isFalse);
+    expect(invalidEnd.hasValidYears, isFalse);
+    expect(invalidEnd.isStructurallyReady, isFalse);
+  });
+
   test('rejects empty or whitespace-padded storage scope identifiers', () async {
     await expectLater(
       store.load(accountKey: '', stationId: 'station-01'),
