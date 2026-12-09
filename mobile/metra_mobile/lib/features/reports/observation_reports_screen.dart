@@ -172,7 +172,15 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       }
     }
     String cell(Object? value) {
-      final raw = value == null ? '' : value.toString();
+      var raw = value == null ? '' : value.toString();
+      // Prevent spreadsheet formula execution when local free-text fields are
+      // opened in Excel/Calc. Keep ordinary numeric values (including negatives)
+      // numeric; neutralize formula prefixes after leading whitespace/control chars.
+      final isNumeric = num.tryParse(raw.trim()) != null;
+      final formulaPrefix = RegExp(r'^[\\s]*[=+\\-@]').hasMatch(raw) ||
+          raw.startsWith('\\t') ||
+          raw.startsWith('\\r');
+      if (formulaPrefix && !isNumeric) raw = "'$raw";
       return '"${raw.replaceAll('"', '""')}"';
     }
 
