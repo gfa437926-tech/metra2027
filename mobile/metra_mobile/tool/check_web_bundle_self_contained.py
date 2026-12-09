@@ -27,7 +27,24 @@ def main() -> int:
         print("Web index does not load the local Flutter bootstrap.", file=sys.stderr)
         return 1
 
-    print("Flutter Web CanvasKit and bootstrap are bundled locally.")
+    # A local base URL alone is not enough if generated bootstrap or index
+    # still contains a hard-coded renderer CDN URL. Keep executable renderer
+    # assets self-hosted; API responses and map tiles remain ordinary data.
+    remote_renderer_hosts = (
+        "www.gstatic.com/flutter-canvaskit/",
+        "storage.googleapis.com/flutter_infra_release/",
+    )
+    for source_name, source_text in (("bootstrap", bootstrap_text), ("index", index_text)):
+        remote_urls = [host for host in remote_renderer_hosts if host in source_text]
+        if remote_urls:
+            print(
+                f"Flutter Web {source_name} references an external renderer: "
+                + ", ".join(remote_urls),
+                file=sys.stderr,
+            )
+            return 1
+
+    print("Flutter Web CanvasKit and bootstrap are bundled locally; no known renderer CDN URL is referenced.")
     return 0
 
 
