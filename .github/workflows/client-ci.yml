@@ -111,10 +111,13 @@ jobs:
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
         run: flutter build ios --release --no-codesign
-      - name: Upload unsigned iOS validation artifact
+      - name: Upload available unsigned iOS validation artifact
+        # Keep a successfully built diagnostic app available even if a later
+        # workflow step fails; absence is explicitly a warning, not success.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-unsigned-ios-app
           path: mobile/metra_mobile/build/ios/iphoneos/Runner.app
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
