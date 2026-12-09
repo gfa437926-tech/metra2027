@@ -134,6 +134,22 @@ void main() {
       isNull,
     );
     expect(
+      ClimatolJobDraft.tryParse({
+        ...json,
+        'variableCodes': ['TX', 'UNAPPROVED_CODE'],
+      }),
+      isNull,
+    );
+    expect(
+      const ClimatolJobDraft(
+        stationId: 'station-01',
+        variableCodes: {'UNAPPROVED_CODE'},
+        startYear: 2000,
+        endYear: 2020,
+      ).isStructurallyReady,
+      isFalse,
+    );
+    expect(
       ClimatolJobDraft.tryParse({...json, 'schemaVersion': 2}),
       isNull,
     );
