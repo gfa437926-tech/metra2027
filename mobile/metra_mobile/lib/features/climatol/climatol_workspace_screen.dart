@@ -61,6 +61,8 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
       _scopeGeneration++;
       _draft = ClimatolJobDraft(stationId: widget.stationId);
       _draftStorageMessage = null;
+      _loadingSavedDraft = false;
+      _savingDraft = false;
       _refStations.clear();
       _notes.clear();
       _startYear.clear();
@@ -111,6 +113,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
 
   Future<void> _saveDraftSecurely() async {
     final account = widget.accountKey;
+    final station = widget.stationId;
     if (account == null || account.isEmpty || account != account.trim()) {
       setState(() => _draftStorageMessage = 'يجب تسجيل الدخول قبل حفظ المسودة الآمنة.');
       return;
@@ -122,16 +125,16 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     try {
       await _draftStore.save(
         accountKey: account,
-        stationId: widget.stationId,
+        stationId: station,
         draft: snapshot,
       );
-      if (!mounted || account != widget.accountKey) return;
+      if (!mounted || account != widget.accountKey || station != widget.stationId) return;
       setState(() {
         _savingDraft = false;
         _draftStorageMessage = 'تم حفظ إعداد المهمة في التخزين المحلي الآمن لهذا الحساب والمحطة.';
       });
     } catch (_) {
-      if (!mounted || account != widget.accountKey) return;
+      if (!mounted || account != widget.accountKey || station != widget.stationId) return;
       setState(() {
         _savingDraft = false;
         _draftStorageMessage = 'فشل الحفظ الآمن؛ لم يتم تأكيد حفظ المسودة.';
