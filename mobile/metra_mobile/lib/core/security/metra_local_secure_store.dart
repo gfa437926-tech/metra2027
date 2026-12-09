@@ -81,6 +81,12 @@ class _PlatformSecureBackend implements MetraLocalSecureBackend {
 /// Test-only adapter that preserves the existing SharedPreferences test
 /// fixtures. It is never selected by the production singleton.
 class _SharedPreferencesTestBackend implements MetraLocalSecureBackend {
+  // Every test adapter reads and writes the same SharedPreferences singleton,
+  // so separate adapter instances must share one persistence queue.
+  static final Object _sharedCoordinationKey = Object();
+
+  Object get coordinationKey => _sharedCoordinationKey;
+
   @override
   Future<String?> read(String key) async =>
       (await SharedPreferences.getInstance()).getString(key);
@@ -127,7 +133,9 @@ class MetraLocalSecureStore {
   /// Identity used to serialize transactions only when they share the same
   /// physical secure backend. Independent stores (including isolated tests)
   /// must never block one another's persistence queues.
-  Object get coordinationKey => _backend;
+  Object get coordinationKey => _backend is _SharedPreferencesTestBackend
+      ? (_backend as _SharedPreferencesTestBackend).coordinationKey
+      : _backend;
 
   Future<String?> read({
     required String key,
