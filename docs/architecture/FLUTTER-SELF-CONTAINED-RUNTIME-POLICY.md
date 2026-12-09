@@ -20,6 +20,12 @@ This does not mean removing every package from the source project. Flutter itsel
 7. Map rendering code must be packaged. Map tiles are data, not libraries; if offline maps are required, approved map data must be downloaded through an explicit data workflow or bundled, subject to licensing and size constraints. Do not silently depend on a third-party tile service.
 8. All direct and transitive packages must be inventoried from the lockfile, reviewed for license, maintenance, vulnerabilities, platform support, and necessity. Pin reproducible versions through the committed lockfile.
 
+## Repository inventory snapshot (2026-12-09)
+
+The committed `mobile/metra_mobile/pubspec.yaml` currently declares six non-SDK runtime dependencies: `http`, `supabase_flutter`, `flutter_secure_storage`, `shared_preferences`, `flutter_map`, and `latlong2`. It also declares `flutter_lints` as a development-only dependency. The committed lockfile currently contains **113 package entries** (including transitive and SDK packages). This is a source dependency inventory, not a claim that 113 separate libraries are dynamically loaded at runtime. Hosted package sources such as pub.dev are build-time resolution/download locations; their application code is expected to be compiled or packaged into the release artifact.
+
+The station directory currently requests OpenStreetMap tile images from `tile.openstreetmap.org`. Those tiles are map **data**, not executable libraries. The map renderer and its code are bundled with the app, but map imagery currently depends on a remote tile service. If the product requirement expands to fully offline maps, that requires a separately approved tile-data packaging/cache strategy and licensing review; it must not be confused with the no-runtime-library-download requirement.
+
 ## Current direct package assessment
 
 | Package | Build-time/runtime role | Current action |
