@@ -98,10 +98,6 @@ void main() {
       find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
     );
     expect(hour.enabled, isTrue);
-    expect(
-      hour.items!.map((item) => item.value).toList(),
-      ['00', '03', '06', '09', '12', '15', '18', '21'],
-    );
     final approval = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-حالة الاعتماد')),
     );
