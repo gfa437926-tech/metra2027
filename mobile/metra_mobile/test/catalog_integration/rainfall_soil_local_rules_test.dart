@@ -211,6 +211,36 @@ void main() {
         'responsibilityConfirmed',
       ]));
     });
+
+    test('accepts legacy signed one-decimal values and no-data markers', () {
+      for (final value in ['+15.5', '-20.0', '+50.0', '#']) {
+        expect(
+          RainfallSoilLocalRules.validateSoil(validValues(temp5: value)),
+          isEmpty,
+          reason: value,
+        );
+      }
+    });
+
+    test('rejects soil temperatures that do not match the legacy format', () {
+      const ids = [
+        'soilTemp5cm',
+        'soilTemp10cm',
+        'soilTemp20cm',
+        'soilTemp50cm',
+      ];
+      for (final id in ids) {
+        for (final value in ['18', '18.55', 'abc', '51.0', '-20.1']) {
+          final values = validValues();
+          values[id] = value;
+          expect(
+            RainfallSoilLocalRules.validateSoil(values)[id],
+            isNotNull,
+            reason: '$id=$value',
+          );
+        }
+      }
+    });
   });
 
   group('rainfall submission window', () {
