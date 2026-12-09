@@ -13,11 +13,13 @@ class ObservationReportsScreen extends StatefulWidget {
     this.initialType = 'كل الأنواع',
     this.api,
     this.initialStationId,
+    this.localStore,
   });
 
   final String initialType;
   final MetraApiClient? api;
   final String? initialStationId;
+  final LocalCatalogRecordStore? localStore;
 
   @override
   State<ObservationReportsScreen> createState() =>
@@ -52,7 +54,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   Future<List<StationDirectoryItem>>? _stationsFuture;
   final TextEditingController _searchController = TextEditingController();
   final Map<String, String?> _filterValues = <String, String?>{};
-  final LocalCatalogRecordStore _localStore = LocalCatalogRecordStore.instance;
+  late final LocalCatalogRecordStore _localStore;
   late Future<void> _localLoad;
   String? _localStationId;
 
@@ -61,6 +63,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     super.initState();
     _stationId = widget.initialStationId;
     _localStationId = widget.initialStationId;
+    _localStore = widget.localStore ?? LocalCatalogRecordStore.instance;
     _localLoad = _localStore.ensureLoaded().then((_) {});
     if (widget.api != null) {
       _stationsFuture = widget.api!.getAllStationDirectory();
