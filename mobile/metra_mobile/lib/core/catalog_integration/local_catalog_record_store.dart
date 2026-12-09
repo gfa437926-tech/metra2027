@@ -484,11 +484,13 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   String exportJson({
     String? stationId,
     String? formType,
+    String? query,
     bool includeArchived = false,
   }) {
     final rows = list(
       stationId: stationId,
       formType: formType,
+      query: query,
       includeArchived: includeArchived,
     );
     final envelope = LocalCatalogExportEnvelope(
