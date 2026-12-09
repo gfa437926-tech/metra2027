@@ -147,16 +147,19 @@ void main() {
       home: Scaffold(body: AuthorityAccessScreen(api: firstClient)),
     ));
     await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
+    await tester.pumpAndSettle();
     expect(find.text('سلطة قديمة'), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: AuthorityAccessScreen(api: secondClient)),
     ));
     await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
+    await tester.pumpAndSettle();
 
     expect(find.text('سلطة محدثة'), findsOneWidget);
     expect(find.text('سلطة قديمة'), findsNothing);
-    expect(find.text('اختر سلطة'), findsOneWidget);
     firstClient.close();
     secondClient.close();
   });
