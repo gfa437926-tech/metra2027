@@ -105,13 +105,20 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     _applyYears();
     _applyRefsAndNotes();
     final payload = const JsonEncoder.withIndent('  ').convert(_draft.toJson());
-    await Clipboard.setData(ClipboardData(text: payload));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم نسخ إعداد المهمة بصيغة JSON. لم يتم تشغيل التحليل أو إرساله للخادم.'),
-      ),
-    );
+    try {
+      await Clipboard.setData(ClipboardData(text: payload));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم نسخ إعداد المهمة بصيغة JSON. لم يتم تشغيل التحليل أو إرساله للخادم.'),
+        ),
+      );
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر الوصول إلى الحافظة. حاول مرة أخرى.')),
+      );
+    }
   }
 
   @override
