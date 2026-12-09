@@ -45,6 +45,7 @@ class RainfallSoilLocalRules {
     return totalMinutes >= (8 * 60 + 30) &&
         totalMinutes <= (9 * 60 + 30);
   }
+
   static bool isFutureObservationDate(String value) {
     if (!isValidObservationDate(value)) return false;
     final parsed = DateTime.parse(value);
