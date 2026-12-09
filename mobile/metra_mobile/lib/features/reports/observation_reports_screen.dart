@@ -185,7 +185,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           record.formType,
           record.status,
           record.updatedAt.toIso8601String(),
-          for (final field in fieldIds) cell(record.values[field]),
+          for (final field in fieldIds) record.values[field],
         ],
     ];
     final csv = '\uFEFF' +
