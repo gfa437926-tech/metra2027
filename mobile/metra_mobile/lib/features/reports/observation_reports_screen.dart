@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/api/metra_api_client.dart';
+import '../../core/catalog_integration/local_catalog_record_store.dart';
 
 /// Reporting workspace shell. Local filter selection is available, but live
 /// report queries and exports stay disabled until an approved server contract
@@ -43,11 +45,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   Future<List<StationDirectoryItem>>? _stationsFuture;
   final TextEditingController _searchController = TextEditingController();
   final Map<String, String?> _filterValues = <String, String?>{};
+  final LocalCatalogRecordStore _localStore = LocalCatalogRecordStore.instance;
+  late Future<void> _localLoad;
 
   @override
   void initState() {
     super.initState();
     _stationId = widget.initialStationId;
+    _localLoad = _localStore.ensureLoaded().then((_) {});
     if (widget.api != null) {
       _stationsFuture = widget.api!.getAllStationDirectory();
     }
@@ -83,6 +88,91 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     if (selected != null && mounted) {
       setState(() => _period = selected);
     }
+  }
+
+  void _retryLocalStore() {
+    setState(() => _localLoad = _localStore.ensureLoaded().then((_) {}));
+  }
+
+  Future<void> _copyLocalBackup() async {
+    final stationId = _stationId;
+    if (stationId == null || stationId.trim().isEmpty) return;
+    final raw = _localStore.exportJson(
+      stationId: stationId,
+      query: _searchController.text,
+    );
+    await Clipboard.setData(ClipboardData(text: raw));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('نُسخت نسخة JSON للسجلات المحلية المطابقة للمحطة والحساب والبحث.')),
+    );
+  }
+
+  Widget _localRecordsSection(BuildContext context) {
+    final stationId = _stationId;
+    return Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: FutureBuilder<void>(
+          future: _localLoad,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError || _localStore.lastPersistError != null) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('تعذر تحميل السجلات المحلية بأمان.'),
+                  TextButton(onPressed: _retryLocalStore, child: const Text('إعادة المحاولة')),
+                ],
+              );
+            }
+            if (stationId == null || stationId.trim().isEmpty) {
+              return const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.location_off_outlined),
+                title: Text('اختر محطة لعرض سجلاتها المحلية'),
+                subtitle: Text('لا يتم جمع سجلات محطات متعددة في تقرير واحد.'),
+              );
+            }
+            final records = _localStore.list(
+              stationId: stationId,
+              query: _searchController.text,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Expanded(child: Text('السجلات المحلية على هذا الجهاز', style: TextStyle(fontWeight: FontWeight.bold))),
+                  IconButton(
+                    tooltip: 'نسخ نسخة JSON محلية',
+                    onPressed: _copyLocalBackup,
+                    icon: const Icon(Icons.copy_all_outlined),
+                  ),
+                ]),
+                const Text('هذه سجلات غير مرسلة وغير معتمدة؛ لا تمثل الأرشيف المركزي.'),
+                const SizedBox(height: 8),
+                Text('عدد السجلات المطابقة: ${records.length}'),
+                if (records.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
+                  ),
+                for (final record in records)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text(record.formType),
+                    subtitle: Text('المعرّف: ${record.id} · آخر تحديث: ${record.updatedAt.toLocal()} · ${record.values.length} حقول'),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _retryStationDirectory() {
@@ -240,10 +330,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     ),
                   const SizedBox(height: 12),
                   TextFormField(
-                    enabled: false,
+                    enabled: true,
                     controller: _searchController,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'البحث (بانتظار مصدر النتائج)',
+                      labelText: 'بحث في السجلات المحلية فقط',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
@@ -359,6 +450,8 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          _localRecordsSection(context),
           const SizedBox(height: 12),
           const ListTile(
             leading: Icon(Icons.verified_user_outlined),
