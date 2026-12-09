@@ -1,0 +1,53 @@
+# METRA Flutter self-contained runtime policy
+
+**Target:** `mobile/metra_mobile/`  
+**Branch:** `feature/flutter-legacy-operations-workspaces`
+
+## Requirement interpretation
+
+METRA must not download, load, install, or execute third-party libraries or application code dynamically while running. All code required by the installed application must be packaged into its signed Android/iOS application at build time.
+
+This is distinct from a requirement to eliminate every third-party source dependency during development. Flutter itself includes the Flutter engine and Dart runtime, and platform integrations may use native SDK code. A literal zero-library application is not achievable for a Flutter app. The practical, auditable target is a **self-contained runtime with a minimized, reviewed, build-time dependency set**.
+
+## Mandatory runtime rules
+
+1. No runtime package installation, package-manager invocation, dynamic library download, executable/plugin download, remote Dart/JavaScript/WASM execution, or remote feature code.
+2. No third-party CDN script, remote module loader, or webview-based code dependency.
+3. Package and native plugin code must be compiled/linked or otherwise packaged into the signed application during the controlled build.
+4. Runtime configuration may contain service URLs and public configuration only; never embed private server secrets, service-role keys, signing keys, or privileged credentials in the app.
+5. Backend communication is allowed only through documented METRA API contracts over authenticated HTTPS (local loopback HTTP remains limited to the explicitly approved local-development configuration). Network API calls are not the same thing as downloading executable libraries.
+6. Offline-capable screens and local records must continue to work without a third-party code host. Remote data features may report unavailable when their approved METRA backend is unreachable.
+7. Map rendering code must be packaged. Map tiles are data, not libraries; if offline maps are required, approved map data must be downloaded through an explicit data workflow or bundled, subject to licensing and size constraints. Do not silently depend on a third-party tile service.
+8. All direct and transitive packages must be inventoried from the lockfile, reviewed for license, maintenance, vulnerabilities, platform support, and necessity. Pin reproducible versions through the committed lockfile.
+
+## Current direct package assessment
+
+| Package | Build-time/runtime role | Current action |
+|---|---|---|
+| `http` | Compiled HTTP transport used by the API client | Keep until a first-party transport replacement is implemented and tested. |
+| `supabase_flutter` | Auth/provider integration | Keep only while Supabase remains a supported provider; it must not trigger runtime package downloads. |
+| `flutter_secure_storage` | Native secure-storage bridge | Keep; do not replace with plaintext preferences. |
+| `shared_preferences` | Local preference/legacy migration support | Keep until the migration path is retired with upgrade tests. |
+| `flutter_map` | Packaged map renderer | Keep while station map functionality is required; separately decide the map-tile data source. |
+| `latlong2` | Coordinate primitives used by app source | Keep while imported directly; remove only with a tested replacement/refactor. |
+| `flutter_lints` | Development-only analysis rules | Not shipped as a runtime feature dependency. |
+
+## Release verification gates
+
+Before calling the application self-contained:
+
+- Inspect `pubspec.yaml` and `pubspec.lock`; record all direct and transitive dependencies.
+- Run `flutter pub deps --style=compact` and review the full dependency graph.
+- Search source, Android, iOS, assets, and webview usage for dynamic code loaders, remote scripts, executable downloads, and unapproved CDN dependencies.
+- Build signed/release Android and iOS artifacts in a clean, network-restricted build environment after dependencies have been provisioned and verified.
+- Install and launch those artifacts with runtime access to package registries/CDNs blocked; verify core screens and local workflows still function.
+- Verify API features fail closed and display a clear unavailable state when the configured METRA backend cannot be reached.
+- Record artifact hashes, dependency inventory, license/vulnerability review, and test results.
+
+## Important boundary
+
+A self-contained application does **not** mean a disconnected application. Authentication, synchronization, central reporting, and other server-backed functions still communicate with the METRA backend. The app must not fetch third-party executable code to perform those functions. Remote map tiles, fonts, images, analytics, crash reporting, and push services are separate runtime data/service dependencies and require explicit approval or a bundled/offline alternative.
+
+## Status
+
+This document defines the acceptance policy; it is not evidence that the current APK/IPA has already passed network-isolation tests. No dependency was removed as part of this policy change. Removal must follow an implementation, migration tests, dependency-graph review, and successful release builds—not an unverified edit to the package manifest.
