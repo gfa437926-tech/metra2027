@@ -96,9 +96,13 @@ void main() {
 
     expect(decisionCalls, 1);
     final reviewButton = find.widgetWithText(FilledButton, 'اعتماد');
-    expect(tester.widget<FilledButton>(reviewButton).onPressed, isNull);
+    // The list contains one approval button per row; target the first row
+    // explicitly rather than asking WidgetController.widget to resolve a
+    // finder that can match multiple buttons.
+    final firstReviewButton = reviewButton.first;
+    expect(tester.widget<FilledButton>(firstReviewButton).onPressed, isNull);
 
-    await tester.tap(reviewButton);
+    await tester.tap(firstReviewButton);
     await tester.pump();
     expect(decisionCalls, 1);
 
