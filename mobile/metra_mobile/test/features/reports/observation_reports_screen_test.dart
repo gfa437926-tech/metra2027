@@ -40,12 +40,12 @@ void main() {
     ).toList();
     expect(filters.skip(1).every((filter) => filter.enabled), isTrue);
 
-    final actionButtons = tester.widgetList<OutlinedButton>(
-      find.byType(OutlinedButton),
-    );
-    expect(actionButtons.where((button) => button.child is Row).every(
-      (button) => button.onPressed == null,
-    ), isTrue);
+    for (final label in ['تطبيق عوامل التصفية', 'تصدير Excel', 'تصدير PDF']) {
+      final button = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, label),
+      );
+      expect(button.onPressed, isNull);
+    }
   });
 
   testWidgets('allows selecting a report category without loading fake data',
