@@ -109,6 +109,15 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     setState(() => _localLoad = _localStore.ensureLoaded().then((_) {}));
   }
 
+  Future<bool> _copyTextToClipboard(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      return true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<void> _copyLocalBackup() async {
     final stationId = _stationId ?? _localStationId;
     if (stationId == null || stationId.trim().isEmpty) return;
@@ -116,12 +125,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       stationId: stationId,
       query: _searchController.text,
     );
-    await Clipboard.setData(ClipboardData(text: raw));
+    final copied = await _copyTextToClipboard(raw);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'نُسخت نسخة JSON للسجلات المحلية المطابقة للمحطة والحساب والبحث.',
+          copied
+              ? 'نُسخت نسخة JSON للسجلات المحلية المطابقة للمحطة والحساب والبحث.'
+              : 'تعذر الوصول إلى الحافظة. حاول مرة أخرى.',
         ),
       ),
     );
@@ -198,12 +209,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     ];
     final csv = '\uFEFF' +
         rows.map((row) => row.map(cell).join(',')).join('\r\n');
-    await Clipboard.setData(ClipboardData(text: csv));
+    final copied = await _copyTextToClipboard(csv);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'نُسخت بيانات CSV لـ ${records.length} سجل محلي. هذه ليست تقارير مركزية معتمدة.',
+          copied
+              ? 'نُسخت بيانات CSV لـ ${records.length} سجل محلي. هذه ليست تقارير مركزية معتمدة.'
+              : 'تعذر الوصول إلى الحافظة. حاول مرة أخرى.',
         ),
       ),
     );
@@ -268,11 +281,17 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: payload));
+              final copied = await _copyTextToClipboard(payload);
               if (!dialogContext.mounted) return;
               Navigator.of(dialogContext).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم نسخ تفاصيل السجل المحلي بصيغة JSON.')),
+                SnackBar(
+                  content: Text(
+                    copied
+                        ? 'تم نسخ تفاصيل السجل المحلي بصيغة JSON.'
+                        : 'تعذر الوصول إلى الحافظة. حاول مرة أخرى.',
+                  ),
+                ),
               );
             },
             child: const Text('نسخ JSON'),
