@@ -216,7 +216,7 @@ void main() {
       type: CatalogFormType.rainfall,
       stationId: 'station-a',
       values: {
-        'observationDate': '2026-11-17',
+        'observationDate': todayIsoDate(),
         'responsibilityAgreement': true,
         'localTime': '09:00',
         'rainAmount': 'abc',
