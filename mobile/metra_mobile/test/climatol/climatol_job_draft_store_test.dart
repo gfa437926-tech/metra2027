@@ -141,6 +141,30 @@ void main() {
       ClimatolJobDraft.tryParse({...json, 'stationId': ' station-01'}),
       isNull,
     );
+    expect(
+      ClimatolJobDraft.tryParse({
+        ...json,
+        'startYear': 1799,
+        'endYear': 2020,
+      }),
+      isNull,
+    );
+    expect(
+      ClimatolJobDraft.tryParse({
+        ...json,
+        'startYear': 2021,
+        'endYear': 2020,
+      }),
+      isNull,
+    );
+    expect(
+      ClimatolJobDraft.tryParse({
+        ...json,
+        'startYear': 1800,
+        'endYear': 2201,
+      }),
+      isNull,
+    );
   });
 
   test('rejects empty or whitespace-padded storage scope identifiers', () async {
