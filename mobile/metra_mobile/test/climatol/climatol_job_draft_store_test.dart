@@ -174,7 +174,7 @@ void main() {
 
   test('rejects syntactically malformed secure payloads', () async {
     final encodedScope =
-        base64Url.encode(utf8.encode('user-a\\u0000station-01'));
+        base64Url.encode(utf8.encode('user-a\u0000station-01'));
     await backend.write(
       'metra2027.climatol.draft.v1.$encodedScope',
       '{not-json',
