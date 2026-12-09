@@ -12,8 +12,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    MetraLocalSecureStore.useSharedPreferencesForTesting();
-    store = LocalCatalogRecordStore.instance;
+    store = LocalCatalogRecordStore.forTesting();
     store.setActiveAccountKey('export-test-account');
     await store.ensureLoaded();
   });
