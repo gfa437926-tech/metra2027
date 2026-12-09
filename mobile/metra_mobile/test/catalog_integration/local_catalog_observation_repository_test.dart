@@ -20,6 +20,13 @@ void main() {
 
   tearDown(() => drafts.clearAll());
 
+  String todayIsoDate() {
+    final now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
   test('rainfall required fields block local accept', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.rainfall,
@@ -41,7 +48,9 @@ void main() {
         if (field.kind == MetraFieldKind.boolean) {
           values[field.id] = true;
         } else if (field.id == 'observationDate') {
-          values[field.id] = '2026-11-17';
+          values[field.id] = todayIsoDate();
+        } else if (field.id == 'localTime') {
+          values[field.id] = '09:00';
         } else if (field.id == 'rainAmount') {
           values[field.id] = '001.0';
         } else if (field.id == 'snowDepth') {
@@ -191,8 +200,9 @@ void main() {
       type: CatalogFormType.rainfall,
       stationId: 'station-a',
       values: const {
-        'observationDate': '2026-11-17',
+        'observationDate': todayIsoDate(),
         'responsibilityAgreement': true,
+        'localTime': '09:00',
         'rainAmount': '#',
         'snowDepth': '000',
       },
@@ -208,6 +218,7 @@ void main() {
       values: {
         'observationDate': '2026-11-17',
         'responsibilityAgreement': true,
+        'localTime': '09:00',
         'rainAmount': 'abc',
       },
     );
