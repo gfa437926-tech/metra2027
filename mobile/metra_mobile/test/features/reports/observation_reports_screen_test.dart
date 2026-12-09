@@ -22,7 +22,7 @@ void main() {
     expect(find.textContaining('لا توجد نتائج أو أرقام أو ملفات تصدير'), findsOneWidget);
   });
 
-  testWidgets('allows local search while keeping central query and exports unavailable',
+  testWidgets('only rainfall data-availability filter is enabled locally',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -40,10 +40,18 @@ void main() {
     );
     expect(periodButton.onPressed, isNotNull);
 
-    final filters = tester.widgetList<DropdownButtonFormField<String>>(
-      find.byType(DropdownButtonFormField<String>),
-    ).toList();
-    expect(filters.skip(1).every((filter) => filter.enabled), isTrue);
+    final availability = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-حالة البيانات')),
+    );
+    final amountBand = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-فئة كمية الهطول')),
+    );
+    final province = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-المحافظة')),
+    );
+    expect(availability.enabled, isTrue);
+    expect(amountBand.enabled, isFalse);
+    expect(province.enabled, isFalse);
 
     for (final label in ['تطبيق عوامل التصفية', 'تصدير Excel', 'تصدير PDF']) {
       final button = tester.widget<OutlinedButton>(
@@ -51,6 +59,50 @@ void main() {
       );
       expect(button.onPressed, isNull);
     }
+  });
+
+  testWidgets('soil depth and UTC filters are enabled for local soil records',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(initialType: 'حرارة التربة'),
+        ),
+      ),
+    );
+
+    final depth = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-عمق القياس')),
+    );
+    final hour = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
+    );
+    expect(depth.enabled, isTrue);
+    expect(hour.enabled, isTrue);
+  });
+
+  testWidgets('hourly climate UTC choices match the local catalogue',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(initialType: 'المناخ الساعي'),
+        ),
+      ),
+    );
+
+    final hour = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
+    );
+    expect(hour.enabled, isTrue);
+    expect(
+      hour.items!.map((item) => item.value).toList(),
+      ['00', '03', '06', '09', '12', '15', '18', '21'],
+    );
+    final approval = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-حالة الاعتماد')),
+    );
+    expect(approval.enabled, isFalse);
   });
 
   testWidgets('allows selecting a report category without loading fake data',
@@ -81,6 +133,10 @@ void main() {
     expect(find.text('محطات المقارنة المتعددة'), findsOneWidget);
     expect(find.text('النطاق الساعي UTC'), findsOneWidget);
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+    final hour = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('local-report-filter-النطاق الساعي UTC')),
+    );
+    expect(hour.enabled, isFalse);
   });
 
   testWidgets('station directory failures are visible and can be retried',
@@ -115,7 +171,6 @@ void main() {
     api.close();
   });
 
-
   testWidgets('keeps local report data explicitly separate from central reports',
       (tester) async {
     await tester.pumpWidget(
@@ -130,5 +185,4 @@ void main() {
     expect(find.textContaining('غير مرسلة وغير معتمدة'), findsOneWidget);
     expect(find.text('اختر محطة لعرض سجلاتها المحلية'), findsOneWidget);
   });
-
 }
