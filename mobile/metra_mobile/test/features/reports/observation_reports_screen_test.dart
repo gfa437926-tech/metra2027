@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
 
 void main() {
@@ -77,4 +80,37 @@ void main() {
     expect(find.text('النطاق الساعي UTC'), findsOneWidget);
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
   });
+
+  testWidgets('station directory failures are visible and can be retried',
+      (tester) async {
+    var requests = 0;
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        requests++;
+        if (requests == 1) return http.Response('unavailable', 503);
+        return http.Response('[]', 200);
+      }),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ObservationReportsScreen(api: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('تعذر تحميل دليل المحطات'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pumpAndSettle();
+
+    expect(requests, 2);
+    expect(find.text('تعذر تحميل دليل المحطات'), findsNothing);
+    expect(find.text('لا توجد محطات متاحة للاختيار'), findsOneWidget);
+    api.close();
+  });
+
 }
