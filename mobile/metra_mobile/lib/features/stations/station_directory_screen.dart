@@ -17,6 +17,15 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   late Future<List<StationDirectoryItem>> _stations;
   @override
   void initState() { super.initState(); _load(); }
+
+  @override
+  void didUpdateWidget(covariant StationDirectoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      _load();
+    }
+  }
+
   void _load() { _stations = widget.api.getAllStationDirectory(stationType: _type); }
   @override
   Widget build(BuildContext context) => Column(children: [
