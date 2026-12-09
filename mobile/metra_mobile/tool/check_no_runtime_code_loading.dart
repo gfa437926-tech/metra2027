@@ -49,7 +49,7 @@ void main() {
     ),
     (
       name: 'Dynamic JavaScript module import from a remote origin',
-      pattern: RegExp(r"\bimport\s*\(\s*['\"]https?://"),
+      pattern: RegExp(r"""\bimport\s*\(\s*['"]https?://"""),
     ),
     (
       name: 'Worker script import',
