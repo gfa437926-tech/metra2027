@@ -160,6 +160,23 @@ void main() {
     expect(
       ClimatolJobDraft.tryParse({
         ...json,
+        'referenceStationIds': ['station-01'],
+      }),
+      isNull,
+    );
+    expect(
+      const ClimatolJobDraft(
+        stationId: 'station-01',
+        variableCodes: {'TX'},
+        startYear: 2000,
+        endYear: 2020,
+        referenceStationIds: ['station-01'],
+      ).isStructurallyReady,
+      isFalse,
+    );
+    expect(
+      ClimatolJobDraft.tryParse({
+        ...json,
         'startYear': 1799,
         'endYear': 2020,
       }),
