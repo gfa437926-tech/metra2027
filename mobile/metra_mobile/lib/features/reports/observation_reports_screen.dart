@@ -191,9 +191,9 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           record.id,
           record.stationId,
           record.formType,
-          record.status,
+          record.status.name,
           record.updatedAt.toIso8601String(),
-          for (final field in fieldIds) record.values[field],
+          for (final field in fieldIds) record.values[field]?.toString() ?? '',
         ],
     ];
     final csv = '\uFEFF' +
