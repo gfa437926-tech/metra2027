@@ -365,7 +365,7 @@ void main() {
 
     final clipboard = await Clipboard.getData('text/plain');
     expect(clipboard?.text, isNotNull);
-    expect(clipboard!.text, contains('\\uFEFF'));
+    expect(clipboard!.text, contains(String.fromCharCode(0xFEFF)));
     expect(clipboard.text, contains('"14,5"'));
     expect(clipboard.text, contains('"rain ""event"""'));
     expect(clipboard.text, isNot(contains('"""14,5"""')));
