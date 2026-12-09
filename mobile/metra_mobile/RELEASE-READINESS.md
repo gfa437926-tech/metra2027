@@ -59,6 +59,10 @@ Use actual protected deployment values in CI. The example values above are place
 - Client CI pins Flutter 3.47.5 to the committed lockfile and runs widget tests serially with bounded test/process timeouts. It also generates temporary Android/iOS runners for build validation and uploads Web/Android smoke artifacts even when the test step fails, so a non-release diagnostic build can be inspected independently. The Android artifact uses only the generated template signing configuration and is not a production-signed release; native runner projects are not yet committed to the application.
 - These latest changes are committed on the PR branch; their current CI run must complete successfully before treating the new regression coverage and native build checks as verified.
 
+## Runtime code-loading guard
+
+The client CI workflow now runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
+
 ## Not yet a production release
 
 The following are release blockers, not assumed completed:
