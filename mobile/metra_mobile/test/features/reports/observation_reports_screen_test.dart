@@ -371,4 +371,46 @@ void main() {
     expect(clipboard.text, isNot(contains('"""14,5"""')));
   });
 
+
+  testWidgets('neutralizes spreadsheet formulas in local CSV exports', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-csv-security-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-csv-security',
+      formType: 'rainfall',
+      values: const {
+        'rainAmount': '-12',
+        'notes': '=HYPERLINK("https://example.invalid","open")',
+      },
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-csv-security',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
+    await tester.pumpAndSettle();
+
+    final clipboard = await Clipboard.getData('text/plain');
+    expect(clipboard?.text, contains('"\'-12"'));
+    expect(
+      clipboard?.text,
+      contains('"\'=HYPERLINK(""https://example.invalid"",""open"")"'),
+    );
+  });
+
 }
