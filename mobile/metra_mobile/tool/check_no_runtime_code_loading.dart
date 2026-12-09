@@ -14,6 +14,8 @@ void main() {
     Directory('ios'),
     Directory('macos'),
     Directory('windows'),
+    Directory('assets'),
+    Directory('web'),
   ].where((directory) => directory.existsSync()).toList();
 
   if (roots.isEmpty) {
@@ -57,6 +59,7 @@ void main() {
   final extensions = <String>{
     '.dart', '.kt', '.kts', '.java', '.swift', '.m', '.mm',
     '.gradle', '.xml', '.plist', '.yaml', '.yml', '.json',
+    '.html', '.js', '.mjs',
   };
   final findings = <String>[];
 
