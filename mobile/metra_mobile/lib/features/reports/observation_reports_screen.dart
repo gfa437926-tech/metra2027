@@ -143,12 +143,30 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                 : (_localStationId != null && localStations.contains(_localStationId)
                     ? _localStationId
                     : null);
+            final localFormType = _localFormTypeForSelectedType();
+            final period = _period;
             final records = selectedStation == null
                 ? const <LocalCatalogRecord>[]
                 : _localStore.list(
                     stationId: selectedStation,
+                    formType: localFormType,
                     query: _searchController.text,
-                  );
+                  ).where((record) {
+                    if (period == null) return true;
+                    final updated = record.updatedAt.toLocal();
+                    final start = DateTime(
+                      period.start.year,
+                      period.start.month,
+                      period.start.day,
+                    );
+                    final endExclusive = DateTime(
+                      period.end.year,
+                      period.end.month,
+                      period.end.day + 1,
+                    );
+                    return !updated.isBefore(start) &&
+                        updated.isBefore(endExclusive);
+                  }).toList(growable: false);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -202,6 +220,16 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       ),
     );
   }
+
+  String? _localFormTypeForSelectedType() => switch (_selectedType) {
+    'الأمطار' => 'rainfall',
+    'حرارة التربة' => 'soil',
+    'المناخ الساعي' => 'hourlyclimate',
+    'الرصد الزراعي' => 'agricultural',
+    // Server-backed report categories have no matching local catalogue form.
+    'الرصد الساعي' || 'الرصد اليومي' || 'الظواهر الجوية' || 'التحليل المناخي' => '__no_local_match__',
+    _ => null,
+  };
 
   void _retryStationDirectory() {
     final api = widget.api;
