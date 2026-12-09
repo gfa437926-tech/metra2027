@@ -843,7 +843,7 @@ class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> 
       return;
     }
 
-    final result = _store.importJson(raw);
+    final result = _store.importJson(raw, stationId: widget.stationId);
     final changed = result['added']! + result['updated']! > 0;
     final saved = !changed || await _store.flush();
     if (!mounted) return;
