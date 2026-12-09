@@ -33,7 +33,7 @@ void main() {
     final search = tester.widget<TextFormField>(find.byType(TextFormField));
     expect(search.enabled, isTrue);
     expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
-    expect(find.text('اختر محطة لعرض سجلاتها المحلية'), findsOneWidget);
+    expect(find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'), findsOneWidget);
 
     final periodButton = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'كل الفترات'),
@@ -183,6 +183,6 @@ void main() {
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
     expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
     expect(find.textContaining('غير مرسلة وغير معتمدة'), findsOneWidget);
-    expect(find.text('اختر محطة لعرض سجلاتها المحلية'), findsOneWidget);
+    expect(find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'), findsOneWidget);
   });
 }
