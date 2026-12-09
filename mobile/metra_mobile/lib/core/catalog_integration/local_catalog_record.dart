@@ -81,8 +81,10 @@ class LocalCatalogRecord {
     final updatedAt = updatedRaw is String ? DateTime.tryParse(updatedRaw) : null;
     if (id == null ||
         id.isEmpty ||
+        id != id.trim() ||
         stationId == null ||
         stationId.isEmpty ||
+        stationId != stationId.trim() ||
         formType == null ||
         formType.isEmpty ||
         createdAt == null ||
