@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -164,6 +166,44 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     return true;
   }
 
+
+  Future<void> _showLocalRecordDetails(LocalCatalogRecord record) async {
+    final payload = const JsonEncoder.withIndent('  ').convert({
+      'id': record.id,
+      'stationId': record.stationId,
+      'formType': record.formType,
+      'status': record.status,
+      'updatedAt': record.updatedAt.toIso8601String(),
+      'values': record.values,
+    });
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('تفاصيل السجل المحلي — ${record.formType}'),
+        content: SingleChildScrollView(
+          child: SelectableText(payload, textDirection: TextDirection.ltr),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: payload));
+              if (!dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('تم نسخ تفاصيل السجل المحلي بصيغة JSON.')),
+              );
+            },
+            child: const Text('نسخ JSON'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _localRecordsSection(BuildContext context) {
     final stationId = _stationId ?? _localStationId;
     return Card(
@@ -298,6 +338,8 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     subtitle: Text(
                       'المعرّف: ${record.id} · آخر تحديث: ${record.updatedAt.toLocal()} · ${record.values.length} حقول',
                     ),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => _showLocalRecordDetails(record),
                   ),
               ],
             );
