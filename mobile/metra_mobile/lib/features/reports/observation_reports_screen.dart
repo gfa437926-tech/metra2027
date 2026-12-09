@@ -467,7 +467,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   void _retryStationDirectory() {
     final api = widget.api;
     if (api == null) return;
-    setState(() => _stationsFuture = api.getAllStationDirectory());
+    // Start the request outside setState: setState callbacks must remain
+    // synchronous and must never return a Future.
+    final request = api.getAllStationDirectory();
+    setState(() => _stationsFuture = request);
   }
 
   Future<void> _applyLocalFilters() async {
