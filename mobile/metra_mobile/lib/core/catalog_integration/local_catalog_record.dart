@@ -91,6 +91,9 @@ class LocalCatalogRecord {
     }
     final accountRaw = map['accountKey'];
     if (accountRaw != null && accountRaw is! String) return null;
+    // Account IDs are ownership boundaries. Never normalize a malformed
+    // padded identifier into another account's namespace during recovery.
+    if (accountRaw is String && accountRaw != accountRaw.trim()) return null;
     final valuesRaw = map['values'];
     if (valuesRaw is! Map) return null;
     final values = <String, Object?>{};
