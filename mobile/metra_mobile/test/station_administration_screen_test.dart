@@ -93,6 +93,49 @@ void main() {
     api.close();
   });
 
+  testWidgets('role loading becomes available after switching stations mid-request', (
+    tester,
+  ) async {
+    const nextStationId = '22222222-2222-4222-8222-222222222222';
+    final firstResponse = Completer<http.Response>();
+    var roleRequests = 0;
+    final api = apiWith((request) async {
+      if (request.url.path.endsWith('/assignable-roles')) {
+        roleRequests++;
+        if (roleRequests == 1) return firstResponse.future;
+        return jsonOk([
+          {'role_code': 'observer', 'name_ar': 'راصد'},
+        ]);
+      }
+      return emptyList();
+    });
+
+    Widget buildScreen(String id) => MaterialApp(
+      home: Scaffold(
+        body: StationAdministrationScreen(api: api, stationId: id),
+      ),
+    );
+
+    await tester.pumpWidget(buildScreen(stationId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مستخدمو المحطة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تحميل الأدوار'));
+    await tester.pump();
+    expect(roleRequests, 1);
+
+    await tester.pumpWidget(buildScreen(nextStationId));
+    await tester.pumpAndSettle();
+    firstResponse.complete(emptyList());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تحميل الأدوار'));
+    await tester.pumpAndSettle();
+    expect(roleRequests, 2);
+    expect(find.textContaining('observer'), findsWidgets);
+    api.close();
+  });
+
   testWidgets('station overview counts only records returned for that station',
       (tester) async {
     final api = apiWith((request) async {
