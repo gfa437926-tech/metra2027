@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/widgets/metra_async_state.dart';
 import 'climatol_job_draft.dart';
@@ -94,6 +97,19 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
       () => _draft = _draft.copyWith(
         referenceStationIds: refs,
         notes: _notes.text.trim(),
+      ),
+    );
+  }
+
+  Future<void> _copyDraftSnapshot() async {
+    _applyYears();
+    _applyRefsAndNotes();
+    final payload = const JsonEncoder.withIndent('  ').convert(_draft.toJson());
+    await Clipboard.setData(ClipboardData(text: payload));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تم نسخ إعداد المهمة بصيغة JSON. لم يتم تشغيل التحليل أو إرساله للخادم.'),
       ),
     );
   }
@@ -327,13 +343,15 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
           ),
         ),
         const SizedBox(height: 8),
-        Tooltip(
-          message: 'غير متاح — لا يوجد مسار تصدير معتمد',
-          child: OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.download_outlined),
-            label: const Text('تصدير حزمة المدخلات (.dat / .est)'),
-          ),
+        OutlinedButton.icon(
+          onPressed: _copyDraftSnapshot,
+          icon: const Icon(Icons.copy_all_outlined),
+          label: const Text('نسخ إعداد المهمة (JSON)'),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'هذا ملف إعداد محلي قابل للنقل فقط، وليس ملفات CLIMATOL التنفيذية (.dat / .est) ولا نتيجة تحليل.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.35),
         ),
       ],
     );
