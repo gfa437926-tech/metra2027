@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/api/metra_api_client.dart';
 import '../observations/daily_observation_screen.dart';
@@ -12,6 +13,8 @@ import '../stations/station_directory_screen.dart';
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
 import '../../core/catalog_integration/local_catalog_observation_repository.dart';
+import '../../core/catalog_integration/local_catalog_record.dart';
+import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../observations/catalog_observation_screen.dart';
 
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
@@ -26,6 +29,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
     _LegacyModule(title: 'الرصد اليومي', subtitle: 'نموذج النشرة اليومية وفترات الرصد', icon: Icons.calendar_today_outlined, source: 'pages/daily/daily_send/daily.html', serverForm: 'daily', sections: ['تاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول والثلوج', 'الظواهر والإقرار', 'التحقق والإرسال إلى الخادم']),
     _LegacyModule(title: 'تسجيل ظاهرة جوية', subtitle: 'تسجيل ظاهرة جوية وإرسالها ضمن مسار الرصد المعتمد', icon: Icons.thunderstorm_outlined, source: 'Flutter observation workflow (no separate legacy HTML entry)', serverForm: 'phenomenon', sections: ['نوع الظاهرة', 'وقت ومكان الحدوث', 'الشدة والوصف', 'التحقق والإرسال إلى الخادم']),
     _LegacyModule(title: 'مراجعة الرصدات الواردة', subtitle: 'مراجعة واعتماد الرصدات المرسلة من المحطات', icon: Icons.fact_check_outlined, source: 'view-data/rec-main.html', serverForm: 'review', sections: ['قائمة الرصدات الواردة', 'تصفية حسب المحطة والفترة', 'تفاصيل الرصدة والتحقق', 'قرار المراجع وملاحظاته']),
+    _LegacyModule(title: 'السجلات المحلية', subtitle: 'عرض واستعادة وأرشفة سجلات النماذج المحفوظة على هذا الجهاز', icon: Icons.inventory_2_outlined, source: 'Flutter local catalogue record store', workspace: 'local_records', sections: ['السجلات المحفوظة لهذه المحطة والحساب', 'تفاصيل السجل وقيم الحقول', 'أرشفة السجل واستعادته', 'حذف السجل المحلي', 'نسخ نسخة JSON محلية احتياطية']),
     _LegacyModule(title: 'الرصد الزراعي', subtitle: 'نموذج الرصد الزراعي المحلي وحفظ المسودة', icon: Icons.agriculture_outlined, source: 'pages/arg/send-argicultural/agricultural_reports.html', formType: CatalogFormType.agricultural, sections: ['تاريخ التقرير', 'درجات حرارة الهواء والتربة', 'الرطوبة وضغط البخار', 'سطوع الشمس والغيوم', 'الهطول والتبخر والرياح', 'الظواهر الزراعية', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'الرصد المناخي الساعي', subtitle: 'نموذج الرصد المناخي الساعي المحلي', icon: Icons.cloud_outlined, source: 'pages/h_climate/h_climate_send/h_climate_send.html', formType: CatalogFormType.hourlyClimate, sections: ['وقت الرصد UTC', 'درجات الحرارة الجافة والرطبة', 'الرطوبة وضغط البخار ونقطة الندى', 'الرياح والغيوم', 'ملاحظات الراصد وإقرار المسؤولية']),
     _LegacyModule(title: 'رصد الأمطار', subtitle: 'نموذج قياس الهطول المحلي', icon: Icons.water_drop_outlined, source: 'pages/rain/rain_send/rainfall_reports.html', formType: CatalogFormType.rainfall, sections: ['تاريخ ووقت الرصد', 'كمية الهطول', 'عمق الثلوج', 'إقرار المسؤولية']),
@@ -609,6 +613,12 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
         .contains(module.workspace)) {
       return _LegacyManagerWorkspaceScreen(module: module);
     }
+    if (module.workspace == 'local_records') {
+      if (!(stationId?.trim().isNotEmpty ?? false)) {
+        return _unavailable(context, 'اختر محطة أولاً لعرض السجلات المحلية المرتبطة بها.');
+      }
+      return _LocalCatalogRecordsScreen(stationId: stationId!);
+    }
     if (module.workspace == 'station_directory') {
       if (api == null) return _unavailable(context, 'تعذر فتح إدارة الشبكة: لا يوجد عميل API موثوق.');
       return _LegacyNetworkManagerScreen(api: api!, stationId: stationId);
@@ -700,6 +710,244 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
         const SizedBox(height: 12),
         SelectableText('مرجع المطابقة: ' + module.source, style: Theme.of(context).textTheme.bodySmall),
       ]),
+    );
+  }
+}
+
+
+/// On-device record manager. It never reads from or writes to the METRA API.
+class _LocalCatalogRecordsScreen extends StatefulWidget {
+  const _LocalCatalogRecordsScreen({required this.stationId});
+  final String stationId;
+
+  @override
+  State<_LocalCatalogRecordsScreen> createState() =>
+      _LocalCatalogRecordsScreenState();
+}
+
+class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> {
+  final _store = LocalCatalogRecordStore.instance;
+  final _search = TextEditingController();
+  late Future<void> _load;
+  bool _includeArchived = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.addListener(_onStoreChanged);
+    _load = _store.ensureLoaded().then((_) {});
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_onStoreChanged);
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _reload() async {
+    setState(() => _load = _store.ensureLoaded().then((_) {}));
+    await _load;
+  }
+
+  Future<void> _delete(LocalCatalogRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف السجل المحلي؟'),
+        content: const Text('سيُحذف هذا السجل من التخزين المحلي لهذا الحساب والجهاز. لا يؤثر ذلك في أي سجل خادمي.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف محلياً')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final removed = _store.delete(record.id);
+    final saved = removed && await _store.flush();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(saved ? 'تم حذف السجل من الجهاز.' : 'تعذر تأكيد الحذف الدائم؛ تحقق من التخزين المحلي.')),
+    );
+  }
+
+  Future<void> _toggleArchive(LocalCatalogRecord record) async {
+    final changed = record.status == LocalCatalogRecordStatus.localArchived
+        ? _store.restore(record.id)
+        : _store.archive(record.id);
+    final saved = changed && await _store.flush();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(saved ? 'تم تحديث حالة السجل المحلي.' : 'تعذر تأكيد حفظ التغيير محلياً.')),
+    );
+  }
+
+  Future<void> _copyBackup() async {
+    final raw = _store.exportJson(
+      stationId: widget.stationId,
+      includeArchived: _includeArchived,
+    );
+    await Clipboard.setData(ClipboardData(text: raw));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('نُسخت نسخة JSON للسجلات المحلية المعروضة.')),
+    );
+  }
+
+  void _showDetails(LocalCatalogRecord record) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.7,
+            builder: (context, controller) => ListView(
+              controller: controller,
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text('تفاصيل السجل المحلي', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                SelectableText('المعرّف: ${record.id}'),
+                Text('النموذج: ${record.formType}'),
+                Text('المحطة: ${record.stationId}'),
+                Text('الحالة: ${record.status == LocalCatalogRecordStatus.localArchived ? 'مؤرشف محلياً' : 'محفوظ محلياً'}'),
+                Text('آخر تحديث: ${record.updatedAt.toLocal()}'),
+                const Divider(),
+                for (final entry in record.values.entries)
+                  ListTile(
+                    dense: true,
+                    title: Text(entry.key),
+                    subtitle: SelectableText(entry.value?.toString() ?? '—'),
+                  ),
+                const SizedBox(height: 12),
+                const Text('هذه البيانات محفوظة على الجهاز فقط وليست مرسلة أو معتمدة من الخادم.'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _store.list(
+      stationId: widget.stationId,
+      query: _search.text,
+      includeArchived: _includeArchived,
+    );
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('السجلات المحلية'),
+          actions: [
+            IconButton(tooltip: 'نسخ نسخة JSON', onPressed: _copyBackup, icon: const Icon(Icons.copy_all_outlined)),
+            IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
+          ],
+        ),
+        body: FutureBuilder<void>(
+          future: _load,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError || _store.lastPersistError != null) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.lock_outline),
+                      Text(_store.lastPersistError ?? 'تعذر تحميل السجلات المحلية بأمان.'),
+                      TextButton(onPressed: _reload, child: const Text('إعادة المحاولة')),
+                    ],
+                  ),
+                ),
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Card(
+                  elevation: 0,
+                  child: ListTile(
+                    leading: Icon(Icons.phonelink_lock_outlined),
+                    title: Text('تخزين محلي خاص بالحساب والمحطة'),
+                    subtitle: Text('لا يوجد مزامنة أو إرسال إلى الخادم. السجلات لا تمثل أرشيف METRA المركزي.'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    labelText: 'بحث في السجلات المحلية',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      tooltip: 'مسح البحث',
+                      onPressed: () { _search.clear(); setState(() {}); },
+                      icon: const Icon(Icons.clear),
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('إظهار السجلات المؤرشفة'),
+                  value: _includeArchived,
+                  onChanged: (value) => setState(() => _includeArchived = value),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('عدد السجلات المعروضة'),
+                  trailing: Text(rows.length.toString(), style: Theme.of(context).textTheme.titleLarge),
+                ),
+                if (rows.isEmpty)
+                  const Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'),
+                    ),
+                  ),
+                for (final record in rows)
+                  Card(
+                    elevation: 0,
+                    child: ListTile(
+                      leading: Icon(record.status == LocalCatalogRecordStatus.localArchived ? Icons.archive_outlined : Icons.description_outlined),
+                      title: Text(record.formType),
+                      subtitle: Text('آخر تحديث: ${record.updatedAt.toLocal()} · ${record.status == LocalCatalogRecordStatus.localArchived ? 'مؤرشف' : 'محفوظ محلياً'}'),
+                      onTap: () => _showDetails(record),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'إجراءات السجل المحلي',
+                        onSelected: (value) {
+                          if (value == 'archive' || value == 'restore') {
+                            _toggleArchive(record);
+                          } else if (value == 'delete') {
+                            _delete(record);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: record.status == LocalCatalogRecordStatus.localArchived ? 'restore' : 'archive', child: Text(record.status == LocalCatalogRecordStatus.localArchived ? 'استعادة' : 'أرشفة محلية')),
+                          const PopupMenuItem(value: 'delete', child: Text('حذف محلي')),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
