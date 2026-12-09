@@ -56,4 +56,30 @@ void main() {
 
     expect(decoded['records'], isEmpty);
   });
+
+  test('backup export can be restored without overwriting existing records', () async {
+    store.upsert(
+      stationId: 'station-roundtrip',
+      formType: 'rainfall',
+      values: const {'notes': 'recoverable local row'},
+    );
+    expect(await store.flush(), isTrue);
+    final backup = store.exportJson(stationId: 'station-roundtrip');
+
+    await store.clearAll(persist: true);
+    final restored = store.importJson(backup);
+    expect(restored['added'], 1);
+    expect(restored['updated'], 0);
+    expect(await store.flush(), isTrue);
+    expect(
+      store.list(stationId: 'station-roundtrip').single.values['notes'],
+      'recoverable local row',
+    );
+
+    final duplicate = store.importJson(backup);
+    expect(duplicate['added'], 0);
+    expect(duplicate['updated'], 0);
+    expect(duplicate['skipped'], 1);
+  });
+
 }
