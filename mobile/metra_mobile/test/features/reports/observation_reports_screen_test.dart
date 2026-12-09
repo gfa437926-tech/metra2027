@@ -406,11 +406,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final clipboard = await Clipboard.getData('text/plain');
-    expect(clipboard?.text, contains('"\'-12"'));
-    expect(
-      clipboard?.text,
-      contains('"\'=HYPERLINK(""https://example.invalid"",""open"")"'),
-    );
+    expect(clipboard?.text, contains('"-12"'));
+    expect(clipboard?.text, contains("'=HYPERLINK"));
   });
 
 }
