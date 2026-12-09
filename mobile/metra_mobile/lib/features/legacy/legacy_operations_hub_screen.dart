@@ -849,7 +849,7 @@ class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> 
         appBar: AppBar(
           title: const Text('السجلات المحلية'),
           actions: [
-            IconButton(tooltip: 'نسخ نسخة JSON', onPressed: _copyBackup, icon: const Icon(Icons.copy_all_outlined)),
+            IconButton(tooltip: 'نسخ نسخة JSON', onPressed: _store.isLoaded ? _copyBackup : null, icon: const Icon(Icons.copy_all_outlined)),
             IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
           ],
         ),
