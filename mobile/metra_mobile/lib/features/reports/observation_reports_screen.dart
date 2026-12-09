@@ -37,6 +37,13 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     'التحليل المناخي',
   ];
 
+  static const _soilDepthFields = <String, String>{
+    '5 سم': 'soilTemp5cm',
+    '10 سم': 'soilTemp10cm',
+    '20 سم': 'soilTemp20cm',
+    '50 سم': 'soilTemp50cm',
+  };
+
   late String _selectedType = _types.contains(widget.initialType)
       ? widget.initialType
       : _types.first;
@@ -107,8 +114,51 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     await Clipboard.setData(ClipboardData(text: raw));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('نُسخت نسخة JSON للسجلات المحلية المطابقة للمحطة والحساب والبحث.')),
+      const SnackBar(
+        content: Text(
+          'نُسخت نسخة JSON للسجلات المحلية المطابقة للمحطة والحساب والبحث.',
+        ),
+      ),
     );
+  }
+
+  bool _hasValue(Object? value) =>
+      value != null && value.toString().trim().isNotEmpty;
+
+  bool _matchesSpecificFilters(LocalCatalogRecord record) {
+    if (_selectedType == 'المناخ الساعي') {
+      final hour = _filterValues['ساعة الرصد UTC'];
+      if (hour != null && record.values['utcTime']?.toString() != hour) {
+        return false;
+      }
+    }
+
+    if (_selectedType == 'حرارة التربة') {
+      final hour = _filterValues['ساعة الرصد UTC'];
+      if (hour != null && record.values['utcTime']?.toString() != hour) {
+        return false;
+      }
+      final depth = _filterValues['عمق القياس'];
+      final field = _soilDepthFields[depth];
+      if (field != null && !_hasValue(record.values[field])) {
+        return false;
+      }
+    }
+
+    if (_selectedType == 'الأمطار') {
+      final status = _filterValues['حالة البيانات'];
+      if (status != null) {
+        final rain = record.values['rainAmount']?.toString().trim();
+        final snow = record.values['snowDepth']?.toString().trim();
+        final hasMeasuredValue = [rain, snow].any(
+          (value) => value != null && value.isNotEmpty && value != '#',
+        );
+        if (status == 'متوفرة' && !hasMeasuredValue) return false;
+        if (status == 'مفقودة' && hasMeasuredValue) return false;
+      }
+    }
+
+    return true;
   }
 
   Widget _localRecordsSection(BuildContext context) {
@@ -128,7 +178,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('تعذر تحميل السجلات المحلية بأمان.'),
-                  TextButton(onPressed: _retryLocalStore, child: const Text('إعادة المحاولة')),
+                  TextButton(
+                    onPressed: _retryLocalStore,
+                    child: const Text('إعادة المحاولة'),
+                  ),
                 ],
               );
             }
@@ -138,47 +191,66 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                 .toSet()
                 .toList()
               ..sort();
-            final selectedStation = stationId != null && localStations.contains(stationId)
-                ? stationId
-                : (_localStationId != null && localStations.contains(_localStationId)
-                    ? _localStationId
-                    : null);
+            final selectedStation =
+                stationId != null && localStations.contains(stationId)
+                    ? stationId
+                    : (_localStationId != null &&
+                            localStations.contains(_localStationId)
+                        ? _localStationId
+                        : null);
             final localFormType = _localFormTypeForSelectedType();
             final period = _period;
             final records = selectedStation == null
                 ? const <LocalCatalogRecord>[]
-                : _localStore.list(
-                    stationId: selectedStation,
-                    formType: localFormType,
-                    query: _searchController.text,
-                  ).where((record) {
-                    if (period == null) return true;
-                    final updated = record.updatedAt.toLocal();
-                    final start = DateTime(
-                      period.start.year,
-                      period.start.month,
-                      period.start.day,
-                    );
-                    final endExclusive = DateTime(
-                      period.end.year,
-                      period.end.month,
-                      period.end.day + 1,
-                    );
-                    return !updated.isBefore(start) &&
-                        updated.isBefore(endExclusive);
-                  }).toList(growable: false);
+                : _localStore
+                    .list(
+                      stationId: selectedStation,
+                      formType: localFormType,
+                      query: _searchController.text,
+                    )
+                    .where((record) {
+                      if (period != null) {
+                        // Local records have no common observation-date field.
+                        // This period therefore filters their local update time.
+                        final updated = record.updatedAt.toLocal();
+                        final start = DateTime(
+                          period.start.year,
+                          period.start.month,
+                          period.start.day,
+                        );
+                        final endExclusive = DateTime(
+                          period.end.year,
+                          period.end.month,
+                          period.end.day + 1,
+                        );
+                        if (updated.isBefore(start) ||
+                            !updated.isBefore(endExclusive)) {
+                          return false;
+                        }
+                      }
+                      return _matchesSpecificFilters(record);
+                    }).toList(growable: false);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const Expanded(child: Text('السجلات المحلية على هذا الجهاز', style: TextStyle(fontWeight: FontWeight.bold))),
-                  IconButton(
-                    tooltip: 'نسخ نسخة JSON محلية',
-                    onPressed: _copyLocalBackup,
-                    icon: const Icon(Icons.copy_all_outlined),
-                  ),
-                ]),
-                const Text('هذه سجلات غير مرسلة وغير معتمدة؛ لا تمثل الأرشيف المركزي.'),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'السجلات المحلية على هذا الجهاز',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'نسخ نسخة JSON محلية',
+                      onPressed: _copyLocalBackup,
+                      icon: const Icon(Icons.copy_all_outlined),
+                    ),
+                  ],
+                ),
+                const Text(
+                  'هذه سجلات غير مرسلة وغير معتمدة؛ لا تمثل الأرشيف المركزي.',
+                ),
                 const SizedBox(height: 10),
                 if (_stationId == null && localStations.isNotEmpty)
                   DropdownButtonFormField<String>(
@@ -188,30 +260,41 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       labelText: 'المحطة من السجلات المحلية',
                       border: OutlineInputBorder(),
                     ),
-                    items: localStations.map((id) => DropdownMenuItem(
-                      value: id,
-                      child: Text(id),
-                    )).toList(),
-                    onChanged: (value) => setState(() => _localStationId = value),
+                    items: localStations
+                        .map(
+                          (id) => DropdownMenuItem(
+                            value: id,
+                            child: Text(id),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _localStationId = value),
                   ),
                 if (selectedStation == null)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+                    child: Text(
+                      'لا توجد سجلات محلية بمحطة محددة لهذا الحساب.',
+                    ),
                   ),
                 if (selectedStation != null)
                   Text('عدد السجلات المطابقة: ${records.length}'),
                 if (selectedStation != null && records.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
+                    child: Text(
+                      'لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.',
+                    ),
                   ),
                 for (final record in records)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.description_outlined),
                     title: Text(record.formType),
-                    subtitle: Text('المعرّف: ${record.id} · آخر تحديث: ${record.updatedAt.toLocal()} · ${record.values.length} حقول'),
+                    subtitle: Text(
+                      'المعرّف: ${record.id} · آخر تحديث: ${record.updatedAt.toLocal()} · ${record.values.length} حقول',
+                    ),
                   ),
               ],
             );
@@ -222,14 +305,18 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   String? _localFormTypeForSelectedType() => switch (_selectedType) {
-    'الأمطار' => 'rainfall',
-    'حرارة التربة' => 'soil',
-    'المناخ الساعي' => 'hourlyclimate',
-    'الرصد الزراعي' => 'agricultural',
-    // Server-backed report categories have no matching local catalogue form.
-    'الرصد الساعي' || 'الرصد اليومي' || 'الظواهر الجوية' || 'التحليل المناخي' => '__no_local_match__',
-    _ => null,
-  };
+        'الأمطار' => 'rainfall',
+        'حرارة التربة' => 'soil',
+        'المناخ الساعي' => 'hourlyclimate',
+        'الرصد الزراعي' => 'agricultural',
+        // Server-backed report categories have no matching local catalogue form.
+        'الرصد الساعي' ||
+        'الرصد اليومي' ||
+        'الظواهر الجوية' ||
+        'التحليل المناخي' =>
+          '__no_local_match__',
+        _ => null,
+      };
 
   void _retryStationDirectory() {
     final api = widget.api;
@@ -255,20 +342,37 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   List<Widget> _specificFilters() {
-    Widget select(String label, List<String> values) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: DropdownButtonFormField<String>(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
-        value: values.contains(_filterValues[label]) ? _filterValues[label] : null,
-        hint: const Text('الكل'),
-        items: values.map((value) =>
-          DropdownMenuItem(value: value, child: Text(value))).toList(),
-        onChanged: (value) => setState(() => _filterValues[label] = value),
-      ),
-    );
+    Widget select(
+      String label,
+      List<String> values, {
+      bool enabled = false,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('local-report-filter-$label'),
+            decoration: InputDecoration(
+              labelText: label,
+              helperText: enabled ? null : 'غير متاح حتى تتوفر بيانات/عقد معتمد لهذا المرشح',
+              border: const OutlineInputBorder(),
+            ),
+            value: values.contains(_filterValues[label])
+                ? _filterValues[label]
+                : null,
+            hint: const Text('الكل'),
+            items: values
+                .map(
+                  (value) => DropdownMenuItem(
+                    value: value,
+                    child: Text(value),
+                  ),
+                )
+                .toList(),
+            onChanged: enabled
+                ? (value) => setState(() => _filterValues[label] = value)
+                : null,
+          ),
+        );
 
     if (_selectedType == 'التحليل المناخي') {
       return [
@@ -281,38 +385,68 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-        select('النطاق الساعي UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
-        select('المتغير المناخي', ['الحرارة', 'نقطة الندى', 'الرطوبة', 'سرعة الرياح', 'الضغط', 'السطوع الشمسي']),
+        select(
+          'النطاق الساعي UTC',
+          List.generate(24, (i) => i.toString().padLeft(2, '0')),
+        ),
+        select(
+          'المتغير المناخي',
+          ['الحرارة', 'نقطة الندى', 'الرطوبة', 'سرعة الرياح', 'الضغط', 'السطوع الشمسي'],
+        ),
       ];
     }
     if (_selectedType == 'المناخ الساعي') {
       return [
-        select('ساعة الرصد UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
-        select('حالة الاعتماد', ['الكل', 'مسودة', 'مرسل', 'معتمد', 'مرفوض']),
+        select(
+          'ساعة الرصد UTC',
+          ['00', '03', '06', '09', '12', '15', '18', '21'],
+          enabled: true,
+        ),
+        select('حالة الاعتماد', ['مسودة', 'مرسل', 'معتمد', 'مرفوض']),
       ];
     }
     if (_selectedType == 'الأمطار') {
       return [
         select('المحافظة', ['كل المحافظات']),
-        select('فئة كمية الهطول', ['كل الكميات', 'منخفضة', 'متوسطة', 'عالية']),
-        select('حالة البيانات', ['جميع البيانات', 'متوفرة', 'مفقودة', 'محسوبة']),
+        select('فئة كمية الهطول', ['منخفضة', 'متوسطة', 'عالية']),
+        select(
+          'حالة البيانات',
+          ['متوفرة', 'مفقودة'],
+          enabled: true,
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text(
+            'حالة البيانات محلياً تُستنتج فقط من حقلي rainAmount و snowDepth؛ لا يوجد تصنيف كميات أو محافظة محلي معتمد.',
+          ),
+        ),
       ];
     }
     if (_selectedType == 'حرارة التربة') {
       return [
-        select('عمق القياس', ['كل الأعماق', '5 سم', '10 سم', '20 سم', '50 سم']),
-        select('ساعة الرصد UTC', ['كل الساعات', ...List.generate(24, (i) => i.toString().padLeft(2, '0'))]),
+        select(
+          'عمق القياس',
+          _soilDepthFields.keys.toList(growable: false),
+          enabled: true,
+        ),
+        select(
+          'ساعة الرصد UTC',
+          ['00', '06', '12', '18'],
+          enabled: true,
+        ),
       ];
     }
     if (_selectedType == 'الظواهر الجوية') {
       return [
-        select('نوع الظاهرة', ['كل الظواهر', 'مطر', 'ثلج', 'برد', 'ضباب', 'عاصفة']),
-        select('الشدة', ['كل الشدات', 'خفيفة', 'متوسطة', 'شديدة']),
+        select('نوع الظاهرة', ['مطر', 'ثلج', 'برد', 'ضباب', 'عاصفة']),
+        select('الشدة', ['خفيفة', 'متوسطة', 'شديدة']),
       ];
     }
-    if (_selectedType == 'الرصد الساعي' || _selectedType == 'الرصد اليومي' || _selectedType == 'الرصد الزراعي') {
+    if (_selectedType == 'الرصد الساعي' ||
+        _selectedType == 'الرصد اليومي' ||
+        _selectedType == 'الرصد الزراعي') {
       return [
-        select('حالة الاعتماد', ['الكل', 'مسودة', 'مرسل', 'معتمد', 'مرفوض']),
+        select('حالة الاعتماد', ['مسودة', 'مرسل', 'معتمد', 'مرفوض']),
       ];
     }
     return [];
@@ -346,7 +480,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'يمكنك اختيار نوع التقرير والفترة والمحطة وعوامل التصفية محلياً. لن تُرسل هذه الاختيارات أو تُطبّق على نتائج فعلية حتى تتوفر واجهة التقارير المعتمدة.',
+                    'الفترة والبحث والمحطة والمرشحات المعلّمة كمتاحة تطبّق على السجلات المحلية فقط. لا تُرسل هذه الاختيارات إلى الخادم.',
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -356,10 +490,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                       labelText: 'نوع التقرير',
                       border: OutlineInputBorder(),
                     ),
-                    items: _types.map((type) => DropdownMenuItem(
-                      value: type,
-                      child: Text(type),
-                    )).toList(growable: false),
+                    items: _types
+                        .map(
+                          (type) => DropdownMenuItem(
+                            value: type,
+                            child: Text(type),
+                          ),
+                        )
+                        .toList(growable: false),
                     onChanged: (value) {
                       if (value != null) {
                         setState(() {
@@ -423,7 +561,8 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                             ),
                           );
                         }
-                        final stations = snapshot.data ?? const <StationDirectoryItem>[];
+                        final stations =
+                            snapshot.data ?? const <StationDirectoryItem>[];
                         if (stations.isEmpty) {
                           return const ListTile(
                             leading: Icon(Icons.info_outline),
@@ -440,11 +579,18 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                             border: OutlineInputBorder(),
                           ),
                           hint: const Text('جميع المحطات'),
-                          items: stations.map((station) => DropdownMenuItem<String>(
-                            value: station.id,
-                            child: Text('${station.nameArabic} — ${station.localCode}'),
-                          )).toList(),
-                          onChanged: (value) => setState(() => _stationId = value),
+                          items: stations
+                              .map(
+                                (station) => DropdownMenuItem<String>(
+                                  value: station.id,
+                                  child: Text(
+                                    '${station.nameArabic} — ${station.localCode}',
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) =>
+                              setState(() => _stationId = value),
                         );
                       },
                     ),
@@ -489,11 +635,16 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Icon(Icons.info_outline),
-                    SizedBox(width: 8),
-                    Text('مصدر التقارير غير مفعّل', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ]),
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline),
+                      SizedBox(width: 8),
+                      Text(
+                        'مصدر التقارير غير مفعّل',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
                   SizedBox(height: 10),
                   Text(
                     'لا توجد ضمن عقود الخادم الحالية واجهة موثقة لجلب التقارير المعتمدة وأرشفتها. لذلك لا توجد نتائج أو أرقام أو ملفات تصدير معروضة هنا حالياً.',
@@ -512,7 +663,9 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           const ListTile(
             leading: Icon(Icons.verified_user_outlined),
             title: Text('اعتماد البيانات'),
-            subtitle: Text('تعتمد التقارير النهائية على الرصدات التي يجيزها الخادم وصلاحيات الحساب والمحطة.'),
+            subtitle: Text(
+              'تعتمد التقارير النهائية على الرصدات التي يجيزها الخادم وصلاحيات الحساب والمحطة.',
+            ),
           ),
         ],
       ),
