@@ -276,4 +276,40 @@ void main() {
     expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
   });
 
+
+  testWidgets('opens local report record details and copies its JSON',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-detail-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-detail',
+      formType: 'rainfall',
+      values: const {'rainAmount': '14', 'notes': 'local detail note'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-detail',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('rainfall'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تفاصيل السجل المحلي'), findsOneWidget);
+    expect(find.textContaining('"rainAmount": "14"'), findsOneWidget);
+    expect(find.textContaining('"notes": "local detail note"'), findsOneWidget);
+    expect(find.text('نسخ JSON'), findsOneWidget);
+  });
+
 }
