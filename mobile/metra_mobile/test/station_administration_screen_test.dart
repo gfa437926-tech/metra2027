@@ -412,6 +412,8 @@ void main() {
     await tester.tap(find.text('القائمة'));
     await tester.pumpAndSettle();
     expect(find.text('محطة أولى'), findsOneWidget);
+    final stationSubtitle = tester.widget<Text>(find.textContaining('ST-01'));
+    expect(stationSubtitle.data, contains('\n'));
 
     await tester.pumpWidget(
       MaterialApp(
