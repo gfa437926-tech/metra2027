@@ -187,9 +187,141 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
     }
   }
 
+  void _insertSampleData() {
+    final now = DateTime.now();
+    final date = '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final sample = <String, Object?>{
+      'currentDate': date,
+      'report24h': '24h',
+      'minTemp': '12.3',
+      'maxTemp': '28.4',
+      'precipitation': '000.0',
+      'snowThickness': '000',
+      'precipitationTrace': '',
+      'thunderstorm': false,
+      'hail': false,
+      'snow': false,
+      'rain': true,
+      'frost': false,
+      'fog': false,
+      'mist': false,
+      'dustStorm': false,
+      'blowingDust': false,
+      'haze': false,
+      'stormyWind': false,
+      'evaporation': '03.2',
+      'sunshineDuration': '08.5',
+      'sunshinePercentage': '071',
+      'maxGustSpeed': '12',
+      'maxGustDirection': '18',
+      'maxGustTime': '14.5',
+      'maxHumidity': '090',
+      'maxHumidityTime': '06.0',
+      'minHumidity': '035',
+      'minHumidityTime': '14.0',
+      'observerNotes': 'بيانات تجريبية للتدريب فقط — لا تمثل رصداً حقيقياً.',
+      'responsibilityAgreement': true,
+    };
+    ObservationDraftStore.instance.save(
+      stationId: widget.stationId,
+      formType: _formType,
+      values: sample,
+    );
+    setState(() {
+      _draft = ObservationDraftStore.instance.get(widget.stationId, _formType);
+      _fieldErrors = const {};
+      _formGeneration++;
+    });
+  }
+
+  Future<void> _previewReport() async {
+    final values = _draft?.values ?? const <String, Object?>{};
+    final rows = ObservationFieldCatalogs.daily
+        .where((field) => values[field.id] != null &&
+            values[field.id].toString().trim().isNotEmpty)
+        .map((field) {
+      final raw = values[field.id];
+      final value = raw is bool ? (raw ? 'نعم' : 'لا') : raw.toString();
+      final unit = field.unit == null ? '' : ' ${field.unit}';
+      return (label: field.label, value: '$value$unit');
+    }).toList(growable: false);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('معاينة النشرة اليومية'),
+        content: SizedBox(
+          width: 520,
+          child: rows.isEmpty
+              ? const Text('لا توجد بيانات محفوظة للمعاينة. أدخل البيانات أولاً.')
+              : SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'معاينة محلية للمراجعة فقط — لا يتم إرسالها أو اعتمادها.',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 12),
+                      for (final row in rows)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: Text(row.label,
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 4, child: Text(row.value)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MetraObservationForm(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('daily-sample-data'),
+                onPressed: _submitting ? null : _insertSampleData,
+                icon: const Icon(Icons.science_outlined),
+                label: const Text('إدخال بيانات تجريبية'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('daily-preview-report'),
+                onPressed: _previewReport,
+                icon: const Icon(Icons.preview_outlined),
+                label: const Text('معاينة النشرة'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: MetraObservationForm(
       key: ValueKey('daily-form-${widget.stationId}-$_formGeneration'),
       title: 'الرصد اليومي',
       fields: ObservationFieldCatalogs.daily,
@@ -213,6 +345,9 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
           ? 'جارٍ الإرسال...'
           : 'التحقق وإرسال الرصد اليومي',
       embedded: true,
+          ),
+        ),
+      ],
     );
   }
 }
