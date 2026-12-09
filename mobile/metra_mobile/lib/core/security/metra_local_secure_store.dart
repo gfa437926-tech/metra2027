@@ -134,7 +134,7 @@ class MetraLocalSecureStore {
   /// physical secure backend. Independent stores (including isolated tests)
   /// must never block one another's persistence queues.
   Object get coordinationKey => _backend is _SharedPreferencesTestBackend
-      ? (_backend as _SharedPreferencesTestBackend).coordinationKey
+      ? _backend.coordinationKey
       : _backend;
 
   Future<String?> read({

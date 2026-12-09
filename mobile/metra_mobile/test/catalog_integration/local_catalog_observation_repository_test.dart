@@ -199,7 +199,7 @@ void main() {
     final result = await repo.submitLocal(
       type: CatalogFormType.rainfall,
       stationId: 'station-a',
-      values: const {
+      values: {
         'observationDate': todayIsoDate(),
         'responsibilityAgreement': true,
         'localTime': '09:00',
