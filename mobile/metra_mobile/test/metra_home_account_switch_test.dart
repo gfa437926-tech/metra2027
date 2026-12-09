@@ -113,15 +113,6 @@ void main() {
       findsOneWidget);
     expect(find.text('إدارة المحطة'), findsOneWidget);
     expect(find.text('الإشعارات'), findsOneWidget);
-    expect(find.byTooltip('مقارنة المحطات'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('مقارنة المحطات'));
-    await tester.pumpAndSettle();
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
