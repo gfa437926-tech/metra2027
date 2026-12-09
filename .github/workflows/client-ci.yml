@@ -63,6 +63,8 @@ jobs:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
+      - name: Enforce bundled runtime dependency policy
+        run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
       - name: Build Flutter Web smoke artifact
         run: flutter build web --release --no-web-resources-cdn
@@ -105,6 +107,8 @@ jobs:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
+      - name: Enforce bundled runtime dependency policy
+        run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner
