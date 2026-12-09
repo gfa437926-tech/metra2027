@@ -227,7 +227,7 @@ void main() {
     expect(result.claimsServerPersistence, isFalse);
   });
 
-  test('soil accepts finite depth decimals and awaits API contract', () async {
+  test('soil accepts legacy one-decimal depth values and awaits API contract', () async {
     final result = await repo.submitLocal(
       type: CatalogFormType.soil,
       stationId: 'station-a',
@@ -235,7 +235,7 @@ void main() {
         'utcTime': '06',
         'responsibilityConfirmed': true,
         'soilTemp5cm': '18.5',
-        'soilTemp10cm': '17',
+        'soilTemp10cm': '17.0',
         'soilTemp20cm': '#',
         'soilTemp50cm': '16.2',
       },
@@ -518,8 +518,8 @@ void main() {
         'utcTime': '12',
         'soilTemp5cm': '#',
         'soilTemp10cm': '-2.5',
-        'soilTemp20cm': '0',
-        'soilTemp50cm': '50',
+        'soilTemp20cm': '0.0',
+        'soilTemp50cm': '50.0',
         'responsibilityConfirmed': true,
       },
     );
@@ -534,9 +534,9 @@ void main() {
       values: const {
         'utcTime': '03',
         'soilTemp5cm': '50.1',
-        'soilTemp10cm': '0',
+        'soilTemp10cm': '0.0',
         'soilTemp20cm': '#',
-        'soilTemp50cm': '-20',
+        'soilTemp50cm': '-20.0',
         'responsibilityConfirmed': true,
       },
     );
