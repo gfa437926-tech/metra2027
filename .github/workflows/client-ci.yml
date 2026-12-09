@@ -70,6 +70,8 @@ jobs:
         run: flutter create --platforms=android .
       - name: Disable Android app backups for protected local storage
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+      - name: Audit Android and Web sources for runtime code loading
+        run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         run: flutter build apk --release
       - name: Upload Flutter Web and Android smoke artifacts
@@ -100,6 +102,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner
         run: flutter create --platforms=ios .
+      - name: Audit iOS and Web sources for runtime code loading
+        run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
         run: flutter build ios --release --no-codesign
       - name: Upload unsigned iOS validation artifact
