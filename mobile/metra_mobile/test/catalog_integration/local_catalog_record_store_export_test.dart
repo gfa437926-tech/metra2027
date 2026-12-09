@@ -82,4 +82,28 @@ void main() {
     expect(duplicate['skipped'], 1);
   });
 
+
+  test('station-scoped restore skips records belonging to other stations', () async {
+    store.upsert(
+      stationId: 'station-allowed',
+      formType: 'rainfall',
+      values: const {'notes': 'allowed record'},
+    );
+    store.upsert(
+      stationId: 'station-other',
+      formType: 'soil',
+      values: const {'notes': 'must not cross station boundary'},
+    );
+    expect(await store.flush(), isTrue);
+    final backup = store.exportJson(includeArchived: true);
+
+    await store.clearAll(persist: true);
+    final result = store.importJson(backup, stationId: 'station-allowed');
+
+    expect(result['added'], 1);
+    expect(result['skipped'], 1);
+    expect(store.list(stationId: 'station-allowed'), hasLength(1));
+    expect(store.list(stationId: 'station-other'), isEmpty);
+  });
+
 }
