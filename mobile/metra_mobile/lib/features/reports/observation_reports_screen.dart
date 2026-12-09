@@ -85,7 +85,14 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     }
   }
 
+  void _retryStationDirectory() {
+    final api = widget.api;
+    if (api == null) return;
+    setState(() => _stationsFuture = api.getAllStationDirectory());
+  }
+
   void _clearLocalFilters() {
+    _searchController.clear();
     setState(() {
       _period = null;
       _stationId = widget.initialStationId;
@@ -246,7 +253,36 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     FutureBuilder<List<StationDirectoryItem>>(
                       future: _stationsFuture,
                       builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting &&
+                            !snapshot.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        if (snapshot.hasError) {
+                          return Card(
+                            elevation: 0,
+                            child: ListTile(
+                              leading: const Icon(Icons.error_outline),
+                              title: const Text('تعذر تحميل دليل المحطات'),
+                              subtitle: const Text(
+                                'لم يتم تحميل قائمة المحطات؛ لن تُفترض أي محطة أو صلاحية تلقائياً.',
+                              ),
+                              trailing: TextButton(
+                                onPressed: _retryStationDirectory,
+                                child: const Text('إعادة المحاولة'),
+                              ),
+                            ),
+                          );
+                        }
                         final stations = snapshot.data ?? const <StationDirectoryItem>[];
+                        if (stations.isEmpty) {
+                          return const ListTile(
+                            leading: Icon(Icons.info_outline),
+                            title: Text('لا توجد محطات متاحة للاختيار'),
+                          );
+                        }
                         return DropdownButtonFormField<String>(
                           value: stations.any((station) => station.id == _stationId)
                               ? _stationId
