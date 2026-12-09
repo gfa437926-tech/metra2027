@@ -54,6 +54,20 @@ class RainfallSoilLocalRules {
     return day.isAfter(DateTime(now.year, now.month, now.day));
   }
 
+  /// Legacy rainfall form allows only today or the immediately preceding day.
+  static bool isRainfallObservationDateAllowed(
+    String value, {
+    DateTime? localNow,
+  }) {
+    if (!isValidObservationDate(value)) return false;
+    final parsed = DateTime.parse(value);
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final now = localNow ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    return !day.isBefore(yesterday) && !day.isAfter(today);
+  }
+
   static void _requireObservationDate(
     Map<String, Object?> values,
     Map<String, String> errors,
@@ -63,8 +77,8 @@ class RainfallSoilLocalRules {
       errors['observationDate'] = 'تاريخ الرصد مطلوب';
     } else if (!isValidObservationDate(date)) {
       errors['observationDate'] = 'أدخل تاريخاً صالحاً بصيغة YYYY-MM-DD';
-    } else if (isFutureObservationDate(date)) {
-      errors['observationDate'] = 'لا يُقبل تاريخ رصد في المستقبل';
+    } else if (!isRainfallObservationDateAllowed(date)) {
+      errors['observationDate'] = 'يُسمح بتاريخ اليوم أو اليوم السابق فقط';
     }
   }
 
