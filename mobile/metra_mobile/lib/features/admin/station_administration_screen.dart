@@ -314,9 +314,9 @@ class _StationAdministrationScreenState
         _rolesLoaded = false;
       });
     } finally {
-      if (mounted && stationId == widget.stationId) {
-        setState(() => _assignmentBusy = false);
-      }
+      // Busy is shared by the current screen instance; always release it even
+      // when the station changes while this request is in flight.
+      if (mounted) setState(() => _assignmentBusy = false);
     }
   }
 
@@ -367,9 +367,9 @@ class _StationAdministrationScreenState
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
       });
     } finally {
-      if (mounted && stationId == widget.stationId) {
-        setState(() => _assignmentBusy = false);
-      }
+      // Busy is shared by the current screen instance; always release it even
+      // when the station changes while this request is in flight.
+      if (mounted) setState(() => _assignmentBusy = false);
     }
   }
 
