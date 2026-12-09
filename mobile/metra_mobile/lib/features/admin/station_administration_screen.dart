@@ -310,10 +310,13 @@ class _StationAdministrationScreenState
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
-        _rolesLoaded = true;
+        // Keep the operation retryable after transient network/permission errors.
+        _rolesLoaded = false;
       });
     } finally {
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && stationId == widget.stationId) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 
@@ -364,7 +367,9 @@ class _StationAdministrationScreenState
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
       });
     } finally {
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && stationId == widget.stationId) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 
