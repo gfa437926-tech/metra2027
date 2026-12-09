@@ -4,9 +4,8 @@ import 'package:flutter/services.dart';
 import '../../core/api/metra_api_client.dart';
 import '../../core/catalog_integration/local_catalog_record_store.dart';
 
-/// Reporting workspace shell. Local filter selection is available, but live
-/// report queries and exports stay disabled until an approved server contract
-/// exists. This screen never fabricates report rows.
+/// Reporting workspace. Central reports stay disabled until an approved API
+/// contract exists; device-local records are shown separately and station-scoped.
 class ObservationReportsScreen extends StatefulWidget {
   const ObservationReportsScreen({
     super.key,
@@ -47,11 +46,13 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   final Map<String, String?> _filterValues = <String, String?>{};
   final LocalCatalogRecordStore _localStore = LocalCatalogRecordStore.instance;
   late Future<void> _localLoad;
+  String? _localStationId;
 
   @override
   void initState() {
     super.initState();
     _stationId = widget.initialStationId;
+    _localStationId = widget.initialStationId;
     _localLoad = _localStore.ensureLoaded().then((_) {});
     if (widget.api != null) {
       _stationsFuture = widget.api!.getAllStationDirectory();
@@ -63,6 +64,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialStationId != widget.initialStationId) {
       _stationId = widget.initialStationId;
+      _localStationId = widget.initialStationId;
     }
     if (oldWidget.api != widget.api) {
       _stationsFuture = widget.api?.getAllStationDirectory();
@@ -95,7 +97,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   Future<void> _copyLocalBackup() async {
-    final stationId = _stationId;
+    final stationId = _stationId ?? _localStationId;
     if (stationId == null || stationId.trim().isEmpty) return;
     final raw = _localStore.exportJson(
       stationId: stationId,
@@ -109,7 +111,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   Widget _localRecordsSection(BuildContext context) {
-    final stationId = _stationId;
+    final stationId = _stationId ?? _localStationId;
     return Card(
       elevation: 0,
       child: Padding(
@@ -129,18 +131,23 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                 ],
               );
             }
-            if (stationId == null || stationId.trim().isEmpty) {
-              return const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.location_off_outlined),
-                title: Text('اختر محطة لعرض سجلاتها المحلية'),
-                subtitle: Text('لا يتم جمع سجلات محطات متعددة في تقرير واحد.'),
-              );
-            }
-            final records = _localStore.list(
-              stationId: stationId,
-              query: _searchController.text,
-            );
+            final accountRecords = _localStore.list(includeArchived: false);
+            final localStations = accountRecords
+                .map((record) => record.stationId)
+                .toSet()
+                .toList()
+              ..sort();
+            final selectedStation = stationId != null && localStations.contains(stationId)
+                ? stationId
+                : (_localStationId != null && localStations.contains(_localStationId)
+                    ? _localStationId
+                    : null);
+            final records = selectedStation == null
+                ? const []
+                : _localStore.list(
+                    stationId: selectedStation,
+                    query: _searchController.text,
+                  );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -153,9 +160,29 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                   ),
                 ]),
                 const Text('هذه سجلات غير مرسلة وغير معتمدة؛ لا تمثل الأرشيف المركزي.'),
-                const SizedBox(height: 8),
-                Text('عدد السجلات المطابقة: ${records.length}'),
-                if (records.isEmpty)
+                const SizedBox(height: 10),
+                if (_stationId == null && localStations.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    value: selectedStation,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'المحطة من السجلات المحلية',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: localStations.map((id) => DropdownMenuItem(
+                      value: id,
+                      child: Text(id),
+                    )).toList(),
+                    onChanged: (value) => setState(() => _localStationId = value),
+                  ),
+                if (selectedStation == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+                  ),
+                if (selectedStation != null)
+                  Text('عدد السجلات المطابقة: ${records.length}'),
+                if (selectedStation != null && records.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
