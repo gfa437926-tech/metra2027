@@ -127,6 +127,80 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     );
   }
 
+  Future<void> _copyLocalCsv() async {
+    final stationId = _stationId ?? _localStationId;
+    if (stationId == null || stationId.trim().isEmpty) return;
+    await _localStore.ensureLoaded();
+    final period = _period;
+    final records = _localStore
+        .list(
+          stationId: stationId,
+          formType: _localFormTypeForSelectedType(),
+          query: _searchController.text,
+        )
+        .where((record) {
+          if (period != null) {
+            final updated = record.updatedAt.toLocal();
+            final start = DateTime(
+              period.start.year,
+              period.start.month,
+              period.start.day,
+            );
+            final endExclusive = DateTime(
+              period.end.year,
+              period.end.month,
+              period.end.day + 1,
+            );
+            if (updated.isBefore(start) || !updated.isBefore(endExclusive)) {
+              return false;
+            }
+          }
+          return _matchesSpecificFilters(record);
+        })
+        .toList(growable: false);
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا توجد سجلات محلية مطابقة لتصديرها.')),
+      );
+      return;
+    }
+
+    final fieldIds = <String>[];
+    for (final record in records) {
+      for (final key in record.values.keys) {
+        if (!fieldIds.contains(key)) fieldIds.add(key);
+      }
+    }
+    String cell(Object? value) {
+      final raw = value == null ? '' : value.toString();
+      return '"${raw.replaceAll('"', '""')}"';
+    }
+
+    final rows = <List<String>>[
+      ['record_id', 'station_id', 'form_type', 'status', 'updated_at', ...fieldIds],
+      for (final record in records)
+        [
+          record.id,
+          record.stationId,
+          record.formType,
+          record.status,
+          record.updatedAt.toIso8601String(),
+          for (final field in fieldIds) cell(record.values[field]),
+        ],
+    ];
+    final csv = '\\uFEFF' +
+        rows.map((row) => row.map(cell).join(',')).join('\\r\\n');
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'نُسخت بيانات CSV لـ ${records.length} سجل محلي. هذه ليست تقارير مركزية معتمدة.',
+        ),
+      ),
+    );
+  }
+
   bool _hasValue(Object? value) =>
       value != null && value.toString().trim().isNotEmpty;
 
@@ -645,6 +719,12 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      OutlinedButton.icon(
+                        key: const Key('reports-copy-local-csv'),
+                        onPressed: _copyLocalCsv,
+                        icon: const Icon(Icons.table_view_outlined),
+                        label: const Text('نسخ CSV للسجلات المحلية'),
+                      ),
                       OutlinedButton.icon(
                         onPressed: null,
                         icon: const Icon(Icons.filter_alt_outlined),
