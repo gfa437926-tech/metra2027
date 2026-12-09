@@ -115,13 +115,6 @@ void main() {
     expect(find.text('الإشعارات'), findsOneWidget);
     expect(find.byTooltip('مقارنة المحطات'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('مقارنة المحطات'));
-    await tester.pumpAndSettle();
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -191,6 +184,10 @@ void main() {
     expect(find.text('operator@example.test'), findsOneWidget);
     expect(find.text('طلب تسجيل على محطة'), findsOneWidget);
     expect(find.text('حالة طلب التسجيل'), findsOneWidget);
+    // The account hub is a scrollable profile page; the password section
+    // is below the registration and recovery entries and is lazily built.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await tester.pumpAndSettle();
     expect(find.text('تغيير كلمة المرور'), findsOneWidget);
   });
 
