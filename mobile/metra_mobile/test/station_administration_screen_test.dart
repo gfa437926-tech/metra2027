@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/admin/station_administration_screen.dart';
+import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
@@ -368,3 +369,66 @@ void main() {
     api.close();
   });
 }
+
+  testWidgets('station directory reloads when its API client is replaced', (
+    tester,
+  ) async {
+    const firstId = '11111111-1111-4111-8111-111111111111';
+    const secondId = '22222222-2222-4222-8222-222222222222';
+    MetraApiClient directoryApi(String id, String name) => MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'access-token',
+      client: MockClient((request) async {
+        if (request.url.path != '/api/v1/stations') {
+          return http.Response('not found', 404);
+        }
+        return jsonOk([
+          {
+            'id': id,
+            'name_ar': name,
+            'name_en': 'Station',
+            'local_station_code': 'ST-01',
+            'station_type': 'automatic',
+            'operational_status': 'active',
+            'approval_status': 'approved',
+            'is_demo': false,
+          },
+        ]);
+      }),
+    );
+
+    final firstApi = directoryApi(firstId, 'محطة أولى');
+    final secondApi = directoryApi(secondId, 'محطة ثانية');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 700,
+            child: StationDirectoryScreen(api: firstApi),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('القائمة'));
+    await tester.pumpAndSettle();
+    expect(find.text('محطة أولى'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 700,
+            child: StationDirectoryScreen(api: secondApi),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('محطة ثانية'), findsOneWidget);
+    expect(find.text('محطة أولى'), findsNothing);
+    firstApi.close();
+    secondApi.close();
+  });
+
