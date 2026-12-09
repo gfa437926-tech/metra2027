@@ -32,13 +32,17 @@ This does not mean removing every package from the source project. Flutter itsel
 | `latlong2` | Coordinate primitives used by app source | Keep while imported directly; remove only with a tested replacement/refactor. |
 | `flutter_lints` | Development-only analysis rules | Not shipped as a runtime feature dependency. |
 
+## Source-level guard
+
+A dependency-free Dart audit helper is provided at `mobile/metra_mobile/tool/check_no_runtime_code_loading.dart`. Run it from `mobile/metra_mobile` with `dart run tool/check_no_runtime_code_loading.dart`. It flags common dynamic-library/class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns in app source. It is a heuristic guardrail—not a proof—and findings require manual review.
+
 ## Release verification gates
 
 Before calling the application self-contained:
 
 - Inspect `pubspec.yaml` and `pubspec.lock`; record all direct and transitive dependencies.
 - Run `flutter pub deps --style=compact` and review the full dependency graph.
-- Search source, Android, iOS, assets, and webview usage for dynamic code loaders, remote scripts, executable downloads, and unapproved CDN dependencies.
+- Run the source-level guard above, then manually search source, Android, iOS, assets, and webview usage for dynamic code loaders, remote scripts, executable downloads, and unapproved CDN dependencies.
 - Build signed/release Android and iOS artifacts in a clean, network-restricted build environment after dependencies have been provisioned and verified.
 - Install and launch those artifacts with runtime access to package registries/CDNs blocked; verify core screens and local workflows still function.
 - Verify API features fail closed and display a clear unavailable state when the configured METRA backend cannot be reached.
