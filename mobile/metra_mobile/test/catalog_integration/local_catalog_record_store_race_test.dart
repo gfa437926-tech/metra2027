@@ -3,10 +3,18 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('separate SharedPreferences secure adapters share a write queue key', () {
+    final first = MetraLocalSecureStore.forTesting();
+    final second = MetraLocalSecureStore.forTesting();
+
+    expect(identical(first.coordinationKey, second.coordinationKey), isTrue);
+  });
 
   test('write before initial disk load preserves existing catalogue records', () async {
     final oldRecord = LocalCatalogRecord(
