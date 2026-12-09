@@ -789,12 +789,13 @@ class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> 
   Future<void> _copyBackup() async {
     final raw = _store.exportJson(
       stationId: widget.stationId,
+      query: _search.text,
       includeArchived: _includeArchived,
     );
     await Clipboard.setData(ClipboardData(text: raw));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('نُسخت نسخة JSON للسجلات المحلية المعروضة.')),
+      const SnackBar(content: Text('نُسخت نسخة JSON للسجلات المطابقة للبحث والمحطة والحساب.')),
     );
   }
 
