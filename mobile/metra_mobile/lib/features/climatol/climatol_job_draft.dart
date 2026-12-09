@@ -60,7 +60,10 @@ class ClimatolJobDraft {
           frequencyName is! String ||
           notes is! String ||
           (start != null && start is! int) ||
-          (end != null && end is! int)) {
+          (end != null && end is! int) ||
+          (start is int && (start < 1800 || start > 2200)) ||
+          (end is int && (end < 1800 || end > 2200)) ||
+          (start is int && end is int && start > end)) {
         return null;
       }
       final frequency = ClimatolFrequency.values.where(
