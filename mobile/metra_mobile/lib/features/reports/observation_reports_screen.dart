@@ -177,9 +177,9 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       // opened in Excel/Calc. Keep ordinary numeric values (including negatives)
       // numeric; neutralize formula prefixes after leading whitespace/control chars.
       final isNumeric = num.tryParse(raw.trim()) != null;
-      final formulaPrefix = RegExp(r'^[\\s]*[=+\\-@]').hasMatch(raw) ||
-          raw.startsWith('\\t') ||
-          raw.startsWith('\\r');
+      final formulaPrefix = RegExp(r'^[\s]*[=+\-@]').hasMatch(raw) ||
+          raw.startsWith('\t') ||
+          raw.startsWith('\r');
       if (formulaPrefix && !isNumeric) raw = "'$raw";
       return '"${raw.replaceAll('"', '""')}"';
     }
