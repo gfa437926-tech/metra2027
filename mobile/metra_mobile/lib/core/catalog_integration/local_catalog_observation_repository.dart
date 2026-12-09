@@ -131,6 +131,16 @@ class LocalCatalogObservationRepository
       }
     } else if (type == CatalogFormType.faultIt) {
       final problemType = values['problemType']?.toString().trim();
+      final problemFieldDefinition =
+          fields.where((field) => field.id == 'problemField').first;
+      final selectedBulletin = values['bulletinType']?.toString().trim();
+      if (selectedBulletin != null &&
+          selectedBulletin.isNotEmpty &&
+          problemFieldDefinition.visibleWhenValues.contains(selectedBulletin) &&
+          !problemFieldDefinition.choicesByDependency.containsKey(selectedBulletin)) {
+        errors['problemField'] =
+            'لا توجد قائمة حقول مرجعية معتمدة لهذا النوع من النشرات؛ لا يمكن متابعة البلاغ.';
+      }
       const requiredByProblemType = <String, List<String>>{
         'اسم الحقل': ['correctFieldName'],
         'قيمة الحقل': ['minValue', 'maxValue'],
