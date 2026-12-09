@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
+
+void main() {
+  testWidgets('shows report filters and honest unavailable state',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: ObservationReportsScreen()),
+      ),
+    );
+
+    expect(find.text('تقارير الرصد'), findsOneWidget);
+    expect(find.text('نوع التقرير'), findsOneWidget);
+    expect(find.text('تحديد فترة التقرير'), findsNothing);
+    expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+    expect(
+      find.textContaining('لا توجد نتائج أو أرقام أو ملفات تصدير'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('allows selecting a report category without loading fake data',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: ObservationReportsScreen()),
+      ),
+    );
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الرصد الساعي').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+  });
+}

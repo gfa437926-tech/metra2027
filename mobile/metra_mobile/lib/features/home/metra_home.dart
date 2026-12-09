@@ -21,6 +21,7 @@ import '../account/account_hub_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
+import '../reports/observation_reports_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -107,8 +108,7 @@ class _MetraHomeState extends State<MetraHome> {
             accountKey: widget.userId,
           ),
       const NotificationsCenterScreen(),
-      const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
-        message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
+      const ObservationReportsScreen(),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,

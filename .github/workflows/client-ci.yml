@@ -7,8 +7,9 @@ on:
       - "mobile/metra_mobile/**"
       - ".github/workflows/client-ci.yml"
       - ".github/workflows/deploy-pages.yml"
+  # Stacked draft PRs target intermediate feature branches as well as main.
+  # Run the same validation for every PR base so fixes are not left untested.
   pull_request:
-    branches: [main]
     paths:
       - "mobile/metra_mobile/**"
       - ".github/workflows/client-ci.yml"
