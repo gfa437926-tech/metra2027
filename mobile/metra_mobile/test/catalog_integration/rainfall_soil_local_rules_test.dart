@@ -31,17 +31,54 @@ void main() {
       expect(RainfallSoilLocalRules.isFutureObservationDate(value), isTrue);
       expect(RainfallSoilLocalRules.isFutureObservationDate('2024-02-29'), isFalse);
     });
+
+    test('rainfall date is limited to today or the preceding day', () {
+      final now = DateTime(2026, 12, 9, 14, 30);
+      expect(
+        RainfallSoilLocalRules.isRainfallObservationDateAllowed(
+          '2026-12-09',
+          localNow: now,
+        ),
+        isTrue,
+      );
+      expect(
+        RainfallSoilLocalRules.isRainfallObservationDateAllowed(
+          '2026-12-08',
+          localNow: now,
+        ),
+        isTrue,
+      );
+      expect(
+        RainfallSoilLocalRules.isRainfallObservationDateAllowed(
+          '2026-12-07',
+          localNow: now,
+        ),
+        isFalse,
+      );
+      expect(
+        RainfallSoilLocalRules.isRainfallObservationDateAllowed(
+          '2026-12-10',
+          localNow: now,
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('validateRainfall', () {
+    String isoDate(DateTime date) =>
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+
     Map<String, Object?> validValues({
-      String date = '2024-02-29',
+      String? date,
       String rain = '000.0',
       String snow = '000',
       String localTime = '09:00',
       bool agreement = true,
     }) => {
-      'observationDate': date,
+      'observationDate': date ?? isoDate(DateTime.now()),
       'localTime': localTime,
       'rainAmount': rain,
       'snowDepth': snow,
@@ -88,7 +125,7 @@ void main() {
       final errors = RainfallSoilLocalRules.validateRainfall(
         validValues(date: '2099-01-01'),
       );
-      expect(errors['observationDate'], contains('المستقبل'));
+      expect(errors['observationDate'], contains('اليوم أو اليوم السابق'));
     });
 
     test('accepts the inclusive legacy local-time boundaries', () {
