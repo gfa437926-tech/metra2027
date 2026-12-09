@@ -5,9 +5,9 @@
 
 ## Requirement interpretation
 
-METRA must not download, load, install, or execute third-party libraries or application code dynamically while running. All code required by the installed application must be packaged into its signed Android/iOS application at build time.
+METRA's third-party packages must be **built into the application**: their Dart code and required native plugin code are resolved during development/build, then compiled, linked, or packaged into the signed Android/iOS application. At runtime, the installed app executes those bundled components locally; it must not contact package registries, download library files, or load executable code from external hosts.
 
-This is distinct from a requirement to eliminate every third-party source dependency during development. Flutter itself includes the Flutter engine and Dart runtime, and platform integrations may use native SDK code. A literal zero-library application is not achievable for a Flutter app. The practical, auditable target is a **self-contained runtime with a minimized, reviewed, build-time dependency set**.
+This does not mean removing every package from the source project. Flutter itself includes the Flutter engine and Dart runtime, and platform integrations may include native SDK code. A literal zero-library Flutter app is not achievable or desirable. The target is a **self-contained installed app with a minimized, reviewed, build-time dependency set**. The presence of a package in `pubspec.yaml` does not by itself mean that the app downloads it at runtime.
 
 ## Mandatory runtime rules
 
@@ -15,7 +15,7 @@ This is distinct from a requirement to eliminate every third-party source depend
 2. No third-party CDN script, remote module loader, or webview-based code dependency.
 3. Package and native plugin code must be compiled/linked or otherwise packaged into the signed application during the controlled build.
 4. Runtime configuration may contain service URLs and public configuration only; never embed private server secrets, service-role keys, signing keys, or privileged credentials in the app.
-5. Backend communication is allowed only through documented METRA API contracts over authenticated HTTPS (local loopback HTTP remains limited to the explicitly approved local-development configuration). Network API calls are not the same thing as downloading executable libraries.
+5. Backend communication is allowed only through documented METRA API contracts over authenticated HTTPS (local loopback HTTP remains limited to the explicitly approved local-development configuration). Network API calls are not the same thing as downloading executable libraries. Calling code from a package already bundled in the app is allowed; dynamically fetching that package's code is not.
 6. Offline-capable screens and local records must continue to work without a third-party code host. Remote data features may report unavailable when their approved METRA backend is unreachable.
 7. Map rendering code must be packaged. Map tiles are data, not libraries; if offline maps are required, approved map data must be downloaded through an explicit data workflow or bundled, subject to licensing and size constraints. Do not silently depend on a third-party tile service.
 8. All direct and transitive packages must be inventoried from the lockfile, reviewed for license, maintenance, vulnerabilities, platform support, and necessity. Pin reproducible versions through the committed lockfile.
@@ -46,7 +46,7 @@ Before calling the application self-contained:
 
 ## Important boundary
 
-A self-contained application does **not** mean a disconnected application. Authentication, synchronization, central reporting, and other server-backed functions still communicate with the METRA backend. The app must not fetch third-party executable code to perform those functions. Remote map tiles, fonts, images, analytics, crash reporting, and push services are separate runtime data/service dependencies and require explicit approval or a bundled/offline alternative.
+A self-contained application does **not** mean a disconnected application. Authentication, synchronization, central reporting, and other server-backed functions still communicate with the configured METRA backend. The bundled SDK/client code performs those calls locally; it must not fetch its own library code at runtime. The app must not fetch third-party executable code to perform those functions. Remote map tiles, fonts, images, analytics, crash reporting, and push services are separate runtime data/service dependencies and require explicit approval or a bundled/offline alternative.
 
 ## Status
 
