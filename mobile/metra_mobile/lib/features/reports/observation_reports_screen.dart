@@ -188,8 +188,8 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           for (final field in fieldIds) cell(record.values[field]),
         ],
     ];
-    final csv = '\\uFEFF' +
-        rows.map((row) => row.map(cell).join(',')).join('\\r\\n');
+    final csv = '\uFEFF' +
+        rows.map((row) => row.map(cell).join(',')).join('\r\n');
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
