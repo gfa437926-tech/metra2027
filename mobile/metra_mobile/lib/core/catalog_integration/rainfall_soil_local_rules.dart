@@ -30,12 +30,42 @@ class RainfallSoilLocalRules {
     return minutes >= (8 * 60 + 30) && minutes <= (9 * 60 + 30);
   }
 
+  /// Validates the local time entered for a legacy rainfall bulletin.
+  /// The permitted interval is inclusive: 08:30 through 09:30.
+  static bool isValidRainfallReportTime(String value) {
+    if (value.length != 5 || value.codeUnitAt(2) != 58) return false;
+    for (final index in [0, 1, 3, 4]) {
+      final digit = value.codeUnitAt(index);
+      if (digit < 48 || digit > 57) return false;
+    }
+    final hour = int.parse(value.substring(0, 2));
+    final minute = int.parse(value.substring(3, 5));
+    if (hour > 23 || minute > 59) return false;
+    final totalMinutes = hour * 60 + minute;
+    return totalMinutes >= (8 * 60 + 30) &&
+        totalMinutes <= (9 * 60 + 30);
+  }
+
   static bool isFutureObservationDate(String value) {
     if (!isValidObservationDate(value)) return false;
     final parsed = DateTime.parse(value);
     final day = DateTime(parsed.year, parsed.month, parsed.day);
     final now = DateTime.now();
     return day.isAfter(DateTime(now.year, now.month, now.day));
+  }
+
+  /// Legacy rainfall form allows only today or the immediately preceding day.
+  static bool isRainfallObservationDateAllowed(
+    String value, {
+    DateTime? localNow,
+  }) {
+    if (!isValidObservationDate(value)) return false;
+    final parsed = DateTime.parse(value);
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final now = localNow ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    return !day.isBefore(yesterday) && !day.isAfter(today);
   }
 
   static void _requireObservationDate(
@@ -47,14 +77,20 @@ class RainfallSoilLocalRules {
       errors['observationDate'] = 'تاريخ الرصد مطلوب';
     } else if (!isValidObservationDate(date)) {
       errors['observationDate'] = 'أدخل تاريخاً صالحاً بصيغة YYYY-MM-DD';
-    } else if (isFutureObservationDate(date)) {
-      errors['observationDate'] = 'لا يُقبل تاريخ رصد في المستقبل';
+    } else if (!isRainfallObservationDateAllowed(date)) {
+      errors['observationDate'] = 'يُسمح بتاريخ اليوم أو اليوم السابق فقط';
     }
   }
 
   static Map<String, String> validateRainfall(Map<String, Object?> values) {
     final errors = <String, String>{};
     _requireObservationDate(values, errors);
+    final localTime = values['localTime']?.toString().trim() ?? '';
+    if (localTime.isEmpty) {
+      errors['localTime'] = 'وقت الرصد المحلي مطلوب';
+    } else if (!isValidRainfallReportTime(localTime)) {
+      errors['localTime'] = 'وقت النشرة يجب أن يكون بين 08:30 و09:30 صباحاً';
+    }
     if (values['responsibilityAgreement'] != true) {
       errors['responsibilityAgreement'] = 'يجب الموافقة على الإقرار قبل المتابعة';
     }
