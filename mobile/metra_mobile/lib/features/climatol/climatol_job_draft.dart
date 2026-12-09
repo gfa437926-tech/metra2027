@@ -94,7 +94,7 @@ class ClimatolJobDraft {
     final a = startYear;
     final b = endYear;
     if (a == null || b == null) return false;
-    if (a < 1800 || b > 2200) return false;
+    if (a < 1800 || a > 2200 || b < 1800 || b > 2200) return false;
     return a <= b;
   }
 
