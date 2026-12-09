@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 
 void main() {
+  MetraLocalSecureStore.useSharedPreferencesForTesting();
+
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 5000);
@@ -46,6 +49,7 @@ void main() {
     expect(find.text('تقارير الأمطار'), findsOneWidget);
     expect(find.text('تقارير الظواهر الجوية'), findsOneWidget);
     expect(find.text('التحليل المناخي'), findsOneWidget);
+    expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
   testWidgets('opens a module and clearly disables unverified data actions',
@@ -298,6 +302,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
     expect(find.text('تصفية حالة'), findsNothing);
+  });
+
+
+  testWidgets('local records workspace is station-scoped and exposes safe local actions',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await tester.tap(find.text('السجلات المحلية'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اختر محطة أولاً'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: LegacyOperationsHubScreen(stationId: 'station-test'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('السجلات المحلية'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تخزين محلي خاص بالحساب والمحطة'), findsOneWidget);
+    expect(find.text('بحث في السجلات المحلية'), findsOneWidget);
+    expect(find.text('إظهار السجلات المؤرشفة'), findsOneWidget);
+    expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
   });
 
 }
