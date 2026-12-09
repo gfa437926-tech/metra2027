@@ -121,6 +121,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     _applyYears();
     _applyRefsAndNotes();
     final snapshot = _draft;
+    final generation = _scopeGeneration;
     setState(() => _savingDraft = true);
     try {
       await _draftStore.save(
@@ -128,13 +129,23 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
         stationId: station,
         draft: snapshot,
       );
-      if (!mounted || account != widget.accountKey || station != widget.stationId) return;
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
       setState(() {
         _savingDraft = false;
         _draftStorageMessage = 'تم حفظ إعداد المهمة في التخزين المحلي الآمن لهذا الحساب والمحطة.';
       });
     } catch (_) {
-      if (!mounted || account != widget.accountKey || station != widget.stationId) return;
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
       setState(() {
         _savingDraft = false;
         _draftStorageMessage = 'فشل الحفظ الآمن؛ لم يتم تأكيد حفظ المسودة.';
