@@ -312,4 +312,41 @@ void main() {
     expect(find.text('نسخ JSON'), findsOneWidget);
   });
 
+  testWidgets('copies filtered station-scoped local records as CSV', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-csv-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-csv',
+      formType: 'rainfall',
+      values: const {'rainAmount': '14,5', 'notes': 'rain "event"'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-csv',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('نُسخت بيانات CSV لـ 1 سجل محلي'), findsOneWidget);
+    expect(
+      find.textContaining('ليست تقارير مركزية معتمدة'),
+      findsOneWidget,
+    );
+  });
+
 }
