@@ -92,11 +92,19 @@ void main() {
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
   ));
   await tester.pumpAndSettle();
-  // Wait for the loaded authority selector itself; the DropdownButton hint
-  // is not a stable finder across Flutter Material rendering versions.
-  await _pumpUntilFound(tester, find.byWidgetPredicate((widget) => widget is DropdownButton));
-
-  await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
+  // Wait for the authority field's stable semantic decoration rather than
+  // relying on DropdownButton's private Material implementation details.
+  final authorityField = find.byWidgetPredicate(
+    (widget) =>
+        widget is InputDecorator && widget.decoration.labelText == 'السلطة',
+  );
+  await _pumpUntilFound(tester, authorityField);
+  final authorityDropdown = find.descendant(
+    of: authorityField,
+    matching: find.byType(DropdownButton<String>),
+  );
+  expect(authorityDropdown, findsOneWidget);
+  await tester.tap(authorityDropdown);
   await tester.pumpAndSettle();
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
