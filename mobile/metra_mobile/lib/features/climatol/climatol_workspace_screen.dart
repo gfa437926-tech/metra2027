@@ -142,6 +142,75 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     }
   }
 
+  Future<void> _clearSavedDraft() async {
+    final account = widget.accountKey;
+    final station = widget.stationId;
+    if (account == null ||
+        account.isEmpty ||
+        account != account.trim() ||
+        _loadingSavedDraft ||
+        _savingDraft) {
+      return;
+    }
+    final generation = _scopeGeneration;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف المسودة المحفوظة؟'),
+        content: const Text(
+          'سيُحذف إعداد CLIMATOL المحفوظ لهذا الحساب وهذه المحطة من التخزين الآمن على هذا الجهاز. لا يمكن التراجع عن الحذف.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('حذف المسودة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true ||
+        !mounted ||
+        generation != _scopeGeneration ||
+        account != widget.accountKey ||
+        station != widget.stationId) {
+      return;
+    }
+    setState(() => _savingDraft = true);
+    try {
+      await _draftStore.clear(accountKey: account, stationId: station);
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      _refStations.clear();
+      _notes.clear();
+      _startYear.clear();
+      _endYear.clear();
+      setState(() {
+        _draft = ClimatolJobDraft(stationId: station);
+        _savingDraft = false;
+        _draftStorageMessage = 'تم حذف المسودة المحفوظة لهذا الحساب والمحطة.';
+      });
+    } catch (_) {
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      setState(() {
+        _savingDraft = false;
+        _draftStorageMessage = 'تعذر حذف المسودة؛ لم يتم تأكيد الحذف.';
+      });
+    }
+  }
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -450,6 +519,14 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.lock_outline),
           label: const Text('حفظ المسودة بأمان على الجهاز'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _savingDraft || _loadingSavedDraft || widget.accountKey == null
+              ? null
+              : _clearSavedDraft,
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('حذف المسودة الآمنة المحفوظة'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
