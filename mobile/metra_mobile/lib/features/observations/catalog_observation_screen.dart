@@ -288,11 +288,14 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         if (!context.mounted) return;
         if (!operationIsCurrent()) return;
         final recordStore = LocalCatalogRecordStore.instance;
+        // Persist only the repository's validated, field-catalogue-scoped
+        // snapshot. The original widget map may still contain stale values
+        // from hidden conditional branches or caller-injected keys.
         final record = recordStore.upsert(
           id: existingRecordIdAtStart,
           stationId: stationIdAtStart,
           formType: formTypeAtStart.code,
-          values: valuesAtStart,
+          values: result.values,
           accountKey: accountAtStart,
         );
         final durablySaved = await recordStore.flush();
