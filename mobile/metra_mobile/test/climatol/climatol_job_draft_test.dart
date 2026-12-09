@@ -59,4 +59,34 @@ void main() {
     expect(d.hasValidYears, isFalse);
     expect(d.isStructurallyReady, isFalse);
   });
+  test('JSON snapshot is versioned and never claims execution', () {
+    final draft = ClimatolJobDraft(
+      stationId: 'station-01',
+      variableCodes: {'TN', 'TX'},
+      startYear: 1990,
+      endYear: 2020,
+      referenceStationIds: ['station-03'],
+      notes: 'Review metadata first',
+    );
+
+    final json = draft.toJson();
+
+    expect(json['schemaVersion'], 1);
+    expect(json['kind'], 'metra.climatol.job-draft');
+    expect(json['stationId'], 'station-01');
+    expect(json['variableCodes'], ['TN', 'TX']);
+    expect(json['frequency'], 'daily');
+    expect(json['structurallyReady'], isTrue);
+    expect(json['executionStatus'], 'not_submitted');
+  });
+
+  test('JSON snapshot preserves incomplete draft without marking ready', () {
+    final json = const ClimatolJobDraft(stationId: 'station-01').toJson();
+
+    expect(json['structurallyReady'], isFalse);
+    expect(json['executionStatus'], 'not_submitted');
+    expect(json['startYear'], isNull);
+    expect(json['endYear'], isNull);
+  });
+
 }
