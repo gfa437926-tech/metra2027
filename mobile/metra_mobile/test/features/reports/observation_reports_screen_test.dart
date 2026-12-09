@@ -56,7 +56,11 @@ void main() {
     expect(amountBand.enabled, isFalse);
     expect(province.enabled, isFalse);
 
-    for (final label in ['تطبيق عوامل التصفية', 'تصدير Excel', 'تصدير PDF']) {
+    final applyFilters = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'تطبيق عوامل التصفية'),
+    );
+    expect(applyFilters.onPressed, isNotNull);
+    for (final label in ['تصدير Excel', 'تصدير PDF']) {
       final button = tester.widget<OutlinedButton>(
         find.widgetWithText(OutlinedButton, label),
       );
@@ -225,6 +229,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(
+      OutlinedButton,
+      'تطبيق عوامل التصفية',
+    ));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('طُبقت المرشحات المحلية: 1 سجل مطابق'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('soil depth and UTC selections filter the same local records',
