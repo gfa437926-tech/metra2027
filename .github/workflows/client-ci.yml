@@ -76,14 +76,17 @@ jobs:
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         run: flutter build apk --release
-      - name: Upload Flutter Web and Android smoke artifacts
+      - name: Upload available Flutter Web and Android smoke artifacts
+        # Preserve the Web diagnostic artifact if the later Android APK build
+        # fails. Missing outputs are reported as a warning, not a false CI pass.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-web-and-android-smoke-build
           path: |
             mobile/metra_mobile/build/web/
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   ios:
