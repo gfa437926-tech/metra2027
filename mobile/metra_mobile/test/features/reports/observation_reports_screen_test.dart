@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('shows report filters and honest unavailable state',
       (tester) async {
     await tester.pumpWidget(
@@ -185,4 +188,96 @@ void main() {
     expect(find.textContaining('غير مرسلة وغير معتمدة'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'), findsOneWidget);
   });
+
+  testWidgets('rainfall availability filter changes the local result count',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-filter-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-filter',
+      formType: 'rainfall',
+      values: const {'rainAmount': '#', 'snowDepth': '#'},
+    );
+    store.upsert(
+      stationId: 'station-filter',
+      formType: 'rainfall',
+      values: const {'rainAmount': '12', 'snowDepth': '#'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-filter',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(
+      const ValueKey('local-report-filter-حالة البيانات'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('متوفرة').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
+  });
+
+  testWidgets('soil depth and UTC selections filter the same local records',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-filter-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-filter',
+      formType: 'soil',
+      values: const {'utcTime': '00', 'soilTemp5cm': '18'},
+    );
+    store.upsert(
+      stationId: 'station-filter',
+      formType: 'soil',
+      values: const {'utcTime': '06', 'soilTemp10cm': '17'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'حرارة التربة',
+            initialStationId: 'station-filter',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(
+      const ValueKey('local-report-filter-عمق القياس'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 سم').last);
+    await tester.pumpAndSettle();
+    expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
+
+    await tester.tap(find.byKey(
+      const ValueKey('local-report-filter-ساعة الرصد UTC'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('06').last);
+    await tester.pumpAndSettle();
+    expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
+  });
+
 }
