@@ -16,6 +16,29 @@ void main() {
     await store.ensureLoaded();
   });
 
+
+  test('import rejects padded persisted account identifiers', () async {
+    final result = store.importJson('''
+[
+  {
+    "id": "local-rainfall-padded-account",
+    "stationId": "station-export",
+    "formType": "rainfall",
+    "accountKey": " export-test-account ",
+    "values": {"rainAmount": "12"},
+    "createdAt": "2026-12-08T08:00:00.000Z",
+    "updatedAt": "2026-12-08T08:00:00.000Z",
+    "status": "localSaved",
+    "schemaVersion": 1
+  }
+]
+''');
+
+    expect(result['added'], 0);
+    expect(result['corrupt'], 1);
+    expect(store.list(stationId: 'station-export'), isEmpty);
+  });
+
   test('exportJson applies the same query and archive filters as the list', () async {
     store.upsert(
       stationId: 'station-export',
