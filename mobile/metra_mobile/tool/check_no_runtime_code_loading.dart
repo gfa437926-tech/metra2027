@@ -66,7 +66,7 @@ void main() {
   for (final root in roots) {
     for (final entity in root.listSync(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
-      final path = entity.path.replaceAll('\', '/');
+      final path = entity.path.replaceAll('\\\\', '/');
       if (path.contains('/build/') ||
           path.contains('/.dart_tool/') ||
           path.contains('/Pods/') ||
