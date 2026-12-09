@@ -372,6 +372,59 @@ void main() {
   });
 
 
+
+  testWidgets('shows a recoverable message when local CSV clipboard fails', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-clipboard-failure-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-clipboard-failure',
+      formType: 'rainfall',
+      values: const {'rainAmount': '8'},
+    );
+    expect(await store.flush(), isTrue);
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        throw PlatformException(
+          code: 'clipboard_unavailable',
+          message: 'Clipboard unavailable',
+        );
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-clipboard-failure',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('تعذر الوصول إلى الحافظة. حاول مرة أخرى.'),
+      findsOneWidget,
+    );
+  });
+
+
   testWidgets('neutralizes spreadsheet formulas in local CSV exports', (
     tester,
   ) async {
