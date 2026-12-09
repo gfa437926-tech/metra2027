@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/metra_api_client.dart';
+import '../../core/catalog_integration/local_catalog_record.dart';
 import '../../core/catalog_integration/local_catalog_record_store.dart';
 
 /// Reporting workspace. Central reports stay disabled until an approved API
@@ -143,7 +144,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                     ? _localStationId
                     : null);
             final records = selectedStation == null
-                ? const []
+                ? const <LocalCatalogRecord>[]
                 : _localStore.list(
                     stationId: selectedStation,
                     query: _searchController.text,
