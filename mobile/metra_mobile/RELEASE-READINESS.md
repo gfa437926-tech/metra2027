@@ -13,6 +13,23 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 - Forecast-only screens are excluded from the METRA observation workflow and main navigation; METRA is for observation collection, validation, review, reporting and archiving.
 - Server-side permissions and validation remain authoritative. The client fails closed when identity or configuration is missing.
 
+## Runtime dependency and built-in delivery policy
+
+The app must not download, install, interpret, or execute application libraries or executable modules after launch. All Flutter/Dart packages are resolved during development/CI and compiled or packaged into the release artifact.
+
+Current direct runtime packages in `pubspec.yaml`:
+- `http`: compiled client-side API transport; it does not install code or create a server.
+- `supabase_flutter`: compiled authentication/client integration; it still communicates with the configured Supabase service.
+- `flutter_secure_storage`: compiled plugin integration with platform secure storage.
+- `shared_preferences`: compiled plugin integration for local preferences.
+- `flutter_map` and `latlong2`: compiled map rendering and coordinate support. Map tiles, if enabled, are data fetched from the configured tile source and are not executable libraries.
+
+Development-only dependencies (`flutter_test` and `flutter_lints`) are not application runtime packages. The lockfile must be committed and CI must use `flutter pub get --enforce-lockfile`.
+
+This policy does not mean the app is fully offline: API calls, authentication, map tiles, and other explicitly configured data services may use the network. No runtime package manager, remote Dart code loader, remote JavaScript module loader, or remote executable plugin installer is permitted. Any new runtime dependency must be reviewed for its network behavior, platform code, license, and inclusion in release artifacts before approval.
+
+For Web, build with `flutter build web --release --no-web-resources-cdn` so Flutter's CanvasKit renderer is bundled in `build/web/canvaskit/` rather than fetched from Google's renderer CDN. The source guard and Web bundle check are defense-in-depth checks, not proof of complete network isolation. Release acceptance must inspect the built artifacts and test with external executable-code origins blocked.
+
 ## Required build-time configuration
 
 Provide these values through a protected CI/release environment; do not commit secrets:
@@ -61,9 +78,9 @@ Use actual protected deployment values in CI. The example values above are place
 
 ## Runtime code-loading guard
 
-The client CI workflow now runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners.
+The client CI workflow runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners.
 
-The Flutter Web CI and release command use `--no-web-resources-cdn` and a checked-in `web/flutter_bootstrap.js` that sets `canvasKitBaseUrl` to the local `canvaskit/` directory. Client CI verifies that the generated Web output contains the bootstrap, `canvaskit.js`, and `canvaskit.wasm`, and that `index.html` loads that bootstrap; the check passed for commit `b6940197`. This specifically prevents Flutter's CanvasKit renderer from falling back to Google's CDN. It does not prohibit network access for API requests, authentication, map tiles, or other application data, and it is not a complete network-isolation proof. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
+The Flutter Web CI and release command use `--no-web-resources-cdn` and a checked-in `web/flutter_bootstrap.js` that sets `canvasKitBaseUrl` to the local `canvaskit/` directory. Client CI verifies that the generated Web output contains the bootstrap, `canvaskit.js`, and `canvaskit.wasm`, and that `index.html` loads that bootstrap. This specifically prevents Flutter's CanvasKit renderer from falling back to Google's CDN. It does not prohibit network access for API requests, authentication, map tiles, or other application data, and it is not a complete network-isolation proof. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
 
 ## Not yet a production release
 
