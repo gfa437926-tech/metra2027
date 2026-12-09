@@ -34,6 +34,57 @@ class ClimatolJobDraft {
         'executionStatus': 'not_submitted',
       };
 
+  /// Strict parser for portable and encrypted local snapshots.
+  /// Unknown/malformed versions are rejected rather than partially restored.
+  static ClimatolJobDraft? tryParse(Object? value) {
+    if (value is! Map) return null;
+    try {
+      final map = Map<String, Object?>.from(value);
+      final station = map['stationId'];
+      final variables = map['variableCodes'];
+      final refs = map['referenceStationIds'];
+      final frequencyName = map['frequency'];
+      final start = map['startYear'];
+      final end = map['endYear'];
+      final notes = map['notes'];
+      if (map['schemaVersion'] != 1 ||
+          map['kind'] != 'metra.climatol.job-draft' ||
+          map['executionStatus'] != 'not_submitted' ||
+          station is! String ||
+          station.isEmpty ||
+          station != station.trim() ||
+          variables is! List ||
+          variables.any((v) => v is! String || v.isEmpty || v != v.trim()) ||
+          refs is! List ||
+          refs.any((v) => v is! String || v.isEmpty || v != v.trim()) ||
+          frequencyName is! String ||
+          notes is! String ||
+          (start != null && start is! int) ||
+          (end != null && end is! int)) {
+        return null;
+      }
+      final frequency = ClimatolFrequency.values.where(
+        (item) => item.name == frequencyName,
+      );
+      if (frequency.length != 1) return null;
+      final variableSet = variables.cast<String>().toSet();
+      if (variableSet.length != variables.length) return null;
+      final referenceList = refs.cast<String>();
+      if (referenceList.toSet().length != referenceList.length) return null;
+      return ClimatolJobDraft(
+        stationId: station,
+        variableCodes: variableSet,
+        frequency: frequency.single,
+        startYear: start as int?,
+        endYear: end as int?,
+        referenceStationIds: List<String>.unmodifiable(referenceList),
+        notes: notes,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool get hasVariables => variableCodes.isNotEmpty;
 
   bool get hasValidYears {
