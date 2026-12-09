@@ -368,7 +368,6 @@ void main() {
     expect(decideCalls, 1);
     api.close();
   });
-}
 
   testWidgets('station directory reloads when its API client is replaced', (
     tester,
@@ -431,4 +430,4 @@ void main() {
     firstApi.close();
     secondApi.close();
   });
-
+}
