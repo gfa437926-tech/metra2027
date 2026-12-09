@@ -74,8 +74,10 @@ class LocalCatalogRecord {
     final formRaw = map['formType'];
     final createdRaw = map['createdAt'];
     final updatedRaw = map['updatedAt'];
-    final id = idRaw is String ? idRaw.trim() : null;
-    final stationId = stationRaw is String ? stationRaw.trim() : null;
+    final id = idRaw is String && idRaw == idRaw.trim() ? idRaw : null;
+    final stationId = stationRaw is String && stationRaw == stationRaw.trim()
+        ? stationRaw
+        : null;
     final formType = formRaw is String ? formRaw.trim().toLowerCase() : null;
     final createdAt = createdRaw is String ? DateTime.tryParse(createdRaw) : null;
     final updatedAt = updatedRaw is String ? DateTime.tryParse(updatedRaw) : null;
