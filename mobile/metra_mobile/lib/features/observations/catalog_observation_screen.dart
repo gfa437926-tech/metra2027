@@ -174,6 +174,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         '${now.minute.toString().padLeft(2, '0')}';
     return {
       'currentDate': date,
+      'observationDate': date,
       'localTime': localTime,
       'utcTime': utcTime,
     };
