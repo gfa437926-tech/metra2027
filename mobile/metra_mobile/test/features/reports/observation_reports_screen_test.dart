@@ -22,7 +22,7 @@ void main() {
     expect(find.textContaining('لا توجد نتائج أو أرقام أو ملفات تصدير'), findsOneWidget);
   });
 
-  testWidgets('allows local filter selection but keeps query and exports disabled',
+  testWidgets('allows local search while keeping central query and exports unavailable',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -31,7 +31,9 @@ void main() {
     );
 
     final search = tester.widget<TextFormField>(find.byType(TextFormField));
-    expect(search.enabled, isFalse);
+    expect(search.enabled, isTrue);
+    expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
+    expect(find.text('اختر محطة لعرض سجلاتها المحلية'), findsOneWidget);
 
     final periodButton = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'كل الفترات'),
@@ -111,6 +113,22 @@ void main() {
     expect(find.text('تعذر تحميل دليل المحطات'), findsNothing);
     expect(find.text('لا توجد محطات متاحة للاختيار'), findsOneWidget);
     api.close();
+  });
+
+
+  testWidgets('keeps local report data explicitly separate from central reports',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: ObservationReportsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+    expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
+    expect(find.textContaining('غير مرسلة وغير معتمدة'), findsOneWidget);
+    expect(find.text('اختر محطة لعرض سجلاتها المحلية'), findsOneWidget);
   });
 
 }
