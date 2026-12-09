@@ -799,6 +799,62 @@ class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> 
     );
   }
 
+
+  Future<void> _importBackupFromClipboard() async {
+    final clipboard = await Clipboard.getData('text/plain');
+    final controller = TextEditingController(text: clipboard?.text ?? '');
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('استعادة نسخة JSON محلية'),
+          content: SizedBox(
+            width: 520,
+            child: TextField(
+              controller: controller,
+              minLines: 6,
+              maxLines: 12,
+              decoration: const InputDecoration(
+                hintText: 'الصق محتوى نسخة METRA المحلية هنا',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('فحص واستعادة السجلات الجديدة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (raw == null || !mounted) return;
+    if (raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لم يتم إدخال محتوى JSON.')),
+      );
+      return;
+    }
+
+    final result = _store.importJson(raw);
+    final changed = result['added']! + result['updated']! > 0;
+    final saved = !changed || await _store.flush();
+    if (!mounted) return;
+    final message = saved
+        ? 'استعادة محلية: أضيف ${result['added']}، تم تحديث ${result['updated']}، تم تجاوز ${result['skipped']}، غير صالح ${result['corrupt']}.'
+        : 'قُرئت النسخة لكن تعذر تأكيد حفظها الدائم. لا تغلق التطبيق قبل التحقق من التخزين.';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+    );
+  }
+
   void _showDetails(LocalCatalogRecord record) {
     showModalBottomSheet<void>(
       context: context,
@@ -851,6 +907,7 @@ class _LocalCatalogRecordsScreenState extends State<_LocalCatalogRecordsScreen> 
           title: const Text('السجلات المحلية'),
           actions: [
             IconButton(tooltip: 'نسخ نسخة JSON', onPressed: _store.isLoaded ? _copyBackup : null, icon: const Icon(Icons.copy_all_outlined)),
+            IconButton(tooltip: 'استعادة من JSON', onPressed: _store.isLoaded ? _importBackupFromClipboard : null, icon: const Icon(Icons.restore_page_outlined)),
             IconButton(tooltip: 'تحديث', onPressed: _reload, icon: const Icon(Icons.refresh)),
           ],
         ),
