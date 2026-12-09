@@ -128,7 +128,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         child: Icon(classic ? Icons.cell_tower : Icons.sensors,
           color: classic ? const Color(0xFF2463B5) : const Color(0xFF16835D))),
       title: Text(station.nameArabic, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('$type • ${station.localCode}\\n$approval • $operation\\n$coords'),
+      subtitle: Text('$type • ${station.localCode}\n$approval • $operation\n$coords'),
       isThreeLine: true,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
