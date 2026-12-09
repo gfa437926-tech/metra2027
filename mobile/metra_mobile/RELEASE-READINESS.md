@@ -61,7 +61,9 @@ Use actual protected deployment values in CI. The example values above are place
 
 ## Runtime code-loading guard
 
-The client CI workflow now runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
+The client CI workflow now runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners.
+
+The Flutter Web build also uses a checked-in `web/flutter_bootstrap.js` that sets `canvasKitBaseUrl` to the local `canvaskit/` directory. Client CI verifies that the generated Web output contains the bootstrap, `canvaskit.js`, and `canvaskit.wasm`, and that `index.html` loads that bootstrap; the check passed for commit `b6940197`. This specifically prevents Flutter's CanvasKit renderer from falling back to Google's CDN. It does not prohibit network access for API requests, authentication, map tiles, or other application data, and it is not a complete network-isolation proof. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
 
 ## Not yet a production release
 
