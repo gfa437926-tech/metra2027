@@ -55,6 +55,44 @@ void main() {
   });
 
 
+  testWidgets('assignable roles can be retried after a transient failure', (
+    tester,
+  ) async {
+    var roleRequests = 0;
+    final api = apiWith((request) async {
+      if (request.url.path.endsWith('/assignable-roles')) {
+        roleRequests++;
+        if (roleRequests == 1) return http.Response('temporarily unavailable', 503);
+        return jsonOk([
+          {'role_code': 'observer', 'name_ar': 'راصد'},
+        ]);
+      }
+      return emptyList();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StationAdministrationScreen(api: api, stationId: stationId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مستخدمو المحطة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تحميل الأدوار'));
+    await tester.pumpAndSettle();
+    expect(roleRequests, 1);
+    expect(find.textContaining('503'), findsNothing);
+
+    await tester.tap(find.text('تحميل الأدوار'));
+    await tester.pumpAndSettle();
+    expect(roleRequests, 2);
+    expect(find.textContaining('observer'), findsWidgets);
+    api.close();
+  });
+
   testWidgets('station overview counts only records returned for that station',
       (tester) async {
     final api = apiWith((request) async {
