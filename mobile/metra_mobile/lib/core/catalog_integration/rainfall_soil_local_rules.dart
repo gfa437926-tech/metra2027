@@ -119,6 +119,27 @@ class RainfallSoilLocalRules {
     return errors;
   }
 
+  static bool _isLegacySoilTemperatureFormat(String value) {
+    if (value == '#') return true;
+    var unsigned = value;
+    if (unsigned.startsWith('+') || unsigned.startsWith('-')) {
+      unsigned = unsigned.substring(1);
+    }
+    final separator = unsigned.indexOf('.');
+    if (separator < 1 ||
+        separator > 2 ||
+        separator != unsigned.lastIndexOf('.') ||
+        unsigned.length - separator != 2) {
+      return false;
+    }
+    for (var index = 0; index < unsigned.length; index++) {
+      if (index == separator) continue;
+      final digit = unsigned.codeUnitAt(index);
+      if (digit < 48 || digit > 57) return false;
+    }
+    return true;
+  }
+
   static Map<String, String> validateSoil(Map<String, Object?> values) {
     final errors = <String, String>{};
     const utcTimes = ['00', '06', '12', '18'];
@@ -137,8 +158,12 @@ class RainfallSoilLocalRules {
       }
       if (raw == '#') continue;
       final parsed = num.tryParse(raw);
-      if (parsed == null || !parsed.isFinite || parsed < -20 || parsed > 50) {
-        errors[id] = 'أدخل درجة بين -20.0 و50.0 أو # عند عدم توفر القياس';
+      if (!_isLegacySoilTemperatureFormat(raw) ||
+          parsed == null ||
+          !parsed.isFinite ||
+          parsed < -20 ||
+          parsed > 50) {
+        errors[id] = 'أدخل درجة بالتنسيق ±dd.d ضمن -20.0 إلى +50.0 أو #';
       }
     }
     return errors;
