@@ -11,6 +11,36 @@ public interface ILocalPostgresReadiness
 {
     bool IsConfigured { get; }
     Task<bool> ProbeAsync(CancellationToken cancellationToken);
+    Task<bool> IsActiveAccountAsync(Guid userId, CancellationToken cancellationToken);
+    public async Task<bool> IsActiveAccountAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (_connection is null || userId == Guid.Empty)
+            return false;
+
+        try
+        {
+            await using var connection = new NpgsqlConnection(_connection.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand(
+                "SELECT EXISTS (SELECT 1 FROM public.metra_account_states WHERE user_id = @user_id AND account_state = 'active')",
+                connection)
+            {
+                CommandTimeout = 5
+            };
+            command.Parameters.AddWithValue("user_id", userId);
+            var result = await command.ExecuteScalarAsync(cancellationToken);
+            return result is true;
+        }
+        catch (NpgsqlException)
+        {
+            return false;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
 }
 
 public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
