@@ -51,7 +51,7 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
             _userId = parsedUserId.ToString("D");
     }
 
-    public Guid? BootstrapUserId => Guid.TryParse(_userId, out var userId) ? userId : null;
+    public Guid? BootstrapUserId => IsConfigured && Guid.TryParse(_userId, out var userId) ? userId : null;
 
     public bool IsConfigured =>
         _signingKey is { Length: >= 32 } &&
