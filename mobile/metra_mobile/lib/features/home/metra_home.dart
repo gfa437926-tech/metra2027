@@ -241,9 +241,10 @@ class _ServerObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (accountKey == null ||
-        accountKey.isEmpty ||
-        accountKey != accountKey.trim()) {
+    final account = accountKey;
+    if (account == null ||
+        account.isEmpty ||
+        account != account.trim()) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
