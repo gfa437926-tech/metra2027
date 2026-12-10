@@ -13,6 +13,7 @@ public sealed record LocalTokenResponse(string AccessToken, string TokenType, in
 public interface ILocalTokenIssuer
 {
     bool IsConfigured { get; }
+    Guid? BootstrapUserId { get; }
     LocalTokenResponse? TryIssue(string? password);
 }
 
@@ -48,6 +49,8 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
         if (Guid.TryParse(userId, out var parsedUserId) && parsedUserId != Guid.Empty)
             _userId = parsedUserId.ToString("D");
     }
+
+    public Guid? BootstrapUserId => Guid.TryParse(_userId, out var userId) ? userId : null;
 
     public bool IsConfigured =>
         _signingKey is { Length: >= 32 } &&
@@ -108,7 +111,7 @@ public static class LocalAuthenticationEndpoints
         this IEndpointRouteBuilder endpoints,
         string backendMode)
     {
-        endpoints.MapPost("/api/v1/auth/local/token", (
+        endpoints.MapPost("/api/v1/auth/local/token", async (
             LocalTokenRequest? request,
             HttpContext http,
             ILocalTokenIssuer issuer) =>
