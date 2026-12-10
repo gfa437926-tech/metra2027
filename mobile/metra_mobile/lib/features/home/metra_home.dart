@@ -216,7 +216,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
-                  ClimatolWorkspaceScreen(stationId: stationId),
+                  ClimatolWorkspaceScreen(stationId: stationId, accountKey: accountKey),
                 ],
               ),
             ),
