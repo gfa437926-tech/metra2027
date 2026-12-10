@@ -163,6 +163,7 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
       api: _api,
       userId: _localSession?.userId ?? _supabase?.auth.currentUser?.id,
       userEmail: _supabase?.auth.currentUser?.email,
+      localAuthMode: _localSession != null,
       onSignOut: _localSession != null
           ? _signOutLocal
           : () async {
