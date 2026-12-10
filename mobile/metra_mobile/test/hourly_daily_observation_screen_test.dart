@@ -188,7 +188,10 @@ void main() {
     await tester.tap(find.byKey(const Key('daily-sample-data')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('daily-preview-report')));
-    await tester.pumpAndSettle();
+    // A bounded frame advance is sufficient for the dialog transition and
+    // avoids waiting on unrelated form animations/cursor tickers.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
     expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
@@ -210,7 +213,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // Initial form rendering does not require settling repeating field
+    // animations; advance a bounded frame window instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final submit = find.text('التحقق وإرسال الرصد الساعي');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
