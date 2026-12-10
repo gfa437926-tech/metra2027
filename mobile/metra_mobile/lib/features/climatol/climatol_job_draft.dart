@@ -1,3 +1,5 @@
+import 'climatol_variable_catalog.dart';
+
 /// Session-local draft for a future CLIMATOL job. Never claims server persistence.
 class ClimatolJobDraft {
   const ClimatolJobDraft({
@@ -34,19 +36,99 @@ class ClimatolJobDraft {
         'executionStatus': 'not_submitted',
       };
 
-  bool get hasVariables => variableCodes.isNotEmpty;
+  /// Strict parser for portable and encrypted local snapshots.
+  /// Unknown/malformed versions are rejected rather than partially restored.
+  static ClimatolJobDraft? tryParse(Object? value) {
+    if (value is! Map) return null;
+    try {
+      final map = Map<String, Object?>.from(value);
+      final station = map['stationId'];
+      final variables = map['variableCodes'];
+      final refs = map['referenceStationIds'];
+      final frequencyName = map['frequency'];
+      final start = map['startYear'];
+      final end = map['endYear'];
+      final notes = map['notes'];
+      if (map['schemaVersion'] != 1 ||
+          map['kind'] != 'metra.climatol.job-draft' ||
+          map['executionStatus'] != 'not_submitted' ||
+          station is! String ||
+          station.isEmpty ||
+          station != station.trim() ||
+          variables is! List ||
+          variables.any((v) => v is! String || v.isEmpty || v != v.trim()) ||
+          refs is! List ||
+          refs.any((v) => v is! String || v.isEmpty || v != v.trim()) ||
+          frequencyName is! String ||
+          notes is! String ||
+          (start != null && start is! int) ||
+          (end != null && end is! int) ||
+          (start is int && (start < 1800 || start > 2200)) ||
+          (end is int && (end < 1800 || end > 2200)) ||
+          (start is int && end is int && start > end)) {
+        return null;
+      }
+      final frequency = ClimatolFrequency.values.where(
+        (item) => item.name == frequencyName,
+      );
+      if (frequency.length != 1) return null;
+      final variableSet = variables.cast<String>().toSet();
+      final supportedCodes = kClimatolVariableOptions
+          .where((option) => option.climatolCompatible)
+          .map((option) => option.code)
+          .toSet();
+      if (variableSet.length != variables.length ||
+          !supportedCodes.containsAll(variableSet)) {
+        return null;
+      }
+      final referenceList = refs.cast<String>();
+      if (referenceList.toSet().length != referenceList.length ||
+          referenceList.contains(station)) {
+        return null;
+      }
+      return ClimatolJobDraft(
+        stationId: station,
+        variableCodes: variableSet,
+        frequency: frequency.single,
+        startYear: start as int?,
+        endYear: end as int?,
+        referenceStationIds: List<String>.unmodifiable(referenceList),
+        notes: notes,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get hasVariables =>
+      variableCodes.isNotEmpty &&
+      kClimatolVariableOptions
+          .where((option) => option.climatolCompatible)
+          .map((option) => option.code)
+          .toSet()
+          .containsAll(variableCodes);
 
   bool get hasValidYears {
     final a = startYear;
     final b = endYear;
     if (a == null || b == null) return false;
-    if (a < 1800 || b > 2200) return false;
+    if (a < 1800 || a > 2200 || b < 1800 || b > 2200) return false;
     return a <= b;
   }
 
+  bool get hasValidReferences =>
+      referenceStationIds.toSet().length == referenceStationIds.length &&
+      !referenceStationIds.any(
+        (id) => id.isEmpty || id != id.trim() || id == stationId,
+      );
+
   /// Structural readiness for a job *request* — not evidence that analysis ran.
   bool get isStructurallyReady =>
-      stationId.trim().isNotEmpty && hasVariables && hasValidYears;
+      stationId.trim().isNotEmpty &&
+      stationId == stationId.trim() &&
+      hasVariables &&
+      hasValidYears &&
+      hasValidReferences;
 
   ClimatolJobDraft copyWith({
     Set<String>? variableCodes,
