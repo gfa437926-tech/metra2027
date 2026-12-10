@@ -95,7 +95,7 @@ void main() {
     await tester.pump();
 
     expect(decisionCalls, 1);
-    final reviewButton = find.widgetWithText(FilledButton, 'اعتماد');
+    final reviewButton = find.widgetWithText(FilledButton, 'اعتماد').last;
     expect(tester.widget<FilledButton>(reviewButton).onPressed, isNull);
 
     await tester.tap(reviewButton);
