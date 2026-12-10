@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -73,6 +74,12 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
   }
 
   Future<void> _loadSavedDraft() async {
+    if (kIsWeb) {
+      if (mounted) {
+        setState(() => _draftStorageMessage = 'الحفظ الآمن للمسودات غير متاح في نسخة الويب حالياً.');
+      }
+      return;
+    }
     final account = widget.accountKey;
     if (account == null || account.isEmpty || account != account.trim()) {
       if (mounted) setState(() => _draftStorageMessage = 'الحفظ الآمن يتطلب حساباً مسجلاً.');
@@ -525,15 +532,22 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
-          onPressed: _savingDraft || _loadingSavedDraft ? null : _saveDraftSecurely,
+          onPressed: kIsWeb || _savingDraft || _loadingSavedDraft
+              ? null
+              : _saveDraftSecurely,
           icon: _savingDraft
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.lock_outline),
-          label: const Text('حفظ المسودة بأمان على الجهاز'),
+          label: Text(kIsWeb
+              ? 'الحفظ الآمن غير متاح على الويب'
+              : 'حفظ المسودة بأمان على الجهاز'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _savingDraft || _loadingSavedDraft || widget.accountKey == null
+          onPressed: kIsWeb ||
+                  _savingDraft ||
+                  _loadingSavedDraft ||
+                  widget.accountKey == null
               ? null
               : _clearSavedDraft,
           icon: const Icon(Icons.delete_outline),
