@@ -30,11 +30,13 @@ class LocalCatalogRecordStore extends ChangeNotifier {
 
   final MetraLocalSecureStore _secureStore;
 
-  static LocalCatalogRecordStore instance = LocalCatalogRecordStore._();
+  static LocalCatalogRecordStore _instance = LocalCatalogRecordStore._();
+
+  static LocalCatalogRecordStore get instance => _instance;
 
   @visibleForTesting
   static void resetForTesting() {
-    instance = LocalCatalogRecordStore._();
+    _instance = LocalCatalogRecordStore._();
   }
 
   static const _prefsKey = 'metra2027.local_catalog_records.v1';
