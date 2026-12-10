@@ -70,7 +70,9 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
 
-builder.Services.AddScoped<IStationAuthorizationService, SupabaseStationAuthorizationService>();
+builder.Services.AddScoped<IStationAuthorizationService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuthorizationService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAuthorizationService>(services));
 builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
