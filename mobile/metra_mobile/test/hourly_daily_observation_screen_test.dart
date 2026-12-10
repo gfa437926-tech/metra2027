@@ -135,6 +135,68 @@ void main() {
     api.close();
   });
 
+  testWidgets('daily sample-data action populates a clearly marked local draft', (
+    tester,
+  ) async {
+    var networkCalls = 0;
+    final api = apiWith((_) async {
+      networkCalls++;
+      return http.Response('{}', 200);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DailyObservationScreen(api: api, stationId: stationId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('daily-sample-data')));
+    await tester.pumpAndSettle();
+
+    final draft = ObservationDraftStore.instance.get(stationId, 'daily');
+    expect(draft, isNotNull);
+    expect(draft!.values['minTemp'], '12.3');
+    expect(draft.values['maxTemp'], '28.4');
+    expect(draft.values['responsibilityAgreement'], isTrue);
+    expect(
+      draft.values['observerNotes'],
+      contains('بيانات تجريبية للتدريب فقط'),
+    );
+    expect(networkCalls, 0);
+    api.close();
+  });
+
+  testWidgets('daily preview displays saved fields without submitting', (
+    tester,
+  ) async {
+    var networkCalls = 0;
+    final api = apiWith((_) async {
+      networkCalls++;
+      return http.Response('{}', 200);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DailyObservationScreen(api: api, stationId: stationId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('daily-sample-data')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('daily-preview-report')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
+    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
+    expect(networkCalls, 0);
+    api.close();
+  });
+
   testWidgets('hourly empty submit is blocked before network', (tester) async {
     var networkCalls = 0;
     final api = apiWith((_) async {

@@ -18,6 +18,22 @@ class ClimatolJobDraft {
   final List<String> referenceStationIds;
   final String notes;
 
+  /// Portable configuration snapshot only; this is not a CLIMATOL input file
+  /// and must not be treated as an executed or server-persisted job.
+  Map<String, Object?> toJson() => {
+        'schemaVersion': 1,
+        'kind': 'metra.climatol.job-draft',
+        'stationId': stationId,
+        'variableCodes': variableCodes.toList()..sort(),
+        'frequency': frequency.name,
+        'startYear': startYear,
+        'endYear': endYear,
+        'referenceStationIds': referenceStationIds,
+        'notes': notes,
+        'structurallyReady': isStructurallyReady,
+        'executionStatus': 'not_submitted',
+      };
+
   bool get hasVariables => variableCodes.isNotEmpty;
 
   bool get hasValidYears {

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
-import '../forecast_centres/forecast_centre_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
@@ -22,6 +21,7 @@ import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../reports/observation_reports_screen.dart';
+import '../legacy/legacy_operations_hub_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -108,7 +108,7 @@ class _MetraHomeState extends State<MetraHome> {
             accountKey: widget.userId,
           ),
       const NotificationsCenterScreen(),
-      const ObservationReportsScreen(),
+      ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,
@@ -131,6 +131,18 @@ class _MetraHomeState extends State<MetraHome> {
         title: const Text('METRA 2027'),
         actions: [
           IconButton(
+            tooltip: 'واجهات الإدارة والتقارير القديمة',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('مركز العمليات والتقارير')),
+                  body: LegacyOperationsHubScreen(api: widget.api, stationId: _selectedStationId),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.account_tree_outlined),
+          ),
+          IconButton(
             tooltip: 'الحساب الشخصي',
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
@@ -148,18 +160,6 @@ class _MetraHomeState extends State<MetraHome> {
               ),
             ),
             icon: const Icon(Icons.account_circle_outlined),
-          ),
-          IconButton(
-            tooltip: 'مقارنة المحطات',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('مقارنة المحطات')),
-                  body: ForecastCentreScreen(api: widget.api),
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.query_stats_outlined),
           ),
           Padding(padding: const EdgeInsetsDirectional.only(end: 16),
             child: Center(child: Text('منصة الأرصاد', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12)))),

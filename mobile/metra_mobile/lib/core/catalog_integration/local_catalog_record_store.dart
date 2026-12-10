@@ -484,11 +484,13 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   String exportJson({
     String? stationId,
     String? formType,
+    String? query,
     bool includeArchived = false,
   }) {
     final rows = list(
       stationId: stationId,
       formType: formType,
+      query: query,
       includeArchived: includeArchived,
     );
     final envelope = LocalCatalogExportEnvelope(
@@ -501,6 +503,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   /// Merge import without silent overwrite. Returns counts.
   Map<String, int> importJson(
     String raw, {
+    String? stationId,
     bool overwriteExisting = false,
   }) {
     var added = 0;
@@ -531,6 +534,11 @@ class LocalCatalogRecordStore extends ChangeNotifier {
         }
       }
       for (final record in records) {
+        // A station workspace may restore only records belonging to that station.
+        if (stationId != null && record.stationId != stationId) {
+          skipped++;
+          continue;
+        }
         // Imported data may only enter the currently authenticated account
         // (or the unassigned quarantine while signed out).
         if (!_canAccessRecord(record)) {

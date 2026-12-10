@@ -45,6 +45,22 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant AuthorityAccessScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) {
+      _selectionGeneration++;
+      _selectedAuthorityId = null;
+      _kind = 'membership';
+      _queueFuture = null;
+      _busyId = null;
+      _error = null;
+      _notice = null;
+      _reason.clear();
+      _authoritiesFuture = widget.api.getAuthorities();
+    }
+  }
+
+  @override
   void dispose() {
     _reason.dispose();
     super.dispose();

@@ -74,15 +74,19 @@ class LocalCatalogRecord {
     final formRaw = map['formType'];
     final createdRaw = map['createdAt'];
     final updatedRaw = map['updatedAt'];
-    final id = idRaw is String ? idRaw.trim() : null;
-    final stationId = stationRaw is String ? stationRaw.trim() : null;
+    final id = idRaw is String && idRaw == idRaw.trim() ? idRaw : null;
+    final stationId = stationRaw is String && stationRaw == stationRaw.trim()
+        ? stationRaw
+        : null;
     final formType = formRaw is String ? formRaw.trim().toLowerCase() : null;
     final createdAt = createdRaw is String ? DateTime.tryParse(createdRaw) : null;
     final updatedAt = updatedRaw is String ? DateTime.tryParse(updatedRaw) : null;
     if (id == null ||
         id.isEmpty ||
+        id != id.trim() ||
         stationId == null ||
         stationId.isEmpty ||
+        stationId != stationId.trim() ||
         formType == null ||
         formType.isEmpty ||
         createdAt == null ||
@@ -91,6 +95,9 @@ class LocalCatalogRecord {
     }
     final accountRaw = map['accountKey'];
     if (accountRaw != null && accountRaw is! String) return null;
+    // Account IDs are ownership boundaries. Never normalize a malformed
+    // padded identifier into another account's namespace during recovery.
+    if (accountRaw is String && accountRaw != accountRaw.trim()) return null;
     final valuesRaw = map['values'];
     if (valuesRaw is! Map) return null;
     final values = <String, Object?>{};

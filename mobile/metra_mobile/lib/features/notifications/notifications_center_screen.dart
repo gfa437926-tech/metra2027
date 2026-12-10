@@ -150,6 +150,30 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                   ),
                 ],
               ),
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: unread == 0
+                            ? null
+                            : LocalNotificationStore.instance.markAllRead,
+                        icon: const Icon(Icons.done_all),
+                        label: const Text('تعيين الكل كمقروء'),
+                      ),
+                      TextButton.icon(
+                        onPressed: _confirmClearAll,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('مسح الإشعارات'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               if (items.isEmpty)
                 MetraAsyncStatePanel.empty(
@@ -167,6 +191,31 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmClearAll() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('مسح الإشعارات المحلية؟'),
+        content: const Text(
+          'سيتم حذف إشعارات هذا الحساب من هذا الجهاز فقط. لا يمكن التراجع عن هذا الإجراء.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('مسح'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      LocalNotificationStore.instance.clearAll();
+    }
   }
 
   Widget _tile(LocalNotificationItem item) {

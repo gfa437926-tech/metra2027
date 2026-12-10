@@ -185,7 +185,7 @@ void main() {
       home: Scaffold(body: ForecastCentreScreen(api: api)),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('مراكز التنبؤ الجوي'), findsOneWidget);
+    expect(find.text('مقارنة المحطات'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     final stationChoices = find.byType(CheckboxListTile);
     expect(stationChoices, findsNWidgets(2));

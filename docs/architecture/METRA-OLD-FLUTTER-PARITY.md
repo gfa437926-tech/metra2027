@@ -12,7 +12,7 @@ METRA is an observation-data collection, validation, review, management, and arc
 
 ## Legacy inventory
 
-The legacy tree contains 111 files, including 26 HTML pages:
+The legacy tree contains 111 files, including 27 HTML documents (23 business entry pages plus shell/navigation and a sidebar fragment):
 
 | Legacy area | Legacy entry pages | Flutter status at comparison commit |
 |---|---|---|
@@ -114,7 +114,7 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 
 ## Work order
 
-- [x] Inventory the legacy repository tree and identify the 26 HTML entry pages.
+- [x] Inventory the legacy repository tree and identify all 27 HTML documents and distinguish 23 business entry pages from shell/navigation and sidebar fragments.
 - [x] Compare the inventory against the Flutter source tree and current navigation.
 - [ ] Extract each legacy page's actual visible controls and all loaded scripts.
 - [ ] Build a field-by-field mapping for hourly, daily, rainfall, soil, agricultural and hourly-climate observations.
@@ -132,3 +132,116 @@ A workflow is not complete merely because a similarly named screen exists. Befor
 - Do not invent endpoints, permission rules, data, or sample operational records.
 - Keep server authorization and validation authoritative; fail closed when identity or permission context is missing.
 - Keep local-only catalog storage clearly labelled until a real approved server workflow exists.
+
+
+## Flutter legacy workspace index checkpoint (2026-12-08)
+
+A new Flutter entry point is available from the app bar in the stacked change set for PR #60. It exposes the following 13 legacy destinations as navigable UI workspaces: manager dashboard, network/station management, IT management, telecom management, workshop/maintenance, hourly reports, daily reports, hourly-climate reports, agricultural reports, soil-temperature reports, rainfall reports, phenomena reports, and weather-observation analytics.
+
+This is **navigation and UI inventory coverage only**. Each destination currently lists its source-derived functional sections and clearly states that data access/actions are disabled until a matching documented .NET contract and server-side permission check are implemented and tested. It must not be counted as completed operational parity, report delivery, or backend integration. The manager dashboards still require actual server-backed metrics and workflows; report pages still require approved query/filter/result/export contracts. No schema, RLS, RPC, migration, or legacy repository changes were made.
+
+
+### Local capture workspace routing update (2026-12-08)
+
+The Flutter legacy hub now routes the seven existing local catalogue workflows directly to their corresponding forms when a station is selected: agricultural, hourly climate, rainfall, soil temperature, equipment faults, telecom faults, and IT faults. The hub receives the active station selection from `MetraHome`; opening one of these forms without a selected station is blocked. These forms continue to use `LocalCatalogObservationRepository` and the existing station-scoped local draft mechanism. The UI explicitly states that saves are device-local and that no METRA server connection occurs.
+
+This routing does not close field parity: the agricultural and hourly-climate field-ID mismatches described above remain open, and the fault forms do not yet have dispatch, assignment, repair, or closure workflows. No production submission or report browsing is implied.
+
+## Legacy HTML entry-point coverage update (2026-12-08)
+
+The legacy repository tree was enumerated at baseline `cd96e9e3ce68b0c109b4e47815a03ac68748afad`: it contains **27 HTML documents**. Three are application shell/navigation documents (`index.html`, `main.html`, `sidebar.html`); one is a rainfall sidebar fragment (`pages/rain/rain_send/sidebar.html`); the remaining 23 are feature entry pages across capture, management, review and reports. The shell and sidebar documents are not separate business workflows, but their navigation and role visibility still require parity review.
+
+PR #60 now surfaces the seven local catalogue families plus the three existing server-backed observation forms (hourly, daily, and phenomenon) in the legacy operations hub. The two capture forms route to the existing .NET-backed Flutter screens when both a selected station and the API client are supplied; the legacy review entry routes to the existing observation-review screen. If either prerequisite is absent, the screen fails closed. This is navigation reuse of existing workflows, not a claim that every legacy field, validation rule, report, or action has been migrated.
+
+The current hub exposes all 23 legacy business destinations: 2 existing server-backed capture forms, 7 local-only catalogue forms, 1 review workspace, 5 manager/operations workspaces, and 8 report/analysis destinations. **Exposure in the hub is not functional parity.** Manager dashboards, report queries/filters/results/exports, agricultural and hourly-climate field mapping, fault dispatch and repair lifecycle, and legacy shell role-based navigation remain open until source behavior, approved API contracts, permissions, and acceptance tests are matched.
+
+## Flutter legacy routing increment (2026-12-08, follow-up)
+
+The 8 legacy report/analytics destinations now open the existing typed observation-reports workspace with the corresponding category preselected (hourly, daily, hourly climate, agricultural, soil temperature, rainfall, phenomena, or climate analytics). The report workspace supports category and date-range selection but intentionally displays an unavailable state for result retrieval/export because Program.cs currently registers no reporting query endpoints. No local drafts are presented as official archived reports.
+
+Two manager entry points now reuse existing verified .NET-backed Flutter screens:
+- `managers/manag-net.html` opens the station directory (station type filters, map/list presentation, API-backed station data).
+- `managers/manager-dashboard.html` opens station administration (station users, registration requests, observation review, audit log, and assignment operations) when an API client and selected station are present.
+
+Both manager routes fail closed when required API/station context is absent. These are partial functional reuse paths, not complete parity with legacy KPI dashboards or all manager actions. The IT, telecom, and workshop manager destinations remain non-operational UI scaffolds because the current .NET API has no corresponding ticketing/dispatch/repair lifecycle endpoints. The remaining seven local catalogue forms also remain local-only pending field-ID/unit/validation reconciliation and approved server contracts.
+
+New widget coverage includes report-category deep links and fail-closed manager navigation. CI has not yet run on the latest head; no test or build success is claimed.
+
+## Manager and report presentation completion pass (2026-12-08)
+
+The IT, telecom, and workshop manager destinations now render dedicated three-tab Flutter layouts matching the legacy page structure:
+- **IT manager:** KPI slots, period chips, category/status breakdown sections, and a report list/filter workspace.
+- **Telecom manager:** total/pending/in-progress/resolved/urgent KPI slots; device type, status, urgency, station and search filters; report detail/editor layout; JSON/device details, update notes, and export/print actions.
+- **Workshop manager:** failure list, status/severity/station/date filters, urgent/recent/my-station shortcuts, repair progress, technician assignment, expected repair date, update notes, attachments, and resolve/update actions.
+
+All live metrics are explicitly shown as unavailable placeholders (—), and data-changing or export actions remain disabled. This is a complete presentation of the major legacy manager controls, **not an operational ticket-management implementation**. The current .NET API has no ticket/incident list, create, update, assign, attachment, resolve, or delete contract. No endpoints or storage tables were invented.
+
+The reports workspace now also carries station context, obtains the station directory through the existing approved stations API, and exposes station/date/category/search and export control surfaces. Report search/application/export remain disabled because the API has no approved reporting query contract. It does not use local draft records as report results.
+
+The seven additional catalog forms remain device-local drafts. The operational submission endpoint explicitly accepts only `hourly`, `daily`, and `phenomenon`; server validation rejects other observation types. Therefore these seven forms cannot be safely submitted to the current API. No change was made to that contract or to the database. They must remain clearly labelled local-only until their field mappings and server-side contracts are approved and implemented.
+
+Latest source review confirms the API currently registers observation validation/submission/review, station directory, station user/assignment/audit, registration review, and authority access endpoints only; no reporting or incident-management endpoints are registered. The PR remains unmerged and no CI run is available for this stacked draft branch.
+
+### Additional real-data manager dashboards
+
+The general-manager station workspace now has a station-scoped overview tab using only existing API calls for station users, registration requests, pending observation review, and audit records. Counts are derived from the actual response lengths; errors remain unavailable rather than being coerced to zero. The UI explicitly labels the scope as the selected station and does not claim network-wide totals.
+
+The network manager now has a dedicated three-tab workspace:
+- a live station-directory overview counting returned stations, demo stations, valid coordinates, and grouping by the raw station type, operational status, and approval status values returned by the API;
+- the existing station directory map/list;
+- a clear unavailable list for observation, incident, communications, reminder, and network activity analytics that have no corresponding approved query endpoints.
+
+These live station metrics do not imply that the network's observation or incident dashboards are complete.
+
+### Local fault-capture form usability correction
+
+The equipment-fault catalogue now distinguishes the legacy equipment-failure path from the manual-measurement-fault path and applies required-field validation only to the selected mode. The equipment selector now includes the legacy sensor/instrument families, the failure timestamp and severity fields are represented, and the manual-measurement path has its own problem/date/severity requirements.
+
+The telecom-fault catalogue now starts with a device category and conditionally validates the matching device-type/brand or tower-height fields for phone, tower, satellite, fax, computer, laptop, printer, network, or Wi-Fi. Its device and failure choices were aligned with the legacy page options. IT report filters were removed from the report-submission form because they belong to the manager/query UI, not the reporter form.
+
+These changes improve local form usability and field coverage only. The repository still saves device-local drafts/records; it does not submit faults to the server or create a central repair ticket.
+
+## Reporting and fault API contract design checkpoint (2026-12-09)
+
+Added `docs/architecture/LEGACY-REPORTING-AND-OPERATIONS-API-PROPOSAL.md` as a **proposal only**. It records the currently verified API surface, the existing station permission model, candidate (not active) report/fault permission codes, proposed bounded report search/pagination and export-job contracts, and a proposed fault ticket lifecycle with explicit transition/audit requirements. It also defines the approval gates needed before implementation.
+
+This does not create routes, DTOs, grants, database objects, RLS, RPCs, migrations, storage, or Flutter network calls. The current server remains limited to its existing observation, review, station, user, assignment, audit, registration and authority-access capabilities. All new report/incident actions remain unavailable.
+
+### Agricultural and hourly-climate local form field correction
+
+The Flutter agricultural catalogue now uses the 31 legacy data field IDs from the inspected source page rather than the earlier non-equivalent `currentDate`/`avgTemp`/`soilTemp` set. The hourly-climate catalogue now uses the 13 legacy visible data IDs (`utcTime`, dry/wet temperature, relative humidity, vapour pressure, dew point, wind direction/speed and averages, total cloud cover, notes and responsibility acknowledgement) rather than the unrelated station/sea-level pressure, visibility, weather-code and observation-date controls.
+
+Added catalogue tests assert the complete field-ID sets and counts. This is local capture-field parity only: no central submission, report browsing, approval lifecycle or server persistence is implied. Units/validation and any script-derived conditions still require full source-level sign-off before a server contract is frozen.
+
+
+## Soil form parity correction (2026-12-09)
+
+The soil-temperature Flutter catalogue now follows the legacy form's seven data controls exactly: `utcTime` (00/06/12/18), `soilTemp5cm`, `soilTemp10cm`, `soilTemp20cm`, `soilTemp50cm`, `observerNotes`, and `responsibilityConfirmed`. The previous non-legacy `observationDate` and `depth5/depth10/depth20/depth50` IDs were removed. The four temperature inputs are required, accept the legacy `#` missing-value marker, and enforce the source range -20 to +50 °C. The marker is preserved as a string in local drafts and is not coerced to zero or null.
+
+The rainfall amount and snow-depth controls also explicitly accept the legacy `#` sentinel in the shared form widget. These catalogue forms remain local-only and do not submit to the server.
+
+
+## Fault form conditional UI parity (2026-12-09)
+
+The reusable Flutter catalogue form now supports conditional field visibility and display labels that preserve underlying option values. The equipment-fault form switches between device-fault and manual-measurement branches; the device branch requires a station class and validates the selected measurement device against that class (automatic, classic, or special). The telecom-fault form displays only the selected device-category fields rather than presenting all nine device forms simultaneously. These are still local-only forms: file attachments and central incident submission/assignment/repair remain unavailable until approved contracts and storage permissions exist.
+
+
+### Stacked Flutter CI trigger (2026-12-09)
+
+The client workflow's pull-request target-branch filter was extended on the PR #59 base branch to include `feature/flutter-observation-reports-ui`, so the stacked PR #60 can receive the normal Flutter analyze/test and Web/Android/iOS validation when its head is updated. No workflow dispatch or test result is assumed; check the exact PR head's Actions runs before accepting the release candidate.
+
+
+## IT reporter form legacy field reconciliation (2026-12-09)
+
+The Flutter IT reporter form was reconciled against the checked-in `it-form-handler.js` and `it.html` sources:
+
+- The affected-field selector now changes its options according to the selected bulletin, using the five field lists actually present in the legacy handler (synoptic, daily climate, agricultural, soil temperature, and monthly agricultural).
+- The legacy HTML offers a sixth option, `ساعي مناخي`, but the legacy handler contains no corresponding field list. Flutter therefore fails closed for this selection instead of inventing field names or accepting an arbitrary value.
+- The eight legacy problem categories now render the exact legacy detail controls: `correctFieldName`; `minValue` + `maxValue`; `correctUnit`; `inputMask`; `missingConditions`; `extraFieldDetails`; `missingFieldDetails`; and `otherProblemDetails`.
+- Local validation now checks the legacy phone format (`09XXXXXXXX`), reporter name/position minimum lengths, description minimum length, and the category-specific detail minimum lengths. Numeric minimum/maximum values are parsed as numbers.
+- Added widget and repository tests for dependent bulletin options, hidden stale values, unsupported bulletin handling, exact detail-field IDs, minimum lengths, and phone formatting.
+
+This closes a verified Flutter-side field-mapping gap only. The IT form remains a local draft workflow; no WhatsApp automation, server ticket API, central persistence, attachment upload, or manager-side ticket lifecycle is claimed.
+
+
+The IT affected-field selector also displays the legacy element code alongside each option (including the explicit “without code” entries). The stored selection remains the original field name; the code is presentation metadata and is not substituted into the submitted/draft value.

@@ -58,6 +58,37 @@ void main() {
     );
   });
 
+  testWidgets('bulk actions mark local notifications read and clear with confirmation', (
+    tester,
+  ) async {
+    final store = LocalNotificationStore.instance;
+    store.add(
+      titleAr: 'إشعار اختبار',
+      bodyAr: 'حدث محلي للاختبار',
+      category: 'system',
+      sourceKey: 'notifications-center-bulk-actions-test',
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(store.unreadCount, 1);
+    await tester.tap(find.text('تعيين الكل كمقروء'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.unreadCount, 0);
+
+    await tester.tap(find.text('مسح الإشعارات'));
+    await tester.pumpAndSettle();
+    expect(find.text('مسح الإشعارات المحلية؟'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'مسح'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(store.items, isEmpty);
+  });
+
   testWidgets('filter chips change empty-state copy without inventing rows', (
     tester,
   ) async {

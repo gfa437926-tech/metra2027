@@ -17,6 +17,15 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   late Future<List<StationDirectoryItem>> _stations;
   @override
   void initState() { super.initState(); _load(); }
+
+  @override
+  void didUpdateWidget(covariant StationDirectoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      _load();
+    }
+  }
+
   void _load() { _stations = widget.api.getAllStationDirectory(stationType: _type); }
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -119,7 +128,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         child: Icon(classic ? Icons.cell_tower : Icons.sensors,
           color: classic ? const Color(0xFF2463B5) : const Color(0xFF16835D))),
       title: Text(station.nameArabic, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('$type • ${station.localCode}\\n$approval • $operation\\n$coords'),
+      subtitle: Text('$type • ${station.localCode}\n$approval • $operation\n$coords'),
       isThreeLine: true,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(

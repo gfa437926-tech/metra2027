@@ -24,8 +24,14 @@ class MetraObservationField {
     this.unit,
     this.minimum,
     this.maximum,
+    this.minLength = 0,
     this.maxLength = 256,
     this.choices = const [],
+    this.specialValues = const [],
+    this.visibleWhenField,
+    this.visibleWhenValues = const [],
+    this.choiceLabels = const {},
+    this.choicesByDependency = const {},
   });
 
   final String? catalogId;
@@ -36,8 +42,16 @@ class MetraObservationField {
   final String? unit;
   final num? minimum;
   final num? maximum;
+  final int minLength;
   final int maxLength;
   final List<String> choices;
+  /// Explicit non-numeric values accepted by numeric legacy fields (e.g. '#').
+  final List<String> specialValues;
+  final String? visibleWhenField;
+  final List<String> visibleWhenValues;
+  final Map<String, String> choiceLabels;
+  /// Choices keyed by the selected value of another choice field.
+  final Map<String, List<String>> choicesByDependency;
 }
 
 /// Reusable RTL entry form. The host supplies approved fields and owns
@@ -102,12 +116,12 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     super.initState();
     for (final field in widget.fields) {
       final initial = widget.initialValues[field.id];
-      if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+      if (field.kind == MetraFieldKind.choice &&
+          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
         final candidate = initial?.toString();
+        final available = _effectiveChoices(field);
         _choices[field.id] =
-            candidate != null && field.choices.contains(candidate)
-            ? candidate
-            : null;
+            candidate != null && available.contains(candidate) ? candidate : null;
       } else if (field.kind == MetraFieldKind.boolean) {
         _booleans[field.id] = initial == true;
       } else {
@@ -131,14 +145,33 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
   Map<String, Object?> _collectValues() {
     final values = <String, Object?>{};
-    for (final field in widget.fields) {
+    // Conditional fields are omitted while hidden. This prevents stale values
+    // from a previously selected branch being saved in a local draft.
+    for (final field in widget.fields.where(_isVisible)) {
       values[field.id] = _typedValue(field);
     }
     return values;
   }
 
   void _notifyValuesChanged() {
+    if (mounted) setState(() {});
     widget.onValuesChanged?.call(_collectValues());
+  }
+
+  bool _isVisible(MetraObservationField field) {
+    final dependency = field.visibleWhenField;
+    if (dependency == null) return true;
+    MetraObservationField? controllingField;
+    for (final candidate in widget.fields) {
+      if (candidate.id == dependency) {
+        controllingField = candidate;
+        break;
+      }
+    }
+    // A broken catalogue dependency must fail closed, not crash the form.
+    if (controllingField == null) return false;
+    final value = _typedValue(controllingField);
+    return field.visibleWhenValues.contains(value?.toString());
   }
 
   bool _isValidCalendarDate(String value) {
@@ -180,6 +213,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
     final value = (raw ?? '').trim();
     if (value.isEmpty) return field.required ? 'هذا الحقل مطلوب' : null;
+    if (field.specialValues.contains(value)) return null;
 
     if (field.kind == MetraFieldKind.integer ||
         field.kind == MetraFieldKind.decimal) {
@@ -217,10 +251,22 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       }
     }
 
+    if (value.length < field.minLength) {
+      return 'الحد الأدنى ${field.minLength} محرف';
+    }
     if (value.length > field.maxLength) {
       return 'الحد الأقصى ${field.maxLength} محرف';
     }
     return null;
+  }
+
+  List<String> _effectiveChoices(MetraObservationField field) {
+    if (field.choicesByDependency.isEmpty) return field.choices;
+    final dependency = field.visibleWhenField;
+    if (dependency == null) return const [];
+    final selected = _choices[dependency];
+    if (selected == null) return const [];
+    return field.choicesByDependency[selected] ?? const [];
   }
 
   Object? _typedValue(MetraObservationField field) {
@@ -228,13 +274,20 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (field.kind == MetraFieldKind.boolean) {
       return _booleans[field.id] ?? false;
     }
-    if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
       return _choices[field.id];
     }
     final value = _controllers[field.id]!.text.trim();
     if (value.isEmpty) return null;
-    if (field.kind == MetraFieldKind.integer) return int.parse(value);
-    if (field.kind == MetraFieldKind.decimal) return num.parse(value);
+    if (field.specialValues.contains(value)) return value;
+    if (field.kind == MetraFieldKind.integer) {
+      // Keep partially typed/invalid input as text until validation runs.
+      return int.tryParse(value) ?? value;
+    }
+    if (field.kind == MetraFieldKind.decimal) {
+      return num.tryParse(value) ?? value;
+    }
     return value;
   }
 
@@ -246,10 +299,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    final values = <String, Object?>{};
-    for (final field in widget.fields) {
-      values[field.id] = _typedValue(field);
-    }
+    final values = _collectValues();
     setState(() => _saving = true);
     try {
       await widget.onSubmit(values);
@@ -300,18 +350,31 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         },
       );
     }
-    if (field.kind == MetraFieldKind.choice && field.choices.isNotEmpty) {
+    final effectiveChoices = _effectiveChoices(field);
+    if (field.kind == MetraFieldKind.choice &&
+        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
       return DropdownButtonFormField<String>(
         initialValue: _choices[field.id],
         decoration: InputDecoration(
           labelText: field.label,
           border: const OutlineInputBorder(),
         ),
-        items: field.choices
-            .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+        items: effectiveChoices
+            .map((c) => DropdownMenuItem(
+              value: c,
+              child: Text(field.choiceLabels[c] ?? c),
+            ))
             .toList(),
         onChanged: (v) {
-          setState(() => _choices[field.id] = v);
+          setState(() {
+            _choices[field.id] = v;
+            // Dependent selections are invalidated when their source changes.
+            for (final dependent in widget.fields.where(
+              (candidate) => candidate.visibleWhenField == field.id,
+            )) {
+              _choices.remove(dependent.id);
+            }
+          });
           _notifyValuesChanged();
         },
         validator: (v) => field.required && (v == null || v.isEmpty)
@@ -321,8 +384,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     }
     return TextFormField(
       controller: _controllers[field.id],
-      keyboardType:
-          field.kind == MetraFieldKind.integer
+      keyboardType: field.specialValues.isNotEmpty
+          ? TextInputType.text
+          : field.kind == MetraFieldKind.integer
           ? const TextInputType.numberWithOptions(decimal: false, signed: true)
           : field.kind == MetraFieldKind.decimal
           ? const TextInputType.numberWithOptions(decimal: true, signed: true)
@@ -385,7 +449,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final field in widget.fields) ...[
+                  for (final field in widget.fields.where(_isVisible)) ...[
                     _buildField(field),
                     const SizedBox(height: 14),
                   ],

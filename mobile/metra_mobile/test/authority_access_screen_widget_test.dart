@@ -123,4 +123,45 @@ void main() {
   expect(find.text('تم إرسال قرار الاعتماد إلى الخادم.'), findsNothing);
   client.close();
 });
+
+  testWidgets('replacing API client reloads authority catalogue and clears selection', (tester) async {
+    http.Client makeClient(String authorityName) => MockClient((request) async {
+      expect(request.url.path, '/api/v1/authorities');
+      return http.Response(jsonEncode([
+        {'id': authorityId, 'name_ar': authorityName},
+      ]), 200);
+    });
+
+    final firstClient = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'reviewer-token',
+      client: makeClient('سلطة قديمة'),
+    );
+    final secondClient = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'reviewer-token',
+      client: makeClient('سلطة محدثة'),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AuthorityAccessScreen(api: firstClient)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
+    await tester.pumpAndSettle();
+    expect(find.text('سلطة قديمة'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: AuthorityAccessScreen(api: secondClient)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('سلطة محدثة'), findsOneWidget);
+    expect(find.text('سلطة قديمة'), findsNothing);
+    firstClient.close();
+    secondClient.close();
+  });
+
 }

@@ -150,6 +150,66 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
 
   Widget? _draftBanner() => ObservationDraftUi.banner(_draft);
 
+  bool get _isRainfallForm =>
+      widget.formType == CatalogFormType.rainfall ||
+      widget.formCode?.toLowerCase() == 'rainfall';
+
+  bool get _isSoilForm =>
+      widget.formType == CatalogFormType.soil ||
+      widget.formCode?.toLowerCase() == 'soil';
+
+  Map<String, Object?> _defaultInitialValues() {
+    if (_isSoilForm) return const {'utcTime': '06'};
+    if (!_isRainfallForm) return const {};
+
+    final now = DateTime.now();
+    final date = '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final localTime = '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
+    // The legacy station implementation uses Syria UTC+3.
+    final utcHour = (now.hour - 3 + 24) % 24;
+    final utcTime = '${utcHour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}';
+    return {
+      'currentDate': date,
+      'localTime': localTime,
+      'utcTime': utcTime,
+    };
+  }
+
+  Map<String, Object?> _initialFormValues() => {
+    ..._defaultInitialValues(),
+    ...?widget.initialRecordValues,
+    ...?_draft?.values,
+  };
+
+  Widget? _rainfallWindowNotice() {
+    if (!_isRainfallForm) return null;
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Card(
+        elevation: 0,
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.schedule_outlined),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'وفق النموذج القديم، نافذة إرسال النشرة المطرية هي من 08:30 إلى 09:30 صباحاً بتوقيت المحطة. هذا تنبيه مرجعي فقط؛ الحفظ الحالي محلي ولا ينفذ إرسالاً خادمياً أو تحققاً من وقت الخادم.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Object? _snapshotValue(Object? value) {
     if (value is Map) {
       final snapshot = <String, Object?>{};
@@ -228,11 +288,14 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
         if (!context.mounted) return;
         if (!operationIsCurrent()) return;
         final recordStore = LocalCatalogRecordStore.instance;
+        // Persist only the repository's validated, field-catalogue-scoped
+        // snapshot. The original widget map may still contain stale values
+        // from hidden conditional branches or caller-injected keys.
         final record = recordStore.upsert(
           id: existingRecordIdAtStart,
           stationId: stationIdAtStart,
           formType: formTypeAtStart.code,
-          values: valuesAtStart,
+          values: result.values,
           accountKey: accountAtStart,
         );
         final durablySaved = await recordStore.flush();
@@ -365,6 +428,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               ),
             ),
           ),
+          if (_isRainfallForm) _rainfallWindowNotice()!,
           if (ObservationDraftStore.instance.lastPersistError != null ||
               LocalCatalogRecordStore.instance.lastPersistError != null)
             Material(
@@ -384,9 +448,7 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
               title: widget.title,
               fields: widget.fields,
               submitLabel: 'حفظ محلي (بدون خادم)',
-              initialValues: _draft?.values ??
-                  widget.initialRecordValues ??
-                  const {},
+              initialValues: _initialFormValues(),
               fieldErrors: _fieldErrors,
               onValuesChanged: (values) {
                 if (_fieldErrors.isNotEmpty) {

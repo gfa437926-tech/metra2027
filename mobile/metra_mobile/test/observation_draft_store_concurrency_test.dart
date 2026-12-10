@@ -39,6 +39,26 @@ class _MemorySecureBackend implements MetraLocalSecureBackend {
   }
 }
 
+class _CorruptReadbackBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+  bool _hasWritten = false;
+
+  @override
+  Future<String?> read(String key) async =>
+      _hasWritten ? '{}' : values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+    _hasWritten = true;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 class _GatedSecureBackend implements MetraLocalSecureBackend {
   final Map<String, String> values = <String, String>{};
   final Completer<void> writeStarted = Completer<void>();
@@ -240,6 +260,57 @@ void main() {
     expect(SharedPreferences.getInstance().then((prefs) => prefs.getString(
       'metra2027.observation_drafts.v2',
     )), completion(isNull));
+  });
+
+  test('flush rejects a draft snapshot that fails secure read-back', () async {
+    final backend = _CorruptReadbackBackend();
+    final store = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await store.ensureLoaded();
+
+    store.save(
+      stationId: 'station-1',
+      formType: 'hourly',
+      values: const {'temperature': 23},
+    );
+    await store.flush();
+
+    expect(store.get('station-1', 'hourly')?.values['temperature'], 23);
+    expect(store.isPersistenceHealthy, isFalse);
+    expect(store.lastPersistError, contains('التحقق من حفظ المسودات'));
+  });
+
+  test('claiming an unassigned draft is confirmed only after read-back', () async {
+    final backend = _MemorySecureBackend();
+    final legacy = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    await legacy.ensureLoaded();
+    legacy.save(
+      stationId: 'station-legacy',
+      formType: 'daily',
+      values: const {'rainfall': 6.5},
+    );
+    await legacy.flush();
+
+    final claimant = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await claimant.ensureLoaded();
+    expect(claimant.claimUnassignedDraft('station-legacy', 'daily'), isTrue);
+    await claimant.flush();
+    expect(claimant.isPersistenceHealthy, isTrue);
+
+    final restored = ObservationDraftStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    )..setActiveAccountKey('account-a');
+    await restored.ensureLoaded();
+    expect(
+      restored.get('station-legacy', 'daily')?.values['rainfall'],
+      6.5,
+    );
+    expect(restored.listUnassignedDrafts(), isEmpty);
   });
 
   test('padded active account identifier fails closed instead of being normalized',
