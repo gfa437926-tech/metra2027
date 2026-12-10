@@ -15,11 +15,13 @@ class AccountHubScreen extends StatefulWidget {
     required this.userEmail,
     this.api,
     this.onOpenNotifications,
+    this.localAuthMode = false,
   });
 
   final String? userEmail;
   final MetraApiClient? api;
   final VoidCallback? onOpenNotifications;
+  final bool localAuthMode;
 
   @override
   State<AccountHubScreen> createState() => _AccountHubScreenState();
@@ -200,54 +202,68 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
                 onTap: widget.onOpenNotifications,
               ),
             ],
-            const SizedBox(height: 20),
-            Text(
-              'تغيير كلمة المرور',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: MetraColors.navy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _newPassword,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'كلمة المرور الجديدة',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _confirmPassword,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'تأكيد كلمة المرور',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (_message != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _message!,
-                style: TextStyle(
-                  color: _error ? MetraColors.danger : MetraColors.success,
-                  height: 1.4,
+            if (widget.localAuthMode) ...[
+              const SizedBox(height: 20),
+              const Card(
+                color: MetraColors.warningBg,
+                child: ListTile(
+                  leading: Icon(Icons.lock_outline, color: MetraColors.warning),
+                  title: Text('إدارة كلمة مرور الدخول المحلي'),
+                  subtitle: Text(
+                    'تُدار كلمة مرور الدخول المحلي من إعدادات الخادم المحلي الآمنة، ولا تُغيّر من التطبيق. لم يتم توصيل هذا الوضع بخدمة Supabase أو إنشاء واجهة تغيير كلمة مرور غير معتمدة.',
+                  ),
                 ),
               ),
+            ] else ...[
+              const SizedBox(height: 20),
+              Text(
+                'تغيير كلمة المرور',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: MetraColors.navy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _newPassword,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة المرور الجديدة',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _confirmPassword,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'تأكيد كلمة المرور',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _message!,
+                  style: TextStyle(
+                    color: _error ? MetraColors.danger : MetraColors.success,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _busy ? null : _changePassword,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.lock_reset),
+                label: Text(_busy ? 'جاري التحديث…' : 'تحديث كلمة المرور'),
+              ),
             ],
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _busy ? null : _changePassword,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.lock_reset),
-              label: Text(_busy ? 'جاري التحديث…' : 'تحديث كلمة المرور'),
-            ),
           ],
         ),
       ),
