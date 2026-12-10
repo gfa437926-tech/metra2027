@@ -35,9 +35,31 @@ The container listens on port 8080 and runs as the non-root `app` user supplied 
 
 - `supabase`: supported service registration; requires server-side Supabase URL/service-role secret and Supabase Auth JWT issuer.
 - `supabase`: the only currently registered operational provider. It requires the server-side Supabase URL/service-role secret and the matching Supabase Auth JWT issuer.
-- `local`, `nitc`, and unknown values: `BackendModeConfiguration` clears the Supabase URL, service-role key, and remote JWT authority before service registration. No native PostgreSQL persistence provider, local identity/token issuer, or corresponding authorization adapter is registered for these modes; readiness therefore remains unavailable (503). `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
+- `local`: clears all Supabase URL/service-role/JWT-authority settings. This branch adds a loopback-only PostgreSQL connectivity probe for the existing `metra_local` database and a loopback-only bootstrap JWT issuer. It does **not** create a database, create or migrate schema, or modify data.
+- `nitc` and unknown values: clear Supabase credentials and remain fail-closed. `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
+- Local token issuance proves only the configured bootstrap identity. It does not create METRA accounts, memberships, assignments, roles, or station permissions. Existing operational services are still Supabase-backed and remain unavailable in local mode until separately implemented against the approved existing PostgreSQL schema. All such routes therefore remain fail-closed; do not treat a local token as operational authorization.
 
-A native local/NITC provider requires a separately reviewed implementation of durable transactional persistence, authentication, authorization, readiness probes, and integration tests. The current mode switch is an isolation boundary only; it does not create a database, migrate schema, add RPCs, or modify production data.
+### Local PostgreSQL development mode
+
+Install PostgreSQL directly on the Windows host (Docker is not required) and create/configure the database `metra_local` using the already-approved local schema. The API accepts only a literal loopback host and the exact database name `metra_local`; remote hosts, other database names, and passwordless connection strings are rejected.
+
+Supply these values through the process environment or a local secrets manager. Do not commit them to `appsettings.json` or source control:
+
+| Environment variable | Requirement |
+|---|---|
+| `METRA_BACKEND_MODE` | `local` |
+| `ConnectionStrings__MetraLocal` | Npgsql connection string, e.g. `Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local;Password=<strong-local-password>` |
+| `Authentication__Local__SigningKey` | Random secret of at least 32 UTF-8 bytes |
+| `Authentication__Local__BootstrapUserId` | Existing non-empty METRA user UUID; no account or permission is created by this setting |
+| `Authentication__Local__BootstrapPassword` | Local bootstrap password of at least 16 characters |
+| `Authentication__Local__Issuer` | Optional; defaults to `metra-local` |
+| `Authentication__Local__Audience` | Optional; defaults to `metra-mobile-local` |
+
+The local token endpoint is `POST /api/v1/auth/local/token` with JSON body `{"password":"<bootstrap-password>"}`. It is available only on loopback, has a five-request-per-minute process-wide limit, and issues a 30-minute HMAC-SHA256 bearer token. The signing key and bootstrap password must remain server-side. Use a new random signing key and a unique local password; never reuse production credentials.
+
+`GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified the configured local identity settings and opened a bounded connection to `metra_local` to execute `SELECT 1`. It does not claim that operational tables or permissions are available.
+
+This is the first provider foundation, not a completed local backend. Direct PostgreSQL implementations of the station directory, observation submission/review, registration, assignment, audit, and station authorization interfaces remain outstanding. They must be implemented against the existing approved schema without weakening fail-closed authorization or changing API contracts.
 
 ## Hosting configuration
 
