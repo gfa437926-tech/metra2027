@@ -16,6 +16,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
+    LocalCatalogRecordStore.resetForTesting();
   });
   testWidgets('shows report filters and honest unavailable state',
       (tester) async {
@@ -40,6 +41,7 @@ void main() {
         home: Scaffold(body: ObservationReportsScreen(initialType: 'الأمطار')),
       ),
     );
+    await tester.pumpAndSettle();
 
     final search = tester.widget<TextFormField>(find.byType(TextFormField));
     expect(search.enabled, isTrue);
