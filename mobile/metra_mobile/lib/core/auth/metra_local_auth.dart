@@ -50,12 +50,12 @@ class MetraLocalAuthSession {
     if (kIsWeb || !ApiConfig.isLocalMode || !ApiConfig.isConfigured) {
       throw const MetraLocalAuthException(503, 'local_auth_unavailable');
     }
-    if (password.length < 16) {
+    if (password.length < 16 || password.length > 256) {
       throw const MetraLocalAuthException(400, 'invalid_local_password');
     }
 
-    final uri = Uri.parse(
-      '${ApiConfig.baseUrl}/api/v1/auth/local/token',
+    final uri = Uri.parse(ApiConfig.baseUrl.trim()).resolve(
+      '/api/v1/auth/local/token',
     );
     late final http.Response response;
     try {
