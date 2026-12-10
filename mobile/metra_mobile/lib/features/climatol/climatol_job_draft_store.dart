@@ -70,6 +70,7 @@ class ClimatolJobDraftStore {
   Future<void> clear({
     required String accountKey,
     required String stationId,
-  }) =>
-      _secureStore.delete(_key(accountKey, stationId));
+  }) async {
+    await _secureStore.delete(_key(accountKey, stationId));
+  }
 }
