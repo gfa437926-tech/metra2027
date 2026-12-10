@@ -183,6 +183,7 @@ void main() {
     expect(find.text('operator@example.test'), findsOneWidget);
     expect(find.text('طلب تسجيل على محطة'), findsOneWidget);
     expect(find.text('حالة طلب التسجيل'), findsOneWidget);
+    await tester.ensureVisible(find.text('تغيير كلمة المرور'));
     expect(find.text('تغيير كلمة المرور'), findsOneWidget);
   });
 
