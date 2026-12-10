@@ -124,7 +124,9 @@ public static class LocalAuthenticationEndpoints
                     statusCode: StatusCodes.Status503ServiceUnavailable);
 
             var token = issuer.TryIssue(request?.Password);
-            return token is null ? Results.Unauthorized() : Results.Ok(token);
+            if (token is null)
+                return Results.Unauthorized();
+            return Results.Ok(token);
         })
         .AllowAnonymous()
         .RequireRateLimiting("local-auth")
