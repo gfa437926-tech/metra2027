@@ -35,6 +35,7 @@ public sealed class LocalTokenIssuerTests
         var issuer = CreateIssuer();
 
         Assert.True(issuer.IsConfigured);
+        Assert.Equal(Guid.Parse(UserId), issuer.BootstrapUserId);
         var response = issuer.TryIssue(Password);
 
         Assert.NotNull(response);
@@ -77,6 +78,8 @@ public sealed class LocalTokenIssuerTests
     public void Fails_closed_when_required_local_credentials_are_invalid(
         string signingKey, string password, string userId)
     {
-        Assert.False(CreateIssuer(signingKey, password, userId).IsConfigured);
+        var issuer = CreateIssuer(signingKey, password, userId);
+        Assert.False(issuer.IsConfigured);
+        Assert.Null(issuer.BootstrapUserId);
     }
 }
