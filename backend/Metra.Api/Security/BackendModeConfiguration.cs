@@ -2,9 +2,9 @@ namespace Metra.Api.Security;
 
 /// <summary>
 /// Applies the backend-provider isolation boundary before service registration.
-/// Local, NITC, and unknown modes deliberately fail closed until their own
-/// persistence and authentication providers are registered. Only explicit
-/// Supabase mode may consume Supabase credentials.
+/// Only explicit Supabase mode may consume Supabase credentials. Local mode
+/// uses a loopback-only bootstrap identity and database probe; operational
+/// persistence and METRA authorization remain fail-closed until implemented.
 /// </summary>
 public static class BackendModeConfiguration
 {
