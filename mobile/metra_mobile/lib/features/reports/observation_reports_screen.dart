@@ -398,6 +398,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                 const SizedBox(height: 10),
                 if (_stationId == null && localStations.isNotEmpty)
                   DropdownButtonFormField<String>(
+                    key: const ValueKey('reports-local-station'),
                     value: selectedStation,
                     isExpanded: true,
                     decoration: const InputDecoration(
