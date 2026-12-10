@@ -42,6 +42,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   static final Map<Object, Future<void>> _persistTails = HashMap<Object, Future<void>>.identity();
   final Set<String> _dirtyIds = <String>{};
   bool _diskTrusted = true;
+  bool _loadFailed = false;
   int _lastSkippedCorrupt = 0;
   String? _activeAccountKey;
   String? lastPersistError;
@@ -84,7 +85,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
   /// read are discarded and reloaded from the protected backend.
   Future<LocalCatalogLoadReport> retryLoad() {
     if (_loading) return _loadFuture ?? ensureLoaded();
-    if (lastPersistError == null) return ensureLoaded();
+    if (!_loadFailed) return ensureLoaded();
 
     final dirtyRecords = <String, LocalCatalogRecord>{
       for (final id in _dirtyIds)
@@ -97,6 +98,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
     _diskTrusted = true;
     _lastSkippedCorrupt = 0;
     lastPersistError = null;
+    _loadFailed = false;
     _loadFuture = null;
     notifyListeners();
     return ensureLoaded();
@@ -180,6 +182,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
       }
     } catch (_) {
       _diskTrusted = false;
+      _loadFailed = true;
       lastPersistError =
           'تعذر فتح التخزين المحلي الآمن. لم يتم تحميل سجلات الكتالوج.';
     } finally {
