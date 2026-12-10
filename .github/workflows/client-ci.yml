@@ -20,8 +20,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep only the newest validation for a branch/PR; stale queued runs waste
-  # runner capacity and delay feedback for the candidate commit.
   group: client-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -41,12 +39,15 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Enforce build-time bundled dependency sources
+        run: python3 tool/check_bundled_runtime_dependencies.py
+      - name: Audit source for runtime code loading
+        run: dart run tool/check_no_runtime_code_loading.dart
       - run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests serially with bounded test/process timeouts
         timeout-minutes: 52
-        # The draft and retry stores intentionally share serialized state in this
-        # isolate; serial widget tests prevent cross-test singleton interference.
         run: timeout --signal=TERM --kill-after=30s 50m flutter test --concurrency=1 --reporter expanded --timeout 90s
+
   flutter-builds:
     name: Flutter Web and Android build
     runs-on: ubuntu-latest
@@ -62,16 +63,20 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Build Flutter Web smoke artifact
-        run: flutter build web --release
+      - name: Enforce build-time bundled dependency sources
+        run: python3 tool/check_bundled_runtime_dependencies.py
+      - name: Audit source for runtime code loading
+        run: dart run tool/check_no_runtime_code_loading.dart
+      - name: Build Flutter Web without resource CDN
+        run: flutter build web --release --no-web-resources-cdn
+      - name: Verify generated Web entry assets are local
+        run: python3 tool/check_web_bundle_self_contained.py
       - name: Test Android manifest hardening helper
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner
         run: flutter create --platforms=android .
       - name: Disable Android app backups for protected local storage
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
-      - name: Audit Android and Web sources for runtime code loading
-        run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         run: flutter build apk --release
       - name: Upload Flutter Web and Android smoke artifacts
@@ -99,11 +104,13 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Enforce build-time bundled dependency sources
+        run: python3 tool/check_bundled_runtime_dependencies.py
+      - name: Audit source for runtime code loading
+        run: dart run tool/check_no_runtime_code_loading.dart
       - run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner
         run: flutter create --platforms=ios .
-      - name: Audit iOS and Web sources for runtime code loading
-        run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
         run: flutter build ios --release --no-codesign
       - name: Upload unsigned iOS validation artifact
