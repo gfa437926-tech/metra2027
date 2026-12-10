@@ -463,4 +463,52 @@ void main() {
     expect(clipboard?.text, contains("'=HYPERLINK"));
   });
 
+  testWidgets('reset clears a manually selected local report station', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-station-reset-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-reset-a',
+      formType: 'rainfall',
+      values: const {'rainAmount': '4'},
+    );
+    store.upsert(
+      stationId: 'station-reset-b',
+      formType: 'rainfall',
+      values: const {'rainAmount': '9'},
+    );
+    expect(await store.flush(), isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(localStore: store),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('reports-local-station')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('station-reset-a').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
+
+    await tester.tap(find.text('إعادة ضبط الاختيارات'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+      findsOneWidget,
+    );
+    expect(find.text('عدد السجلات المطابقة: 1'), findsNothing);
+  });
 }
