@@ -126,6 +126,10 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    // Wait for the asynchronous station-directory request before attempting
+    // to scroll to lazily built station rows.
+    expect(find.text('محطة بإحداثيات'), findsOneWidget);
+    expect(find.text('محطة بلا إحداثيات'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة بإحداثيات'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
@@ -182,6 +186,10 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    // The list is populated asynchronously; assert both rows exist before
+    // interacting with the lazy ListView.
+    expect(find.text('محطة أولى'), findsOneWidget);
+    expect(find.text('محطة ثانية'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة أولى'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
