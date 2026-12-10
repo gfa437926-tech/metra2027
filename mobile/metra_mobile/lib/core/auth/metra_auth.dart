@@ -411,8 +411,7 @@ class MetraConfigurationScreen extends StatelessWidget {
                             ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
                             : localAuthMode
                                 ? 'الوضع المحلي يستخدم API على loopback وتخزيناً آمناً للرمز. لا تُدخل مفاتيح Supabase؛ صلاحيات METRA التشغيلية تبقى مغلقة حتى اكتمال موفر PostgreSQL.'
-                                : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. اختر وضعاً مدعوماً واضبط خادم API.'
-                        
+                                : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. اختر وضعاً مدعوماً واضبط خادم API.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
                     ],
