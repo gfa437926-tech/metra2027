@@ -106,7 +106,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   }
 
   void _retryLocalStore() {
-    setState(() => _localLoad = _localStore.ensureLoaded().then((_) {}));
+    setState(() => _localLoad = _localStore.retryLoad().then((_) {}));
   }
 
   Future<bool> _copyTextToClipboard(
