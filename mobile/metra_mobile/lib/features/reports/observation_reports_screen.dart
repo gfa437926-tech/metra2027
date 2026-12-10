@@ -523,7 +523,9 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     // Start the request outside setState: setState callbacks must remain
     // synchronous and must never return a Future.
     final request = api.getAllStationDirectory();
-    setState(() => _stationsFuture = request);
+    setState(() {
+      _stationsFuture = request;
+    });
   }
 
   Future<void> _applyLocalFilters() async {
@@ -653,7 +655,11 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           ['00', '03', '06', '09', '12', '15', '18', '21'],
           enabled: true,
         ),
-        select('حالة الاعتماد', ['مسودة', 'مرسل', 'معتمد', 'مرفوض']),
+        select(
+          'حالة الاعتماد',
+          ['مسودة', 'مرسل', 'معتمد', 'مرفوض'],
+          enabled: false,
+        ),
       ];
     }
     if (_selectedType == 'الأمطار') {
