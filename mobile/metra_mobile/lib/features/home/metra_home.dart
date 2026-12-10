@@ -241,7 +241,9 @@ class _ServerObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (accountKey == null || accountKey!.trim().isEmpty) {
+    if (accountKey == null ||
+        accountKey.isEmpty ||
+        accountKey != accountKey.trim()) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -322,8 +324,8 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final account = widget.accountKey?.trim() ?? '';
-    if (account.isEmpty) {
+    final account = widget.accountKey;
+    if (account == null || account.isEmpty || account != account.trim()) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
