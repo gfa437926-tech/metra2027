@@ -217,8 +217,22 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
     if (!_formKey.currentState!.validate() || _busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _email.text.trim(), password: _password.text);
+      if (widget.onLocalSignIn != null) {
+        await widget.onLocalSignIn!(_password.text);
+      } else {
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: _email.text.trim(), password: _password.text);
+      }
+    } on MetraLocalAuthException catch (error) {
+      final safe = switch (error.statusCode) {
+        400 => 'كلمة مرور الدخول المحلي غير صالحة.',
+        401 => 'كلمة مرور الدخول المحلي غير صحيحة.',
+        408 => 'انتهت مهلة الاتصال بالخادم المحلي.',
+        429 => 'محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.',
+        503 => 'المصادقة المحلية غير جاهزة. تحقق من إعدادات الخادم وقاعدة البيانات.',
+        _ => 'تعذر تسجيل الدخول المحلي.',
+      };
+      if (mounted) setState(() => _error = safe);
     } on AuthException catch (error) {
       final message = error.message.toLowerCase();
       final safe = message.contains('invalid login credentials') ? 'بيانات الدخول غير صحيحة.' :
@@ -256,24 +270,27 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
+                        Text(
+                          widget.onLocalSignIn != null
+                              ? 'دخول محلي آمن إلى خادم METRA على هذا الجهاز.'
+                              : 'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.username, AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'البريد الإلكتروني',
-                            border: OutlineInputBorder(),
+                        if (widget.onLocalSignIn == null)
+                          TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.username, AutofillHints.email],
+                            decoration: const InputDecoration(
+                              labelText: 'البريد الإلكتروني',
+                              border: OutlineInputBorder(),
+                            ),
+                            validator: (value) =>
+                                (value?.trim().contains('@') ?? false)
+                                    ? null
+                                    : 'أدخل بريداً إلكترونياً صحيحاً',
                           ),
-                          validator: (value) =>
-                              (value?.trim().contains('@') ?? false)
-                                  ? null
-                                  : 'أدخل بريداً إلكترونياً صحيحاً',
-                        ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _password,
@@ -281,7 +298,9 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           autofillHints: const [AutofillHints.password],
                           onFieldSubmitted: (_) => _signIn(),
                           decoration: InputDecoration(
-                            labelText: 'كلمة المرور',
+                            labelText: widget.onLocalSignIn != null
+                                ? 'كلمة مرور الدخول المحلي'
+                                : 'كلمة المرور',
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
                               onPressed: () => setState(() => _obscure = !_obscure),
@@ -310,18 +329,21 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                                 )
                               : const Text('تسجيل الدخول'),
                         ),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: _busy ? null : _requestPasswordReset,
-                            child: const Text('نسيت كلمة المرور؟'),
+                        if (widget.onLocalSignIn == null)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              onPressed: _busy ? null : _requestPasswordReset,
+                              child: const Text('نسيت كلمة المرور؟'),
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
+                        Text(
+                          widget.onLocalSignIn != null
+                              ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                              : 'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Colors.black54),
+                          style: const TextStyle(fontSize: 12, color: Colors.black54),
                         ),
                       ],
                     ),
