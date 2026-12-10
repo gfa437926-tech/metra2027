@@ -8,10 +8,15 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+  });
   testWidgets('shows report filters and honest unavailable state',
       (tester) async {
     await tester.pumpWidget(
