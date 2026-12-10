@@ -2,8 +2,8 @@ using Metra.Api.Features.Observations;
 using Metra.Api.Features.Auth;
 using Metra.Api.Infrastructure;
 using System.Net;
-using System.Text;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Metra.Api.Security;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
@@ -19,11 +19,10 @@ var builder = WebApplication.CreateBuilder(args);
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
 
-if (localMode)
-{
-    builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
-    builder.Services.AddSingleton<ILocalTokenIssuer, LocalTokenIssuer>();
-}
+// Register local-only services in every mode so the local endpoints can return
+// a controlled 404 when disabled instead of failing dependency resolution.
+builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
+builder.Services.AddSingleton<ILocalTokenIssuer, LocalTokenIssuer>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -126,7 +125,7 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    // All endpoints require a valid Supabase access token unless explicitly anonymous.
+    // All operational endpoints require a verified provider token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -147,7 +146,25 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
-app.UseHttpsRedirection();
+if (localMode)
+{
+    // Local credentials and tokens must never be exposed on a LAN interface.
+    app.Use(async (context, next) =>
+    {
+        if (context.Connection.RemoteIpAddress is not { } remoteAddress ||
+            !IPAddress.IsLoopback(remoteAddress))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next();
+    });
+}
+else
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("MetraClients");
 app.UseRateLimiter();
 app.UseAuthentication();
