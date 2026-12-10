@@ -35,4 +35,11 @@ if unsupported:
           file=sys.stderr)
     raise SystemExit(1)
 
-print(f"Dependency source policy passed: {len(sources)} locked packages use hosted or SDK sources.")
+hosted_urls = re.findall(r"(?m)^\s+url:\s*[\"']?([^\"'\s]+)", lock)
+unexpected_urls = sorted(set(hosted_urls) - {"https://pub.dev"})
+if unexpected_urls:
+    print("Unapproved package registry URL(s): " + ", ".join(unexpected_urls),
+          file=sys.stderr)
+    raise SystemExit(1)
+
+print(f"Dependency source policy passed: {len(sources)} locked packages use pub.dev or Flutter/Dart SDK sources.")
