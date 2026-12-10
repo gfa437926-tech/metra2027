@@ -48,6 +48,22 @@ void main() {
     expect(store.lastPersistError, isNotNull);
   });
 
+  test('secure catalogue load can recover after a transient read failure', () async {
+    final backend = _RecoveringCatalogueBackend();
+    final store = LocalCatalogRecordStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    await store.ensureLoaded();
+    expect(store.lastPersistError, isNotNull);
+
+    final report = await store.retryLoad();
+
+    expect(report.loaded, 0);
+    expect(store.lastPersistError, isNull);
+    expect(backend.readAttempts, 2);
+  });
+
   test('padded active account identity fails closed', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
@@ -253,4 +269,21 @@ class _FailingCatalogueBackend implements MetraLocalSecureBackend {
   Future<void> write(String key, String value) async {
     throw StateError('simulated secure storage failure');
   }
+}
+
+class _RecoveringCatalogueBackend implements MetraLocalSecureBackend {
+  int readAttempts = 0;
+
+  @override
+  Future<void> delete(String key) async {}
+
+  @override
+  Future<String?> read(String key) async {
+    readAttempts++;
+    if (readAttempts == 1) throw StateError('temporary secure-store failure');
+    return null;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {}
 }
