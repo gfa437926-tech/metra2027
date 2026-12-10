@@ -36,7 +36,7 @@ void main() {
           expect(field.maxLength, greaterThanOrEqualTo(field.minLength),
               reason: field.id);
           if (field.minimum != null && field.maximum != null) {
-            expect(field.minimum, lessThanOrEqualTo(field.maximum),
+            expect(field.minimum!, lessThanOrEqualTo(field.maximum!),
                 reason: field.id);
           }
         }
