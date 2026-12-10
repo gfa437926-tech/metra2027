@@ -34,6 +34,10 @@ void main() {
       pattern: RegExp(r'\b(?:DexClassLoader|InMemoryDexClassLoader|PathClassLoader)\s*\('),
     ),
     (
+      name: 'Dart URI-based isolate code loading',
+      pattern: RegExp(r'\bIsolate\s*\.\s*spawnUri\s*\('),
+    ),
+    (
       name: 'Native library loading',
       pattern: RegExp(r'\bSystem\s*\.\s*load(?:Library)?\s*\('),
     ),
@@ -58,6 +62,18 @@ void main() {
     (
       name: 'Dynamic script element injection',
       pattern: RegExp(r"""document\s*\.\s*createElement\s*\(\s*['"]script['"]\s*\)"""),
+    ),
+    (
+      name: 'JavaScript eval execution',
+      pattern: RegExp(r'\beval\s*\('),
+    ),
+    (
+      name: 'JavaScript Function-constructor execution',
+      pattern: RegExp(r'\bnew\s+Function\s*\('),
+    ),
+    (
+      name: 'Remote Web Worker script',
+      pattern: RegExp(r"""\bnew\s+Worker\s*\(\s*['"]https?://""", caseSensitive: false),
     ),
     (
       name: 'Runtime WebAssembly compilation or instantiation',
