@@ -78,6 +78,30 @@ class LocalCatalogRecordStore extends ChangeNotifier {
     return _loadFuture ??= _loadFromDisk();
   }
 
+  /// Retries a previous protected-storage read failure.
+  ///
+  /// Dirty in-memory records are retained, while rows from a failed/partial
+  /// read are discarded and reloaded from the protected backend.
+  Future<LocalCatalogLoadReport> retryLoad() {
+    if (_loading) return _loadFuture ?? ensureLoaded();
+    if (lastPersistError == null) return ensureLoaded();
+
+    final dirtyRecords = <String, LocalCatalogRecord>{
+      for (final id in _dirtyIds)
+        if (_byId.containsKey(id)) id: _byId[id]!,
+    };
+    _byId
+      ..clear()
+      ..addAll(dirtyRecords);
+    _loaded = false;
+    _diskTrusted = true;
+    _lastSkippedCorrupt = 0;
+    lastPersistError = null;
+    _loadFuture = null;
+    notifyListeners();
+    return ensureLoaded();
+  }
+
   Future<LocalCatalogLoadReport> _loadFromDisk() async {
     _loading = true;
     var skipped = 0;
