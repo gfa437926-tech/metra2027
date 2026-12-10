@@ -364,13 +364,15 @@ class MetraConfigurationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final missing = <String>[];
     final remoteAuthMode = isSupabaseAuthEnabledForMode(ApiConfig.backendMode);
-    if (!remoteAuthMode) {
+    final localAuthMode = ApiConfig.isLocalMode && !kIsWeb;
+    if (!remoteAuthMode && !localAuthMode) {
       missing.add(
-        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم تشغيلياً في هذا الإصدار؛ '
-        'المصادقة والتخزين المحليان لم يُنفذا بعد.',
+        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم؛ اختر supabase أو local في إعدادات البناء.',
       );
-    } else if (!isMetraSupabaseConfigured) {
+    } else if (remoteAuthMode && !isMetraSupabaseConfigured) {
       missing.add('METRA_SUPABASE_URL و METRA_SUPABASE_PUBLISHABLE_KEY');
+    } else if (ApiConfig.isLocalMode && kIsWeb) {
+      missing.add('المصادقة المحلية الآمنة غير متاحة على الويب؛ استخدم تطبيق الهاتف أو سطح المكتب.');
     }
     if (!isMetraApiConfigured) {
       missing.add(
@@ -407,7 +409,9 @@ class MetraConfigurationScreen extends StatelessWidget {
                       Text(
                         remoteAuthMode
                             ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
-                            : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. الوضع المحلي سيظل مغلقاً حتى توفير خادم محلي بمصادقة وتخزين دائمين واختبارات صلاحيات.',
+                            : localAuthMode
+                                ? 'الوضع المحلي يستخدم API على loopback وتخزيناً آمناً للرمز. لا تُدخل مفاتيح Supabase؛ صلاحيات METRA التشغيلية تبقى مغلقة حتى اكتمال موفر PostgreSQL.'
+                                : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. اختر وضعاً مدعوماً واضبط خادم API.'
                         
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
