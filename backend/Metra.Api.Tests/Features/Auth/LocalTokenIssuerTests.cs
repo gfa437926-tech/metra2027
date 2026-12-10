@@ -57,6 +57,19 @@ public sealed class LocalTokenIssuerTests
         Assert.Null(issuer.TryIssue("incorrect-password"));
     }
 
+    [Fact]
+    public void Rejects_bootstrap_passwords_longer_than_256_characters()
+    {
+        Assert.False(CreateIssuer(password: new string('x', 257)).IsConfigured);
+    }
+
+    [Fact]
+    public void Rejects_supplied_passwords_longer_than_256_characters()
+    {
+        var issuer = CreateIssuer();
+        Assert.Null(issuer.TryIssue(new string('x', 257)));
+    }
+
     [Theory]
     [InlineData("short", Password, UserId)]
     [InlineData(SigningKey, "short", UserId)]
