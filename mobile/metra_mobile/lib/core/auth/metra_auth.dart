@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/metra_api_client.dart';
 import '../../api_config.dart';
 import '../../features/home/metra_home.dart';
+import 'metra_local_auth.dart';
 
 const metraSupabaseUrl = String.fromEnvironment('METRA_SUPABASE_URL');
 const metraSupabasePublishableKey = String.fromEnvironment('METRA_SUPABASE_PUBLISHABLE_KEY');
@@ -65,43 +67,114 @@ bool get isMetraSupabaseConfigured =>
     isSupabaseAuthEnabledForMode(ApiConfig.backendMode) &&
     ApiConfig.isValidUrl(metraSupabaseUrl) &&
     isSupabasePublishableKey(metraSupabasePublishableKey);
+bool get isMetraLocalAuthConfigured =>
+    ApiConfig.isLocalMode && ApiConfig.isConfigured && !kIsWeb;
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
+bool get isMetraAppAuthConfigured =>
+    isMetraApiConfigured &&
+    (isMetraSupabaseConfigured || isMetraLocalAuthConfigured);
 
 class MetraAuthGate extends StatefulWidget {
   const MetraAuthGate({super.key});
   @override
   State<MetraAuthGate> createState() => _MetraAuthGateState();
 }
+
 class _MetraAuthGateState extends State<MetraAuthGate> {
-  late final SupabaseClient _supabase;
+  SupabaseClient? _supabase;
+  MetraLocalAuthSession? _localSession;
   late final MetraApiClient _api;
   StreamSubscription<AuthState>? _subscription;
   bool _signedIn = false;
+  bool _restoring = false;
+
   @override
   void initState() {
     super.initState();
+    if (isMetraLocalAuthConfigured) {
+      _localSession = MetraLocalAuthSession();
+      _api = MetraApiClient(
+        accessTokenProvider: () => _localSession!.accessToken(),
+      );
+      _restoring = true;
+      _restoreLocalSession();
+      return;
+    }
+
     _supabase = Supabase.instance.client;
-    _signedIn = _supabase.auth.currentSession != null;
-    _api = MetraApiClient(accessTokenProvider: () async => _supabase.auth.currentSession?.accessToken);
-    _subscription = _supabase.auth.onAuthStateChange.listen((state) {
+    _signedIn = _supabase!.auth.currentSession != null;
+    _api = MetraApiClient(
+      accessTokenProvider: () async => _supabase?.auth.currentSession?.accessToken,
+    );
+    _subscription = _supabase!.auth.onAuthStateChange.listen((state) {
       if (mounted) setState(() => _signedIn = state.session != null);
     }, onError: (Object error, StackTrace stackTrace) {});
   }
+
+  Future<void> _restoreLocalSession() async {
+    try {
+      await _localSession!.restore();
+    } catch (_) {
+      try {
+        await _localSession!.signOut();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _signedIn = _localSession!.isSignedIn;
+      _restoring = false;
+    });
+  }
+
+  Future<void> _signInLocal(String password) async {
+    await _localSession!.signIn(password);
+    if (mounted) setState(() => _signedIn = true);
+  }
+
+  Future<void> _signOutLocal() async {
+    try {
+      await _localSession!.signOut();
+    } finally {
+      if (mounted) setState(() => _signedIn = false);
+    }
+  }
+
   @override
-  void dispose() { _subscription?.cancel(); _api.close(); super.dispose(); }
+  void dispose() {
+    _subscription?.cancel();
+    _api.close();
+    _localSession?.dispose();
+    super.dispose();
+  }
+
   @override
-  Widget build(BuildContext context) => _signedIn
-      ? MetraHome(
-          api: _api,
-          userId: _supabase.auth.currentUser?.id,
-          userEmail: _supabase.auth.currentUser?.email,
-          onSignOut: () => _supabase.auth.signOut(),
-        )
-      : const MetraLoginScreen();
+  Widget build(BuildContext context) {
+    if (_restoring) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (!_signedIn) {
+      return MetraLoginScreen(
+        onLocalSignIn: isMetraLocalAuthConfigured ? _signInLocal : null,
+      );
+    }
+    return MetraHome(
+      api: _api,
+      userId: _localSession?.userId ?? _supabase?.auth.currentUser?.id,
+      userEmail: _supabase?.auth.currentUser?.email,
+      onSignOut: _localSession != null
+          ? _signOutLocal
+          : () async {
+              await _supabase?.auth.signOut();
+            },
+    );
+  }
 }
 
 class MetraLoginScreen extends StatefulWidget {
-  const MetraLoginScreen({super.key});
+  const MetraLoginScreen({super.key, this.onLocalSignIn});
+  final Future<void> Function(String password)? onLocalSignIn;
   @override
   State<MetraLoginScreen> createState() => _MetraLoginScreenState();
 }
