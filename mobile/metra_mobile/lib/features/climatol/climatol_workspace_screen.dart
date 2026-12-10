@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/widgets/metra_async_state.dart';
 import 'climatol_job_draft.dart';
+import 'climatol_job_draft_store.dart';
 import 'climatol_variable_catalog.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -16,9 +17,14 @@ const _amberFg = Color(0xFF9A6700);
 /// Does **not** run homogenization or invent results. Run/export actions stay
 /// disabled until an approved API + R worker contract exists.
 class ClimatolWorkspaceScreen extends StatefulWidget {
-  const ClimatolWorkspaceScreen({super.key, required this.stationId});
+  const ClimatolWorkspaceScreen({
+    super.key,
+    required this.stationId,
+    this.accountKey,
+  });
 
   final String stationId;
+  final String? accountKey;
 
   @override
   State<ClimatolWorkspaceScreen> createState() =>
@@ -29,6 +35,11 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabs;
   late ClimatolJobDraft _draft;
+  final _draftStore = ClimatolJobDraftStore();
+  bool _loadingSavedDraft = false;
+  bool _savingDraft = false;
+  String? _draftStorageMessage;
+  int _scopeGeneration = 0;
   final _refStations = TextEditingController();
   final _notes = TextEditingController();
   final _startYear = TextEditingController();
@@ -39,18 +50,175 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     super.initState();
     _tabs = TabController(length: 3, vsync: this);
     _draft = ClimatolJobDraft(stationId: widget.stationId);
+    _loadSavedDraft();
   }
 
   @override
   void didUpdateWidget(covariant ClimatolWorkspaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.stationId != widget.stationId) {
+    if (oldWidget.stationId != widget.stationId ||
+        oldWidget.accountKey != widget.accountKey) {
+      _scopeGeneration++;
       _draft = ClimatolJobDraft(stationId: widget.stationId);
+      _draftStorageMessage = null;
+      _loadingSavedDraft = false;
+      _savingDraft = false;
       _refStations.clear();
       _notes.clear();
       _startYear.clear();
       _endYear.clear();
       setState(() {});
+      _loadSavedDraft();
+    }
+  }
+
+  Future<void> _loadSavedDraft() async {
+    final account = widget.accountKey;
+    if (account == null || account.isEmpty || account != account.trim()) {
+      if (mounted) setState(() => _draftStorageMessage = 'الحفظ الآمن يتطلب حساباً مسجلاً.');
+      return;
+    }
+    final generation = ++_scopeGeneration;
+    setState(() {
+      _loadingSavedDraft = true;
+      _draftStorageMessage = null;
+    });
+    try {
+      final saved = await _draftStore.load(
+        accountKey: account,
+        stationId: widget.stationId,
+      );
+      if (!mounted || generation != _scopeGeneration) return;
+      if (saved != null) {
+        _draft = saved;
+        _startYear.text = saved.startYear?.toString() ?? '';
+        _endYear.text = saved.endYear?.toString() ?? '';
+        _refStations.text = saved.referenceStationIds.join(', ');
+        _notes.text = saved.notes;
+      }
+      setState(() {
+        _loadingSavedDraft = false;
+        _draftStorageMessage = saved == null
+            ? 'لا توجد مسودة آمنة محفوظة لهذه المحطة والحساب.'
+            : 'تم استرداد المسودة من التخزين المحلي الآمن.';
+      });
+    } catch (_) {
+      if (!mounted || generation != _scopeGeneration) return;
+      setState(() {
+        _loadingSavedDraft = false;
+        _draftStorageMessage = 'تعذر استرداد المسودة بأمان؛ لم يتم استبدال البيانات المحفوظة.';
+      });
+    }
+  }
+
+  Future<void> _saveDraftSecurely() async {
+    final account = widget.accountKey;
+    final station = widget.stationId;
+    if (account == null || account.isEmpty || account != account.trim()) {
+      setState(() => _draftStorageMessage = 'يجب تسجيل الدخول قبل حفظ المسودة الآمنة.');
+      return;
+    }
+    _applyYears();
+    _applyRefsAndNotes();
+    final snapshot = _draft;
+    final generation = _scopeGeneration;
+    setState(() => _savingDraft = true);
+    try {
+      await _draftStore.save(
+        accountKey: account,
+        stationId: station,
+        draft: snapshot,
+      );
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      setState(() {
+        _savingDraft = false;
+        _draftStorageMessage = 'تم حفظ إعداد المهمة في التخزين المحلي الآمن لهذا الحساب والمحطة.';
+      });
+    } catch (_) {
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      setState(() {
+        _savingDraft = false;
+        _draftStorageMessage = 'فشل الحفظ الآمن؛ لم يتم تأكيد حفظ المسودة.';
+      });
+    }
+  }
+
+  Future<void> _clearSavedDraft() async {
+    final account = widget.accountKey;
+    final station = widget.stationId;
+    if (account == null ||
+        account.isEmpty ||
+        account != account.trim() ||
+        _loadingSavedDraft ||
+        _savingDraft) {
+      return;
+    }
+    final generation = _scopeGeneration;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف المسودة المحفوظة؟'),
+        content: const Text(
+          'سيُحذف إعداد CLIMATOL المحفوظ لهذا الحساب وهذه المحطة من التخزين الآمن على هذا الجهاز. لا يمكن التراجع عن الحذف.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('حذف المسودة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true ||
+        !mounted ||
+        generation != _scopeGeneration ||
+        account != widget.accountKey ||
+        station != widget.stationId) {
+      return;
+    }
+    setState(() => _savingDraft = true);
+    try {
+      await _draftStore.clear(accountKey: account, stationId: station);
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      _refStations.clear();
+      _notes.clear();
+      _startYear.clear();
+      _endYear.clear();
+      setState(() {
+        _draft = ClimatolJobDraft(stationId: station);
+        _savingDraft = false;
+        _draftStorageMessage = 'تم حذف المسودة المحفوظة لهذا الحساب والمحطة.';
+      });
+    } catch (_) {
+      if (!mounted ||
+          generation != _scopeGeneration ||
+          account != widget.accountKey ||
+          station != widget.stationId) {
+        return;
+      }
+      setState(() {
+        _savingDraft = false;
+        _draftStorageMessage = 'تعذر حذف المسودة؛ لم يتم تأكيد الحذف.';
+      });
     }
   }
 
@@ -148,6 +316,12 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 10),
+                  if (_loadingSavedDraft)
+                    const LinearProgressIndicator(),
+                  if (_draftStorageMessage != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_draftStorageMessage!, style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                  ],
                   Material(
                     color: _amberBg,
                     borderRadius: BorderRadius.circular(8),
@@ -348,6 +522,22 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
             icon: const Icon(Icons.science_outlined),
             label: const Text('إرسال مهمة التجانس إلى المحرك'),
           ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: _savingDraft || _loadingSavedDraft ? null : _saveDraftSecurely,
+          icon: _savingDraft
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.lock_outline),
+          label: const Text('حفظ المسودة بأمان على الجهاز'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _savingDraft || _loadingSavedDraft || widget.accountKey == null
+              ? null
+              : _clearSavedDraft,
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('حذف المسودة الآمنة المحفوظة'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
