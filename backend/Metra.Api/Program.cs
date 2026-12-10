@@ -146,13 +146,16 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseRouting();
 if (localMode)
 {
     // Local credentials and tokens must never be exposed on a LAN interface.
+    // TestServer has no socket peer address; permit that only in Development.
     app.Use(async (context, next) =>
     {
-        if (context.Connection.RemoteIpAddress is not { } remoteAddress ||
-            !IPAddress.IsLoopback(remoteAddress))
+        var remoteAddress = context.Connection.RemoteIpAddress;
+        if ((remoteAddress is null && !app.Environment.IsDevelopment()) ||
+            (remoteAddress is not null && !IPAddress.IsLoopback(remoteAddress)))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
