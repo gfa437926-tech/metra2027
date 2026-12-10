@@ -109,23 +109,46 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     setState(() => _localLoad = _localStore.ensureLoaded().then((_) {}));
   }
 
-  Future<bool> _copyTextToClipboard(String text) async {
+  Future<bool> _copyTextToClipboard(
+    String text, {
+    required String? expectedAccountKey,
+  }) async {
+    // A clipboard write can complete after the operator switches accounts.
+    // Never leave the previous account's local records in the shared clipboard.
+    if (_localStore.activeAccountKey != expectedAccountKey) return false;
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      return true;
     } on PlatformException {
       return false;
     }
+    if (_localStore.activeAccountKey != expectedAccountKey) {
+      // Clear only if our payload is still on the clipboard; preserve anything
+      // the operator copied independently while the platform call was pending.
+      try {
+        final current = await Clipboard.getData('text/plain');
+        if (current?.text == text) {
+          await Clipboard.setData(const ClipboardData(text: ''));
+        }
+      } on PlatformException {
+        // Fail closed: report that the copy did not remain account-scoped.
+      }
+      return false;
+    }
+    return true;
   }
 
   Future<void> _copyLocalBackup() async {
     final stationId = _stationId ?? _localStationId;
     if (stationId == null || stationId.trim().isEmpty) return;
+    final expectedAccountKey = _localStore.activeAccountKey;
     final raw = _localStore.exportJson(
       stationId: stationId,
       query: _searchController.text,
     );
-    final copied = await _copyTextToClipboard(raw);
+    final copied = await _copyTextToClipboard(
+      raw,
+      expectedAccountKey: expectedAccountKey,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -141,7 +164,23 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
   Future<void> _copyLocalCsv() async {
     final stationId = _stationId ?? _localStationId;
     if (stationId == null || stationId.trim().isEmpty) return;
-    await _localStore.ensureLoaded();
+    final expectedAccountKey = _localStore.activeAccountKey;
+    try {
+      await _localStore.ensureLoaded();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تحميل السجلات المحلية بأمان.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (_localStore.activeAccountKey != expectedAccountKey) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تغير الحساب؛ أُلغيت عملية التصدير لحماية البيانات.')),
+      );
+      return;
+    }
     final period = _period;
     final records = _localStore
         .list(
@@ -169,6 +208,13 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           return _matchesSpecificFilters(record);
         })
         .toList(growable: false);
+    if (!mounted) return;
+    if (_localStore.activeAccountKey != expectedAccountKey) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تغير الحساب؛ أُلغيت عملية التصدير لحماية البيانات.')),
+      );
+      return;
+    }
     if (records.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('لا توجد سجلات محلية مطابقة لتصديرها.')),
@@ -209,7 +255,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     ];
     final csv = '\uFEFF' +
         rows.map((row) => row.map(cell).join(',')).join('\r\n');
-    final copied = await _copyTextToClipboard(csv);
+    final copied = await _copyTextToClipboard(
+      csv,
+      expectedAccountKey: expectedAccountKey,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -281,7 +330,10 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              final copied = await _copyTextToClipboard(payload);
+              final copied = await _copyTextToClipboard(
+                payload,
+                expectedAccountKey: record.accountKey,
+              );
               if (!dialogContext.mounted) return;
               Navigator.of(dialogContext).pop();
               ScaffoldMessenger.of(context).showSnackBar(
