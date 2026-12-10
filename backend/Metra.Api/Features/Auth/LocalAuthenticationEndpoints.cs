@@ -42,7 +42,7 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
             Encoding.UTF8.GetByteCount(signingKey) >= 32)
             _signingKey = Encoding.UTF8.GetBytes(signingKey);
 
-        if (!string.IsNullOrEmpty(password) && password.Length >= 16)
+        if (!string.IsNullOrEmpty(password) && password.Length is >= 16 and <= 256)
             _passwordDigest = SHA256.HashData(Encoding.UTF8.GetBytes(password));
 
         if (Guid.TryParse(userId, out var parsedUserId) && parsedUserId != Guid.Empty)
@@ -58,7 +58,7 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
 
     public LocalTokenResponse? TryIssue(string? password)
     {
-        if (!IsConfigured || password is null)
+        if (!IsConfigured || password is null || password.Length > 256)
             return null;
 
         var suppliedDigest = SHA256.HashData(Encoding.UTF8.GetBytes(password));
