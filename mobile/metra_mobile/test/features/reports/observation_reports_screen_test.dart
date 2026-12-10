@@ -23,6 +23,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: ObservationReportsScreen())),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('تقارير الرصد'), findsOneWidget);
     expect(find.text('نوع التقرير'), findsOneWidget);
@@ -87,6 +88,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final depth = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-عمق القياس')),
@@ -107,6 +109,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
@@ -123,6 +126,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: ObservationReportsScreen())),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
@@ -141,6 +145,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('التحليل المناخي'), findsOneWidget);
     expect(find.text('محطات المقارنة المتعددة'), findsOneWidget);
