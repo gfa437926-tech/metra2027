@@ -114,7 +114,9 @@ public static class LocalAuthenticationEndpoints
         endpoints.MapPost("/api/v1/auth/local/token", async (
             LocalTokenRequest? request,
             HttpContext http,
-            ILocalTokenIssuer issuer) =>
+            ILocalTokenIssuer issuer,
+            ILocalPostgresReadiness postgres,
+            CancellationToken cancellationToken) =>
         {
             if (backendMode != "local" ||
                 http.Connection.RemoteIpAddress is not { } remoteAddress ||
@@ -128,6 +130,9 @@ public static class LocalAuthenticationEndpoints
 
             var token = issuer.TryIssue(request?.Password);
             if (token is null)
+                return Results.Unauthorized();
+            if (issuer.BootstrapUserId is not { } userId ||
+                !await postgres.IsActiveAccountAsync(userId, cancellationToken))
                 return Results.Unauthorized();
             return Results.Ok(token);
         })
