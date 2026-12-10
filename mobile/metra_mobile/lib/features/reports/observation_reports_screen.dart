@@ -526,6 +526,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     setState(() {
       _period = null;
       _stationId = widget.initialStationId;
+      _localStationId = widget.initialStationId;
       _filterValues.clear();
     });
   }
