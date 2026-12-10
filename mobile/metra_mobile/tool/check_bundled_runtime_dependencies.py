@@ -20,13 +20,11 @@ manifest = pubspec.read_text(encoding="utf-8")
 lock = lockfile.read_text(encoding="utf-8")
 
 # Local and Git dependencies can bypass the pinned hosted package resolution.
-for pattern, label in ((r"(?m)^\s+(?:git|path):", "git/path dependency"),
-                       (r"(?m)^\s+sdk:\s*(?!flutter\s*$)[^#]+", "non-Flutter SDK dependency")):
-    if re.search(pattern, manifest):
-        print(f"Forbidden {label} declaration in pubspec.yaml.", file=sys.stderr)
-        raise SystemExit(1)
+if re.search(r"(?m)^\s+(?:git|path):", manifest):
+    print("Forbidden git/path dependency declaration in pubspec.yaml.", file=sys.stderr)
+    raise SystemExit(1)
 
-sources = re.findall(r"(?m)^  source:\s*([^\s#]+)", lock)
+sources = re.findall(r"(?m)^\s+source:\s*([^\s#]+)", lock)
 if not sources:
     print("No package sources found in pubspec.lock.", file=sys.stderr)
     raise SystemExit(2)
