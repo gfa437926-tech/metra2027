@@ -73,10 +73,10 @@ void main() {
     expect(find.text('محطة المقارنة'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة المرجع'));
-    await tester.tap(find.text('محطة المرجع'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة المقارنة'));
-    await tester.tap(find.text('محطة المقارنة'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
@@ -125,10 +125,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.ensureVisible(find.text('محطة بإحداثيات'));
-    await tester.tap(find.text('محطة بإحداثيات'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة بلا إحداثيات'));
-    await tester.tap(find.text('محطة بلا إحداثيات'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
@@ -181,10 +181,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.ensureVisible(find.text('محطة أولى'));
-    await tester.tap(find.text('محطة أولى'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة ثانية'));
-    await tester.tap(find.text('محطة ثانية'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
