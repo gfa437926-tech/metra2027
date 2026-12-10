@@ -46,3 +46,18 @@ remain fail-closed.
 Do not run migrations 003–029 directly against this empty database. Do not
 point this script at Supabase, the legacy INSERT project, NITC, or any remote
 PostgreSQL host. No credentials or real user data belong in Git.
+
+## Verify the minimum authorization schema contract
+
+After the approved baseline schema and authorization function have been installed,
+run this read-only check:
+
+```powershell
+.\scripts\local-postgres\verify-database.ps1
+```
+
+It checks the minimum tables/columns consumed by local account readiness and
+station-scoped authorization, including the station permission function. It
+fails with the missing contract items rather than silently accepting a partial
+schema. Passing this check does **not** certify observation, registration,
+assignment, audit, authority-access, or other operational workflows.
