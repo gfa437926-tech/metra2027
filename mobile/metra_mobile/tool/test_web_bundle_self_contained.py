@@ -42,6 +42,24 @@ class WebBundleSelfContainedTests(unittest.TestCase):
             (root / "canvaskit" / "canvaskit.wasm").unlink()
             self.assertEqual(1, self.run_check(root))
 
+    def test_rejects_missing_canvas_kit_javascript(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_bundle(root)
+            (root / "canvaskit" / "canvaskit.js").unlink()
+            self.assertEqual(1, self.run_check(root))
+
+    def test_rejects_non_local_canvas_kit_base_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_bundle(root)
+            bootstrap = root / "flutter_bootstrap.js"
+            bootstrap.write_text(
+                'canvasKitBaseUrl: "https://cdn.example.test/canvaskit/"',
+                encoding="utf-8",
+            )
+            self.assertEqual(1, self.run_check(root))
+
     def test_rejects_remote_renderer_cdn_in_bootstrap(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
