@@ -33,7 +33,6 @@ The container listens on port 8080 and runs as the non-root `app` user supplied 
 
 ## Provider implementation status
 
-- `supabase`: supported service registration; requires server-side Supabase URL/service-role secret and Supabase Auth JWT issuer.
 - `supabase`: the only currently registered operational provider. It requires the server-side Supabase URL/service-role secret and the matching Supabase Auth JWT issuer.
 - `local`: clears all Supabase URL/service-role/JWT-authority settings. This branch adds a loopback-only PostgreSQL connectivity probe for the existing `metra_local` database and a loopback-only bootstrap JWT issuer. It does **not** create a database, create or migrate schema, or modify data.
 - `nitc` and unknown values: clear Supabase credentials and remain fail-closed. `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
