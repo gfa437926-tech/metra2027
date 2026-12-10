@@ -186,4 +186,29 @@ void main() {
     expect(find.text('تغيير كلمة المرور'), findsOneWidget);
   });
 
+  testWidgets('local account hub does not call Supabase password management',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(
+        api: api,
+        userId: 'local-account',
+        localAuthMode: true,
+      ),
+    ));
+    await tester.tap(find.byTooltip('الحساب الشخصي'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('إدارة كلمة مرور الدخول المحلي'), findsOneWidget);
+    expect(find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم المحلي الآمنة'), findsOneWidget);
+    expect(find.text('تغيير كلمة المرور'), findsNothing);
+  });
+
+
 }
