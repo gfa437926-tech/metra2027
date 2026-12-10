@@ -81,10 +81,13 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
-    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    // The comparison heading scrolls out of the lazy list viewport when
+    // the result cards are brought into view. Assert the visible distance
+    // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, 1200));
     await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
