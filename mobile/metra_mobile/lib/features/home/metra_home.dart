@@ -34,11 +34,13 @@ class MetraHome extends StatefulWidget {
     this.onSignOut,
     this.userEmail,
     this.userId,
+    this.localAuthMode = false,
   });
   final MetraApiClient api;
   final Future<void> Function()? onSignOut;
   final String? userEmail;
   final String? userId;
+  final bool localAuthMode;
   @override
   State<MetraHome> createState() => _MetraHomeState();
 }
@@ -151,6 +153,7 @@ class _MetraHomeState extends State<MetraHome> {
                   body: AccountHubScreen(
                     userEmail: widget.userEmail,
                     api: widget.api,
+                    localAuthMode: widget.localAuthMode,
                     onOpenNotifications: () {
                       Navigator.of(context).pop();
                       setState(() => _index = 3);
