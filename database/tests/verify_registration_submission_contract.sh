@@ -18,6 +18,9 @@ grep -Fq "submit_metra_registration_for_active_station" "$endpoint"
 grep -Fq "GetRequestableRolesAsync" "$endpoint"
 grep -Fq "RegistrationSubmissionRequestGuard.GetError" "$endpoint"
 grep -Fq "app.MapRegistrationSubmissionEndpoints();" "$program"
-grep -Fq "IRegistrationSubmissionService, SupabaseRegistrationSubmissionService" "$program"
+# Preserve the Supabase implementation while selecting the direct Npgsql
+# implementation only in explicit local mode.
+grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseRegistrationSubmissionService>' "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresRegistrationSubmissionService>' "$program"
 
 echo "Authenticated registration submission and own-status contract verified."
