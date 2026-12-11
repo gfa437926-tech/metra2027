@@ -72,6 +72,7 @@ jobs:
         run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
       - name: Build Flutter Web smoke artifact
+        timeout-minutes: 15
         run: flutter build web --release --no-web-resources-cdn
       - name: Verify Web renderer and bootstrap are bundled locally
         run: python3 tool/check_web_bundle_self_contained.py build/web
@@ -86,6 +87,7 @@ jobs:
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
+        timeout-minutes: 20
         run: flutter build apk --release
       - name: Upload Android native runner source
         if: always()
@@ -123,7 +125,9 @@ jobs:
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze --no-fatal-infos
+      - name: Analyze Flutter source on iOS runner
+        timeout-minutes: 10
+        run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner with approved bundle ID
         run: flutter create --platforms=ios --org org.metra2027 --project-name mobile .
       - name: Verify iOS bundle identifier
@@ -131,6 +135,7 @@ jobs:
       - name: Audit iOS and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
+        timeout-minutes: 25
         run: flutter build ios --release --no-codesign
       - name: Upload iOS native runner source
         if: always()
