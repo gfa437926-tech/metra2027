@@ -7,6 +7,17 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  const timeout = Duration(seconds: 5);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  expect(finder, findsOneWidget);
+}
+
 Map<String, Object?> _station({
   required String id,
   required String code,
@@ -94,6 +105,12 @@ void main() {
     );
     await tester.pump();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('الرصدات اللحظية والنشرات غير متصلة'),
+      find.byType(ListView),
+      const Offset(0, 500),
+    );
+    await tester.pump();
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
@@ -201,8 +218,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     // The list is populated asynchronously; assert both rows exist before
     // interacting with the lazy ListView.
-    expect(find.text('محطة أولى'), findsOneWidget);
-    expect(find.text('محطة ثانية'), findsOneWidget);
+    await _pumpUntilFound(tester, find.text('محطة أولى'));
+    await _pumpUntilFound(tester, find.text('محطة ثانية'));
 
     await tester.ensureVisible(find.text('محطة أولى'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
