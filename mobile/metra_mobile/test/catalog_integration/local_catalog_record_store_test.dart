@@ -10,6 +10,13 @@ void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    // Each test owns an isolated legacy-preferences snapshot. The secure-store
+    // adapter consults this key only for its one-time migration path.
+    SharedPreferences.setMockInitialValues({});
+    LocalCatalogRecordStore.resetForTesting();
+  });
+
   test('flush confirms a durable catalogue snapshot', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
