@@ -7,8 +7,6 @@ on:
       - "mobile/metra_mobile/**"
       - ".github/workflows/client-ci.yml"
       - ".github/workflows/deploy-pages.yml"
-  # Stacked draft PRs target intermediate feature branches as well as main.
-  # Run the same validation for every PR base so fixes are not left untested.
   pull_request:
     paths:
       - "mobile/metra_mobile/**"
@@ -20,8 +18,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep only the newest validation for a branch/PR; stale queued runs waste
-  # runner capacity and delay feedback for the candidate commit.
   group: client-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -46,10 +42,6 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests serially with bounded test/process timeouts
         timeout-minutes: 25
-        # The draft and retry stores intentionally share serialized state in this
-        # isolate; serial widget tests prevent cross-test singleton interference.
-        # Keep the full test stream so a timeout or failure can be diagnosed from
-        # the uploaded artifact instead of losing the runner's console output.
         run: |
           set -o pipefail
           timeout --signal=TERM --kill-after=30s 22m flutter test --concurrency=1 --reporter expanded --timeout 90s 2>&1 | tee flutter-test.log
@@ -61,6 +53,7 @@ jobs:
           path: mobile/metra_mobile/flutter-test.log
           if-no-files-found: warn
           retention-days: 14
+
   flutter-builds:
     name: Flutter Web and Android build
     runs-on: ubuntu-latest
@@ -84,17 +77,25 @@ jobs:
         run: python3 tool/check_web_bundle_self_contained.py build/web
       - name: Test Android manifest hardening helper
         run: python3 -m unittest discover -s tool -p 'test_*.py'
-      - name: Generate Android platform runner
-        run: flutter create --platforms=android .
+      - name: Generate Android platform runner with approved application ID
+        run: flutter create --platforms=android --org org.metra2027 --project-name mobile .
+      - name: Verify Android application ID
+        run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         run: flutter build apk --release
+      - name: Upload Android native runner source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-android-runner-org-metra2027-mobile
+          path: mobile/metra_mobile/android/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload available Flutter Web and Android smoke artifacts
-        # Preserve the Web diagnostic artifact if the later Android APK build
-        # fails. Missing outputs are reported as a warning, not a false CI pass.
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -123,15 +124,23 @@ jobs:
         run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-fatal-infos
-      - name: Generate iOS platform runner
-        run: flutter create --platforms=ios .
+      - name: Generate iOS platform runner with approved bundle ID
+        run: flutter create --platforms=ios --org org.metra2027 --project-name mobile .
+      - name: Verify iOS bundle identifier
+        run: grep -F 'PRODUCT_BUNDLE_IDENTIFIER = org.metra2027.mobile;' ios/Runner.xcodeproj/project.pbxproj
       - name: Audit iOS and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
         run: flutter build ios --release --no-codesign
+      - name: Upload iOS native runner source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-ios-runner-org-metra2027-mobile
+          path: mobile/metra_mobile/ios/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload available unsigned iOS validation artifact
-        # Keep a successfully built diagnostic app available even if a later
-        # workflow step fails; absence is explicitly a warning, not success.
         if: always()
         uses: actions/upload-artifact@v4
         with:
