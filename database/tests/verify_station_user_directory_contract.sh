@@ -15,6 +15,9 @@ grep -Fq "('system_admin', 'users.station.view')" "$permission_migration"
 grep -Fq "rpc/get_station_user_directory" "$endpoint"
 grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
 grep -Fq 'app.MapStationUserDirectoryEndpoints();' "$program"
-grep -Fq 'IStationUserDirectoryService, SupabaseStationUserDirectoryService' "$program"
+# Preserve the Supabase provider while allowing the local Npgsql provider to be
+# selected only in explicit local mode.
+grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseStationUserDirectoryService>' "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresStationUserDirectoryService>' "$program"
 
 echo "Station user directory authorization contract verified."

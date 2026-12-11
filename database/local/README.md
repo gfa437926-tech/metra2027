@@ -38,7 +38,7 @@ The core baseline is idempotent for repeatable local setup. It never drops, trun
 
 ## Important implementation status
 
-The schema baseline is not by itself a completed backend. Direct Npgsql providers are now connected for the read-only station directory and station-user directory, station audit projection, and observation draft/submission, review decision, and submitted queue. Registration, authority access, station catalogue review, and assignment providers remain outstanding and must continue to fail closed with 503 until implemented and verified. Overall API readiness therefore remains closed.
+The schema baseline is not by itself a completed backend. Direct Npgsql providers are now connected for the read-only station and station-user directories, station audit projection, observation draft/submission, review decision and submitted queue, and registration role/status/submission persistence. Registration review, authority access, station catalogue review, and assignment providers remain outstanding. Local authentication is still a single configured bootstrap identity, not a multi-user sign-up/login provider and must continue to fail closed with 503 until implemented and verified. Overall API readiness therefore remains closed.
 
 The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account through a reviewed local administration workflow before using protected workflows.
 

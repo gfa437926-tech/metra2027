@@ -102,6 +102,9 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
                     AND to_regclass('public.authority_memberships') IS NOT NULL
                     AND to_regclass('public.station_assignments') IS NOT NULL
                     AND to_regclass('public.permission_grants') IS NOT NULL
+                    AND to_regclass('public.metra_user_profiles') IS NOT NULL
+                    AND to_regclass('public.registration_requests') IS NOT NULL
+                    AND to_regclass('public.registration_audit_events') IS NOT NULL
                     AND to_regclass('public.metra_observations') IS NOT NULL
                     AND to_regclass('public.metra_observation_audit_events') IS NOT NULL
                     AND to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL

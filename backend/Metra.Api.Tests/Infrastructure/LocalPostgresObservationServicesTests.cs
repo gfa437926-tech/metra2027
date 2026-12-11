@@ -21,6 +21,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.True(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationUserDirectoryService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationAuditService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresRegistrationSubmissionService(configuration).IsConfigured);
     }
 
     [Theory]
@@ -37,6 +38,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.False(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationUserDirectoryService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationAuditService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresRegistrationSubmissionService(configuration).IsConfigured);
     }
 
     private static IConfiguration BuildConfiguration(string connectionString) =>

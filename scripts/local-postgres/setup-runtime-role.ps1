@@ -33,6 +33,7 @@ GRANT SELECT ON TABLE
     public.meteorological_authorities,
     public.metra_account_states,
     public.metra_user_profiles,
+    public.registration_requests,
     public.metra_role_catalogue,
     public.metra_role_permissions,
     public.station_catalogue,
@@ -42,6 +43,11 @@ GRANT SELECT ON TABLE
     public.permission_grants,
     public.metra_observations
 TO metra_local_api;
+GRANT INSERT ON public.metra_user_profiles TO metra_local_api;
+GRANT INSERT ON public.metra_account_states TO metra_local_api;
+GRANT INSERT ON public.registration_requests TO metra_local_api;
+GRANT INSERT ON public.registration_audit_events TO metra_local_api;
+GRANT USAGE, SELECT ON SEQUENCE public.registration_audit_events_id_seq TO metra_local_api;
 GRANT INSERT (
     station_id, created_by, observation_type, observed_at, payload,
     status, initial_status, idempotency_key, submitted_at
