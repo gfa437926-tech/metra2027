@@ -108,7 +108,7 @@ void main() {
     await tester.dragUntilVisible(
       find.text('الرصدات اللحظية والنشرات غير متصلة'),
       find.byType(ListView),
-      const Offset(0, 500),
+      const Offset(0, -500),
     );
     await tester.pump();
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
