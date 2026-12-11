@@ -130,3 +130,22 @@ Agricultural and hourly-climate field-ID/unit mappings are known to differ from 
 ## 7. Explicitly not implemented by this document
 
 No API routes, DTOs, service registrations, permission grants, database objects, RLS policies, RPCs, migrations, storage buckets, fake rows, or Flutter network calls are added by this proposal. The seven local catalogue forms remain local-only. The report search/results/export controls and incident actions remain disabled until the approval gates are satisfied.
+## 8. Confirmed daily report-mode contract gap
+
+A read-only comparison against gfa437926-tech/metra-old confirms that the legacy daily form has **one mutually exclusive report-mode control**, not three independent select fields:
+- `24h` — daily summary for the previous day;
+- `06utc` — 06 UTC report;
+- `18utc` — 18 UTC report.
+
+The legacy `pages/daily/daily_send/daily_fields_control.js` hides the weather-phenomena, evaporation/sunshine, wind and humidity sections for the 06/18 UTC modes, disables those controls, and marks them not required. Its informational text states that 06/18 UTC reports enter temperatures and precipitation only.
+
+The current Flutter daily catalogue instead contains three separate choice fields (`report24h`, `report06UTC`, `report18UTC`) with no verified options. The current `.NET` `DailyObservationValidator.RequiredFields` is a fixed set that includes the 24-hour fields (evaporation, sunshine, wind gust and humidity values) and has no report-mode parameter in its current validation contract. Therefore merely adding the legacy radio values in Flutter would still not make 06/18 UTC submissions valid end-to-end.
+
+**Required before implementation:** backend/product owners must approve a versioned daily report-mode contract, including the canonical payload key/value, per-mode required fields, field visibility/clearing rules, and API validation behavior. Then Flutter can model a single exclusive mode control and add mode-specific widget/API contract tests. Until that approval, keep the unsupported mode selection fail-closed rather than accepting a misleading payload.
+
+Evidence paths in the legacy reference repository (read-only):
+- `pages/daily/daily_send/daily.html` — radio group `reportType` with values `24h`, `06utc`, `18utc`.
+- `pages/daily/daily_send/daily_fields_control.js` — mode-specific field visibility and required-state behavior.
+Current implementation evidence:
+- `backend/Metra.Api/Domain/Observations/DailyObservationValidator.cs` — fixed `RequiredFields` set without report mode.
+- `mobile/metra_mobile/lib/core/catalog/observation_field_catalogs.dart` — three empty daily choice fields.

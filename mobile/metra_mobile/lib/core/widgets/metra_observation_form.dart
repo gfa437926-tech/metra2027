@@ -116,8 +116,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     super.initState();
     for (final field in widget.fields) {
       final initial = widget.initialValues[field.id];
-      if (field.kind == MetraFieldKind.choice &&
-          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+      if (field.kind == MetraFieldKind.choice) {
         final candidate = initial?.toString();
         final available = _effectiveChoices(field);
         _choices[field.id] =
@@ -234,6 +233,76 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       if (field.maximum != null && parsed > field.maximum!) {
         return 'القيمة أكبر من الحد الأعلى (${field.maximum})';
       }
+      if (field.id == 'maxValue') {
+        final minimumText = _controllers['minValue']?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          return 'يجب ألا يقل الحد الأعلى عن الحد الأدنى';
+        }
+      }
+
+      // Daily observation extremes must remain physically ordered.
+      // These field IDs and labels are defined by the legacy daily catalogue.
+      if (field.catalogId?.startsWith('FLD-DAILY-') == true &&
+          (field.id == 'maxTemp' || field.id == 'maxHumidity')) {
+        final minimumId =
+            field.id == 'maxTemp' ? 'minTemp' : 'minHumidity';
+        final minimumText = _controllers[minimumId]?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          return field.id == 'maxTemp'
+              ? 'يجب ألا تقل الحرارة العظمى عن الحرارة الصغرى'
+              : 'يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى';
+        }
+      }
+
+      if (field.catalogId?.startsWith('FLD-AGRICULTURAL-') == true &&
+          field.id == 'avgAirTemp') {
+        final minimum = num.tryParse(
+          _controllers['minAirTemp']?.text.trim() ?? '',
+        );
+        final maximum = num.tryParse(
+          _controllers['maxAirTemp']?.text.trim() ?? '',
+        );
+        if (minimum != null && parsed < minimum) {
+          return 'يجب ألا يقل متوسط حرارة الهواء عن الحرارة الصغرى';
+        }
+        if (maximum != null && parsed > maximum) {
+          return 'يجب ألا يزيد متوسط حرارة الهواء عن الحرارة العظمى';
+        }
+      }
+
+      const agriculturalMinimumFields = <String, String>{
+        'maxAirTemp': 'minAirTemp',
+        'maxSoilSurfaceTemp': 'minSoilSurfaceTemp',
+        'avgHumidity': 'minHumidity',
+        'avgEsE': 'minEsE',
+      };
+      if (field.catalogId?.startsWith('FLD-AGRICULTURAL-') == true &&
+          agriculturalMinimumFields.containsKey(field.id)) {
+        final minimumId = agriculturalMinimumFields[field.id]!;
+        final minimumText = _controllers[minimumId]?.text.trim() ?? '';
+        final minimum = num.tryParse(minimumText);
+        if (minimum != null && parsed < minimum) {
+          final isAverage =
+              field.id == 'avgHumidity' || field.id == 'avgEsE';
+          final label = switch (field.id) {
+            'avgHumidity' => 'متوسط الرطوبة',
+            'avgEsE' => 'متوسط ضغط البخار الفعلي',
+            'maxAirTemp' => 'حرارة الهواء العظمى',
+            _ => 'حرارة سطح التربة العظمى',
+          };
+          final minimumLabel = switch (field.id) {
+            'avgHumidity' => 'الرطوبة الصغرى',
+            'avgEsE' => 'ضغط البخار الفعلي الأدنى',
+            'maxAirTemp' => 'حرارة الهواء الصغرى',
+            _ => 'حرارة سطح التربة الصغرى',
+          };
+          return isAverage
+              ? 'يجب ألا يقل $label عن $minimumLabel'
+              : 'يجب ألا تقل $label عن $minimumLabel';
+        }
+      }
     }
 
     if (field.kind == MetraFieldKind.date && !_isValidCalendarDate(value)) {
@@ -249,6 +318,13 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       if (parsed == null) {
         return 'أدخل تاريخاً ووقتاً صالحين';
       }
+    }
+
+    // The legacy IT fault form requires a Lebanese mobile number in 09XXXXXXXX
+    // format. This catalogue currently has one phone field, reporterPhone.
+    if (field.kind == MetraFieldKind.phone &&
+        !RegExp(r'^09\d{8}$').hasMatch(value)) {
+      return 'أدخل رقم هاتف من 10 أرقام يبدأ بـ 09';
     }
 
     if (value.length < field.minLength) {
@@ -274,8 +350,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (field.kind == MetraFieldKind.boolean) {
       return _booleans[field.id] ?? false;
     }
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+    if (field.kind == MetraFieldKind.choice) {
       return _choices[field.id];
     }
     final value = _controllers[field.id]!.text.trim();
@@ -351,35 +426,53 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       );
     }
     final effectiveChoices = _effectiveChoices(field);
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
-      return DropdownButtonFormField<String>(
-        initialValue: _choices[field.id],
-        decoration: InputDecoration(
-          labelText: field.label,
-          border: const OutlineInputBorder(),
-        ),
-        items: effectiveChoices
-            .map((c) => DropdownMenuItem(
-              value: c,
-              child: Text(field.choiceLabels[c] ?? c),
-            ))
-            .toList(),
-        onChanged: (v) {
-          setState(() {
-            _choices[field.id] = v;
-            // Dependent selections are invalidated when their source changes.
-            for (final dependent in widget.fields.where(
-              (candidate) => candidate.visibleWhenField == field.id,
-            )) {
-              _choices.remove(dependent.id);
-            }
-          });
-          _notifyValuesChanged();
-        },
-        validator: (v) => field.required && (v == null || v.isEmpty)
-            ? 'هذا الحقل مطلوب'
-            : null,
+    if (field.kind == MetraFieldKind.choice) {
+      final hasUnavailableDependencyChoices = effectiveChoices.isEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _choices[field.id],
+            decoration: InputDecoration(
+              labelText: field.label,
+              border: const OutlineInputBorder(),
+            ),
+            items: effectiveChoices
+                .map((c) => DropdownMenuItem(
+                  value: c,
+                  child: Text(field.choiceLabels[c] ?? c),
+                ))
+                .toList(),
+            onChanged: effectiveChoices.isEmpty
+                ? null
+                : (v) {
+                    setState(() {
+                      _choices[field.id] = v;
+                      // Dependent selections are invalidated when their source changes.
+                      for (final dependent in widget.fields.where(
+                        (candidate) => candidate.visibleWhenField == field.id,
+                      )) {
+                        _choices.remove(dependent.id);
+                      }
+                    });
+                    _notifyValuesChanged();
+                  },
+            validator: (v) => field.required && (v == null || v.isEmpty)
+                ? 'هذا الحقل مطلوب'
+                : null,
+          ),
+          if (hasUnavailableDependencyChoices) ...[
+            const SizedBox(height: 6),
+            Text(
+              'لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.',
+              key: Key('unavailable-choice-${field.id}'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
       );
     }
     return TextFormField(

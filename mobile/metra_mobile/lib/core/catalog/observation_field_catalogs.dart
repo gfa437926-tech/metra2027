@@ -1072,7 +1072,7 @@ class ObservationFieldCatalogs {
       required: true,
       visibleWhenField: 'bulletinType',
       visibleWhenValues: [
-        'ساعي سينوب', 'يومي مناخي', 'بيانات زراعية',
+        'ساعي سينوب', 'ساعي مناخي', 'يومي مناخي', 'بيانات زراعية',
         'درجات الحرارة التربة', 'النشرات الزراعية الشهرية',
       ],
       choiceLabels: {

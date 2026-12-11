@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 
 void main() {
@@ -254,4 +255,563 @@ void main() {
     expect(find.text('حقل بلا اعتماد'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('shows a fail-closed explanation when a dependent choice list is missing',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الخيارات غير المعرفة',
+            fields: const [
+              MetraObservationField(
+                id: 'bulletinType',
+                label: 'نوع النشرة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                choices: ['ساعي سينوب', 'ساعي مناخي'],
+              ),
+              MetraObservationField(
+                id: 'problemField',
+                label: 'الحقل الذي به المشكلة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                visibleWhenField: 'bulletinType',
+                visibleWhenValues: ['ساعي سينوب', 'ساعي مناخي'],
+                choicesByDependency: {
+                  'ساعي سينوب': ['الرطوبة النسبية %'],
+                },
+              ),
+            ],
+            initialValues: const {'bulletinType': 'ساعي مناخي'},
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
+      findsOneWidget,
+    );
+    final problemField = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'الحقل الذي به المشكلة',
+      ),
+    );
+    expect(problemField.onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
+  });
+
+
+  testWidgets('IT reporter phone must match the legacy 09XXXXXXXX format',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار رقم الهاتف',
+            fields: const [
+              MetraObservationField(
+                id: 'reporterPhone',
+                label: 'رقم الهاتف للتواصل',
+                kind: MetraFieldKind.phone,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), '091234567');
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('أدخل رقم هاتف من 10 أرقام يبدأ بـ 09'), findsOneWidget);
+    expect(submitted, isNull);
+
+    await tester.enterText(find.byType(TextFormField), '0912345678');
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, containsPair('reporterPhone', '0912345678'));
+  });
+
+
+  testWidgets('real IT catalogue exposes the unsupported hourly-climate mapping safely',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'بلاغ عطل تقنية المعلومات',
+            fields: ObservationFieldCatalogs.faultit,
+            initialValues: const {'bulletinType': 'ساعي مناخي'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
+      findsOneWidget,
+    );
+    final problemField = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'الحقل الذي به المشكلة',
+      ),
+    );
+    expect(problemField.onChanged, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('IT fault value range rejects a maximum below the minimum',
+      (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حدود قيمة الحقل',
+            fields: const [
+              MetraObservationField(
+                id: 'problemType',
+                label: 'نوع المشكلة',
+                kind: MetraFieldKind.choice,
+                required: true,
+                choices: ['قيمة الحقل'],
+              ),
+              MetraObservationField(
+                id: 'minValue',
+                label: 'الحد الأدنى للحقل',
+                kind: MetraFieldKind.decimal,
+                required: true,
+                visibleWhenField: 'problemType',
+                visibleWhenValues: ['قيمة الحقل'],
+              ),
+              MetraObservationField(
+                id: 'maxValue',
+                label: 'الحد الأعلى للحقل',
+                kind: MetraFieldKind.decimal,
+                required: true,
+                visibleWhenField: 'problemType',
+                visibleWhenValues: ['قيمة الحقل'],
+              ),
+            ],
+            initialValues: const {
+              'problemType': 'قيمة الحقل',
+              'minValue': '20',
+              'maxValue': '10',
+            },
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('يجب ألا يقل الحد الأعلى عن الحد الأدنى'), findsOneWidget);
+    expect(submitted, isNull);
+  });
+
+
+  testWidgets('daily maximum temperature cannot be below its minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار درجات الحرارة اليومية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-005',
+                id: 'minTemp',
+                label: 'درجة الحرارة الصغرى',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-006',
+                id: 'maxTemp',
+                label: 'درجة الحرارة العظمى',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+            ],
+            initialValues: const {'minTemp': '18', 'maxTemp': '17'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل الحرارة العظمى عن الحرارة الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('daily maximum humidity cannot be below its minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الرطوبة اليومية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-029',
+                id: 'minHumidity',
+                label: 'الرطوبة الصغرى',
+                kind: MetraFieldKind.integer,
+                required: true,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-DAILY-027',
+                id: 'maxHumidity',
+                label: 'الرطوبة العظمى',
+                kind: MetraFieldKind.integer,
+                required: true,
+              ),
+            ],
+            initialValues: const {'minHumidity': '75', 'maxHumidity': '70'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل الرطوبة العظمى عن الرطوبة الصغرى'), findsOneWidget);
+  });
+
+
+  testWidgets('agricultural maximum air temperature cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حرارة الهواء الزراعية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-004',
+                id: 'minAirTemp',
+                label: 'درجة حرارة الهواء الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-003',
+                id: 'maxAirTemp',
+                label: 'درجة حرارة الهواء العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minAirTemp': '12', 'maxAirTemp': '10'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل حرارة الهواء العظمى عن حرارة الهواء الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('agricultural average humidity cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الرطوبة الزراعية',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-009',
+                id: 'minHumidity',
+                label: 'الرطوبة النسبية الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-008',
+                id: 'avgHumidity',
+                label: 'متوسط الرطوبة النسبية',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minHumidity': '60', 'avgHumidity': '55'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا يقل متوسط الرطوبة عن الرطوبة الصغرى'), findsOneWidget);
+  });
+
+  testWidgets('agricultural maximum soil surface temperature cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار حرارة سطح التربة',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-007',
+                id: 'minSoilSurfaceTemp',
+                label: 'درجة حرارة سطح التربة الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-006',
+                id: 'maxSoilSurfaceTemp',
+                label: 'درجة حرارة سطح التربة العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {
+              'minSoilSurfaceTemp': '14',
+              'maxSoilSurfaceTemp': '13',
+            },
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا تقل حرارة سطح التربة العظمى عن حرارة سطح التربة الصغرى'), findsOneWidget);
+  });
+
+
+  testWidgets('agricultural average air temperature cannot exceed maximum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار متوسط حرارة الهواء',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-004',
+                id: 'minAirTemp',
+                label: 'درجة حرارة الهواء الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-003',
+                id: 'maxAirTemp',
+                label: 'درجة حرارة الهواء العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-002',
+                id: 'avgAirTemp',
+                label: 'متوسط درجة حرارة الهواء',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {
+              'minAirTemp': '10',
+              'maxAirTemp': '20',
+              'avgAirTemp': '21',
+            },
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا يزيد متوسط حرارة الهواء عن الحرارة العظمى'), findsOneWidget);
+  });
+
+
+  testWidgets('agricultural average air temperature cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار الحد الأدنى لمتوسط حرارة الهواء',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-004',
+                id: 'minAirTemp',
+                label: 'درجة حرارة الهواء الصغرى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-003',
+                id: 'maxAirTemp',
+                label: 'درجة حرارة الهواء العظمى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-002',
+                id: 'avgAirTemp',
+                label: 'متوسط درجة حرارة الهواء',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {
+              'minAirTemp': '10',
+              'maxAirTemp': '20',
+              'avgAirTemp': '9',
+            },
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('يجب ألا يقل متوسط حرارة الهواء عن الحرارة الصغرى'),
+      findsOneWidget,
+    );
+  });
+
+
+  testWidgets('agricultural average actual vapour pressure cannot be below minimum',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار ضغط البخار الفعلي',
+            fields: const [
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-011',
+                id: 'minEsE',
+                label: 'ضغط البخار الفعلي الأدنى',
+                kind: MetraFieldKind.decimal,
+              ),
+              MetraObservationField(
+                catalogId: 'FLD-AGRICULTURAL-010',
+                id: 'avgEsE',
+                label: 'متوسط ضغط البخار الفعلي',
+                kind: MetraFieldKind.decimal,
+              ),
+            ],
+            initialValues: const {'minEsE': '8.2', 'avgEsE': '7.9'},
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('يجب ألا يقل متوسط ضغط البخار الفعلي عن ضغط البخار الفعلي الأدنى'), findsOneWidget);
+  });
+
+
+  testWidgets('explains dependent choices when the controller is not configured',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار اعتماد غير مكتمل',
+            fields: const [
+              MetraObservationField(
+                id: 'dependent',
+                label: 'خيار تابع',
+                kind: MetraFieldKind.choice,
+                choicesByDependency: {'known-parent': ['option-a']},
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
+      findsOneWidget,
+    );
+    final dependent = tester.widget<DropdownButtonFormField<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == 'خيار تابع',
+      ),
+    );
+    expect(dependent.onChanged, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('empty choice catalogue stays a disabled dropdown', (tester) async {
+    Map<String, Object?>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار قائمة بلا خيارات',
+            fields: const [
+              MetraObservationField(
+                id: 'unmappedChoice',
+                label: 'اختيار غير موثق',
+                kind: MetraFieldKind.choice,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (values) async => submitted = values,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('لا توجد خيارات موثقة لهذا الحقل؛ لا يمكن إدخال قيمة غير معتمدة.'),
+      findsOneWidget,
+    );
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    final dropdown = tester.widget<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>),
+    );
+    expect(dropdown.onChanged, isNull);
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
 }
