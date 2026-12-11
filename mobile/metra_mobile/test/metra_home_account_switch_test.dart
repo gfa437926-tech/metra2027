@@ -127,8 +127,8 @@ void main() {
     // Switch the station directory from map to list through the segment's
     // stable icon, not its localized label (which can be outside the hit area
     // in compact navigation layouts).
-    await tester.ensureVisible(find.text('القائمة'));
-    await tester.tap(find.text('القائمة'));
+    await tester.ensureVisible(find.byIcon(Icons.list_alt));
+    await tester.tap(find.byIcon(Icons.list_alt));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await _pumpUntilFound(tester, find.text('محطة الاختبار'));
@@ -250,8 +250,8 @@ void main() {
     await tester.tap(find.text('المحطات').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.ensureVisible(find.text('القائمة'));
-    await tester.tap(find.text('القائمة'));
+    await tester.ensureVisible(find.byIcon(Icons.list_alt));
+    await tester.tap(find.byIcon(Icons.list_alt));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await _pumpUntilFound(tester, find.text('محطة الاختبار'));
