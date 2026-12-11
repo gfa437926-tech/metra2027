@@ -186,8 +186,9 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'metra2027.local_catalog_records.v1': jsonEncode([existing.toJson()]),
     });
-    final first = LocalCatalogRecordStore.forTesting();
-    final second = LocalCatalogRecordStore.forTesting();
+    final sharedSecureStore = MetraLocalSecureStore.forTesting();
+    final first = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
+    final second = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
     await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
 
     expect(first.delete(existing.id), isTrue);
