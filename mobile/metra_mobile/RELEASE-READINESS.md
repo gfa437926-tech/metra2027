@@ -96,3 +96,6 @@ The following are release blockers, not assumed completed:
 ## Change control
 
 No production database, schema, RLS, RPC, migration, secret, or cloud deployment change is authorized by this readiness document. Those actions require separate approval. No PR is merged automatically.
+## Current candidate validation
+
+The Flutter client workflow is path-filtered to changes under `mobile/metra_mobile/` (or its workflow definitions). The local-PostgreSQL PR originally changed only backend/database paths, so its latest commits did not automatically receive a Flutter client run. This readiness-file update deliberately brings the Flutter path into the PR diff so analyze, the complete serial widget-test suite, and Web/Android/iOS smoke-build jobs run against the current candidate commit. Results must be read from that run; older client results from the PR base branch are not evidence that this candidate passed.
