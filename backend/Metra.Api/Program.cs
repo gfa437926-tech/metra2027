@@ -1,4 +1,9 @@
 using Metra.Api.Features.Observations;
+using Metra.Api.Features.Auth;
+using Metra.Api.Infrastructure;
+using System.Net;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Metra.Api.Security;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
@@ -12,6 +17,24 @@ var builder = WebApplication.CreateBuilder(args);
 // Supabase for existing deployments. Local/unknown modes fail closed until a
 // real local/NITC persistence and authentication providers are registered.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
+var localMode = backendMode == "local";
+
+// Register local-only services in every mode so the local endpoints can return
+// a controlled 404 when disabled instead of failing dependency resolution.
+builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
+builder.Services.AddSingleton<ILocalTokenIssuer, LocalTokenIssuer>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("local-auth", limiter =>
+    {
+        limiter.PermitLimit = 5;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+        limiter.AutoReplenishment = true;
+    });
+});
 
 // Never silently select a remote database project. A missing URL must leave
 // Supabase-backed services unconfigured and readiness closed (503).
@@ -47,7 +70,9 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
 
-builder.Services.AddScoped<IStationAuthorizationService, SupabaseStationAuthorizationService>();
+builder.Services.AddScoped<IStationAuthorizationService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuthorizationService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAuthorizationService>(services));
 builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
@@ -65,26 +90,44 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = authority;
-        options.Audience = audience;
-        options.RequireHttpsMetadata = true;
         options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.RequireHttpsMetadata = !localMode;
+        if (localMode)
         {
-            ValidateIssuer = true,
-            ValidIssuer = authority,
-            ValidateAudience = true,
-            ValidAudience = audience,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            NameClaimType = "sub",
-            ClockSkew = TimeSpan.FromSeconds(60)
-        };
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = LocalTokenIssuer.Issuer(builder.Configuration),
+                ValidateAudience = true,
+                ValidAudience = LocalTokenIssuer.Audience(builder.Configuration),
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = LocalTokenIssuer.SigningKey(builder.Configuration),
+                NameClaimType = "sub",
+                ClockSkew = TimeSpan.FromSeconds(30)
+            };
+        }
+        else
+        {
+            options.Authority = authority;
+            options.Audience = audience;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = authority,
+                ValidateAudience = true,
+                ValidAudience = audience,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                NameClaimType = "sub",
+                ClockSkew = TimeSpan.FromSeconds(60)
+            };
+        }
     });
 
 builder.Services.AddAuthorization(options =>
 {
-    // All endpoints require a valid Supabase access token unless explicitly anonymous.
+    // All operational endpoints require a verified provider token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -105,8 +148,30 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
-app.UseHttpsRedirection();
+app.UseRouting();
+if (localMode)
+{
+    // Local credentials and tokens must never be exposed on a LAN interface.
+    // TestServer has no socket peer address; permit that only in Development.
+    app.Use(async (context, next) =>
+    {
+        var remoteAddress = context.Connection.RemoteIpAddress;
+        if ((remoteAddress is null && !app.Environment.IsDevelopment()) ||
+            (remoteAddress is not null && !IPAddress.IsLoopback(remoteAddress)))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next();
+    });
+}
+else
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("MetraClients");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -114,6 +179,37 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+app.MapLocalAuthenticationEndpoints(backendMode);
+
+app.MapGet("/api/v1/health/local-postgres", async (
+    HttpContext http,
+    ILocalPostgresReadiness? postgres,
+    ILocalTokenIssuer? localTokens,
+    CancellationToken cancellationToken) =>
+{
+    if (!localMode ||
+        http.Connection.RemoteIpAddress is not { } remoteAddress ||
+        !IPAddress.IsLoopback(remoteAddress))
+        return Results.NotFound();
+
+    if (postgres is null || localTokens is null ||
+        !postgres.IsConfigured || !localTokens.IsConfigured ||
+        !await postgres.ProbeAsync(cancellationToken))
+        return Results.Problem(
+            title: "Local PostgreSQL or local authentication is not configured",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    return Results.Ok(new
+    {
+        status = "connected",
+        database = "metra_local",
+        authentication = "configured",
+        operationalAuthorization = "not_enabled"
+    });
+})
+.AllowAnonymous()
+.WithName("GetLocalPostgresHealth");
 
 app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();

@@ -153,7 +153,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('daily-sample-data')));
-    await tester.pumpAndSettle();
+    // Updating all daily field controllers can leave cursor/field tickers active;
+    // advance only the frames needed for the local draft write.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     final draft = ObservationDraftStore.instance.get(stationId, 'daily');
     expect(draft, isNotNull);
@@ -186,9 +189,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('daily-sample-data')));
-    await tester.pumpAndSettle();
+    // Updating all daily field controllers can leave cursor/field tickers active;
+    // advance only the frames needed for the local draft write.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('daily-preview-report')));
-    await tester.pumpAndSettle();
+    // A bounded frame advance is sufficient for the dialog transition and
+    // avoids waiting on unrelated form animations/cursor tickers.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
     expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
@@ -210,9 +219,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    final submit = find.text('التحقق وإرسال الرصد الساعي');
-    await tester.ensureVisible(submit);
+    // Initial form rendering does not require settling repeating field
+    // animations; advance a bounded frame window instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final submit = find.byKey(const Key('metra-observation-submit'));
     await tester.tap(submit);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -260,10 +271,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    final submit = find.text('التحقق وإرسال الرصد الساعي');
-    await tester.ensureVisible(submit);
+    final submit = find.byKey(const Key('metra-observation-submit'));
     await tester.tap(submit);
     await tester.pump();
     expect(validationResponse.isCompleted, isFalse);
@@ -279,7 +290,7 @@ void main() {
       http.Response('{"isValid":true,"issues":[]}', 200),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(submitCalls, 0);
     expect(ObservationDraftStore.instance.get(stationId, 'hourly'), isNotNull);

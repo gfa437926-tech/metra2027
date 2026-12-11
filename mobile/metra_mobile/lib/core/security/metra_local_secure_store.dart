@@ -125,13 +125,10 @@ class MetraLocalSecureStore {
   final MetraLocalSecureBackend _backend;
 
   /// Identity used to serialize transactions only when they share the same
-  /// physical secure backend. Independent stores (including isolated tests)
-  /// must never block one another's persistence queues.
-  static final Object _sharedPreferencesCoordinationKey = Object();
-
-  Object get coordinationKey => _backend is _SharedPreferencesTestBackend
-      ? _sharedPreferencesCoordinationKey
-      : _backend;
+  /// backend instance. Test backends are deliberately instance-scoped: a
+  /// pending Future from one Flutter test's fake-async zone must never block
+  /// persistence in a later, isolated test.
+  Object get coordinationKey => _backend;
 
   Future<String?> read({
     required String key,

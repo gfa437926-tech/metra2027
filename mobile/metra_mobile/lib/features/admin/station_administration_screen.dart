@@ -496,11 +496,6 @@ class _StationAdministrationScreenState
         }
         final all = snapshot.data ?? const <Map<String, dynamic>>[];
         if (all.isEmpty) {
-          if (!_rolesLoaded && !_assignmentBusy) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _ensureAssignableRoles();
-            });
-          }
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [

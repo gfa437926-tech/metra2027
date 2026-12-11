@@ -23,7 +23,7 @@ class MetraApp extends StatelessWidget {
     title: 'METRA 2027', debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: _blue),
       scaffoldBackgroundColor: const Color(0xFFF3F6FC)),
-    home: isMetraSupabaseConfigured && isMetraApiConfigured
+    home: isMetraAppAuthConfigured
         ? const MetraAuthGate()
         : const MetraConfigurationScreen());
 }

@@ -10,6 +10,13 @@ void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    // Each test owns an isolated legacy-preferences snapshot. The secure-store
+    // adapter consults this key only for its one-time migration path.
+    SharedPreferences.setMockInitialValues({});
+    LocalCatalogRecordStore.resetForTesting();
+  });
+
   test('flush confirms a durable catalogue snapshot', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
@@ -46,6 +53,42 @@ void main() {
 
     expect(await store.flush(), isFalse);
     expect(store.lastPersistError, isNotNull);
+  });
+
+  test('retryLoad does not treat a persistence write failure as a load failure', () async {
+    final backend = _FailingCatalogueBackend();
+    final store = LocalCatalogRecordStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-write-failure',
+      formType: 'soil',
+      values: const {'depth': 10},
+    );
+    await store.flush();
+    final readsBeforeRetry = backend.readAttempts;
+
+    await store.retryLoad();
+
+    expect(backend.readAttempts, readsBeforeRetry);
+    expect(store.lastPersistError, isNotNull);
+  });
+
+  test('secure catalogue load can recover after a transient read failure', () async {
+    final backend = _RecoveringCatalogueBackend();
+    final store = LocalCatalogRecordStore.forTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    await store.ensureLoaded();
+    expect(store.lastPersistError, isNotNull);
+
+    final report = await store.retryLoad();
+
+    expect(report.loaded, 0);
+    expect(store.lastPersistError, isNull);
+    expect(backend.readAttempts, 2);
   });
 
   test('padded active account identity fails closed', () async {
@@ -243,14 +286,35 @@ void main() {
 }
 
 class _FailingCatalogueBackend implements MetraLocalSecureBackend {
+  int readAttempts = 0;
   @override
   Future<void> delete(String key) async {}
 
   @override
-  Future<String?> read(String key) async => null;
+  Future<String?> read(String key) async {
+    readAttempts++;
+    return null;
+  }
 
   @override
   Future<void> write(String key, String value) async {
     throw StateError('simulated secure storage failure');
   }
+}
+
+class _RecoveringCatalogueBackend implements MetraLocalSecureBackend {
+  int readAttempts = 0;
+
+  @override
+  Future<void> delete(String key) async {}
+
+  @override
+  Future<String?> read(String key) async {
+    readAttempts++;
+    if (readAttempts == 1) throw StateError('temporary secure-store failure');
+    return null;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {}
 }

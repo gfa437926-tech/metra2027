@@ -34,11 +34,13 @@ class MetraHome extends StatefulWidget {
     this.onSignOut,
     this.userEmail,
     this.userId,
+    this.localAuthMode = false,
   });
   final MetraApiClient api;
   final Future<void> Function()? onSignOut;
   final String? userEmail;
   final String? userId;
+  final bool localAuthMode;
   @override
   State<MetraHome> createState() => _MetraHomeState();
 }
@@ -151,6 +153,7 @@ class _MetraHomeState extends State<MetraHome> {
                   body: AccountHubScreen(
                     userEmail: widget.userEmail,
                     api: widget.api,
+                    localAuthMode: widget.localAuthMode,
                     onOpenNotifications: () {
                       Navigator.of(context).pop();
                       setState(() => _index = 3);
@@ -238,7 +241,10 @@ class _ServerObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (accountKey == null || accountKey!.trim().isEmpty) {
+    final account = accountKey;
+    if (account == null ||
+        account.isEmpty ||
+        account != account.trim()) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -319,8 +325,8 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final account = widget.accountKey?.trim() ?? '';
-    if (account.isEmpty) {
+    final account = widget.accountKey;
+    if (account == null || account.isEmpty || account != account.trim()) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),

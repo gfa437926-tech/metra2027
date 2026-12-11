@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api/metra_api_client.dart';
@@ -305,12 +306,16 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                key: const Key('daily-sample-data'),
-                onPressed: _submitting ? null : _insertSampleData,
-                icon: const Icon(Icons.science_outlined),
-                label: const Text('إدخال بيانات تجريبية'),
-              ),
+              // Synthetic meteorological values are a development aid only.
+              // Never expose sample-data insertion in production builds, where
+              // a user could accidentally submit fabricated observations.
+              if (kDebugMode)
+                OutlinedButton.icon(
+                  key: const Key('daily-sample-data'),
+                  onPressed: _submitting ? null : _insertSampleData,
+                  icon: const Icon(Icons.science_outlined),
+                  label: const Text('إدخال بيانات تجريبية'),
+                ),
               OutlinedButton.icon(
                 key: const Key('daily-preview-report'),
                 onPressed: _previewReport,

@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../api/metra_api_client.dart';
 import '../../api_config.dart';
 import '../../features/home/metra_home.dart';
+import 'metra_local_auth.dart';
 
 const metraSupabaseUrl = String.fromEnvironment('METRA_SUPABASE_URL');
 const metraSupabasePublishableKey = String.fromEnvironment('METRA_SUPABASE_PUBLISHABLE_KEY');
@@ -65,43 +67,115 @@ bool get isMetraSupabaseConfigured =>
     isSupabaseAuthEnabledForMode(ApiConfig.backendMode) &&
     ApiConfig.isValidUrl(metraSupabaseUrl) &&
     isSupabasePublishableKey(metraSupabasePublishableKey);
+bool get isMetraLocalAuthConfigured =>
+    ApiConfig.isLocalMode && ApiConfig.isConfigured && !kIsWeb;
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
+bool get isMetraAppAuthConfigured =>
+    isMetraApiConfigured &&
+    (isMetraSupabaseConfigured || isMetraLocalAuthConfigured);
 
 class MetraAuthGate extends StatefulWidget {
   const MetraAuthGate({super.key});
   @override
   State<MetraAuthGate> createState() => _MetraAuthGateState();
 }
+
 class _MetraAuthGateState extends State<MetraAuthGate> {
-  late final SupabaseClient _supabase;
+  SupabaseClient? _supabase;
+  MetraLocalAuthSession? _localSession;
   late final MetraApiClient _api;
   StreamSubscription<AuthState>? _subscription;
   bool _signedIn = false;
+  bool _restoring = false;
+
   @override
   void initState() {
     super.initState();
+    if (isMetraLocalAuthConfigured) {
+      _localSession = MetraLocalAuthSession();
+      _api = MetraApiClient(
+        accessTokenProvider: () => _localSession!.accessToken(),
+      );
+      _restoring = true;
+      _restoreLocalSession();
+      return;
+    }
+
     _supabase = Supabase.instance.client;
-    _signedIn = _supabase.auth.currentSession != null;
-    _api = MetraApiClient(accessTokenProvider: () async => _supabase.auth.currentSession?.accessToken);
-    _subscription = _supabase.auth.onAuthStateChange.listen((state) {
+    _signedIn = _supabase!.auth.currentSession != null;
+    _api = MetraApiClient(
+      accessTokenProvider: () async => _supabase?.auth.currentSession?.accessToken,
+    );
+    _subscription = _supabase!.auth.onAuthStateChange.listen((state) {
       if (mounted) setState(() => _signedIn = state.session != null);
     }, onError: (Object error, StackTrace stackTrace) {});
   }
+
+  Future<void> _restoreLocalSession() async {
+    try {
+      await _localSession!.restore();
+    } catch (_) {
+      try {
+        await _localSession!.signOut();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _signedIn = _localSession!.isSignedIn;
+      _restoring = false;
+    });
+  }
+
+  Future<void> _signInLocal(String password) async {
+    await _localSession!.signIn(password);
+    if (mounted) setState(() => _signedIn = true);
+  }
+
+  Future<void> _signOutLocal() async {
+    try {
+      await _localSession!.signOut();
+    } finally {
+      if (mounted) setState(() => _signedIn = false);
+    }
+  }
+
   @override
-  void dispose() { _subscription?.cancel(); _api.close(); super.dispose(); }
+  void dispose() {
+    _subscription?.cancel();
+    _api.close();
+    _localSession?.dispose();
+    super.dispose();
+  }
+
   @override
-  Widget build(BuildContext context) => _signedIn
-      ? MetraHome(
-          api: _api,
-          userId: _supabase.auth.currentUser?.id,
-          userEmail: _supabase.auth.currentUser?.email,
-          onSignOut: () => _supabase.auth.signOut(),
-        )
-      : const MetraLoginScreen();
+  Widget build(BuildContext context) {
+    if (_restoring) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (!_signedIn) {
+      return MetraLoginScreen(
+        onLocalSignIn: isMetraLocalAuthConfigured ? _signInLocal : null,
+      );
+    }
+    return MetraHome(
+      api: _api,
+      userId: _localSession?.userId ?? _supabase?.auth.currentUser?.id,
+      userEmail: _supabase?.auth.currentUser?.email,
+      localAuthMode: _localSession != null,
+      onSignOut: _localSession != null
+          ? _signOutLocal
+          : () async {
+              await _supabase?.auth.signOut();
+            },
+    );
+  }
 }
 
 class MetraLoginScreen extends StatefulWidget {
-  const MetraLoginScreen({super.key});
+  const MetraLoginScreen({super.key, this.onLocalSignIn});
+  final Future<void> Function(String password)? onLocalSignIn;
   @override
   State<MetraLoginScreen> createState() => _MetraLoginScreenState();
 }
@@ -144,8 +218,22 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
     if (!_formKey.currentState!.validate() || _busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _email.text.trim(), password: _password.text);
+      if (widget.onLocalSignIn != null) {
+        await widget.onLocalSignIn!(_password.text);
+      } else {
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: _email.text.trim(), password: _password.text);
+      }
+    } on MetraLocalAuthException catch (error) {
+      final safe = switch (error.statusCode) {
+        400 => 'كلمة مرور الدخول المحلي غير صالحة.',
+        401 => 'كلمة مرور الدخول المحلي غير صحيحة.',
+        408 => 'انتهت مهلة الاتصال بالخادم المحلي.',
+        429 => 'محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.',
+        503 => 'المصادقة المحلية غير جاهزة. تحقق من إعدادات الخادم وقاعدة البيانات.',
+        _ => 'تعذر تسجيل الدخول المحلي.',
+      };
+      if (mounted) setState(() => _error = safe);
     } on AuthException catch (error) {
       final message = error.message.toLowerCase();
       final safe = message.contains('invalid login credentials') ? 'بيانات الدخول غير صحيحة.' :
@@ -183,24 +271,27 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
+                        Text(
+                          widget.onLocalSignIn != null
+                              ? 'دخول محلي آمن إلى خادم METRA على هذا الجهاز.'
+                              : 'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.username, AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'البريد الإلكتروني',
-                            border: OutlineInputBorder(),
+                        if (widget.onLocalSignIn == null)
+                          TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.username, AutofillHints.email],
+                            decoration: const InputDecoration(
+                              labelText: 'البريد الإلكتروني',
+                              border: OutlineInputBorder(),
+                            ),
+                            validator: (value) =>
+                                (value?.trim().contains('@') ?? false)
+                                    ? null
+                                    : 'أدخل بريداً إلكترونياً صحيحاً',
                           ),
-                          validator: (value) =>
-                              (value?.trim().contains('@') ?? false)
-                                  ? null
-                                  : 'أدخل بريداً إلكترونياً صحيحاً',
-                        ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _password,
@@ -208,7 +299,9 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           autofillHints: const [AutofillHints.password],
                           onFieldSubmitted: (_) => _signIn(),
                           decoration: InputDecoration(
-                            labelText: 'كلمة المرور',
+                            labelText: widget.onLocalSignIn != null
+                                ? 'كلمة مرور الدخول المحلي'
+                                : 'كلمة المرور',
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
                               onPressed: () => setState(() => _obscure = !_obscure),
@@ -237,18 +330,21 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                                 )
                               : const Text('تسجيل الدخول'),
                         ),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: _busy ? null : _requestPasswordReset,
-                            child: const Text('نسيت كلمة المرور؟'),
+                        if (widget.onLocalSignIn == null)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              onPressed: _busy ? null : _requestPasswordReset,
+                              child: const Text('نسيت كلمة المرور؟'),
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
+                        Text(
+                          widget.onLocalSignIn != null
+                              ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                              : 'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Colors.black54),
+                          style: const TextStyle(fontSize: 12, color: Colors.black54),
                         ),
                       ],
                     ),
@@ -269,13 +365,15 @@ class MetraConfigurationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final missing = <String>[];
     final remoteAuthMode = isSupabaseAuthEnabledForMode(ApiConfig.backendMode);
-    if (!remoteAuthMode) {
+    final localAuthMode = ApiConfig.isLocalMode && !kIsWeb;
+    if (!remoteAuthMode && !localAuthMode) {
       missing.add(
-        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم تشغيلياً في هذا الإصدار؛ '
-        'المصادقة والتخزين المحليان لم يُنفذا بعد.',
+        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم؛ اختر supabase أو local في إعدادات البناء.',
       );
-    } else if (!isMetraSupabaseConfigured) {
+    } else if (remoteAuthMode && !isMetraSupabaseConfigured) {
       missing.add('METRA_SUPABASE_URL و METRA_SUPABASE_PUBLISHABLE_KEY');
+    } else if (ApiConfig.isLocalMode && kIsWeb) {
+      missing.add('المصادقة المحلية الآمنة غير متاحة على الويب؛ استخدم تطبيق الهاتف أو سطح المكتب.');
     }
     if (!isMetraApiConfigured) {
       missing.add(
@@ -312,8 +410,9 @@ class MetraConfigurationScreen extends StatelessWidget {
                       Text(
                         remoteAuthMode
                             ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
-                            : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. الوضع المحلي سيظل مغلقاً حتى توفير خادم محلي بمصادقة وتخزين دائمين واختبارات صلاحيات.',
-                        
+                            : localAuthMode
+                                ? 'الوضع المحلي يستخدم API على loopback وتخزيناً آمناً للرمز. لا تُدخل مفاتيح Supabase؛ صلاحيات METRA التشغيلية تبقى مغلقة حتى اكتمال موفر PostgreSQL.'
+                                : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. اختر وضعاً مدعوماً واضبط خادم API.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
                     ],

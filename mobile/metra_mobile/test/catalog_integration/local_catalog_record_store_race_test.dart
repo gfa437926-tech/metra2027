@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -140,8 +141,9 @@ void main() {
 
   test('separate store instances merge concurrent records without lost updates', () async {
     SharedPreferences.setMockInitialValues({});
-    final first = LocalCatalogRecordStore.forTesting();
-    final second = LocalCatalogRecordStore.forTesting();
+    final sharedSecureStore = MetraLocalSecureStore.forTesting();
+    final first = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
+    final second = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
     await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
 
     final firstRecord = first.upsert(
@@ -184,8 +186,9 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'metra2027.local_catalog_records.v1': jsonEncode([existing.toJson()]),
     });
-    final first = LocalCatalogRecordStore.forTesting();
-    final second = LocalCatalogRecordStore.forTesting();
+    final sharedSecureStore = MetraLocalSecureStore.forTesting();
+    final first = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
+    final second = LocalCatalogRecordStore.forTesting(secureStore: sharedSecureStore);
     await Future.wait([first.ensureLoaded(), second.ensureLoaded()]);
 
     expect(first.delete(existing.id), isTrue);

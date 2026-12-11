@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,15 +8,22 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
+import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    LocalCatalogRecordStore.resetForTesting();
+  });
   testWidgets('shows report filters and honest unavailable state',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: ObservationReportsScreen())),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('تقارير الرصد'), findsOneWidget);
     expect(find.text('نوع التقرير'), findsOneWidget);
@@ -33,6 +42,7 @@ void main() {
         home: Scaffold(body: ObservationReportsScreen(initialType: 'الأمطار')),
       ),
     );
+    await tester.pumpAndSettle();
 
     final search = tester.widget<TextFormField>(find.byType(TextFormField));
     expect(search.enabled, isTrue);
@@ -78,6 +88,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final depth = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-عمق القياس')),
@@ -98,6 +109,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
@@ -114,6 +126,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: ObservationReportsScreen())),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
@@ -132,6 +145,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('التحليل المناخي'), findsOneWidget);
     expect(find.text('محطات المقارنة المتعددة'), findsOneWidget);
@@ -511,4 +525,68 @@ void main() {
     );
     expect(find.text('عدد السجلات المطابقة: 1'), findsNothing);
   });
+
+  testWidgets('clears a local CSV clipboard write if the account changes mid-copy', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-copy-owner');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-copy-owner',
+      formType: 'rainfall',
+      values: const {'rainAmount': '11', 'notes': 'private owner record'},
+    );
+    expect(await store.flush(), isTrue);
+
+    final clipboardWriteStarted = Completer<void>();
+    final finishClipboardWrite = Completer<void>();
+    var clipboardText = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardText = (call.arguments as Map)['text'] as String? ?? '';
+        if (!clipboardWriteStarted.isCompleted) {
+          clipboardWriteStarted.complete();
+          await finishClipboardWrite.future;
+        }
+        return null;
+      }
+      if (call.method == 'Clipboard.getData') {
+        return {'text': clipboardText};
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-copy-owner',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
+    await clipboardWriteStarted.future;
+    store.setActiveAccountKey('reports-next-owner');
+    finishClipboardWrite.complete();
+    await tester.pumpAndSettle();
+
+    expect(clipboardText, isEmpty);
+    expect(
+      find.text('تعذر الوصول إلى الحافظة. حاول مرة أخرى.'),
+      findsOneWidget,
+    );
+  });
+
 }

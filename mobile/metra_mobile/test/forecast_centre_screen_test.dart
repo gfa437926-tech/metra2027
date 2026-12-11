@@ -34,7 +34,9 @@ void main() {
       expect(request.method, 'GET');
       expect(request.url.path, '/api/v1/stations');
       expect(request.url.queryParameters['limit'], '500');
-      expect(request.url.queryParameters['offset'], '0');
+      if (request.url.queryParameters['offset'] != '0') {
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      }
       return http.Response(
         jsonEncode([
           _station(
@@ -73,18 +75,21 @@ void main() {
     expect(find.text('محطة المقارنة'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة المرجع'));
-    await tester.tap(find.text('محطة المرجع'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة المقارنة'));
-    await tester.tap(find.text('محطة المقارنة'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
-    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    // The comparison heading scrolls out of the lazy list viewport when
+    // the result cards are brought into view. Assert the visible distance
+    // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, 1200));
     await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
@@ -114,7 +119,11 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async => http.Response(jsonEncode(rows), 200)),
+      client: MockClient((request) async => http.Response(
+        request.url.queryParameters['offset'] == '0' ? jsonEncode(rows) : '[]',
+        200,
+        headers: {'content-type': 'application/json'},
+      )),
     );
     addTearDown(api.close);
 
@@ -123,12 +132,16 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    // Wait for the asynchronous station-directory request before attempting
+    // to scroll to lazily built station rows.
+    expect(find.text('محطة بإحداثيات'), findsOneWidget);
+    expect(find.text('محطة بلا إحداثيات'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة بإحداثيات'));
-    await tester.tap(find.text('محطة بإحداثيات'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة بلا إحداثيات'));
-    await tester.tap(find.text('محطة بلا إحداثيات'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
@@ -141,7 +154,10 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async {
+      client: MockClient((request) async {
+        if (request.url.queryParameters['offset'] != '0') {
+          return http.Response('[]', 200);
+        }
         requestCount++;
         final rows = requestCount == 1
             ? [
@@ -179,12 +195,16 @@ void main() {
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    // The list is populated asynchronously; assert both rows exist before
+    // interacting with the lazy ListView.
+    expect(find.text('محطة أولى'), findsOneWidget);
+    expect(find.text('محطة ثانية'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة أولى'));
-    await tester.tap(find.text('محطة أولى'));
+    await tester.tap(find.byType(CheckboxListTile).at(0));
     await tester.pump();
     await tester.ensureVisible(find.text('محطة ثانية'));
-    await tester.tap(find.text('محطة ثانية'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
