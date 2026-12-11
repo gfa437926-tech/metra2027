@@ -78,7 +78,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
           : null,
       ), children: [
         TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'org.metra.metra2027'),
+          userAgentPackageName: 'org.metra2027.mobile'),
         MarkerLayer(markers: located.map((station) => Marker(
           point: LatLng(station.latitude!, station.longitude!), width: 48, height: 58,
           alignment: Alignment.topCenter,
