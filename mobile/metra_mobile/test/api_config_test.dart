@@ -22,11 +22,13 @@ void main() {
       }
     });
 
-    test('allows only explicit loopback HTTP in local mode', () {
+    test('allows only loopback and Android emulator host alias in local mode',
+        () {
       for (final value in [
         'http://localhost:5080',
         'http://127.0.0.1:5080',
         'http://[::1]:5080',
+        'http://10.0.2.2:5080',
       ]) {
         expect(
           ApiConfig.isValidUrl(value, allowLocalHttp: true),
@@ -35,7 +37,7 @@ void main() {
         );
       }
       for (final value in [
-        'http://10.0.2.2:5080',
+        'http://10.0.2.3:5080',
         'http://192.168.1.20:5080',
         'http://api.metra.example',
         'http://localhost:5080/api',
