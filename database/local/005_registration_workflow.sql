@@ -188,33 +188,115 @@ BEGIN
     RETURN;
   END IF;
 
+  SELECT s.owner_authority_id INTO v_authority_id
+  FROM public.station_catalogue s
+  JOIN public.meteorological_authorities a
+    ON a.id=s.owner_authority_id AND a.country_id=s.country_id
+  JOIN public.countries c ON c.id=s.country_id
+  WHERE s.id=p_station_id AND s.is_demo=false
+    AND s.approval_status='approved' AND s.operational_status='active'
+    AND a.is_active=true AND c.is_active=true
+  FOR SHARE OF s,a,c;
+  IF v_authority_id IS NULL THEN
+    RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
+    RETURN;
+  END IF;
+
+  PERFORM 1 FROM public.metra_account_states account
+  WHERE account.user_id=p_actor_user_id AND account.account_state='active'
+  FOR SHARE;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
+    RETURN;
+  END IF;
+
   IF p_expected_status = 'pending_station_approval' THEN
-    IF NOT public.metra_user_has_station_permission(
-      p_actor_user_id, p_station_id, 'registrations.station.approve'
-    ) THEN
+    PERFORM 1
+    FROM public.authority_memberships membership
+    JOIN public.metra_role_catalogue role
+      ON role.role_code=membership.membership_role_code AND role.is_active=true
+    JOIN public.metra_role_permissions role_permission
+      ON role_permission.role_code=role.role_code
+     AND role_permission.permission_code='registrations.station.approve'
+    WHERE membership.user_id=p_actor_user_id
+      AND membership.authority_id=v_authority_id
+      AND membership.approval_status='approved'
+      AND membership.valid_from<=v_now
+      AND (membership.valid_to IS NULL OR membership.valid_to>v_now)
+    FOR SHARE OF membership,role,role_permission;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
+      RETURN;
+    END IF;
+
+    PERFORM 1
+    FROM public.station_assignments assignment
+    JOIN public.metra_role_catalogue assignment_role
+      ON assignment_role.role_code=assignment.assignment_role_code
+     AND assignment_role.is_active=true
+    JOIN public.metra_role_permissions assignment_permission
+      ON assignment_permission.role_code=assignment_role.role_code
+     AND assignment_permission.permission_code='registrations.station.approve'
+    WHERE assignment.user_id=p_actor_user_id
+      AND assignment.station_id=p_station_id
+      AND assignment.authority_id=v_authority_id
+      AND assignment.approval_status='approved'
+      AND assignment.valid_from<=v_now
+      AND (assignment.valid_to IS NULL OR assignment.valid_to>v_now)
+    FOR SHARE OF assignment,assignment_role,assignment_permission;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
+      RETURN;
+    END IF;
+
+    PERFORM 1 FROM public.permission_grants permission
+    WHERE permission.user_id=p_actor_user_id
+      AND permission.authority_id=v_authority_id
+      AND permission.permission_code='registrations.station.approve'
+      AND permission.approval_status='approved'
+      AND permission.revoked_at IS NULL
+      AND permission.valid_from<=v_now
+      AND (permission.valid_to IS NULL OR permission.valid_to>v_now)
+    FOR SHARE;
+    IF NOT FOUND THEN
       RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
       RETURN;
     END IF;
   ELSE
     IF v_request.station_reviewed_by IS NULL
-       OR v_request.station_reviewed_by = p_actor_user_id
-       OR NOT public.metra_user_has_station_owner_authority_permission(
-         p_actor_user_id, p_station_id, 'registrations.system.approve'
-       ) THEN
+       OR v_request.station_reviewed_by = p_actor_user_id THEN
       RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
       RETURN;
     END IF;
 
-    SELECT s.owner_authority_id INTO v_authority_id
-    FROM public.station_catalogue s
-    JOIN public.meteorological_authorities a
-      ON a.id=s.owner_authority_id AND a.country_id=s.country_id
-    JOIN public.countries c ON c.id=s.country_id
-    WHERE s.id=p_station_id AND s.is_demo=false
-      AND s.approval_status='approved' AND s.operational_status='active'
-      AND a.is_active=true AND c.is_active=true
-    FOR SHARE OF s,a,c;
-    IF v_authority_id IS NULL THEN
+    PERFORM 1
+    FROM public.authority_memberships membership
+    JOIN public.metra_role_catalogue role
+      ON role.role_code=membership.membership_role_code AND role.is_active=true
+    JOIN public.metra_role_permissions role_permission
+      ON role_permission.role_code=role.role_code
+     AND role_permission.permission_code='registrations.system.approve'
+    WHERE membership.user_id=p_actor_user_id
+      AND membership.authority_id=v_authority_id
+      AND membership.approval_status='approved'
+      AND membership.valid_from<=v_now
+      AND (membership.valid_to IS NULL OR membership.valid_to>v_now)
+    FOR SHARE OF membership,role,role_permission;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
+      RETURN;
+    END IF;
+
+    PERFORM 1 FROM public.permission_grants permission
+    WHERE permission.user_id=p_actor_user_id
+      AND permission.authority_id=v_authority_id
+      AND permission.permission_code='registrations.system.approve'
+      AND permission.approval_status='approved'
+      AND permission.revoked_at IS NULL
+      AND permission.valid_from<=v_now
+      AND (permission.valid_to IS NULL OR permission.valid_to>v_now)
+    FOR SHARE;
+    IF NOT FOUND THEN
       RETURN QUERY SELECT 'unauthorized'::text, NULL::text;
       RETURN;
     END IF;

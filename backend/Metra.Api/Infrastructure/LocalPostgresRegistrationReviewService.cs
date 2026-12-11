@@ -61,8 +61,7 @@ public sealed class LocalPostgresRegistrationReviewService : IRegistrationReview
             command.Parameters.AddWithValue("request_id", requestId);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.AddWithValue("expected_status", expectedStatus);
-            if (sql.Contains("@actor_user_id", StringComparison.Ordinal))
-                command.Parameters.AddWithValue("actor_user_id", actorUserId);
+            command.Parameters.AddWithValue("actor_user_id", actorUserId);
             command.Parameters.AddWithValue("decision", request.Decision);
             command.Parameters.AddWithValue("note", (object?)request.Note ?? DBNull.Value);
             command.Parameters.AddWithValue("occurred_at", DateTimeOffset.UtcNow);
@@ -118,7 +117,8 @@ public sealed class LocalPostgresRegistrationReviewService : IRegistrationReview
             await using var command = new NpgsqlCommand(sql, connection);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.AddWithValue("limit", limit);
-            command.Parameters.AddWithValue("actor_user_id", actorUserId);
+            if (sql.Contains("@actor_user_id", StringComparison.Ordinal))
+                command.Parameters.AddWithValue("actor_user_id", actorUserId);
             if (expectedStatus is not null)
                 command.Parameters.AddWithValue("expected_status", expectedStatus);
             var json = await command.ExecuteScalarAsync(cancellationToken) as string;
