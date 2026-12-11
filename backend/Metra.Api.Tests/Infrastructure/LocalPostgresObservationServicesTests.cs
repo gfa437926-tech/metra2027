@@ -1,0 +1,42 @@
+using Microsoft.Extensions.Configuration;
+using Metra.Api.Features.Observations;
+using Metra.Api.Infrastructure;
+using Xunit;
+
+namespace Metra.Api.Tests.Infrastructure;
+
+public sealed class LocalPostgresObservationServicesTests
+{
+    [Fact]
+    public void All_observation_services_accept_only_the_configured_loopback_database()
+    {
+        var configuration = BuildConfiguration(
+            "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-secret");
+
+        Assert.True(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+    }
+
+    [Theory]
+    [InlineData("Host=8.8.8.8;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-secret")]
+    [InlineData("Host=127.0.0.1;Port=5432;Database=postgres;Username=metra_local_api;Password=local-test-secret")]
+    [InlineData("Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api")]
+    public void All_observation_services_reject_remote_wrong_database_or_passwordless_connections(string connectionString)
+    {
+        var configuration = BuildConfiguration(connectionString);
+
+        Assert.False(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+    }
+
+    private static IConfiguration BuildConfiguration(string connectionString) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["METRA_BACKEND_MODE"] = "local",
+                ["ConnectionStrings:MetraLocal"] = connectionString
+            })
+            .Build();
+}

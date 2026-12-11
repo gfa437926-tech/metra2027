@@ -42,6 +42,17 @@ GRANT SELECT ON TABLE
     public.permission_grants,
     public.metra_observations
 TO metra_local_api;
+GRANT INSERT (
+    station_id, created_by, observation_type, observed_at, payload,
+    status, initial_status, idempotency_key, submitted_at
+) ON public.metra_observations TO metra_local_api;
+GRANT UPDATE (status, reviewed_by, reviewed_at, review_note, updated_at)
+    ON public.metra_observations TO metra_local_api;
+GRANT INSERT (
+    observation_id, station_id, actor_user_id, event_type,
+    from_status, to_status, note
+) ON public.metra_observation_audit_events TO metra_local_api;
+GRANT USAGE, SELECT ON SEQUENCE public.metra_observation_audit_events_id_seq TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_owner_authority_permission(uuid,uuid,text) TO metra_local_api;

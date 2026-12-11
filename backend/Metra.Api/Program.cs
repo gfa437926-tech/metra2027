@@ -15,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Backend mode is an explicit isolation boundary. The legacy default remains
 // Supabase for existing deployments. Local/unknown modes fail closed until a
-// real local/NITC persistence and authentication providers are registered.
+// local PostgreSQL observation providers and authentication are registered; other local workflows remain fail-closed.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
 
@@ -73,9 +73,15 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService
 builder.Services.AddScoped<IStationAuthorizationService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuthorizationService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseStationAuthorizationService>(services));
-builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
-builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
-builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
+builder.Services.AddScoped<IObservationSubmissionService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationSubmissionService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationSubmissionService>(services));
+builder.Services.AddScoped<IObservationDecisionService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationDecisionService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationDecisionService>(services));
+builder.Services.AddScoped<IObservationQueueService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationQueueService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationQueueService>(services));
 builder.Services.AddScoped<IStationDirectoryService, SupabaseStationDirectoryService>();
 builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
