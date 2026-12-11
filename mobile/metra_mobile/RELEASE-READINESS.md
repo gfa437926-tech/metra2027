@@ -30,6 +30,10 @@ This policy does not mean the app is fully offline: API calls, authentication, m
 
 For Web, build with `flutter build web --release --no-web-resources-cdn` so Flutter's CanvasKit renderer is bundled in `build/web/canvaskit/` rather than fetched from Google's renderer CDN. The source guard and Web bundle check are defense-in-depth checks, not proof of complete network isolation. Release acceptance must inspect the built artifacts and test with external executable-code origins blocked.
 
+## Approved native application identity
+
+The owner approved `org.metra2027.mobile` as the permanent Android application ID and iOS bundle identifier. Client CI now generates Android and iOS runner projects with this identity, asserts the generated identifiers, and uploads the generated native runner source as separate diagnostic artifacts. These generated sources still need review and must be committed into `mobile/metra_mobile/android/` and `mobile/metra_mobile/ios/` before a clean-checkout native build can be called reproducible.
+
 ## Required build-time configuration
 
 Provide these values through a protected CI/release environment; do not commit secrets:
@@ -86,7 +90,7 @@ The Flutter Web CI and release command use `--no-web-resources-cdn` and a checke
 
 The following are release blockers, not assumed completed:
 
-1. CI now generates temporary Android/iOS runners for unsigned smoke builds, but the native runner projects are not yet committed. Confirm the permanent application/bundle identifier, generate and commit reviewed native projects, then verify reproducible builds from a clean checkout.
+1. The permanent application ID/bundle identifier is approved as `org.metra2027.mobile`. CI generates runners with this exact identity and uploads their source for review, but the native runner projects are not yet committed. Review and commit the generated projects, then verify reproducible builds from a clean checkout.
 2. Produce and verify an Android release APK/AAB and an iOS archive/IPA with the approved signing identities and provisioning profiles.
 3. Supply production API/Supabase configuration through protected release secrets and verify the deployed HTTPS endpoint, TLS, authentication, and account lifecycle.
 4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
