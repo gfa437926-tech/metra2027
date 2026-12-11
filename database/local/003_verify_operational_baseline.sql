@@ -39,6 +39,9 @@ BEGIN
   IF to_regprocedure('public.metra_user_has_authority_permission(uuid,uuid,text)') IS NULL THEN
     missing := array_append(missing,'public.metra_user_has_authority_permission(uuid,uuid,text)');
   END IF;
+  IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
+    missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
+  END IF;
   IF cardinality(missing)>0 THEN
     RAISE EXCEPTION 'METRA local baseline incomplete: %',array_to_string(missing,', ')
       USING ERRCODE='55000';

@@ -56,6 +56,7 @@ GRANT USAGE, SELECT ON SEQUENCE public.metra_observation_audit_events_id_seq TO 
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_owner_authority_permission(uuid,uuid,text) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_station_audit_log(uuid,integer) TO metra_local_api;
 '@
     if ($PSCmdlet.ShouldProcess(($HostName + ':' + $Port + '/metra_local'), 'Create restricted METRA API role and set its password')) {
         & $psql.Source -X -v ON_ERROR_STOP=1 -d metra_local -c $sql

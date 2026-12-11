@@ -87,8 +87,12 @@ builder.Services.AddScoped<IStationDirectoryService>(services => localMode
     : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
 builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
-builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
-builder.Services.AddScoped<IStationAuditService, SupabaseStationAuditService>();
+builder.Services.AddScoped<IStationUserDirectoryService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationUserDirectoryService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationUserDirectoryService>(services));
+builder.Services.AddScoped<IStationAuditService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuditService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAuditService>(services));
 builder.Services.AddScoped<IRegistrationSubmissionService, SupabaseRegistrationSubmissionService>();
 builder.Services.AddScoped<IRegistrationReviewService, SupabaseRegistrationReviewService>();
 builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
@@ -216,7 +220,9 @@ app.MapGet("/api/v1/health/local-postgres", async (
         authentication = "configured",
         operationalAuthorization = "station_scoped_fail_closed",
         localObservationPersistence = "enabled",
-        localStationDirectory = "read_only"
+        localStationDirectory = "read_only",
+        localStationUserDirectory = "read_only",
+        localStationAudit = "read_only"
     });
 })
 .AllowAnonymous()
