@@ -68,3 +68,7 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/001_verify_metra_local_schema.sql
           psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/003_verify_operational_baseline.sql
           test "$(psql -h 127.0.0.1 -U postgres -d metra_local -Atc "SELECT public.metra_user_has_station_permission(gen_random_uuid(),gen_random_uuid(),'observation.create')")" = "f"
+      - name: Exercise two-stage registration review in a rolled-back transaction
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/006_registration_review_smoke.sql
