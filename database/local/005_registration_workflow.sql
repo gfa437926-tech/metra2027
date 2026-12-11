@@ -1041,7 +1041,7 @@ END $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.get_authority_access_queue(p_authority_id uuid,p_target_kind text,p_actor_user_id uuid,p_limit integer DEFAULT 50)
-RETURNS SETOF jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $
+RETURNS SETOF jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $function$
 BEGIN
  IF p_authority_id IS NULL OR p_actor_user_id IS NULL OR p_target_kind NOT IN('membership','permission_grant','membership_active','permission_grant_active') OR p_target_kind IS NULL OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'authority_access_queue_invalid' USING ERRCODE='22023'; END IF;
  IF p_target_kind IN('membership_active','permission_grant_active') THEN
