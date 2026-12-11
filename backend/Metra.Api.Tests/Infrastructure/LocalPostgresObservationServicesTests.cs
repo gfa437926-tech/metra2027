@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Metra.Api.Features.Observations;
 using Metra.Api.Infrastructure;
+using Metra.Api.Features.Stations;
 using Xunit;
 
 namespace Metra.Api.Tests.Infrastructure;
@@ -16,6 +17,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.True(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
     }
 
     [Theory]
@@ -29,6 +31,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.False(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
     }
 
     private static IConfiguration BuildConfiguration(string connectionString) =>

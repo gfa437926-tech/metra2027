@@ -34,9 +34,9 @@ The container listens on port 8080 and runs as the non-root `app` user supplied 
 ## Provider implementation status
 
 - `supabase`: the only currently registered operational provider. It requires the server-side Supabase URL/service-role secret and the matching Supabase Auth JWT issuer.
-- `local`: clears all Supabase URL/service-role/JWT-authority settings. This branch adds a loopback-only PostgreSQL connectivity probe for the existing `metra_local` database and a loopback-only bootstrap JWT issuer. It does **not** create a database, create or migrate schema, or modify data.
+- `local`: clears all Supabase URL/service-role/JWT-authority settings and uses a loopback-only PostgreSQL connection plus a loopback-only bootstrap JWT issuer. Local Npgsql providers now support the read-only station directory and the observation submit/draft, review-decision, and submitted-queue workflows. The local health endpoint verifies the core schema objects and permission predicates, not just `SELECT 1`.
 - `nitc` and unknown values: clear Supabase credentials and remain fail-closed. `nitc` is **not** a PostgreSQL integration and does not fall back to Supabase.
-- Local token issuance proves only the configured bootstrap identity. It does not create METRA accounts, memberships, assignments, roles, or station permissions. Existing operational services are still Supabase-backed and remain unavailable in local mode until separately implemented against the approved existing PostgreSQL schema. All such routes therefore remain fail-closed; do not treat a local token as operational authorization.
+- Local token issuance proves only the configured bootstrap identity. It does not create METRA accounts, memberships, assignments, roles, or station permissions. Registration, authority access, station review, assignment management, station user directory, and audit providers remain unimplemented in local mode and fail closed with 503. Do not treat a local token as operational authorization.
 
 ### Local PostgreSQL development mode
 
@@ -56,7 +56,7 @@ Supply these values through the process environment or a local secrets manager. 
 
 The local token endpoint is `POST /api/v1/auth/local/token` with JSON body `{"password":"<bootstrap-password>"}`. It is available only on loopback, has a five-request-per-minute process-wide limit, and issues a 30-minute HMAC-SHA256 bearer token. The signing key and bootstrap password must remain server-side. Use a new random signing key and a unique local password; never reuse production credentials.
 
-`GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified the configured local identity settings and opened a bounded connection to `metra_local` to execute `SELECT 1`. It does not claim that operational tables or permissions are available.
+`GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified the configured local identity settings and opened a bounded connection to `metra_local` to execute `SELECT 1`. It also verifies the reviewed local core tables and station permission functions. It does not certify registration, authority-access, assignment, or audit workflows.
 
 This is the first provider foundation, not a completed local backend. Direct PostgreSQL implementations of the station directory, observation submission/review, registration, assignment, audit, and station authorization interfaces remain outstanding. They must be implemented against the existing approved schema without weakening fail-closed authorization or changing API contracts.
 

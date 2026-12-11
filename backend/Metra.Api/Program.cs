@@ -82,7 +82,9 @@ builder.Services.AddScoped<IObservationDecisionService>(services => localMode
 builder.Services.AddScoped<IObservationQueueService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresObservationQueueService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseObservationQueueService>(services));
-builder.Services.AddScoped<IStationDirectoryService, SupabaseStationDirectoryService>();
+builder.Services.AddScoped<IStationDirectoryService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationDirectoryService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
 builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
 builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
@@ -201,7 +203,8 @@ app.MapGet("/api/v1/health/local-postgres", async (
 
     if (postgres is null || localTokens is null ||
         !postgres.IsConfigured || !localTokens.IsConfigured ||
-        !await postgres.ProbeAsync(cancellationToken))
+        !await postgres.ProbeAsync(cancellationToken) ||
+        !await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
         return Results.Problem(
             title: "Local PostgreSQL or local authentication is not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -211,7 +214,9 @@ app.MapGet("/api/v1/health/local-postgres", async (
         status = "connected",
         database = "metra_local",
         authentication = "configured",
-        operationalAuthorization = "not_enabled"
+        operationalAuthorization = "station_scoped_fail_closed",
+        localObservationPersistence = "enabled",
+        localStationDirectory = "read_only"
     });
 })
 .AllowAnonymous()

@@ -4,13 +4,14 @@ using Npgsql;
 namespace Metra.Api.Infrastructure;
 
 /// <summary>
-/// Connectivity and account-state checks against the explicitly local METRA database.
+/// Connectivity and schema checks against the explicitly local METRA database.
 /// This service never creates databases, schemas, tables, or migrations.
 /// </summary>
 public interface ILocalPostgresReadiness
 {
     bool IsConfigured { get; }
     Task<bool> ProbeAsync(CancellationToken cancellationToken);
+    Task<bool> IsOperationalSchemaReadyAsync(CancellationToken cancellationToken);
     Task<bool> IsActiveAccountAsync(Guid userId, CancellationToken cancellationToken);
 }
 
@@ -68,6 +69,48 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
             };
             var result = await command.ExecuteScalarAsync(cancellationToken);
             return result is int value && value == 1;
+        }
+        catch (NpgsqlException)
+        {
+            return false;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> IsOperationalSchemaReadyAsync(CancellationToken cancellationToken)
+    {
+        if (_connection is null)
+            return false;
+
+        try
+        {
+            await using var connection = new NpgsqlConnection(_connection.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand("""
+                SELECT
+                    current_database() = 'metra_local'
+                    AND to_regclass('public.countries') IS NOT NULL
+                    AND to_regclass('public.meteorological_authorities') IS NOT NULL
+                    AND to_regclass('public.metra_account_states') IS NOT NULL
+                    AND to_regclass('public.metra_role_catalogue') IS NOT NULL
+                    AND to_regclass('public.metra_role_permissions') IS NOT NULL
+                    AND to_regclass('public.station_catalogue') IS NOT NULL
+                    AND to_regclass('public.station_coordinates') IS NOT NULL
+                    AND to_regclass('public.authority_memberships') IS NOT NULL
+                    AND to_regclass('public.station_assignments') IS NOT NULL
+                    AND to_regclass('public.permission_grants') IS NOT NULL
+                    AND to_regclass('public.metra_observations') IS NOT NULL
+                    AND to_regclass('public.metra_observation_audit_events') IS NOT NULL
+                    AND to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL
+                    AND to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)') IS NOT NULL
+                """, connection)
+            {
+                CommandTimeout = 5
+            };
+            return await command.ExecuteScalarAsync(cancellationToken) is true;
         }
         catch (NpgsqlException)
         {
