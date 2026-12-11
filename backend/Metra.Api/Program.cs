@@ -85,7 +85,9 @@ builder.Services.AddScoped<IObservationQueueService>(services => localMode
 builder.Services.AddScoped<IStationDirectoryService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresStationDirectoryService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
-builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
+builder.Services.AddScoped<IStationAssignmentService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAssignmentService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAssignmentService>(services));
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
 builder.Services.AddScoped<IStationUserDirectoryService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresStationUserDirectoryService>(services)

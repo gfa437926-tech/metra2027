@@ -115,6 +115,9 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
                     AND to_regprocedure('public.get_station_system_registration_queue(uuid,text,integer,uuid)') IS NOT NULL
                     AND to_regprocedure('public.get_station_system_registration_audit(uuid,integer,uuid)') IS NOT NULL
                     AND to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL
                 """, connection)
             {
                 CommandTimeout = 5

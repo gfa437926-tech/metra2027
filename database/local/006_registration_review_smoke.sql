@@ -35,12 +35,14 @@ INSERT INTO public.station_catalogue(
 INSERT INTO public.metra_account_states(user_id,account_state) VALUES
   ('40000000-0000-0000-0000-000000000001','active'),
   ('40000000-0000-0000-0000-000000000002','active'),
-  ('40000000-0000-0000-0000-000000000003','pending');
+  ('40000000-0000-0000-0000-000000000003','pending'),
+  ('40000000-0000-0000-0000-000000000004','active');
 
 INSERT INTO public.metra_user_profiles(user_id,first_name,father_name,last_name) VALUES
   ('40000000-0000-0000-0000-000000000001','Station','Review','User'),
   ('40000000-0000-0000-0000-000000000002','System','Review','User'),
-  ('40000000-0000-0000-0000-000000000003','New','Observer','User');
+  ('40000000-0000-0000-0000-000000000003','New','Observer','User'),
+  ('40000000-0000-0000-0000-000000000004','Second','Observer','User');
 
 INSERT INTO public.authority_memberships(
   user_id,authority_id,membership_role_code,approval_status,valid_from,
@@ -53,6 +55,10 @@ INSERT INTO public.authority_memberships(
   ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',
    'system_admin','approved',statement_timestamp()-interval '1 day',
    '40000000-0000-0000-0000-000000000002','CI fixture membership',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001',
+   'observer','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000004','CI fixture membership',
    '40000000-0000-0000-0000-000000000002',statement_timestamp());
 
 INSERT INTO public.station_assignments(
@@ -64,8 +70,13 @@ INSERT INTO public.station_assignments(
   '20000000-0000-0000-0000-000000000001',
   'station_head','approved',statement_timestamp()-interval '1 day',
   '40000000-0000-0000-0000-000000000001','CI fixture assignment',
-  '40000000-0000-0000-0000-000000000002',statement_timestamp()
-);
+  '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',
+   '20000000-0000-0000-0000-000000000001',
+   'system_admin','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000002','CI fixture assignment',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()
+  );
 
 INSERT INTO public.permission_grants(
   user_id,authority_id,permission_code,approval_status,valid_from,
@@ -77,6 +88,14 @@ INSERT INTO public.permission_grants(
    '40000000-0000-0000-0000-000000000002',statement_timestamp()),
   ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',
    'registrations.system.approve','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000002','CI fixture permission',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',
+   'users.station.manage','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000001','CI fixture permission',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',
+   'users.station.manage','approved',statement_timestamp()-interval '1 day',
    '40000000-0000-0000-0000-000000000002','CI fixture permission',
    '40000000-0000-0000-0000-000000000002',statement_timestamp());
 
@@ -95,6 +114,8 @@ DECLARE
   v_result text;
   v_status text;
   v_count integer;
+  v_assignment_id uuid;
+  v_assignment_status text;
 BEGIN
   IF NOT public.metra_user_has_station_permission(
     '40000000-0000-0000-0000-000000000001',
@@ -177,9 +198,63 @@ BEGIN
   FROM public.get_station_registration_audit('30000000-0000-0000-0000-000000000001',100);
   IF v_count <> 2 THEN RAISE EXCEPTION 'registration audit trail is incomplete'; END IF;
 
+  SELECT result_status,assignment_id INTO v_result,v_assignment_id
+  FROM public.request_station_assignment(
+    '40000000-0000-0000-0000-000000000004',
+    '30000000-0000-0000-0000-000000000001',
+    'observer','40000000-0000-0000-0000-000000000001',
+    'CI assignment request',statement_timestamp()+interval '1 hour',NULL
+  );
+  IF v_result <> 'created' OR v_assignment_id IS NULL THEN
+    RAISE EXCEPTION 'station assignment request failed: %',v_result;
+  END IF;
+
+  SELECT result_status INTO v_result
+  FROM public.request_station_assignment(
+    '40000000-0000-0000-0000-000000000004',
+    '30000000-0000-0000-0000-000000000001',
+    'observer','40000000-0000-0000-0000-000000000001',
+    'CI overlapping assignment',statement_timestamp()+interval '2 hours',NULL
+  );
+  IF v_result <> 'conflict' THEN
+    RAISE EXCEPTION 'overlapping station assignment was not rejected';
+  END IF;
+
+  SELECT result_status INTO v_result
+  FROM public.decide_station_assignment(
+    v_assignment_id,'30000000-0000-0000-0000-000000000001','pending',
+    '40000000-0000-0000-0000-000000000001','approve','self approval attempt',statement_timestamp()
+  );
+  IF v_result <> 'unauthorized' THEN
+    RAISE EXCEPTION 'assignment requester was allowed to approve own request';
+  END IF;
+
+  SELECT result_status,resulting_status INTO v_result,v_assignment_status
+  FROM public.decide_station_assignment(
+    v_assignment_id,'30000000-0000-0000-0000-000000000001','pending',
+    '40000000-0000-0000-0000-000000000002','approve','approved by second manager',statement_timestamp()
+  );
+  IF v_result <> 'committed' OR v_assignment_status <> 'approved' THEN
+    RAISE EXCEPTION 'station assignment approval failed: %, %',v_result,v_assignment_status;
+  END IF;
+
+  SELECT result_status,resulting_status INTO v_result,v_assignment_status
+  FROM public.revoke_station_assignment(
+    v_assignment_id,'30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000002','CI revocation reason',statement_timestamp()
+  );
+  IF v_result <> 'committed' OR v_assignment_status <> 'revoked' THEN
+    RAISE EXCEPTION 'station assignment revocation failed: %, %',v_result,v_assignment_status;
+  END IF;
+
   SELECT count(*) INTO v_count
   FROM public.get_station_audit_log('30000000-0000-0000-0000-000000000001',100);
-  IF v_count <> 1 THEN RAISE EXCEPTION 'station assignment audit projection failed'; END IF;
+  IF v_count <> 4 THEN RAISE EXCEPTION 'station assignment audit projection failed: %',v_count; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.station_assignments
+    WHERE id=v_assignment_id AND approval_status='revoked'
+  ) THEN RAISE EXCEPTION 'station assignment was not revoked'; END IF;
 END
 $test$;
 

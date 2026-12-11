@@ -59,6 +59,12 @@ BEGIN
      OR to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NULL THEN
     missing := array_append(missing,'local two-stage registration workflow functions');
   END IF;
+  IF to_regprocedure('public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NULL
+     OR to_regprocedure('public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz)') IS NULL
+     OR to_regprocedure('public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz)') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='station_assignments_no_overlapping_active_window') THEN
+    missing := array_append(missing,'local station assignment workflow and overlap constraint');
+  END IF;
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;
