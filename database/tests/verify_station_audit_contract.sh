@@ -15,6 +15,9 @@ grep -Fq "TO service_role" "$migration"
 grep -Fq "get_station_audit_log" "$endpoint"
 grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
 grep -Fq "app.MapStationAuditEndpoints();" "$program"
-grep -Fq "IStationAuditService, SupabaseStationAuditService" "$program"
+# Keep the Supabase read model and select the protected local projection only
+# when METRA_BACKEND_MODE=local.
+grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseStationAuditService>' "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresStationAuditService>' "$program"
 
 echo "Station audit read-model authorization contract verified."
