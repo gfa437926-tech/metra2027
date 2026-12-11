@@ -79,8 +79,8 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async => http.Response(
-            jsonEncode([
+      client: MockClient((request) async => http.Response(
+            request.url.queryParameters['offset'] == '0' ? jsonEncode([
               {
                 'id': '11111111-1111-4111-8111-111111111111',
                 'local_station_code': 'ST-01',
@@ -94,7 +94,7 @@ void main() {
                   {'latitude': 35.0, 'longitude': 36.0}
                 ],
               }
-            ]),
+            ]) : '[]',
             200,
           )),
     );
@@ -220,7 +220,7 @@ void main() {
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
       client: MockClient((request) async => http.Response(
-        jsonEncode([
+        request.url.queryParameters['offset'] == '0' ? jsonEncode([
           {
             'id': '11111111-1111-4111-8111-111111111111',
             'local_station_code': 'ST-01',
@@ -234,7 +234,7 @@ void main() {
               {'latitude': 35.0, 'longitude': 36.0}
             ],
           }
-        ]),
+        ]) : '[]',
         200,
       )),
     );
