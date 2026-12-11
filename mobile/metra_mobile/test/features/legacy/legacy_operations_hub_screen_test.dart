@@ -50,6 +50,8 @@ void main() {
     expect(find.text('تقارير الأمطار'), findsOneWidget);
     expect(find.text('تقارير الظواهر الجوية'), findsOneWidget);
     expect(find.text('التحليل المناخي'), findsOneWidget);
+    expect(find.text('مقارنة مراكز التنبؤ والمحطات'), findsOneWidget);
+    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
     expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
@@ -430,5 +432,45 @@ void main() {
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
   });
 
+
+  testWidgets('forecast-centre workspace is reachable and fails closed without API',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await tester.tap(find.text('مقارنة مراكز التنبؤ والمحطات'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('تتطلب مقارنة المحطات اتصالاً بواجهة API موثوقة'),
+      findsOneWidget,
+    );
+    expect(find.text('اختر محطتين على الأقل'), findsNothing);
+  });
+
+  testWidgets('authority access workspace is reachable and fails closed without API',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await tester.tap(find.text('مراجعة وصول السلطات'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('تتطلب مراجعة وصول السلطات جلسة مصادقاً عليها'),
+      findsOneWidget,
+    );
+    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+  });
 
 }
