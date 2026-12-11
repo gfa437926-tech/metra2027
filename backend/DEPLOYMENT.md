@@ -1,78 +1,83 @@
-# METRA API — Production deployment guide
+# METRA API — Deployment status and safe operating guide
 
-## Published image
+## Current implementation status
 
-The GitHub Actions workflow publishes the API container to:
+The ASP.NET Core API currently has one operational backend provider: Supabase. Local PostgreSQL persistence and a NITC provider/authentication adapter are **not implemented**. Selecting `local`, `nitc`, or an unknown provider intentionally leaves readiness unavailable (HTTP 503); do not bypass this fail-closed behavior.
 
-- `ghcr.io/gfa437926-tech/metra2027-api:latest` (main branch)
-- `ghcr.io/gfa437926-tech/metra2027-api:sha-<full-commit-sha>` (immutable commit tag)
+Consequently, this repository does not yet provide a fully operational local-only METRA trial backend. A local PostgreSQL database scaffold or a loopback HTTP URL does not make the API PostgreSQL-backed. Do not enter real operational observations into a setup that has not passed the end-to-end persistence and authorization checks.
 
-Use the immutable SHA tag for controlled releases. The image listens on TCP port `8080` and runs as the non-root ASP.NET container user.
+## User deployment constraints
 
-Publishing the image does not deploy it. A hosting provider/service and its deployment credentials must be configured separately.
+- Local Windows trial is the immediate target.
+- PostgreSQL is intended to be installed directly on Windows; Docker Desktop is not required for that database setup.
+- Supabase is deferred until a later approved stage.
+- NITC hosting is a future target.
+- Render is not a deployment target for this project.
 
-## Required host configuration
+No cloud host, local PostgreSQL provider, or NITC deployment is created by this document. Do not report deployment as complete until a real environment has been configured and verified.
 
-Set these variables in the API host's environment/secret manager:
+## Current Supabase provider configuration
 
-| Variable | Required | Notes |
-|---|---:|---|
-| `Supabase__Url` | Yes | `https://tbdnklyxjvbrilvnwgmq.supabase.co` |
-| `Supabase__ServiceRoleKey` | Yes | Secret; API server only |
-| `Authentication__Authority` | Recommended | `https://tbdnklyxjvbrilvnwgmq.supabase.co/auth/v1` |
-| `Authentication__Audience` | No | Defaults to `authenticated` |
-| `Cors__AllowedOrigins__0` | Yes for browser | Exact deployed Angular origin |
-| `Cors__AllowedOrigins__1` | Optional | Additional exact origin, if needed |
-| `ASPNETCORE_HTTP_PORTS` | No | Image defaults to `8080` |
+For environments explicitly approved to use the currently implemented Supabase provider, set:
 
-Do not expose `Supabase__ServiceRoleKey` to GitHub Pages, Angular, Flutter, or end users. Do not add it to a Docker build argument or image layer.
+| Variable | Purpose |
+|---|---|
+| `METRA_BACKEND_MODE=supabase` | Selects the only implemented operational provider |
+| `Supabase__Url` | HTTPS URL of the approved Supabase project |
+| `Supabase__ServiceRoleKey` | Server-only service-role secret |
+| `Authentication__Authority` | Optional issuer authority; defaults to Supabase Auth |
+| `Authentication__Audience` | JWT audience; defaults to `authenticated` |
+| `Cors__AllowedOrigins__0` | Exact browser origin, when browser access is used |
+| `ASPNETCORE_HTTP_PORTS` | Optional container port; defaults to `8080` |
 
-For GitHub Pages, the browser origin is `https://gfa437926-tech.github.io`. Add other origins only when they are actually used. CORS is not an authentication mechanism.
+Never expose `Supabase__ServiceRoleKey` to Flutter, Angular, browser bundles, end users, or source control. The client publishable/anon key is distinct from the server-only service-role key.
 
-## Host requirements
+Do not set the provider to Supabase for the immediate local-only trial unless that deployment choice is explicitly changed and approved.
 
-1. Run the published container image on a supported container host.
-2. Expose HTTPS publicly and forward traffic to container port `8080`.
-3. Configure all required variables above using the provider's secret/configuration interface.
-4. Configure a persistent, stable API base URL ending in `/api/v1`.
-5. Configure the Angular Pages workflow secrets `METRA_API_BASE_URL`, `METRA_SUPABASE_URL`, and `METRA_SUPABASE_ANON_KEY`. The anon/publishable key is client-visible by design and must be protected by correct Supabase RLS; it is not a service-role key.
-6. Configure Flutter with the same HTTPS API base URL and the appropriate Supabase publishable/anon client key through the mobile build configuration.
+## Local API process (not a complete local backend)
 
-No production host is currently specified in this repository. Do not infer one or report deployment as complete until a real host URL is supplied and verified.
+The API process can be launched from the repository root with the .NET 10 SDK:
 
-## Render Blueprint setup
+```powershell
+dotnet restore backend/Metra.Api/Metra.Api.csproj
+dotnet run --project backend/Metra.Api/Metra.Api.csproj
+```
 
-A repository-root `render.yaml` is provided for the API service. It uses the existing Dockerfile and build context, selects the Frankfurt region, binds the container to Render's public HTTP port, configures the exact GitHub Pages CORS origin, and uses the anonymous readiness endpoint for platform health checks, so an instance is not marked healthy until its server-side Supabase catalogue probe succeeds.
+The documented development launch profile listens on `http://localhost:5000`. Check `GET /api/v1/health` for process liveness and `GET /api/v1/ready` for dependency readiness.
 
-To create the host:
+A healthy liveness response only proves that the API process responds. Readiness must remain unavailable when the configured provider or required dependency is unavailable. Starting this process does **not** provide local PostgreSQL persistence, local JWT authority, or a working local-only sign-in flow.
 
-1. Sign in to Render and choose **New → Blueprint**.
-2. Connect `gfa437926-tech/metra2027` on branch `main` and select the repository-root `render.yaml`.
-3. Review the service and pricing/plan shown by Render before creating it.
-4. When prompted, provide the value for `Supabase__ServiceRoleKey` directly in Render's secret field. Never commit this value or paste it into chat.
-5. Create the Blueprint and wait for the first deployment to finish.
-6. Copy the actual `https://...` service URL assigned by Render. Do not assume a hostname from the service name.
-7. Verify `/api/v1/health` and then `/api/v1/ready`. The liveness endpoint proves the process is responding; the Render platform health check uses readiness and therefore also requires a successful server-side Supabase catalogue probe.
-8. Add the real API base URL (ending in `/api/v1`) to the GitHub Pages repository secret `METRA_API_BASE_URL`, and configure the matching mobile build setting. Keep the Supabase publishable key separate from the server-only service-role key.
+## Required work before local trial acceptance
 
-The Blueprint deliberately does not contain a service-role key. Render's `sync: false` prompts for it during initial Blueprint creation; if the Blueprint already exists, add or update the secret in the Render service's Environment settings. Creating this file in GitHub does not create a Render account, service, hostname, or deployment.
+1. Implement and test an explicitly selected PostgreSQL provider using the approved local database design; do not silently fall back to Supabase.
+2. Implement the matching local authentication/identity and authorization path, preserving server-side permission checks and fail-closed behavior.
+3. Verify persistence, idempotency, account/station isolation, review decisions, and audit behavior against a disposable local test database.
+4. Confirm the seven local catalogue capture families that currently lack server submission contracts remain clearly labelled local-only until approved contracts and server workflows exist.
+5. Verify reports, exports, and operational fault-ticket lifecycle only after their API contracts, permissions, and persistence behavior are implemented and tested.
+6. Run the complete Flutter test suite and clean-checkout Android/Web/iOS build validation. A smoke build is not a signed production release.
+7. Document backup/restore and operational recovery for the local PostgreSQL trial before using real data.
 
-## Post-deployment verification
+These are implementation and acceptance requirements, not claims that the work is already complete. Database schema, migrations, authentication authority, permission grants, RPCs, or remote deployment changes require separate approval.
 
-Run these checks against the real HTTPS host:
+## Future NITC deployment
 
-- `GET /api/v1/health` returns HTTP 200 and `status: healthy`.
-- `GET /api/v1/ready` returns HTTP 200 and `status: ready` only after a live server-authenticated read from the station catalogue succeeds. Missing/invalid credentials, unreachable Supabase, or an unavailable catalogue projection must return HTTP 503.
-- An invalid/missing bearer token cannot access protected station/observation routes.
-- A valid authenticated user can read only the station directory allowed by the API policy.
-- A user without station permission cannot submit or review an observation.
-- An authorized test user can submit a clearly identified test observation; retrying the same idempotency key does not create a duplicate.
-- Review/decision paths enforce the expected reviewer permission and audit trail.
-- Browser requests from the configured origin succeed; unconfigured origins are rejected by CORS.
-- Confirm no service-role key appears in client bundles, browser network responses, logs, or public repository files.
+NITC is a future hosting target. Before deployment, implement and approve the NITC-compatible provider/authentication configuration, document its actual network and secret-management requirements, and verify HTTPS/TLS, readiness, persistence, backups, monitoring, and restore procedures. Do not assume that selecting `nitc` currently provisions or connects a database.
 
-Use a dedicated test station/user and clearly marked test payload. Do not create fake meteorological observations in operational records.
+## Post-implementation verification
+
+Run these checks against the actual target environment:
+
+- `GET /api/v1/health` returns HTTP 200 and a healthy process status.
+- `GET /api/v1/ready` returns HTTP 200 only when the selected provider and required dependencies are genuinely available; otherwise it returns HTTP 503.
+- Missing or invalid authentication cannot access protected routes.
+- Users cannot read, submit, or review data outside their authorized station/account scope.
+- Retrying an observation with the same idempotency key does not create a duplicate.
+- Review decisions enforce reviewer permissions and create the expected audit record.
+- Client artifacts contain no server-only secrets.
+- A disposable test database can be backed up and restored successfully.
+
+Use dedicated test accounts, stations, and clearly marked test payloads. Never insert fabricated meteorological observations into operational records.
 
 ## Database safety
 
-The new Supabase project is the target for this application. Keep the legacy database untouched. Review each migration before applying it, take a backup/restore point as appropriate, and never use destructive SQL as part of routine deployment. This guide does not apply migrations or alter database contents.
+Keep the legacy database untouched. Review every proposed schema or migration change and obtain approval before applying it. Take a backup/restore point where appropriate. This guide does not create databases, apply migrations, alter permissions, or deploy services.
