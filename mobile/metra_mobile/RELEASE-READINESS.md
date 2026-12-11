@@ -103,3 +103,8 @@ No production database, schema, RLS, RPC, migration, secret, or cloud deployment
 ## Current candidate validation
 
 The Flutter client workflow is path-filtered to changes under `mobile/metra_mobile/` (or its workflow definitions). The local-PostgreSQL PR originally changed only backend/database paths, so its latest commits did not automatically receive a Flutter client run. This readiness-file update deliberately brings the Flutter path into the PR diff so analyze, the complete serial widget-test suite, and Web/Android/iOS smoke-build jobs run against the current candidate commit. Results must be read from that run; older client results from the PR base branch are not evidence that this candidate passed.
+
+
+## CI revalidation note (2026-12-12)
+
+The previous Client CI run `48879281624` stopped producing fresh job/artifact updates while GitHub continued to report the Android/Web and serial Flutter-test jobs as `in_progress`. Its iOS unsigned validation completed successfully, and the backend plus local PostgreSQL checks completed successfully. Do not treat the two stale jobs as passed. This commit changes the Flutter release-readiness file to trigger a fresh path-filtered Client CI run on the current PR head. Use only the new run's results and artifacts for candidate acceptance; if it stalls again, inspect the job diagnostics and runner status rather than promoting older artifacts.
