@@ -1,0 +1,48 @@
+-- Read-only smoke verification for the local METRA operational baseline.
+DO $verify$
+DECLARE missing text[] := ARRAY[]::text[];
+  item record;
+BEGIN
+  IF current_database() <> 'metra_local' THEN
+    RAISE EXCEPTION 'refusing_verification_outside_metra_local';
+  END IF;
+  FOR item IN SELECT * FROM (VALUES
+    ('countries','id'),('countries','country_code'),
+    ('meteorological_authorities','id'),('meteorological_authorities','country_id'),
+    ('metra_account_states','user_id'),('metra_account_states','account_state'),
+    ('metra_user_profiles','user_id'),('metra_role_catalogue','role_code'),
+    ('metra_role_permissions','permission_code'),
+    ('station_catalogue','id'),('station_catalogue','owner_authority_id'),
+    ('station_catalogue','country_id'),('station_catalogue','station_type'),
+    ('station_coordinates','station_id'),
+    ('authority_memberships','user_id'),('authority_memberships','authority_id'),
+    ('station_assignments','user_id'),('station_assignments','station_id'),
+    ('permission_grants','user_id'),('permission_grants','authority_id'),
+    ('station_audit_log','entity_id'),
+    ('authority_access_audit_events','authority_id'),
+    ('registration_requests','requested_station_id'),
+    ('registration_audit_events','request_id'),
+    ('metra_observations','payload'),('metra_observation_audit_events','observation_id')
+  ) AS required(table_name,column_name)
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns c
+      WHERE c.table_schema='public' AND c.table_name=item.table_name
+        AND c.column_name=item.column_name
+    ) THEN
+      missing := array_append(missing,'public.'||item.table_name||'.'||item.column_name);
+    END IF;
+  END LOOP;
+  IF to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NULL THEN
+    missing := array_append(missing,'public.metra_user_has_station_permission(uuid,uuid,text)');
+  END IF;
+  IF to_regprocedure('public.metra_user_has_authority_permission(uuid,uuid,text)') IS NULL THEN
+    missing := array_append(missing,'public.metra_user_has_authority_permission(uuid,uuid,text)');
+  END IF;
+  IF cardinality(missing)>0 THEN
+    RAISE EXCEPTION 'METRA local baseline incomplete: %',array_to_string(missing,', ')
+      USING ERRCODE='55000';
+  END IF;
+END
+$verify$;
+SELECT 'metra_local_operational_baseline_verified' AS result;

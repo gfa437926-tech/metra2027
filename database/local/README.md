@@ -1,63 +1,57 @@
-# Local PostgreSQL bootstrap (Windows)
+# METRA local PostgreSQL baseline (Windows)
 
-This folder provides a guarded way to create the **empty** local database named
-metra_local on PostgreSQL installed directly on Windows. Docker is not required.
+This is a local-only schema for the METRA API and Flutter trial. Install PostgreSQL directly on Windows; Docker is not required.
 
-## Important: database creation is not schema completion
+## Safety boundary
 
-The repository currently has incremental Supabase migrations 003–029, but no
-reviewed initial baseline schema. Those migrations assume tables and columns
-that are not defined by a complete baseline in this repository. They are not
-safe or sufficient to initialize a fresh PostgreSQL database.
+- Every schema script checks that the connected database is exactly `metra_local`.
+- The schema has no dependency on Supabase's `auth.users`, PostgREST, or a remote database.
+- Do not point these scripts at Supabase, NITC, the legacy INSERT database, or any remote host.
+- The baseline creates structures only; it inserts no users, stations, authorities, observations, credentials, or production data.
+- Run as a local PostgreSQL administrator. The API should use a dedicated non-superuser database role, never the postgres superuser. The runtime role is created by `scripts/local-postgres/setup-runtime-role.ps1`.
+- The existing Supabase migrations 003–029 are NOT local baseline scripts. They depend on Supabase-era objects, private functions, roles, and auth schema and must not be applied to this local database.
 
-These files deliberately do not invent missing tables or apply Supabase
-migrations to a local database. The script creates only the empty database.
-The API local-readiness endpoint can confirm connectivity; it does not prove
-that operational tables, workflows, or permissions are ready.
+## Create and initialize
 
-## Create the database
-
-1. Install PostgreSQL for Windows and ensure its bin directory (containing
-   psql.exe) is on PATH.
-2. Start the PostgreSQL Windows service.
-3. Open PowerShell in the repository root.
-4. Run:
-
-   powershell
-   .\scripts\local-postgres\create-database.ps1 -WhatIf
-   .\scripts\local-postgres\create-database.ps1
-
-The script accepts only loopback hosts, creates exactly metra_local, never
-drops/resets/overwrites an existing database, and stops if the database
-already exists or the server cannot be verified. PostgreSQL credentials are
-entered through normal local authentication; do not put passwords on the
-command line or in this repository.
-
-## Current limitation / next required backend work
-
-This is a safe database-creation foundation, **not a completed METRA schema**.
-Before the local app can perform real operational work, a reviewed initial
-schema must be derived from the complete API/domain contracts and all
-referenced SQL migrations, followed by local PostgreSQL implementations for
-the operational providers. The current local API foundation only verifies
-connectivity and issues a restricted bootstrap identity; operational services
-remain fail-closed.
-
-Do not run migrations 003–029 directly against this empty database. Do not
-point this script at Supabase, the legacy INSERT project, NITC, or any remote
-PostgreSQL host. No credentials or real user data belong in Git.
-
-## Verify the minimum authorization schema contract
-
-After the approved baseline schema and authorization function have been installed,
-run this read-only check:
+From the repository root in PowerShell:
 
 ```powershell
-.\scripts\local-postgres\verify-database.ps1
+.\scripts\local-postgres\create-database.ps1 -WhatIf
+.\scripts\local-postgres\create-database.ps1
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\002_core_baseline.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\seeds\001_role_catalogue.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\003_verify_operational_baseline.sql
 ```
 
-It checks the minimum tables/columns consumed by local account readiness and
-station-scoped authorization, including the station permission function. It
-fails with the missing contract items rather than silently accepting a partial
-schema. Passing this check does **not** certify observation, registration,
-assignment, audit, authority-access, or other operational workflows.
+The core baseline is idempotent for repeatable local setup. It never drops, truncates, or resets tables. Review the SQL before applying it to any database.
+
+## What the baseline contains
+
+- Country and meteorological-authority catalogues.
+- METRA account state and user profile projections; user IDs are opaque UUIDs supplied by the local API identity provider.
+- Role catalogue and explicit role-to-permission mapping.
+- Station catalogue and versioned coordinates.
+- Authority memberships, station assignments, and individual permission grants with validity windows.
+- Append-only station, authority-access, registration, and observation audit records.
+- Two-stage registration request storage and operational observation storage.
+- Fail-closed station, authority, and station-owner-authority permission predicates.
+
+## Important implementation status
+
+A schema baseline is not by itself a completed backend. The API's direct Npgsql providers for registration, authority access, station directory/review, assignments, user directory, audit, and observation workflows must be connected and tested against this schema before local readiness can report full operational readiness. Until each provider is implemented and verified, its endpoint must continue to fail closed with 503.
+
+The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account through a reviewed local administration workflow before using protected workflows.
+
+## Connection settings
+
+Use loopback only and the exact database name:
+
+```text
+METRA_BACKEND_MODE=local
+ConnectionStrings__MetraLocal=Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>
+Authentication__Local__SigningKey=<random-secret-at-least-32-bytes>
+Authentication__Local__BootstrapUserId=<existing-local-user-uuid>
+Authentication__Local__BootstrapPassword=<unique-password-at-least-16-characters>
+```
+
+Keep secrets outside source control. The API rejects non-loopback hosts and any database other than `metra_local`.

@@ -1,0 +1,59 @@
+[CmdletBinding(SupportsShouldProcess = $true)]
+param(
+    [string]$HostName = '127.0.0.1',
+    [ValidateRange(1, 65535)][int]$Port = 5432,
+    [string]$AdminUser = 'postgres'
+)
+$ErrorActionPreference = 'Stop'
+if ($HostName -notin @('127.0.0.1', 'localhost', '::1')) {
+    throw 'Refusing non-loopback PostgreSQL host.'
+}
+$psql = Get-Command psql -ErrorAction SilentlyContinue
+if (-not $psql) { throw 'psql was not found. Install PostgreSQL for Windows and add its bin directory to PATH.' }
+$env:PGHOST = $HostName
+$env:PGPORT = [string]$Port
+$env:PGUSER = $AdminUser
+$env:PGDATABASE = 'metra_local'
+$env:PGCONNECT_TIMEOUT = '5'
+$env:PGSSLMODE = 'disable'
+try {
+    $sql = @'
+DO $role$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'metra_local_api') THEN
+        EXECUTE 'CREATE ROLE metra_local_api NOLOGIN';
+    END IF;
+END
+$role$;
+ALTER ROLE metra_local_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT CONNECT ON DATABASE metra_local TO metra_local_api;
+GRANT USAGE ON SCHEMA public TO metra_local_api;
+GRANT SELECT ON TABLE
+    public.countries,
+    public.meteorological_authorities,
+    public.metra_account_states,
+    public.metra_user_profiles,
+    public.metra_role_catalogue,
+    public.metra_role_permissions,
+    public.station_catalogue,
+    public.station_coordinates,
+    public.authority_memberships,
+    public.station_assignments,
+    public.permission_grants,
+    public.metra_observations
+TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.metra_user_has_station_permission(uuid,uuid,text) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.metra_user_has_authority_permission(uuid,uuid,text) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.metra_user_has_station_owner_authority_permission(uuid,uuid,text) TO metra_local_api;
+'@
+    if ($PSCmdlet.ShouldProcess(($HostName + ':' + $Port + '/metra_local'), 'Create restricted METRA API role and set its password')) {
+        & $psql.Source -X -v ON_ERROR_STOP=1 -d metra_local -c $sql
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create or grant the restricted local API role.' }
+        & $psql.Source -X -v ON_ERROR_STOP=1 -d metra_local -c '\password metra_local_api'
+        if ($LASTEXITCODE -ne 0) { throw 'Could not set the local API role password.' }
+        Write-Host 'Restricted local API role configured. Keep its password outside source control.' -ForegroundColor Green
+    }
+}
+finally {
+    Remove-Item Env:PGHOST, Env:PGPORT, Env:PGUSER, Env:PGDATABASE, Env:PGCONNECT_TIMEOUT, Env:PGSSLMODE -ErrorAction SilentlyContinue
+}
