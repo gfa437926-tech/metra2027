@@ -96,7 +96,9 @@ builder.Services.AddScoped<IStationAuditService>(services => localMode
 builder.Services.AddScoped<IRegistrationSubmissionService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationSubmissionService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseRegistrationSubmissionService>(services));
-builder.Services.AddScoped<IRegistrationReviewService, SupabaseRegistrationReviewService>();
+builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
 builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
 builder.Services.AddOpenApi();
 

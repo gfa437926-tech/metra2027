@@ -49,6 +49,10 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/002_core_baseline.sql
           psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/002_core_baseline.sql
+      - name: Install local two-stage registration workflow
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/005_registration_workflow.sql
       - name: Seed approved role catalogue
         env:
           PGPASSWORD: postgres

@@ -20,7 +20,7 @@ BEGIN
     ('permission_grants','user_id'),('permission_grants','authority_id'),
     ('station_audit_log','entity_id'),
     ('authority_access_audit_events','authority_id'),
-    ('registration_requests','requested_station_id'),
+    ('registration_requests','requested_station_id'),('registration_requests','station_reviewed_by'),('registration_requests','system_reviewed_by'),
     ('registration_audit_events','request_id'),
     ('metra_observations','payload'),('metra_observation_audit_events','observation_id')
   ) AS required(table_name,column_name)
@@ -51,6 +51,13 @@ BEGIN
       ('system_admin','authority.access.revoke')
     )) < 9 THEN
     missing := array_append(missing,'reviewed local role-to-permission mappings');
+  END IF;
+  IF to_regprocedure('public.get_station_registration_queue(uuid,text,integer)') IS NULL
+     OR to_regprocedure('public.get_station_registration_audit(uuid,integer)') IS NULL
+     OR to_regprocedure('public.get_station_system_registration_queue(uuid,text,integer,uuid)') IS NULL
+     OR to_regprocedure('public.get_station_system_registration_audit(uuid,integer,uuid)') IS NULL
+     OR to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NULL THEN
+    missing := array_append(missing,'local two-stage registration workflow functions');
   END IF;
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');

@@ -110,6 +110,11 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
                     AND to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL
                     AND to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)') IS NOT NULL
                     AND to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NOT NULL
+                    AND to_regprocedure('public.get_station_registration_queue(uuid,text,integer)') IS NOT NULL
+                    AND to_regprocedure('public.get_station_registration_audit(uuid,integer)') IS NOT NULL
+                    AND to_regprocedure('public.get_station_system_registration_queue(uuid,text,integer,uuid)') IS NOT NULL
+                    AND to_regprocedure('public.get_station_system_registration_audit(uuid,integer,uuid)') IS NOT NULL
+                    AND to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL
                 """, connection)
             {
                 CommandTimeout = 5

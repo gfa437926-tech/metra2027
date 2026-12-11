@@ -63,6 +63,11 @@ GRANT EXECUTE ON FUNCTION public.metra_user_has_station_permission(uuid,uuid,tex
 GRANT EXECUTE ON FUNCTION public.metra_user_has_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_owner_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.get_station_audit_log(uuid,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_station_registration_queue(uuid,text,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_station_registration_audit(uuid,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_station_system_registration_queue(uuid,text,integer,uuid) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_station_system_registration_audit(uuid,integer,uuid) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz) TO metra_local_api;
 '@
     if ($PSCmdlet.ShouldProcess(($HostName + ':' + $Port + '/metra_local'), 'Create restricted METRA API role and set its password')) {
         & $psql.Source -X -v ON_ERROR_STOP=1 -d metra_local -c $sql
