@@ -1060,7 +1060,7 @@ BEGIN
     AND (p_target_kind='permission_grant' OR (g.revoked_at IS NULL AND(g.valid_to IS NULL OR g.valid_to>statement_timestamp())))
    ORDER BY g.created_at,g.id LIMIT p_limit;
  END IF;
-END $;
+END $function$;
 
 REVOKE ALL ON FUNCTION public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz) TO metra_local_api;
