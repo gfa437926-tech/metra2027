@@ -65,6 +65,19 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='station_assignments_no_overlapping_active_window') THEN
     missing := array_append(missing,'local station assignment workflow and overlap constraint');
   END IF;
+  IF to_regprocedure('public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NULL
+     OR to_regprocedure('public.decide_authority_membership(uuid,uuid,uuid,text,text,timestamptz)') IS NULL
+     OR to_regprocedure('public.revoke_authority_membership(uuid,uuid,uuid,text,timestamptz)') IS NULL
+     OR to_regprocedure('public.request_authority_permission_grant(uuid,uuid,text,text,timestamptz,timestamptz)') IS NULL
+     OR to_regprocedure('public.decide_authority_permission_grant(uuid,uuid,uuid,text,text,timestamptz)') IS NULL
+     OR to_regprocedure('public.revoke_authority_permission_grant(uuid,uuid,uuid,text,timestamptz)') IS NULL
+     OR to_regprocedure('public.get_authority_catalogue()') IS NULL
+     OR to_regprocedure('public.get_authority_membership_roles(uuid)') IS NULL
+     OR to_regprocedure('public.get_authority_permission_options(uuid,uuid)') IS NULL
+     OR to_regprocedure('public.get_authority_access_audit(uuid,uuid,integer)') IS NULL
+     OR to_regprocedure('public.get_authority_access_queue(uuid,text,uuid,integer)') IS NULL THEN
+    missing := array_append(missing,'local authority access lifecycle and read-model functions');
+  END IF;
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;

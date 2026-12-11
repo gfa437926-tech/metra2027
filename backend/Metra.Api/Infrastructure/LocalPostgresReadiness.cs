@@ -118,6 +118,17 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
                     AND to_regprocedure('public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL
                     AND to_regprocedure('public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL
                     AND to_regprocedure('public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.decide_authority_membership(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.revoke_authority_membership(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.request_authority_permission_grant(uuid,uuid,text,text,timestamptz,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.decide_authority_permission_grant(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.revoke_authority_permission_grant(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL
+                    AND to_regprocedure('public.get_authority_catalogue()') IS NOT NULL
+                    AND to_regprocedure('public.get_authority_membership_roles(uuid)') IS NOT NULL
+                    AND to_regprocedure('public.get_authority_permission_options(uuid,uuid)') IS NOT NULL
+                    AND to_regprocedure('public.get_authority_access_audit(uuid,uuid,integer)') IS NOT NULL
+                    AND to_regprocedure('public.get_authority_access_queue(uuid,text,uuid,integer)') IS NOT NULL
                 """, connection)
             {
                 CommandTimeout = 5

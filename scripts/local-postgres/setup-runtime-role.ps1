@@ -71,6 +71,17 @@ GRANT EXECUTE ON FUNCTION public.decide_metra_registration_for_station(uuid,uuid
 GRANT EXECUTE ON FUNCTION public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_authority_access_queue(uuid,text,uuid,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_authority_access_audit(uuid,uuid,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_authority_permission_options(uuid,uuid) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_authority_membership_roles(uuid) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_authority_catalogue() TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.revoke_authority_permission_grant(uuid,uuid,uuid,text,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.decide_authority_permission_grant(uuid,uuid,uuid,text,text,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.request_authority_permission_grant(uuid,uuid,text,text,timestamptz,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.revoke_authority_membership(uuid,uuid,uuid,text,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.decide_authority_membership(uuid,uuid,uuid,text,text,timestamptz) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz) TO metra_local_api;
 '@
     if ($PSCmdlet.ShouldProcess(($HostName + ':' + $Port + '/metra_local'), 'Create restricted METRA API role and set its password')) {
         & $psql.Source -X -v ON_ERROR_STOP=1 -d metra_local -c $sql

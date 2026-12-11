@@ -24,6 +24,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.True(new LocalPostgresRegistrationSubmissionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresRegistrationReviewService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationAssignmentService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresAuthorityAccessService(configuration).IsConfigured);
     }
 
     [Theory]
@@ -43,6 +44,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.False(new LocalPostgresRegistrationSubmissionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresRegistrationReviewService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationAssignmentService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresAuthorityAccessService(configuration).IsConfigured);
     }
 
     private static IConfiguration BuildConfiguration(string connectionString) =>

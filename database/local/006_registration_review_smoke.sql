@@ -36,13 +36,17 @@ INSERT INTO public.metra_account_states(user_id,account_state) VALUES
   ('40000000-0000-0000-0000-000000000001','active'),
   ('40000000-0000-0000-0000-000000000002','active'),
   ('40000000-0000-0000-0000-000000000003','pending'),
-  ('40000000-0000-0000-0000-000000000004','active');
+  ('40000000-0000-0000-0000-000000000004','active'),
+  ('40000000-0000-0000-0000-000000000005','active'),
+  ('40000000-0000-0000-0000-000000000006','active');
 
 INSERT INTO public.metra_user_profiles(user_id,first_name,father_name,last_name) VALUES
   ('40000000-0000-0000-0000-000000000001','Station','Review','User'),
   ('40000000-0000-0000-0000-000000000002','System','Review','User'),
   ('40000000-0000-0000-0000-000000000003','New','Observer','User'),
-  ('40000000-0000-0000-0000-000000000004','Second','Observer','User');
+  ('40000000-0000-0000-0000-000000000004','Second','Observer','User'),
+  ('40000000-0000-0000-0000-000000000005','Authority','Reviewer','User'),
+  ('40000000-0000-0000-0000-000000000006','Membership','Applicant','User');
 
 INSERT INTO public.authority_memberships(
   user_id,authority_id,membership_role_code,approval_status,valid_from,
@@ -59,6 +63,10 @@ INSERT INTO public.authority_memberships(
   ('40000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001',
    'observer','approved',statement_timestamp()-interval '1 day',
    '40000000-0000-0000-0000-000000000004','CI fixture membership',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001',
+   'system_admin','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000005','CI fixture membership',
    '40000000-0000-0000-0000-000000000002',statement_timestamp());
 
 INSERT INTO public.station_assignments(
@@ -97,6 +105,14 @@ INSERT INTO public.permission_grants(
   ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',
    'users.station.manage','approved',statement_timestamp()-interval '1 day',
    '40000000-0000-0000-0000-000000000002','CI fixture permission',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001',
+   'authority.access.review','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000005','CI fixture permission',
+   '40000000-0000-0000-0000-000000000002',statement_timestamp()),
+  ('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001',
+   'authority.access.revoke','approved',statement_timestamp()-interval '1 day',
+   '40000000-0000-0000-0000-000000000005','CI fixture permission',
    '40000000-0000-0000-0000-000000000002',statement_timestamp());
 
 INSERT INTO public.registration_requests(
@@ -116,6 +132,8 @@ DECLARE
   v_count integer;
   v_assignment_id uuid;
   v_assignment_status text;
+  v_membership_id uuid;
+  v_grant_id uuid;
 BEGIN
   IF NOT public.metra_user_has_station_permission(
     '40000000-0000-0000-0000-000000000001',
@@ -255,6 +273,107 @@ BEGIN
     SELECT 1 FROM public.station_assignments
     WHERE id=v_assignment_id AND approval_status='revoked'
   ) THEN RAISE EXCEPTION 'station assignment was not revoked'; END IF;
+
+  -- Authority membership and permission-grant lifecycle.
+  SELECT public.request_authority_membership(
+    '40000000-0000-0000-0000-000000000006',
+    '20000000-0000-0000-0000-000000000001',
+    'observer','40000000-0000-0000-0000-000000000006',
+    'CI authority membership request',statement_timestamp(),NULL
+  ) INTO v_membership_id;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_queue(
+    '20000000-0000-0000-0000-000000000001','membership',
+    '40000000-0000-0000-0000-000000000005',100
+  ) item
+  WHERE item->>'id'=v_membership_id::text;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'authority membership queue projection failed'; END IF;
+
+  SELECT public.decide_authority_membership(
+    v_membership_id,'20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000005',
+    'approve','CI authority membership approved',statement_timestamp()
+  ) INTO v_result;
+  IF v_result <> 'committed' THEN RAISE EXCEPTION 'authority membership approval failed: %',v_result; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_queue(
+    '20000000-0000-0000-0000-000000000001','membership_active',
+    '40000000-0000-0000-0000-000000000005',100
+  ) item
+  WHERE item->>'id'=v_membership_id::text;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'active authority membership directory failed'; END IF;
+
+  SELECT public.request_authority_permission_grant(
+    '40000000-0000-0000-0000-000000000002',
+    '20000000-0000-0000-0000-000000000001',
+    'authority.access.revoke','CI authority permission request',
+    statement_timestamp(),NULL
+  ) INTO v_grant_id;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_queue(
+    '20000000-0000-0000-0000-000000000001','permission_grant',
+    '40000000-0000-0000-0000-000000000005',100
+  ) item
+  WHERE item->>'id'=v_grant_id::text;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'authority permission queue projection failed'; END IF;
+
+  SELECT public.decide_authority_permission_grant(
+    v_grant_id,'20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000005',
+    'approve','CI authority permission approved',statement_timestamp()
+  ) INTO v_result;
+  IF v_result <> 'committed' THEN RAISE EXCEPTION 'authority permission approval failed: %',v_result; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_queue(
+    '20000000-0000-0000-0000-000000000001','permission_grant_active',
+    '40000000-0000-0000-0000-000000000005',100
+  ) item
+  WHERE item->>'id'=v_grant_id::text;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'active authority permission directory failed'; END IF;
+
+  SELECT public.revoke_authority_permission_grant(
+    v_grant_id,'20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000005',
+    'CI authority permission revocation',statement_timestamp()
+  ) INTO v_result;
+  IF v_result <> 'committed' THEN RAISE EXCEPTION 'authority permission revocation failed: %',v_result; END IF;
+
+  SELECT public.revoke_authority_membership(
+    v_membership_id,'20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000005',
+    'CI authority membership revocation',statement_timestamp()
+  ) INTO v_result;
+  IF v_result <> 'committed' THEN RAISE EXCEPTION 'authority membership revocation failed: %',v_result; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_audit(
+    '20000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000005',200
+  );
+  IF v_count <> 7 THEN RAISE EXCEPTION 'authority access audit trail incomplete: %',v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.get_authority_catalogue();
+  IF v_count <> 1 THEN RAISE EXCEPTION 'authority catalogue projection failed'; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_membership_roles('20000000-0000-0000-0000-000000000001');
+  IF v_count < 3 THEN RAISE EXCEPTION 'authority membership roles projection failed'; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_permission_options(
+    '20000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000005'
+  );
+  IF v_count < 2 THEN RAISE EXCEPTION 'authority permission options projection failed'; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.get_authority_access_queue(
+    '20000000-0000-0000-0000-000000000001','membership_active',
+    '40000000-0000-0000-0000-000000000005',100
+  ) item
+  WHERE item->>'id'=v_membership_id::text;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'revoked authority membership remained active'; END IF;
+
 END
 $test$;
 
