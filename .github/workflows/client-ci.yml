@@ -18,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: client-ci-${{ github.event.pull_request.number || github.ref }}
+  # Isolate each candidate commit so a GitHub runner-stalled older attempt cannot block the newest PR validation.
+  group: client-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
