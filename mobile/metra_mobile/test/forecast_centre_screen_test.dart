@@ -34,7 +34,9 @@ void main() {
       expect(request.method, 'GET');
       expect(request.url.path, '/api/v1/stations');
       expect(request.url.queryParameters['limit'], '500');
-      expect(request.url.queryParameters['offset'], '0');
+      if (request.url.queryParameters['offset'] != '0') {
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      }
       return http.Response(
         jsonEncode([
           _station(
@@ -117,7 +119,11 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async => http.Response(jsonEncode(rows), 200)),
+      client: MockClient((request) async => http.Response(
+        request.url.queryParameters['offset'] == '0' ? jsonEncode(rows) : '[]',
+        200,
+        headers: {'content-type': 'application/json'},
+      )),
     );
     addTearDown(api.close);
 
@@ -148,7 +154,10 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async {
+      client: MockClient((request) async {
+        if (request.url.queryParameters['offset'] != '0') {
+          return http.Response('[]', 200);
+        }
         requestCount++;
         final rows = requestCount == 1
             ? [
