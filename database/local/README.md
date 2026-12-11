@@ -23,7 +23,7 @@ psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\se
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\003_verify_operational_baseline.sql
 ```
 
-The core baseline is idempotent for repeatable local setup. It never drops, truncates, or resets tables. Review the SQL before applying it to any database.
+The core baseline and reviewed role seed are idempotent for repeatable local setup. They never drop, truncate, or reset tables. The permission seed contains only role mappings already present in repository migrations; it does not grant permissions to any user. No observation role mapping is seeded because the checked-in source does not define one. Review the SQL before applying it to any database.
 
 ## What the baseline contains
 

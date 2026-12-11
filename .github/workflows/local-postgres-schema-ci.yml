@@ -53,6 +53,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/seeds/001_role_catalogue.sql
+      - name: Seed reviewed role-to-permission mappings
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/004_seed_role_permissions.sql
       - name: Verify authorization and operational contracts
         env:
           PGPASSWORD: postgres

@@ -39,6 +39,19 @@ BEGIN
   IF to_regprocedure('public.metra_user_has_authority_permission(uuid,uuid,text)') IS NULL THEN
     missing := array_append(missing,'public.metra_user_has_authority_permission(uuid,uuid,text)');
   END IF;
+  IF (SELECT count(*) FROM public.metra_role_permissions WHERE (role_code,permission_code) IN (
+      ('network_director','stations.catalogue.review'),
+      ('station_head','registrations.station.approve'),
+      ('system_admin','registrations.system.approve'),
+      ('station_head','users.station.view'),
+      ('system_admin','users.station.view'),
+      ('station_head','users.station.manage'),
+      ('system_admin','users.station.manage'),
+      ('system_admin','authority.access.review'),
+      ('system_admin','authority.access.revoke')
+    )) < 9 THEN
+    missing := array_append(missing,'reviewed local role-to-permission mappings');
+  END IF;
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;
