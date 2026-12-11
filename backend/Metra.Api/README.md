@@ -58,7 +58,7 @@ The local token endpoint is `POST /api/v1/auth/local/token` with JSON body `{"pa
 
 `GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified the configured local identity settings and opened a bounded connection to `metra_local` to execute `SELECT 1`. It also verifies the reviewed local core tables and station permission functions. It does not certify registration, authority-access, assignment, or audit workflows.
 
-This is the first provider foundation, not a completed local backend. Direct PostgreSQL implementations of the station directory, observation submission/review, registration, assignment, audit, and station authorization interfaces remain outstanding. They must be implemented against the existing approved schema without weakening fail-closed authorization or changing API contracts.
+This is an operational-provider baseline, not a completed local backend. Direct Npgsql implementations are present for station authorization and directory reads, station-user directory and audit projection, observation submission/review/queue, registration submission and two-stage review, station assignment lifecycle, and authority membership/permission-grant lifecycle. Station catalogue review is still registered to the Supabase provider and is not implemented for local mode; that workflow must remain unavailable/fail-closed until a reviewed local provider exists. Local authentication remains a single configured bootstrap identity: there is no multi-user local sign-up/password-login or local credential-administration workflow. The local trial is therefore not ready for general staff onboarding or production use.
 
 ## Hosting configuration
 
