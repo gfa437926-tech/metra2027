@@ -6,8 +6,9 @@ namespace Metra.Api.Infrastructure;
 
 /// <summary>
 /// Local PostgreSQL implementation of the existing station permission contract.
-/// It invokes the reviewed database predicate and never falls back to a permissive
-/// application-side interpretation. The database role must already have EXECUTE.
+/// Station-scoped checks invoke the reviewed database predicate; owner-authority
+/// checks evaluate the same active-account, membership, role, and individual-grant
+/// conditions directly with parameterized SQL. Missing data or database errors deny.
 /// </summary>
 public sealed class LocalPostgresStationAuthorizationService : IStationAuthorizationService
 {
@@ -52,13 +53,48 @@ public sealed class LocalPostgresStationAuthorizationService : IStationAuthoriza
             "SELECT public.metra_user_has_station_permission(@user_id, @station_id, @permission_code)",
             userId, stationId, permissionCode, cancellationToken);
 
-    // The station-owner-authority predicate has a distinct contract and is not
-    // substituted with the broader authority predicate. Keep it denied until its
-    // exact reviewed SQL function and local EXECUTE grant are verified.
     public Task<bool> HasStationOwnerAuthorityPermissionAsync(
         Guid userId, Guid stationId, string permissionCode,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(false);
+        EvaluateAsync("""
+            SELECT COALESCE(EXISTS (
+                SELECT 1
+                  FROM public.metra_account_states AS account
+                  JOIN public.station_catalogue AS station
+                    ON station.id = @station_id
+                  JOIN public.meteorological_authorities AS authority
+                    ON authority.id = station.owner_authority_id
+                   AND authority.country_id = station.country_id
+                  JOIN public.countries AS country
+                    ON country.id = station.country_id
+                  JOIN public.authority_memberships AS membership
+                    ON membership.user_id = account.user_id
+                   AND membership.authority_id = authority.id
+                  JOIN public.metra_role_catalogue AS role
+                    ON role.role_code = membership.membership_role_code
+                   AND role.is_active = TRUE
+                  JOIN public.metra_role_permissions AS role_permission
+                    ON role_permission.role_code = role.role_code
+                   AND role_permission.permission_code = @permission_code
+                  JOIN public.permission_grants AS permission
+                    ON permission.user_id = account.user_id
+                   AND permission.authority_id = authority.id
+                   AND permission.permission_code = @permission_code
+                 WHERE account.user_id = @user_id
+                   AND account.account_state = 'active'
+                   AND station.is_demo = FALSE
+                   AND authority.is_active = TRUE
+                   AND country.is_active = TRUE
+                   AND membership.approval_status = 'approved'
+                   AND membership.valid_from <= statement_timestamp()
+                   AND (membership.valid_to IS NULL OR membership.valid_to > statement_timestamp())
+                   AND permission.approval_status = 'approved'
+                   AND permission.revoked_at IS NULL
+                   AND permission.valid_from <= statement_timestamp()
+                   AND (permission.valid_to IS NULL OR permission.valid_to > statement_timestamp())
+            ), FALSE)
+            """,
+            userId, stationId, permissionCode, cancellationToken);
 
     private async Task<bool> EvaluateAsync(
         string sql, Guid userId, Guid stationId, string permissionCode,
