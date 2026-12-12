@@ -11,6 +11,15 @@ import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -46,6 +55,10 @@ void main() {
 
     final search = tester.widget<TextFormField>(find.byType(TextFormField));
     expect(search.enabled, isTrue);
+    await _scrollUntilVisible(
+      tester,
+      find.text('السجلات المحلية على هذا الجهاز'),
+    );
     expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'), findsOneWidget);
 
@@ -118,7 +131,7 @@ void main() {
     final approval = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-حالة الاعتماد')),
     );
-    expect(approval.enabled, isFalse);
+    expect(approval.onChanged, isNull);
   });
 
   testWidgets('allows selecting a report category without loading fake data',
@@ -133,6 +146,7 @@ void main() {
     await tester.tap(find.text('الرصد الساعي').last);
     await tester.pumpAndSettle();
 
+    await _scrollUntilVisible(tester, find.text('مصدر التقارير غير مفعّل'));
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
   });
 
@@ -150,6 +164,7 @@ void main() {
     expect(find.text('التحليل المناخي'), findsOneWidget);
     expect(find.text('محطات المقارنة المتعددة'), findsOneWidget);
     expect(find.text('النطاق الساعي UTC'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('مصدر التقارير غير مفعّل'));
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-النطاق الساعي UTC')),
@@ -199,6 +214,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مصدر التقارير غير مفعّل'), findsOneWidget);
+    await _scrollUntilVisible(
+      tester,
+      find.text('السجلات المحلية على هذا الجهاز'),
+    );
     expect(find.text('السجلات المحلية على هذا الجهاز'), findsOneWidget);
     expect(find.textContaining('غير مرسلة وغير معتمدة'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'), findsOneWidget);
@@ -234,6 +253,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 2'));
     expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
 
     await tester.tap(find.byKey(
@@ -332,6 +352,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _scrollUntilVisible(tester, find.text('rainfall'));
     await tester.tap(find.text('rainfall'));
     await tester.pumpAndSettle();
 
@@ -368,7 +389,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const Key('reports-copy-local-csv')));
+    await _scrollUntilVisible(
+      tester,
+      find.byKey(const Key('reports-copy-local-csv')),
+    );
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await tester.pumpAndSettle();
 
@@ -458,6 +482,21 @@ void main() {
     );
     expect(await store.flush(), isTrue);
 
+    var clipboardText = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardText = (call.arguments as Map)['text'] as String? ?? '';
+        return null;
+      }
+      if (call.method == 'Clipboard.getData') return {'text': clipboardText};
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -475,9 +514,8 @@ void main() {
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await tester.pumpAndSettle();
 
-    final clipboard = await Clipboard.getData('text/plain');
-    expect(clipboard?.text, contains('"-12"'));
-    expect(clipboard?.text, contains("'=HYPERLINK"));
+    expect(clipboardText, contains('"-12"'));
+    expect(clipboardText, contains("'=HYPERLINK"));
   });
 
   testWidgets('reset clears a manually selected local report station', (
@@ -508,6 +546,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _scrollUntilVisible(
+      tester,
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+    );
     expect(
       find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
       findsOneWidget,
