@@ -221,7 +221,8 @@ void main() {
     print('METRA_DIAG daily-preview: after dialog transition');
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
-    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    // The same field label remains in the form and is repeated in the preview dialog.
+    expect(find.text('درجة الحرارة الصغرى'), findsNWidgets(2));
     expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
     expect(networkCalls, 0);
     api.close();
