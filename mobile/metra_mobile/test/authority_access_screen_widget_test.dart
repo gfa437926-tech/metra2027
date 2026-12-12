@@ -92,13 +92,12 @@ void main() {
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
   ));
   await tester.pumpAndSettle();
-  expect(find.text('سلطة ألف'), findsOneWidget);
-  // Wait for the loaded authority selector itself; the DropdownButton hint
-  // is not a stable finder across Flutter Material rendering versions.
+  // Closed DropdownButton renders its hint, not its menu items.
   await _pumpUntilFound(tester, find.byWidgetPredicate((widget) => widget is DropdownButton));
 
   await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
   await tester.pumpAndSettle();
+  expect(find.text('سلطة ألف'), findsOneWidget);
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
 
