@@ -34,14 +34,20 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isNotEmpty) {
     await tester.ensureVisible(finder.first);
   } else {
-    final scrollables = find.byType(Scrollable);
-    if (scrollables.evaluate().isNotEmpty) {
-      await tester.scrollUntilVisible(
-        finder,
-        300,
-        scrollable: scrollables.last,
+    final verticalScrollables = tester
+        .widgetList<Scrollable>(find.byType(Scrollable))
+        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+        .toList(growable: false);
+    if (verticalScrollables.isEmpty) {
+      throw TestFailure(
+        'Target was not built and the screen has no vertical scrollable: $finder',
       );
     }
+    await tester.scrollUntilVisible(
+      finder,
+      300,
+      scrollable: find.byWidget(verticalScrollables.last),
+    );
   }
   await tester.pumpAndSettle();
 }
