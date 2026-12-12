@@ -70,11 +70,11 @@ void main() {
     accessTokenProvider: () async => 'reviewer-token',
     client: MockClient((request) async {
       requests.add(request);
-      if (request.method == 'GET' && request.url.path == '/api/v1/authorities') {
+      if (request.method == 'GET' && request.url.path.endsWith('/api/v1/authorities')) {
         return http.Response(jsonEncode([
           {'id': authorityId, 'name_ar': 'سلطة ألف'},
           {'id': '33333333-3333-4333-8333-333333333333', 'name_ar': 'سلطة باء'},
-        ]), 200);
+        ]), 200, headers: {'content-type': 'application/json'});
       }
       if (request.method == 'GET' && request.url.path.endsWith('/access-queue')) {
         return http.Response(jsonEncode([
@@ -84,7 +84,7 @@ void main() {
       if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
         return decision.future;
       }
-      return http.Response('{}', 200);
+      return http.Response('{}', 200, headers: {'content-type': 'application/json'});
     }),
   );
 
@@ -92,6 +92,7 @@ void main() {
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
   ));
   await tester.pumpAndSettle();
+  expect(find.text('سلطة ألف'), findsOneWidget);
   // Wait for the loaded authority selector itself; the DropdownButton hint
   // is not a stable finder across Flutter Material rendering versions.
   await _pumpUntilFound(tester, find.byWidgetPredicate((widget) => widget is DropdownButton));
@@ -126,10 +127,10 @@ void main() {
 
   testWidgets('replacing API client reloads authority catalogue and clears selection', (tester) async {
     http.Client makeClient(String authorityName) => MockClient((request) async {
-      expect(request.url.path, '/api/v1/authorities');
+      expect(request.url.path.endsWith('/api/v1/authorities'), isTrue);
       return http.Response(jsonEncode([
         {'id': authorityId, 'name_ar': authorityName},
-      ]), 200);
+      ]), 200, headers: {'content-type': 'application/json'});
     });
 
     final firstClient = MetraApiClient(
