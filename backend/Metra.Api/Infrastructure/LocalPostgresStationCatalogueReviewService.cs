@@ -79,7 +79,7 @@ public sealed class LocalPostgresStationCatalogueReviewService : IStationCatalog
                 !await HasReviewGrantAsync(connection, transaction, actorUserId, cancellationToken))
                 return new(true, false, HttpStatusCode.Forbidden, null);
 
-            string afterJson;
+            string? afterJson;
             await using (var update = new NpgsqlCommand("""
                 UPDATE public.station_catalogue
                    SET approval_status = @decision,
@@ -91,9 +91,11 @@ public sealed class LocalPostgresStationCatalogueReviewService : IStationCatalog
             {
                 update.Parameters.AddWithValue("decision", request.Decision!);
                 update.Parameters.AddWithValue("station_id", stationId);
-                afterJson = await update.ExecuteScalarAsync(cancellationToken) as string
-                    ?? throw new NpgsqlException("station_review_transition_not_applied");
+                afterJson = await update.ExecuteScalarAsync(cancellationToken) as string;
             }
+
+            if (afterJson is null)
+                return new(true, false, HttpStatusCode.Conflict, null);
 
             await using (var audit = new NpgsqlCommand("""
                 INSERT INTO public.station_audit_log
