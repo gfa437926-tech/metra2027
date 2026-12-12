@@ -8,11 +8,18 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    250,
-    scrollable: find.byType(Scrollable).first,
-  );
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder.first);
+  } else {
+    final scrollables = find.byType(Scrollable);
+    if (scrollables.evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        250,
+        scrollable: scrollables.first,
+      );
+    }
+  }
   await tester.pumpAndSettle();
   expect(finder, findsOneWidget);
 }
