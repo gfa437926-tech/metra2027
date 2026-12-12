@@ -19,7 +19,7 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   while (finder.evaluate().isEmpty && elapsed < timeout) {
     final scrollables = find.byType(Scrollable);
     if (scrollables.evaluate().isNotEmpty) {
-      await tester.drag(scrollables.first, const Offset(0, -250));
+      await tester.drag(scrollables.last, const Offset(0, -250));
     }
     await tester.pump(interval);
     elapsed += interval;
@@ -107,6 +107,7 @@ void main() {
               }
             ]) : '[]',
             200,
+            headers: {'content-type': 'application/json'},
           )),
     );
     addTearDown(api.close);
