@@ -69,14 +69,13 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 
 ## Verified in repository/CI
 
-- Flutter source, RTL application shell, authentication gate, station directory and account/station workspaces.
-- Hourly, daily and phenomenon observation flows use existing .NET validation/submission contracts.
-- Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
-- Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
-- Authenticated API calls have bounded token/send/read waits and do not follow redirects.
-- API and Supabase client configuration are validated before the authenticated application is opened.
-- Backend observation validators and submission domain validation have corresponding .NET tests.
-- Latest candidate commit `531dca954a121d53ce769ae15d5ae5e31e20313e`: Backend build and local PostgreSQL schema/smoke workflows passed (runs `48950498740` and `48950498842`). Flutter analyze passed; Web/Android smoke build and iOS unsigned validation passed in Client CI run `48950498757`. The serial Flutter test step was still running at the time this note was written and is not counted as passed.
+Latest candidate: `442c00837ccb8d54283337aab372eae6836c11a8` on PR #78.
+
+- Backend build passed in Client CI companion workflow run `49027586764`.
+- Local PostgreSQL schema/smoke passed in workflow run `49027586783`.
+- Flutter dependency resolution, `flutter analyze --no-fatal-infos`, Web release build, Web self-contained renderer/bootstrap check, Android manifest hardening helper tests, Android runner identity checks, and Android/iOS source audits completed successfully in Client CI run `49027586955`.
+- The serial Flutter test command, Android release smoke APK build, and unsigned iOS build had not reached a reported terminal result when this readiness record was refreshed. They are not counted as passed.
+- The above are CI checks only. They do not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial.
 
 ## Additional hardening in the current PR
 
