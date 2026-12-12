@@ -94,8 +94,7 @@ void main() {
     await tester.tap(find.text('اعتماد').last);
     // Let the confirmation route finish its reverse transition before
     // selecting the queue action button (the dialog button has the same text).
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(decisionCalls, 1);
     final reviewButton = find.widgetWithText(FilledButton, 'اعتماد').last;

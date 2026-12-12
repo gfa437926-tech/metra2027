@@ -111,7 +111,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('الرصد الساعي'), findsOneWidget);
     expect(find.text('التحقق وإرسال الرصد الساعي'), findsOneWidget);
     expect(find.byType(FilledButton), findsWidgets);
@@ -129,7 +130,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('الرصد اليومي'), findsOneWidget);
     expect(find.text('التحقق وإرسال الرصد اليومي'), findsOneWidget);
     api.close();
@@ -150,7 +152,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byKey(const Key('daily-sample-data')));
     // Updating all daily field controllers can leave cursor/field tickers active;
@@ -186,7 +189,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byKey(const Key('daily-sample-data')));
     // Updating all daily field controllers can leave cursor/field tickers active;
@@ -662,7 +666,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.byKey(const Key('metra-observation-submit')));
       await tester.pump();
@@ -696,7 +701,8 @@ void main() {
         headers: {'content-type': 'application/json'},
       ));
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
       expect(drafts.get(stationId, 'hourly'), isNotNull);
       expect(drafts.get(nextStationId, 'hourly'), isNull);
@@ -848,7 +854,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('مسودة محلية فقط'), findsOneWidget);
       expect(find.text('تجاهل المسودة المحلية'), findsOneWidget);
       api.close();
@@ -871,13 +878,16 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('تجاهل المسودة المحلية'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     // Confirm dialog required before draft is cleared.
     expect(find.text('تجاهل المسودة المحلية؟'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'تجاهل المسودة'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('مسودة محلية فقط'), findsNothing);
     expect(ObservationDraftStore.instance.get(stationId, 'hourly'), isNull);
     api.close();
@@ -998,7 +1008,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('مسودة محلية فقط'), findsOneWidget);
 
     await tester.pumpWidget(
@@ -1008,7 +1019,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     // Draft for the new station is restored; values are station-isolated.
     expect(find.textContaining('مسودة محلية فقط'), findsOneWidget);
     expect(
@@ -1054,7 +1066,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     final submit = find.text('التحقق وإرسال الرصد الساعي');
     await tester.ensureVisible(submit);
@@ -1063,7 +1076,8 @@ void main() {
     // While in-flight the label switches to the loading state.
     expect(find.text('جارٍ الإرسال...'), findsWidgets);
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(validateCalls, greaterThanOrEqualTo(1));
     api.close();
   });
@@ -1120,7 +1134,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
       final submitKey = find.byKey(const Key('metra-observation-submit'));
       await tester.ensureVisible(submitKey);
       await tester.tap(submitKey);
@@ -1153,7 +1168,8 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
       drafts.setActiveAccountKey('account-A');
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],

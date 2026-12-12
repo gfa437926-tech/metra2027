@@ -26,6 +26,7 @@ grep -Fq "decide_station_assignment" "$endpoint"
 grep -Fq "revoke_station_assignment" "$endpoint"
 grep -Fq "RevokeStationAssignment" "$endpoint"
 grep -Fq "app.MapStationAssignmentEndpoints();" "$program"
-grep -Fq "IStationAssignmentService, SupabaseStationAssignmentService" "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseStationAssignmentService>' "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresStationAssignmentService>' "$program"
 
 echo "Station assignment workflow security contract verified."

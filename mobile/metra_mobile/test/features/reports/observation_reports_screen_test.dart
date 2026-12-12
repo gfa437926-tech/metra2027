@@ -368,6 +368,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('reports-copy-local-csv')));
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await tester.pumpAndSettle();
 
@@ -429,6 +430,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('reports-copy-local-csv')));
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await tester.pumpAndSettle();
 
@@ -469,6 +471,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('reports-copy-local-csv')));
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await tester.pumpAndSettle();
 
@@ -576,6 +579,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('reports-copy-local-csv')));
     await tester.tap(find.byKey(const Key('reports-copy-local-csv')));
     await clipboardWriteStarted.future;
     store.setActiveAccountKey('reports-next-owner');

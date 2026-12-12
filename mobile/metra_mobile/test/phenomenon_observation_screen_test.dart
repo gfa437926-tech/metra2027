@@ -44,12 +44,13 @@ Future<void> _pumpUntil(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
 
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    ObservationDraftStore.resetForTesting();
     await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('phenomenon-screen-test-account');
     ObservationDraftStore.instance.clearAll();

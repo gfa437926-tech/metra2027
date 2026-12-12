@@ -9,6 +9,8 @@ import '../observations/phenomenon_observation_screen.dart';
 import '../reports/observation_reports_screen.dart';
 import '../admin/station_administration_screen.dart';
 import '../stations/station_directory_screen.dart';
+import '../forecast_centres/forecast_centre_screen.dart';
+import '../authorities/authority_access_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -50,6 +52,8 @@ class LegacyOperationsHubScreen extends StatelessWidget {
     _LegacyModule(title: 'تقارير الأمطار', subtitle: 'مقارنة كميات الهطول حسب المحطة والفترة', icon: Icons.water_drop_outlined, source: 'view-data/pages/rainfall_reports.html', reportType: 'الأمطار', sections: ['تاريخ الرصد', 'المحطة والمحافظة', 'كمية الهطول', 'الثلوج وقياسات الأثر', 'التصفية والترتيب']),
     _LegacyModule(title: 'تقارير الظواهر الجوية', subtitle: 'البحث في الظواهر المطرية والثلجية', icon: Icons.thunderstorm_outlined, source: 'view-data/pages/phenomena.html', reportType: 'الظواهر الجوية', sections: ['نوع الظاهرة', 'المحطة والفترة', 'الشدة ووقت الحدوث', 'تفاصيل الرصد', 'جدول التأشيرات']),
     _LegacyModule(title: 'التحليل المناخي', subtitle: 'مقارنة السلاسل المناخية بين المحطات والفترات', icon: Icons.query_stats_outlined, source: 'view-data/pages/weather_analytics.html', reportType: 'التحليل المناخي', sections: ['اختيار محطة واحدة أو عدة محطات', 'الفترة من/إلى', 'النطاق الساعي UTC', 'الحرارة ونقطة الندى', 'الرياح والنشاط الجوي', 'الضغط والسطوع الشمسي', 'الرطوبة والمقارنات الإحصائية']),
+    _LegacyModule(title: 'مقارنة مراكز التنبؤ والمحطات', subtitle: 'مقارنة جغرافية موثقة لمواقع المحطات وارتفاعاتها', icon: Icons.compare_arrows_outlined, source: 'Flutter forecast-centre workspace', workspace: 'forecast_centre', sections: ['اختيار محطتين إلى أربع محطات', 'الموقع والإحداثيات ومصدرها', 'الارتفاع ودقة الإحداثيات', 'المسافة من المحطة المرجعية']),
+    _LegacyModule(title: 'مراجعة وصول السلطات', subtitle: 'مراجعة عضويات السلطات ومنح الصلاحيات وفق تفويض الخادم', icon: Icons.account_balance_outlined, source: 'Approved authority access API', workspace: 'authority_access', sections: ['قائمة السلطات المصرح بها', 'طابور العضويات', 'طابور منح الصلاحيات', 'قرار مسبب يفرضه الخادم']),
   ];
 
   @override
@@ -59,7 +63,7 @@ class LegacyOperationsHubScreen extends StatelessWidget {
       Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
         const SizedBox(height: 8),
-        Text('تم حصر 23 وجهة عمل من METRA القديم، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
+        Text('تم حصر 27 وجهة عمل وواجهة تشغيلية في مركز METRA، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
       ]))),
       const SizedBox(height: 12),
       for (final module in _modules)
@@ -622,6 +626,24 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
     if (module.workspace == 'station_directory') {
       if (api == null) return _unavailable(context, 'تعذر فتح إدارة الشبكة: لا يوجد عميل API موثوق.');
       return _LegacyNetworkManagerScreen(api: api!, stationId: stationId);
+    }
+    if (module.workspace == 'forecast_centre') {
+      if (api == null) {
+        return _unavailable(context, 'تتطلب مقارنة المحطات اتصالاً بواجهة API موثوقة؛ لم يتم تحميل بيانات تجريبية.');
+      }
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: ForecastCentreScreen(api: api!),
+      );
+    }
+    if (module.workspace == 'authority_access') {
+      if (api == null) {
+        return _unavailable(context, 'تتطلب مراجعة وصول السلطات جلسة مصادقاً عليها وواجهة API موثوقة. لم تُمنح أي صلاحيات محلياً.');
+      }
+      return Scaffold(
+        appBar: AppBar(title: Text(module.title)),
+        body: AuthorityAccessScreen(api: api!),
+      );
     }
     if (module.workspace == 'station_admin') {
       if (api == null || !(stationId?.trim().isNotEmpty ?? false)) {

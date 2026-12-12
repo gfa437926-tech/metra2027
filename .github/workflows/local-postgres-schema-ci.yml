@@ -1,0 +1,74 @@
+name: Local PostgreSQL schema
+on:
+  pull_request:
+    paths:
+      - 'database/local/**'
+      - 'database/seeds/**'
+      - 'scripts/local-postgres/**'
+      - '.github/workflows/local-postgres-schema-ci.yml'
+  push:
+    branches:
+      - feature/local-postgres-operational-baseline
+    paths:
+      - 'database/local/**'
+      - 'database/seeds/**'
+      - 'scripts/local-postgres/**'
+      - '.github/workflows/local-postgres-schema-ci.yml'
+permissions:
+  contents: read
+jobs:
+  schema-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated local database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE metra_local"
+      - name: Apply local core baseline twice (idempotency check)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/002_core_baseline.sql
+          psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/002_core_baseline.sql
+      - name: Install local two-stage registration workflow
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/005_registration_workflow.sql
+      - name: Seed approved role catalogue
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/seeds/001_role_catalogue.sql
+      - name: Seed reviewed role-to-permission mappings
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/004_seed_role_permissions.sql
+      - name: Verify authorization and operational contracts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/001_verify_metra_local_schema.sql
+          psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/003_verify_operational_baseline.sql
+          test "$(psql -h 127.0.0.1 -U postgres -d metra_local -Atc "SELECT public.metra_user_has_station_permission(gen_random_uuid(),gen_random_uuid(),'observation.create')")" = "f"
+      - name: Exercise two-stage registration review in a rolled-back transaction
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f database/local/006_registration_review_smoke.sql

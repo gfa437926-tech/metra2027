@@ -1,50 +1,61 @@
-# Flutter runtime configuration
+# Flutter runtime and local development configuration
 
-The standalone Flutter app reads its API base URL from the compile-time
-environment variable `METRA_API_BASE_URL` through `String.fromEnvironment`.
-For deployed environments, the value must be the HTTPS API origin (scheme and
-host, with an optional port), not the website URL and not a Supabase URL. The
-Flutter API client appends `/api/v1` to this origin automatically; do not include
-that path in the define.
+The Flutter client reads its API origin from `METRA_API_BASE_URL` and appends `/api/v1` itself. Do not include that path in the define.
 
-## Run against a deployed API
+## Hosted Supabase mode
+
+Use the approved HTTPS API origin and Supabase publishable key:
 
 ```powershell
 cd mobile/metra_mobile
-flutter pub get
-flutter run --dart-define=METRA_API_BASE_URL=https://api.example.gov.sy
+flutter pub get --enforce-lockfile
+flutter run --dart-define=METRA_API_BASE_URL=https://api.example.gov.sy --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-Replace the example with the approved environment endpoint. Do not commit real
-production hostnames if they are classified/internal, tokens, service-role keys,
-or credentials. Use a separate endpoint for development, test, and production.
+All values are placeholders. Do not commit secrets. A Supabase service-role/secret key must never be embedded in the mobile application.
 
-## Local and LAN development
+## Local PostgreSQL mode
 
-A non-release build explicitly configured with
-`--dart-define=METRA_BACKEND_MODE=local` may use HTTP only for loopback hosts:
-`localhost`, `127.0.0.1`, `::1`, or Android emulator host alias `10.0.2.2`.
-Public/LAN HTTP remains rejected. This is a URL-validation allowance only: the
-.NET API's `local` backend provider, local identity, and PostgreSQL persistence
-are not implemented, so this flag does not make a local PostgreSQL deployment
-operational and API readiness remains fail-closed. Do not use this mode for
-release builds.
+The local .NET API has direct Npgsql providers for the currently implemented operational workflows. Local mode is a development-only option and is deliberately restricted to loopback and the database `metra_local`.
 
-For a Windows-hosted API, desktop Flutter can use `http://127.0.0.1:<port>`.
-Android emulator uses `http://10.0.2.2:<port>`; Android physical devices need
-an HTTPS endpoint or a separately approved secure development setup (LAN HTTP
-is intentionally rejected). Keep the API's CORS policy restricted to the actual
-web origins; CORS does not replace API authentication.
+Set these environment variables on the API process (PowerShell example):
 
-## Release checklist
+```powershell
+$env:METRA_BACKEND_MODE = "local"
+$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_api;Password=<local-secret>"
+$env:Authentication__Local__SigningKey = "<random-secret-at-least-32-bytes>"
+$env:Authentication__Local__BootstrapPassword = "<local-password-at-least-16-characters>"
+$env:Authentication__Local__BootstrapUserId = "<existing-active-account-guid>"
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project backend/Metra.Api
+```
 
-- [ ] Confirm the API is reachable and `GET /api/v1/health` succeeds.
-- [ ] Confirm `GET /api/v1/ready` succeeds only after server-side Supabase and
-      authentication settings are configured.
-- [ ] Use the correct environment's HTTPS API base for the API origin (without `/api/v1`).
-- [ ] Never put the Supabase service-role key in Flutter compile-time defines.
-- [ ] Test login, authenticated API calls, logout, and expired-session behavior
-      on the target device before distributing a release.
+Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must already identify an active account in the local database. The bootstrap login issues a 30-minute token; it does not create users, activate accounts, or grant station permissions. Keep secrets out of source control and do not expose the local API to a LAN or public interface.
 
-The app's API configuration is intentionally empty by default. A successful
-Flutter build does not mean the API is configured or deployed.
+Run the Flutter client in a non-release build.
+
+Desktop / Windows:
+```powershell
+cd mobile/metra_mobile
+flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+```
+
+Android emulator (API runs on the Windows host):
+```powershell
+flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://10.0.2.2:5000
+```
+
+Replace port 5000 with the actual API listening port. HTTP is accepted only for explicit non-release local mode and the fixed loopback hosts. LAN/public HTTP is rejected. Local auth is currently one configured bootstrap identity, not multi-user registration/login; local mode is not available on Flutter Web or release builds.
+
+## Verification and release boundary
+
+- `GET /api/v1/health` is an API liveness check.
+- `GET /api/v1/health/local-postgres` is loopback-only and verifies local PostgreSQL/schema/auth readiness.
+- `GET /api/v1/ready` checks the hosted provider dependencies; it is not the local PostgreSQL readiness endpoint.
+- A successful Flutter build does not prove database readiness or complete operational workflows.
+- CI currently validates Web/Android smoke builds and an unsigned iOS build. Android template signing and unsigned iOS output are not production release packages.
+- Generated Android/iOS runner source still needs review and commit. Production signing, staging acceptance, deployment, backup/restore, and NITC hosting acceptance remain separate release gates.
+
+## Bundled runtime dependencies
+
+Dart/Flutter dependencies are resolved at build time and bundled/compiled into the app. Web CanvasKit/bootstrap resources are built locally with `--no-web-resources-cdn`. No remote executable code/plugin loading is intended. API, auth, data, and map tile network requests still require connectivity.

@@ -31,6 +31,8 @@ grep -Fq '.RequireStationOwnerAuthorityPermission("registrations.system.approve"
 grep -Fq 'GetStationRegistrationAudit' "$endpoint"
 grep -Fq 'GetSystemRegistrationAudit' "$endpoint"
 grep -Fq 'app.MapRegistrationReviewEndpoints();' "$program"
-grep -Fq 'IRegistrationReviewService, SupabaseRegistrationReviewService' "$program"
+# Preserve the existing Supabase provider and assert explicit local-mode routing.
+grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>' "$program"
+grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>' "$program"
 
 echo "Station-bound, two-stage registration review contract verified."

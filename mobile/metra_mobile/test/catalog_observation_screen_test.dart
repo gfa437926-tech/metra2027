@@ -15,7 +15,12 @@ import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/catalog_observation_screen.dart';
 
 void main() {
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    LocalCatalogRecordStore.resetForTesting();
+    ObservationDraftStore.resetForTesting();
+  });
 
   testWidgets(
     'agricultural catalogue shows local-only banner and field count',

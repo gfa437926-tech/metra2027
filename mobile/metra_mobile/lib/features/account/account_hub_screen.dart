@@ -110,9 +110,11 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
       textDirection: TextDirection.rtl,
       child: Material(
         color: Colors.transparent,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
             Text(
               'الحساب الشخصي',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -264,7 +266,9 @@ class _AccountHubScreenState extends State<AccountHubScreen> {
                 label: Text(_busy ? 'جاري التحديث…' : 'تحديث كلمة المرور'),
               ),
             ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

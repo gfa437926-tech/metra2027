@@ -7,6 +7,17 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  const timeout = Duration(seconds: 5);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  expect(finder, findsOneWidget);
+}
+
 Map<String, Object?> _station({
   required String id,
   required String code,
@@ -87,9 +98,13 @@ void main() {
     // the result cards are brought into view. Assert the visible distance
     // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    // ListView uses lazy children: an off-screen heading is not in the
+    // element tree, so ensureVisible cannot discover it. Scroll back to the
+    // start of the list before asserting the catalogue warning.
+    await tester.drag(find.byType(ListView), const Offset(0, 1600));
     await tester.pump();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
@@ -197,8 +212,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     // The list is populated asynchronously; assert both rows exist before
     // interacting with the lazy ListView.
-    expect(find.text('محطة أولى'), findsOneWidget);
-    expect(find.text('محطة ثانية'), findsOneWidget);
+    await _pumpUntilFound(tester, find.text('محطة أولى'));
+    await _pumpUntilFound(tester, find.text('محطة ثانية'));
 
     await tester.ensureVisible(find.text('محطة أولى'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
@@ -206,7 +221,7 @@ void main() {
     await tester.ensureVisible(find.text('محطة ثانية'));
     await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
-    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.ensureVisible(find.text('المقارنة الجغرافية'));
     await tester.pump();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
 

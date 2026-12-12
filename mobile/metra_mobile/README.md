@@ -1,29 +1,37 @@
 # METRA 2027 — Mobile (Flutter)
 
-Independent Flutter client for Android, iOS and Web.
+Independent Flutter client for Android, iOS and Web. The active project is this directory; do not create a duplicate Flutter project.
 
 ## Requirements
-- Use the Flutter SDK version pinned by `.github/workflows/client-ci.yml` (currently Flutter 3.47.5); use the committed `pubspec.lock`.
+
+- Flutter SDK pinned by `.github/workflows/client-ci.yml` (3.47.5) and the committed `pubspec.lock`.
 - Android Studio / Android SDK for Android builds.
 - Xcode on macOS for iOS builds.
+- .NET SDK and PostgreSQL 17 only when running the local backend.
 
-## Repository setup
+## Build-time dependencies and runtime policy
 
-The Flutter project already exists in this directory. **Do not run `flutter create` and do not create a second Flutter project or duplicate directory.**
+Flutter/Dart packages are resolved at build time and compiled or packaged into the application. The CI guard `tool/check_bundled_runtime_dependencies.py` enforces the approved dependency policy, and the Web build uses `--no-web-resources-cdn` so its CanvasKit/bootstrap resources are bundled locally. The app must not download executable libraries, plugins, scripts, or code updates at runtime.
 
-The CI workflow currently generates temporary Android/iOS runners for smoke validation. Those generated runners are not committed native release projects. Until reviewed native runners and signing configuration are committed, use CI smoke artifacts for diagnostics only; they are not production release packages.
+This does **not** mean the app is fully offline: authenticated API requests, Supabase authentication in hosted mode, and map tiles require network access. Do not put database credentials or Supabase service-role/secret keys in the client.
 
-## Run and test
+## Repository setup and native runners
+
+The CI workflow currently generates temporary Android/iOS runners for validation and uploads them as artifacts. Those generated runners are not yet committed native release projects. The current Android artifact uses template signing and the iOS artifact is unsigned; neither is a store-ready production release. Review and commit native runner source, then configure approved signing identities before release.
+
+## Analyze and test
 
 From `mobile/metra_mobile/`:
 
 ```bash
-flutter pub get
-flutter analyze
+flutter pub get --enforce-lockfile
+flutter analyze --no-fatal-infos
 flutter test --concurrency=1
 ```
 
-For an operational Supabase-backed run, supply the real deployed HTTPS API origin and Supabase project settings through protected environment configuration:
+## Hosted Supabase mode
+
+Use the approved deployed HTTPS API origin and Supabase project settings through protected build configuration:
 
 ```bash
 flutter run \
@@ -32,34 +40,60 @@ flutter run \
   --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-The values above are placeholders. Do not commit real credentials. Never place a Supabase service-role/secret key in the Flutter client.
+The values are placeholders. Never embed a Supabase service-role/secret key in Flutter.
 
-## API, authentication and operational boundaries
+## Local PostgreSQL development mode
 
-The API client is in `lib/core/api/metra_api_client.dart`. Configure the API **origin** (without `/api/v1`) using `METRA_API_BASE_URL`. Production builds require HTTPS. Non-release local mode accepts HTTP only for loopback hosts, but this is a URL-validation allowance—not evidence that a working local .NET persistence/authentication provider exists.
+The backend now includes direct Npgsql providers for a defined set of local operational workflows. Local mode is restricted to loopback and the database name `metra_local`; it is not a production deployment mode.
 
-The app currently authenticates through Supabase and sends operational requests to the .NET API. It must not connect directly to PostgreSQL or operational Supabase tables. Server-side permissions and validation remain authoritative.
+Configure the .NET API process using protected local environment variables:
 
-Implemented client capabilities include:
-- Station directory and account/station workspaces.
-- Hourly, daily and phenomenon observation forms.
-- Account/station-isolated local drafts and idempotent observation submission.
-- Submitted-observation review queue, approval and return-for-correction flows where the existing API permissions/contracts allow them.
-- Local notification center and local catalogue records.
+- `METRA_BACKEND_MODE=local`
+- `METRA_POSTGRES_CONNECTION_STRING`: loopback PostgreSQL connection to database `metra_local`, using a dedicated non-superuser API role.
+- `Authentication__Local__SigningKey`: random secret of at least 32 UTF-8 bytes.
+- `Authentication__Local__BootstrapPassword`: local bootstrap password (16–256 characters).
+- `Authentication__Local__BootstrapUserId`: GUID of an already seeded, active METRA account.
+- `ASPNETCORE_ENVIRONMENT=Development` for local development/test hosting.
 
-Important limitations:
-- Seven catalogue forms remain device-local because approved server contracts are not available for them.
+The API validates the local account and issues a short-lived token; the bootstrap identity does not create accounts or grant permissions. Keep all local secrets out of source control and never expose the API on a LAN/public interface. Local API health/readiness endpoints are intentionally loopback-only.
+
+Run the Flutter app as a **non-release** build:
+
+Desktop / Windows host:
+```bash
+flutter run \
+  --dart-define=METRA_BACKEND_MODE=local \
+  --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+```
+
+Android emulator (API running on the host computer):
+```bash
+flutter run \
+  --dart-define=METRA_BACKEND_MODE=local \
+  --dart-define=METRA_API_BASE_URL=http://10.0.2.2:5000
+```
+
+Replace port 5000 with the actual local API listening port. The local Flutter auth flow is currently a single configured bootstrap identity, not multi-user registration/login. Local mode is unavailable in release builds and on Flutter Web.
+
+## Implemented client and backend scope
+
+Client capabilities include station directory/workspaces, hourly/daily/phenomenon observation forms, account/station-isolated drafts, idempotent submission, permitted review/approval/return flows, local notifications, catalogue forms and CLIMATOL job setup/QC preparation.
+
+Local PostgreSQL providers currently cover station authorization/directory, station user directory/audit, observation submission/review/queue, registration submission and two-stage review, station assignment, and authority membership/permission-grant read/write workflows. Server-side permissions and validation remain authoritative.
+
+Known limitations that must not be represented as complete:
+- Seven catalogue forms remain device-local because approved server contracts are not available.
 - Local notifications are not push notifications or server-synchronized alerts.
-- The local backend mode currently fails closed; it is not a functioning PostgreSQL-backed API.
-- CLIMATOL currently supports job setup/QC preparation; it does not claim to execute the R homogenization engine.
-- Do not display fabricated weather values, station coordinates, or operational records.
-
-## Independence and security
-- No Node.js or Angular CLI is required for the Flutter client.
-- No .NET SDK is required to run Flutter analysis and unit/widget tests.
-- Database credentials and connections remain server-side.
-- Only a Supabase publishable key belongs in the mobile binary; never pass a service-role or secret key to Flutter.
+- Local authentication is one bootstrap identity, not multi-user local account management.
+- Local station catalogue review provider is not implemented and fails closed.
+- CLIMATOL setup/QC screens do not execute the R homogenization engine.
+- Do not fabricate weather values, station coordinates, or operational records.
 
 ## Station map
 
-The station directory supports a geographic map, list view and station-type filters. It plots only validated catalogue coordinates and reports records without coordinates rather than fabricating positions. Map tiles use OpenStreetMap; production deployments must follow the tile provider's usage policy and attribution requirements.
+The station directory plots only validated catalogue coordinates and reports records without coordinates rather than fabricating positions. Map tiles use OpenStreetMap; deployments must follow the tile provider's usage policy and attribution requirements.
+
+
+## Product requirements and design reference (Arabic)
+
+The comprehensive product, UI, field catalogue, workflow, architecture, security, testing, and delivery specification is maintained in [`docs/PRODUCT_REQUIREMENTS_AND_DESIGN_SPEC_AR.md`](docs/PRODUCT_REQUIREMENTS_AND_DESIGN_SPEC_AR.md). Update it whenever a screen, field, workflow, API contract, or release gate changes. It explicitly distinguishes implemented capabilities from pending requirements.

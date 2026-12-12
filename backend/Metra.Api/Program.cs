@@ -15,7 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Backend mode is an explicit isolation boundary. The legacy default remains
 // Supabase for existing deployments. Local/unknown modes fail closed until a
-// real local/NITC persistence and authentication providers are registered.
+// local PostgreSQL observation providers and authentication are registered; other local workflows remain fail-closed.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
 
@@ -73,16 +73,36 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService
 builder.Services.AddScoped<IStationAuthorizationService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuthorizationService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseStationAuthorizationService>(services));
-builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
-builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
-builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
-builder.Services.AddScoped<IStationDirectoryService, SupabaseStationDirectoryService>();
-builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
-builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
-builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
-builder.Services.AddScoped<IStationAuditService, SupabaseStationAuditService>();
-builder.Services.AddScoped<IRegistrationSubmissionService, SupabaseRegistrationSubmissionService>();
-builder.Services.AddScoped<IRegistrationReviewService, SupabaseRegistrationReviewService>();
+builder.Services.AddScoped<IObservationSubmissionService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationSubmissionService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationSubmissionService>(services));
+builder.Services.AddScoped<IObservationDecisionService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationDecisionService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationDecisionService>(services));
+builder.Services.AddScoped<IObservationQueueService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationQueueService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseObservationQueueService>(services));
+builder.Services.AddScoped<IStationDirectoryService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationDirectoryService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
+builder.Services.AddScoped<IStationAssignmentService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAssignmentService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAssignmentService>(services));
+builder.Services.AddScoped<IAuthorityAccessService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresAuthorityAccessService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseAuthorityAccessService>(services));
+builder.Services.AddScoped<IStationUserDirectoryService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationUserDirectoryService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationUserDirectoryService>(services));
+builder.Services.AddScoped<IStationAuditService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuditService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationAuditService>(services));
+builder.Services.AddScoped<IRegistrationSubmissionService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationSubmissionService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseRegistrationSubmissionService>(services));
+builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
 builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
 builder.Services.AddOpenApi();
 
@@ -195,7 +215,8 @@ app.MapGet("/api/v1/health/local-postgres", async (
 
     if (postgres is null || localTokens is null ||
         !postgres.IsConfigured || !localTokens.IsConfigured ||
-        !await postgres.ProbeAsync(cancellationToken))
+        !await postgres.ProbeAsync(cancellationToken) ||
+        !await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
         return Results.Problem(
             title: "Local PostgreSQL or local authentication is not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -205,7 +226,11 @@ app.MapGet("/api/v1/health/local-postgres", async (
         status = "connected",
         database = "metra_local",
         authentication = "configured",
-        operationalAuthorization = "not_enabled"
+        operationalAuthorization = "station_scoped_fail_closed",
+        localObservationPersistence = "enabled",
+        localStationDirectory = "read_only",
+        localStationUserDirectory = "read_only",
+        localStationAudit = "read_only"
     });
 })
 .AllowAnonymous()
