@@ -78,6 +78,7 @@ public sealed class LocalPostgresStationAuthorizationService : IStationAuthoriza
                    AND role_permission.permission_code = @permission_code
                   JOIN public.permission_grants AS permission
                     ON permission.user_id = account.user_id
+                   AND permission.authority_id = authority.id
                    AND permission.permission_code = @permission_code
                  WHERE account.user_id = @user_id
                    AND account.account_state = 'active'
