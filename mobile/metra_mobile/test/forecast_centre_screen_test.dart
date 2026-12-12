@@ -16,7 +16,7 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
       await tester.scrollUntilVisible(
         finder,
         250,
-        scrollable: scrollables.first,
+        scrollable: scrollables.last,
       );
     }
   }
@@ -204,7 +204,11 @@ void main() {
                   longitude: 0,
                 ),
               ];
-        return http.Response(jsonEncode(rows), 200);
+        return http.Response(
+          jsonEncode(rows),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       }),
     );
     addTearDown(api.close);
