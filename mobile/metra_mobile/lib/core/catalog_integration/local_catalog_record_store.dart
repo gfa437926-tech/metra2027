@@ -36,7 +36,7 @@ class LocalCatalogRecordStore extends ChangeNotifier {
 
   @visibleForTesting
   static void resetForTesting({MetraLocalSecureStore? secureStore}) {
-    _instance = LocalCatalogRecordStore._(secureStore: secureStore);
+    _instance = LocalCatalogRecordStore.forTesting(secureStore: secureStore);
   }
 
   static const _prefsKey = 'metra2027.local_catalog_records.v1';
