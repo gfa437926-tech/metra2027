@@ -10,6 +10,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
+class _MemoryCatalogSecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   // These screens use eager ListView children, so the target is already in
   // the element tree. ensureVisible scrolls its actual ancestor and avoids
@@ -35,8 +52,11 @@ void main() {
     // store. Reusing the singleton across fake-async zones can leave queued
     // persistence futures attached to a previous test's plugin instance.
     SharedPreferences.setMockInitialValues({});
-    MetraLocalSecureStore.useSharedPreferencesForTesting();
-    LocalCatalogRecordStore.resetForTesting();
+    LocalCatalogRecordStore.resetForTesting(
+      secureStore: MetraLocalSecureStore.forTesting(
+        backend: _MemoryCatalogSecureBackend(),
+      ),
+    );
     await LocalCatalogRecordStore.instance.ensureLoaded();
   });
 
