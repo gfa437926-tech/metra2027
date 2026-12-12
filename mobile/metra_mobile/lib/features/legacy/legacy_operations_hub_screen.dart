@@ -350,7 +350,17 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _unavailableNotice(),
           const SizedBox(height: 12),
-          for (final section in module.sections)
+          for (final section in module.sections.where((section) =>
+              !{
+                'إجمالي البلاغات',
+                'قيد المعالجة',
+                'متوسط زمن الحل',
+                'نسبة الحل',
+                'عدد المبلغين',
+                'المحطات المتأثرة',
+                'تم الإصلاح',
+                'عاجل',
+              }.contains(section)))
             ListTile(
               leading: const Icon(Icons.analytics_outlined),
               title: Text(section),
