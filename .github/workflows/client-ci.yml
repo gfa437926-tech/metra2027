@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep one client validation per PR/branch; newer commits cancel stale queued or stalled runs.
-  group: client-ci-${{ github.event.pull_request.number || github.ref }}
+  # Isolate each candidate SHA so a stalled runner from an older commit cannot block fresh validation.
+  group: client-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
