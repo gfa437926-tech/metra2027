@@ -92,3 +92,8 @@ Known limitations that must not be represented as complete:
 ## Station map
 
 The station directory plots only validated catalogue coordinates and reports records without coordinates rather than fabricating positions. Map tiles use OpenStreetMap; deployments must follow the tile provider's usage policy and attribution requirements.
+
+
+## Product requirements and design reference (Arabic)
+
+The comprehensive product, UI, field catalogue, workflow, architecture, security, testing, and delivery specification is maintained in [`docs/PRODUCT_REQUIREMENTS_AND_DESIGN_SPEC_AR.md`](docs/PRODUCT_REQUIREMENTS_AND_DESIGN_SPEC_AR.md). Update it whenever a screen, field, workflow, API contract, or release gate changes. It explicitly distinguishes implemented capabilities from pending requirements.
