@@ -6,8 +6,9 @@ namespace Metra.Api.Infrastructure;
 
 /// <summary>
 /// Local PostgreSQL implementation of the existing station permission contract.
-/// It invokes the reviewed database predicate and never falls back to a permissive
-/// application-side interpretation. The database role must already have EXECUTE.
+/// Station-scoped checks invoke the reviewed database predicate; owner-authority
+/// checks evaluate the same active-account, membership, role, and individual-grant
+/// conditions directly with parameterized SQL. Missing data or database errors deny.
 /// </summary>
 public sealed class LocalPostgresStationAuthorizationService : IStationAuthorizationService
 {
