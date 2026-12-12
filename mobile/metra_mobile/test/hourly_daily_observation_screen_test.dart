@@ -145,6 +145,7 @@ void main() {
       networkCalls++;
       return http.Response('{}', 200);
     });
+    print('METRA_DIAG daily-preview: before pumpWidget');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -152,10 +153,14 @@ void main() {
         ),
       ),
     );
+    print('METRA_DIAG daily-preview: after pumpWidget');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    print('METRA_DIAG daily-preview: after initial pumps');
 
+    print('METRA_DIAG daily-preview: before sample tap');
     await tester.tap(find.byKey(const Key('daily-sample-data')));
+    print('METRA_DIAG daily-preview: after sample tap');
     // Updating all daily field controllers can leave cursor/field tickers active;
     // advance only the frames needed for the local draft write.
     await tester.pump();
@@ -197,11 +202,16 @@ void main() {
     // advance only the frames needed for the local draft write.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG daily-preview: after sample frame pumps');
+    print('METRA_DIAG daily-preview: before preview tap');
     await tester.tap(find.byKey(const Key('daily-preview-report')));
+    print('METRA_DIAG daily-preview: after preview tap');
     // A bounded frame advance is sufficient for the dialog transition and
     // avoids waiting on unrelated form animations/cursor tickers.
     await tester.pump();
+    print('METRA_DIAG daily-preview: after dialog pump');
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG daily-preview: after dialog transition');
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
     expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
@@ -216,6 +226,7 @@ void main() {
       networkCalls++;
       return http.Response('{}', 200);
     });
+    print('METRA_DIAG hourly-empty: before pumpWidget');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -223,12 +234,16 @@ void main() {
         ),
       ),
     );
+    print('METRA_DIAG hourly-empty: after pumpWidget');
     // Initial form rendering does not require settling repeating field
     // animations; advance a bounded frame window instead.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG hourly-empty: after initial pumps');
     final submit = find.byKey(const Key('metra-observation-submit'));
+    print('METRA_DIAG hourly-empty: before submit tap');
     await tester.tap(submit);
+    print('METRA_DIAG hourly-empty: after submit tap');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(networkCalls, 0);
