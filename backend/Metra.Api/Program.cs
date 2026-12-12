@@ -208,6 +208,7 @@ app.MapGet("/api/v1/health/local-postgres", async (
     HttpContext http,
     ILocalPostgresReadiness? postgres,
     ILocalTokenIssuer? localTokens,
+    IStationCatalogueReviewService? stationReview,
     CancellationToken cancellationToken) =>
 {
     if (!localMode ||
@@ -215,8 +216,8 @@ app.MapGet("/api/v1/health/local-postgres", async (
         !IPAddress.IsLoopback(remoteAddress))
         return Results.NotFound();
 
-    if (postgres is null || localTokens is null ||
-        !postgres.IsConfigured || !localTokens.IsConfigured ||
+    if (postgres is null || localTokens is null || stationReview is null ||
+        !postgres.IsConfigured || !localTokens.IsConfigured || !stationReview.IsConfigured ||
         !await postgres.ProbeAsync(cancellationToken) ||
         !await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
         return Results.Problem(
