@@ -71,15 +71,23 @@ void main() {
     client: MockClient((request) async {
       requests.add(request);
       if (request.method == 'GET' && request.url.path.endsWith('/api/v1/authorities')) {
-        return http.Response(jsonEncode([
-          {'id': authorityId, 'name_ar': 'سلطة ألف'},
-          {'id': '33333333-3333-4333-8333-333333333333', 'name_ar': 'سلطة باء'},
-        ]), 200, headers: {'content-type': 'application/json'});
+        return http.Response.bytes(
+          utf8.encode(jsonEncode([
+            {'id': authorityId, 'name_ar': 'سلطة ألف'},
+            {'id': '33333333-3333-4333-8333-333333333333', 'name_ar': 'سلطة باء'},
+          ])),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }
       if (request.method == 'GET' && request.url.path.endsWith('/access-queue')) {
-        return http.Response(jsonEncode([
-          {'id': '22222222-2222-4222-8222-222222222222', 'subject_label': 'طلب وصول'},
-        ]), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode([
+            {'id': '22222222-2222-4222-8222-222222222222', 'subject_label': 'طلب وصول'},
+          ])),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }
       if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
         return decision.future;
