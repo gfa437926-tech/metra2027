@@ -80,7 +80,7 @@ public sealed class LocalPostgresStationCatalogueReviewServiceTests
         var service = new LocalPostgresStationCatalogueReviewService(
             Configuration(string.Empty));
         using var cancellation = new CancellationTokenSource();
-        await cancellation.CancelAsync();
+        cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.DecideAsync(
