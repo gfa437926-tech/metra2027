@@ -155,6 +155,10 @@ void main() {
       home: Scaffold(body: AuthorityAccessScreen(api: firstClient)),
     ));
     await tester.pumpAndSettle();
+    await _pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((widget) => widget is DropdownButton),
+    );
     await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
     await tester.pumpAndSettle();
     expect(find.text('سلطة قديمة'), findsOneWidget);
@@ -163,6 +167,10 @@ void main() {
       home: Scaffold(body: AuthorityAccessScreen(api: secondClient)),
     ));
     await tester.pumpAndSettle();
+    await _pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((widget) => widget is DropdownButton),
+    );
     await tester.tap(find.byWidgetPredicate((widget) => widget is DropdownButton));
     await tester.pumpAndSettle();
 
