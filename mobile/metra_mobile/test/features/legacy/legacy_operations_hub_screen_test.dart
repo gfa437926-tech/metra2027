@@ -11,11 +11,21 @@ import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
 Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
+  // These screens use eager ListView children, so the target is already in
+  // the element tree. ensureVisible scrolls its actual ancestor and avoids
+  // selecting an unrelated/offstage Scrollable from a previous route.
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder.first);
+  } else {
+    final scrollables = find.byType(Scrollable);
+    if (scrollables.evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        300,
+        scrollable: scrollables.first,
+      );
+    }
+  }
   await tester.pumpAndSettle();
 }
 
