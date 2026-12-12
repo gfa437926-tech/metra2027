@@ -46,7 +46,9 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(
       finder,
       300,
-      scrollable: find.byWidget(verticalScrollables.last),
+      scrollable: find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ).last,
     );
   }
   await tester.pumpAndSettle();
