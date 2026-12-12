@@ -27,6 +27,7 @@ $env:Authentication__Local__SigningKey = "<random-secret-at-least-32-bytes>"
 $env:Authentication__Local__BootstrapPassword = "<local-password-at-least-16-characters>"
 $env:Authentication__Local__BootstrapUserId = "<existing-active-account-guid>"
 $env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:ASPNETCORE_URLS = "http://127.0.0.1:5000"
 dotnet run --project backend/Metra.Api
 ```
 
@@ -34,18 +35,15 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Desktop / Windows:
+Windows is the development host in this workflow; the repository does not currently contain a Windows desktop runner. Keep the local API bound to loopback and run the Flutter mobile app on an Android emulator:
+
 ```powershell
+adb reverse tcp:5000 tcp:5000
 cd mobile/metra_mobile
 flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
 ```
 
-Android emulator (API runs on the Windows host):
-```powershell
-flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://10.0.2.2:5000
-```
-
-Replace port 5000 with the actual API listening port. HTTP is accepted only for explicit non-release local mode and the fixed loopback hosts. LAN/public HTTP is rejected. Local auth is currently one configured bootstrap identity, not multi-user registration/login; local mode is not available on Flutter Web or release builds.
+The ADB reverse tunnel forwards the emulator's loopback port to the Windows host, so the API sees a loopback client and its local-only checks remain effective. If you change the API port, update the API URL and both ADB port values. HTTP is accepted only for explicit non-release local mode and loopback hosts; LAN/public HTTP is rejected. Local auth is currently one configured bootstrap identity, not multi-user registration/login. Local mode is not available on Flutter Web or release builds.
 
 ## Verification and release boundary
 
