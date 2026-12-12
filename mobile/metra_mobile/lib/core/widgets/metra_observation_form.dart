@@ -148,7 +148,16 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     // Conditional fields are omitted while hidden. This prevents stale values
     // from a previously selected branch being saved in a local draft.
     for (final field in widget.fields.where(_isVisible)) {
-      values[field.id] = _typedValue(field);
+      final value = _typedValue(field);
+      // A dependent choice is displayed while its parent is selected, but
+      // its old value is invalidated whenever that parent changes. Do not
+      // persist a null placeholder as if the user had supplied an answer.
+      if (field.kind == MetraFieldKind.choice &&
+          field.choicesByDependency.isNotEmpty &&
+          value == null) {
+        continue;
+      }
+      values[field.id] = value;
     }
     return values;
   }
