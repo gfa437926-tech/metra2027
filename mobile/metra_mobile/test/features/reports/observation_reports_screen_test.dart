@@ -22,7 +22,7 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
       await tester.scrollUntilVisible(
         finder,
         300,
-        scrollable: scrollables.first,
+        scrollable: scrollables.last,
       );
     }
   }
@@ -576,6 +576,7 @@ void main() {
 
     expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
 
+    await _scrollUntilVisible(tester, find.text('إعادة ضبط الاختيارات'));
     await tester.tap(find.text('إعادة ضبط الاختيارات'));
     await tester.pumpAndSettle();
 
