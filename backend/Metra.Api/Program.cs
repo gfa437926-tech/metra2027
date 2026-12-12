@@ -104,7 +104,7 @@ builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
 builder.Services.AddScoped<IStationCatalogueReviewService>(services => localMode
-    ? new LocalStationCatalogueReviewUnavailableService()
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationCatalogueReviewService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseStationCatalogueReviewService>(services));
 builder.Services.AddOpenApi();
 
