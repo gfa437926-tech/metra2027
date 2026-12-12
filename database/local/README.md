@@ -19,12 +19,17 @@ From the repository root in PowerShell:
 .\scripts\local-postgres\create-database.ps1 -WhatIf
 .\scripts\local-postgres\create-database.ps1
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\002_core_baseline.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\005_registration_workflow.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\seeds\001_role_catalogue.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\004_seed_role_permissions.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\001_verify_metra_local_schema.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\003_verify_operational_baseline.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\006_registration_review_smoke.sql
+.\scripts\local-postgres\setup-runtime-role.ps1
+.\scripts\local-postgres\verify-database.ps1
 ```
 
-The core baseline and reviewed role seed are idempotent for repeatable local setup. They never drop, truncate, or reset tables. The permission seed contains only role mappings already present in repository migrations; it does not grant permissions to any user. No observation role mapping is seeded because the checked-in source does not define one. The 006 smoke script creates fixtures inside a transaction and rolls them all back; it is a CI verification, not sample application data. Review the SQL before applying it to any database.
+The order above mirrors the PostgreSQL CI smoke workflow: core baseline, registration workflow functions, role catalogue, reviewed role-permission mappings, schema verification, and a rolled-back registration smoke test. The core baseline and seeds are idempotent and never drop, truncate, or reset tables. The permission seed contains only role mappings already present in repository migrations; it does not grant permissions to any user. No observation role mapping is seeded because the checked-in source does not define one. The 006 smoke script creates fixtures inside a transaction and rolls them all back; it is verification, not sample application data. Review the SQL before applying it to any database.
 
 ## What the baseline contains
 
