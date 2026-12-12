@@ -14,12 +14,19 @@ import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   Duration timeout = const Duration(seconds: 5),
 }) async {
-  await tester.scrollUntilVisible(
-    finder,
-    250,
-    scrollable: find.byType(Scrollable).first,
-    maxScrolls: (timeout.inMilliseconds / 50).ceil(),
-  );
+  var elapsed = Duration.zero;
+  const interval = Duration(milliseconds: 50);
+  while (finder.evaluate().isEmpty && elapsed < timeout) {
+    final scrollables = find.byType(Scrollable);
+    if (scrollables.evaluate().isNotEmpty) {
+      await tester.drag(scrollables.first, const Offset(0, -250));
+    }
+    await tester.pump(interval);
+    elapsed += interval;
+  }
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder.first);
+  }
   await tester.pumpAndSettle();
   expect(finder, findsOneWidget);
 }
