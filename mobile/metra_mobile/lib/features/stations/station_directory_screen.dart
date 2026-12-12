@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import '../../core/api/metra_api_client.dart';
 
 class StationDirectoryScreen extends StatefulWidget {
@@ -62,52 +60,79 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
       return _empty(Icons.location_off, 'لا توجد إحداثيات موثقة',
         'يعرض الدليل ${rows.length} محطة، لكن لا توجد إحداثيات صالحة لرسمها. راجع القائمة للتفاصيل.');
     }
-    final center = LatLng(
-      located.map((s) => s.latitude!).reduce((a,b) => a+b) / located.length,
-      located.map((s) => s.longitude!).reduce((a,b) => a+b) / located.length);
-    return Stack(children: [
-      FlutterMap(options: MapOptions(
-        initialCenter: center,
-        initialZoom: located.length == 1 ? 6 : 5,
-        initialCameraFit: located.length > 1
-          ? CameraFit.bounds(
-              bounds: LatLngBounds.fromPoints(located
-                .map((s) => LatLng(s.latitude!, s.longitude!)).toList()),
-              padding: const EdgeInsets.all(48),
-            )
-          : null,
-      ), children: [
-        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'org.metra2027.mobile'),
-        MarkerLayer(markers: located.map((station) => Marker(
-          point: LatLng(station.latitude!, station.longitude!), width: 48, height: 58,
-          alignment: Alignment.topCenter,
-          child: Tooltip(message: '${station.nameArabic} • ${station.localCode}',
-            child: GestureDetector(
-              onTap: widget.onStationSelected == null ? null : () => widget.onStationSelected!(station.id),
-              child: Icon(station.stationType == 'classic' ? Icons.cell_tower : Icons.sensors,
-                size: 38, color: station.stationType == 'classic'
-                  ? const Color(0xFF2463B5) : const Color(0xFF16835D)),
-            )),
-        )).toList()),
-        const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
-      ]),
-      PositionedDirectional(start: 12, top: 12, child: Card(child: Padding(
-        padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _legend(Icons.cell_tower, const Color(0xFF2463B5), 'كلاسيكية'),
-            _legend(Icons.sensors, const Color(0xFF16835D), 'آلية / أخرى'),
-            const SizedBox(height: 4),
-            Text('المعروضة: ${located.length} من ${rows.length}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-            if (located.length != rows.length)
-              Text('بلا إحداثيات: ${rows.length-located.length}', style: const TextStyle(fontSize: 11)),
-          ],
-        ),
-      ))),
-      PositionedDirectional(end: 12, bottom: 12, child: FloatingActionButton.small(
-        heroTag: 'refresh-station-map', onPressed: () => setState(_load), child: const Icon(Icons.refresh))),
-    ]);
+
+    final minLat = located.map((station) => station.latitude!).reduce((a, b) => a < b ? a : b);
+    final maxLat = located.map((station) => station.latitude!).reduce((a, b) => a > b ? a : b);
+    final minLon = located.map((station) => station.longitude!).reduce((a, b) => a < b ? a : b);
+    final maxLon = located.map((station) => station.longitude!).reduce((a, b) => a > b ? a : b);
+
+    return LayoutBuilder(builder: (context, constraints) {
+      const inset = 42.0;
+      final width = constraints.maxWidth;
+      final height = constraints.maxHeight;
+      final plotWidth = (width - inset * 2).clamp(1.0, double.infinity);
+      final plotHeight = (height - inset * 2).clamp(1.0, double.infinity);
+      Offset pointFor(StationDirectoryItem station) {
+        final xRatio = maxLon == minLon ? 0.5 : (station.longitude! - minLon) / (maxLon - minLon);
+        final yRatio = maxLat == minLat ? 0.5 : (maxLat - station.latitude!) / (maxLat - minLat);
+        return Offset(inset + xRatio * plotWidth, inset + yRatio * plotHeight);
+      }
+
+      return Stack(fit: StackFit.expand, children: [
+        const CustomPaint(painter: _OfflineCoordinateGridPainter()),
+        for (final station in located)
+          Positioned(
+            left: (pointFor(station).dx - 22).clamp(0.0, (width - 44).clamp(0.0, double.infinity)),
+            top: (pointFor(station).dy - 26).clamp(0.0, (height - 52).clamp(0.0, double.infinity)),
+            child: Tooltip(
+              message: '${station.nameArabic} • ${station.localCode}\n${station.latitude!.toStringAsFixed(5)}, ${station.longitude!.toStringAsFixed(5)}',
+              child: InkWell(
+                onTap: widget.onStationSelected == null ? null : () => widget.onStationSelected!(station.id),
+                borderRadius: BorderRadius.circular(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(
+                    station.stationType == 'classic' ? Icons.cell_tower : Icons.sensors,
+                    size: 34,
+                    color: station.stationType == 'classic'
+                        ? const Color(0xFF2463B5)
+                        : const Color(0xFF16835D),
+                  ),
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Text(station.localCode.isEmpty ? station.nameArabic : station.localCode,
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        PositionedDirectional(start: 12, top: 12, child: Card(child: Padding(
+          padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('مخطط إحداثيات محلي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              const SizedBox(height: 5),
+              _legend(Icons.cell_tower, const Color(0xFF2463B5), 'كلاسيكية'),
+              _legend(Icons.sensors, const Color(0xFF16835D), 'آلية / أخرى'),
+              const SizedBox(height: 4),
+              Text('المعروضة: ${located.length} من ${rows.length}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+              if (located.length != rows.length)
+                Text('بلا إحداثيات: ${rows.length-located.length}', style: const TextStyle(fontSize: 11)),
+              const Text('يعمل دون تحميل خرائط خارجية', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+            ],
+          ),
+        ))),
+        PositionedDirectional(end: 12, bottom: 12, child: FloatingActionButton.small(
+          heroTag: 'refresh-station-map', onPressed: () => setState(_load), child: const Icon(Icons.refresh))),
+      ]);
+    });
   }
   Widget _legend(IconData icon, Color color, String label) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisSize: MainAxisSize.min,
@@ -235,4 +260,32 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
       const SizedBox(height: 6), Text(detail, textAlign: TextAlign.center),
       if (action != null) action,
     ])));
+}
+
+class _OfflineCoordinateGridPainter extends CustomPainter {
+  const _OfflineCoordinateGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final background = Paint()..color = const Color(0xFFF4F8FC);
+    canvas.drawRect(Offset.zero & size, background);
+    final grid = Paint()
+      ..color = const Color(0xFFD8E2EE)
+      ..strokeWidth = 1;
+    const divisions = 6;
+    for (var i = 0; i <= divisions; i++) {
+      final x = size.width * i / divisions;
+      final y = size.height * i / divisions;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final border = Paint()
+      ..color = const Color(0xFFB8C7D8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    canvas.drawRect(Offset.zero & size, border);
+  }
+
+  @override
+  bool shouldRepaint(covariant _OfflineCoordinateGridPainter oldDelegate) => false;
 }
