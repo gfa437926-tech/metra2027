@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import '../security/metra_local_secure_store.dart';
@@ -27,10 +28,11 @@ class ObservationSubmissionIdentityStore {
 
   static const _storageKey = 'metra2027.observation_submission_identities.v1';
 
-  // Serialize read-modify-write transactions across every store instance in
-  // this Dart isolate. An instance-local queue is insufficient when two
-  // flows inject separate stores backed by the same protected storage.
-  static Future<void> _globalTail = Future<void>.value();
+  // Serialize read-modify-write transactions for each shared protected
+  // backend. Separate test adapters must not inherit one another's pending
+  // fake-async transaction, while two stores sharing one backend still queue.
+  static final Map<Object, Future<void>> _tails =
+      HashMap<Object, Future<void>>.identity();
 
   MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
@@ -49,14 +51,19 @@ class ObservationSubmissionIdentityStore {
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
-    final previous = _globalTail;
+    final key = _secureStore.coordinationKey;
+    final previous = _tails[key] ?? Future<void>.value();
     final release = Completer<void>();
-    _globalTail = release.future;
+    final currentTail = release.future;
+    _tails[key] = currentTail;
     await previous;
     try {
       return await action();
     } finally {
       release.complete();
+      if (identical(_tails[key], currentTail)) {
+        _tails.remove(key);
+      }
     }
   }
 
