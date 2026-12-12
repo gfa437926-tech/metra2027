@@ -124,7 +124,7 @@ void main() {
     await tester.tap(find.text('إدارة تقنية المعلومات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('إجمالي البلاغات'), findsNWidgets(2));
+    expect(find.text('إجمالي البلاغات'), findsOneWidget);
     expect(find.text('المؤشرات'), findsOneWidget);
     expect(find.text('قائمة البلاغات'), findsOneWidget);
     expect(find.text('إدارة البلاغ'), findsOneWidget);
