@@ -604,7 +604,6 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
           padding: const EdgeInsets.only(top: 12),
           child: DropdownButtonFormField<String>(
             key: ValueKey('local-report-filter-$label'),
-            enabled: enabled,
             decoration: InputDecoration(
               labelText: label,
               helperText: enabled ? null : 'غير متاح حتى تتوفر بيانات/عقد معتمد لهذا المرشح',
