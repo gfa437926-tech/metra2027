@@ -98,11 +98,13 @@ void main() {
     // the result cards are brought into view. Assert the visible distance
     // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
-    await tester.ensureVisible(find.text('المقارنة الجغرافية'));
+    // ListView uses lazy children: an off-screen heading is not in the
+    // element tree, so ensureVisible cannot discover it. Scroll back to the
+    // start of the list before asserting the catalogue warning.
+    await tester.drag(find.byType(ListView), const Offset(0, 1600));
     await tester.pump();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
-    await tester.ensureVisible(find.text('الرصدات اللحظية والنشرات غير متصلة'));
-    await tester.pump();
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
