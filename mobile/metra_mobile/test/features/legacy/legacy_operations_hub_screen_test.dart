@@ -424,7 +424,9 @@ void main() {
       formType: 'rainfall',
       values: const {'amount': 12.5, 'notes': 'night rainfall lifecycle'},
     );
-    expect(await store.flush(), isTrue);
+    await tester.runAsync(() async {
+      expect(await store.flush(), isTrue);
+    });
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -450,7 +452,9 @@ void main() {
     await tester.tap(find.text('أرشفة محلية'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
+      await tester.runAsync(() async {
       expect(await store.flush(), isTrue);
+    });
     });
     await tester.pumpAndSettle();
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
@@ -463,7 +467,9 @@ void main() {
     await tester.tap(find.text('استعادة'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
+      await tester.runAsync(() async {
       expect(await store.flush(), isTrue);
+    });
     });
     await tester.pumpAndSettle();
     expect(store.getById(record.id)?.status.name, 'localSaved');
@@ -479,7 +485,9 @@ void main() {
       formType: 'soil',
       values: const {'depth_5cm': 18.2},
     );
-    expect(await store.flush(), isTrue);
+    await tester.runAsync(() async {
+      expect(await store.flush(), isTrue);
+    });
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -500,7 +508,9 @@ void main() {
     await tester.tap(find.text('حذف محلياً'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
+      await tester.runAsync(() async {
       expect(await store.flush(), isTrue);
+    });
     });
     await tester.pumpAndSettle();
     expect(store.getById(record.id), isNull);
