@@ -9,6 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
+Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   MetraLocalSecureStore.useSharedPreferencesForTesting();
 
@@ -68,10 +77,12 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('إدارة تقنية المعلومات'));
+
     await tester.tap(find.text('إدارة تقنية المعلومات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('إجمالي البلاغات'), findsOneWidget);
+    expect(find.text('إجمالي البلاغات'), findsNWidgets(2));
     expect(find.text('المؤشرات'), findsOneWidget);
     expect(find.text('قائمة البلاغات'), findsOneWidget);
     expect(find.text('إدارة البلاغ'), findsOneWidget);
@@ -93,6 +104,8 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('الرصد الزراعي').first);
+
     await tester.tap(find.text('الرصد الزراعي').first);
     await tester.pumpAndSettle();
 
@@ -111,6 +124,8 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+
+    await _scrollUntilVisible(tester, find.text('الرصد الزراعي').first);
 
     await tester.tap(find.text('الرصد الزراعي').first);
     await tester.pumpAndSettle();
@@ -135,6 +150,8 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('الرصد الساعي').first);
+
     await tester.tap(find.text('الرصد الساعي').first);
     await tester.pumpAndSettle();
 
@@ -158,6 +175,8 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('لوحة المدير العام').first);
+
     await tester.tap(find.text('لوحة المدير العام').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('تتطلب إدارة المحطة حساباً مخولاً'), findsOneWidget);
@@ -176,6 +195,8 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('إدارة الشبكة والمحطات').first);
+
     await tester.tap(find.text('إدارة الشبكة والمحطات').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('لا يوجد عميل API موثوق'), findsOneWidget);
@@ -192,6 +213,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+    await _scrollUntilVisible(tester, find.text('إدارة الاتصالات'));
     await tester.tap(find.text('إدارة الاتصالات'));
     await tester.pumpAndSettle();
 
@@ -218,6 +240,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+    await _scrollUntilVisible(tester, find.text('إدارة الورش والصيانة'));
     await tester.tap(find.text('إدارة الورش والصيانة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إدارة البلاغ'));
@@ -258,6 +281,7 @@ void main() {
         ),
       ),
     );
+    await _scrollUntilVisible(tester, find.text('إدارة الشبكة والمحطات'));
     await tester.tap(find.text('إدارة الشبكة والمحطات'));
     await tester.pumpAndSettle();
 
@@ -285,14 +309,19 @@ void main() {
       ),
     );
 
+    await _scrollUntilVisible(tester, find.text('بلاغ أعطال الأجهزة').first);
+
     await tester.tap(find.text('بلاغ أعطال الأجهزة').first);
     await tester.pumpAndSettle();
     expect(find.text('نوع البلاغ'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('تاريخ ووقت عطل الجهاز'));
     expect(find.text('تاريخ ووقت عطل الجهاز'), findsOneWidget);
+    await _scrollUntilVisible(tester, find.text('تاريخ ووقت مشكلة القياس اليدوي'));
     expect(find.text('تاريخ ووقت مشكلة القياس اليدوي'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('بلاغ أعطال الاتصالات').first);
     await tester.tap(find.text('بلاغ أعطال الاتصالات').first);
     await tester.pumpAndSettle();
     expect(find.text('فئة جهاز الاتصالات'), findsOneWidget);
@@ -301,6 +330,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('بلاغات تقنية المعلومات').first);
     await tester.tap(find.text('بلاغات تقنية المعلومات').first);
     await tester.pumpAndSettle();
     expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
@@ -318,6 +348,8 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+    await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
+    await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
     expect(find.textContaining('اختر محطة أولاً'), findsOneWidget);
@@ -332,6 +364,7 @@ void main() {
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
 
+    await _scrollUntilVisible(tester, find.text('تخزين محلي خاص بالحساب والمحطة'));
     expect(find.text('تخزين محلي خاص بالحساب والمحطة'), findsOneWidget);
     expect(find.text('بحث في السجلات المحلية'), findsOneWidget);
     expect(find.text('إظهار السجلات المؤرشفة'), findsOneWidget);
@@ -443,6 +476,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+    await _scrollUntilVisible(tester, find.text('مقارنة مراكز التنبؤ والمحطات'));
     await tester.tap(find.text('مقارنة مراكز التنبؤ والمحطات'));
     await tester.pumpAndSettle();
 
@@ -463,6 +497,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
+    await _scrollUntilVisible(tester, find.text('مراجعة وصول السلطات'));
     await tester.tap(find.text('مراجعة وصول السلطات'));
     await tester.pumpAndSettle();
 
