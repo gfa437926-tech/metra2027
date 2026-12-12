@@ -31,6 +31,7 @@ public sealed class LocalPostgresStationAuthorizationServiceTests
             "Host=127.0.0.1;Database=metra_local;Username=metra;Password=local-password"));
 
         Assert.False(await service.HasStationPermissionAsync(Guid.Empty, Guid.NewGuid(), "observation.create"));
-        Assert.False(await service.HasStationOwnerAuthorityPermissionAsync(Guid.NewGuid(), Guid.NewGuid(), "authority.manage"));
+        Assert.False(await service.HasStationOwnerAuthorityPermissionAsync(Guid.Empty, Guid.NewGuid(), "authority.manage"));
+        Assert.False(await service.HasStationOwnerAuthorityPermissionAsync(Guid.NewGuid(), Guid.NewGuid(), new string('x', 129)));
     }
 }
