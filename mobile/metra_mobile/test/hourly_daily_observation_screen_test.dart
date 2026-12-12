@@ -87,9 +87,11 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
-    // Each widget test runs in its own fake-async zone. Give it a fresh
-    // secure-store backend and draft-store instance so a pending persistence
-    // Future from a previous test cannot block this test's write queue.
+    // Reset the SharedPreferences mock itself in each fake-async zone; resetting
+    // only the adapter/store would still reuse the plugin's cached instance.
+    SharedPreferences.setMockInitialValues({});
+    // Each widget test gets a fresh secure-store backend and draft-store
+    // instance so pending persistence work cannot cross test-zone boundaries.
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     ObservationDraftStore.resetForTesting();
     await ObservationDraftStore.instance.ensureLoaded();
