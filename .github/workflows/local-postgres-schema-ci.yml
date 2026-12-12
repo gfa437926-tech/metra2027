@@ -16,6 +16,11 @@ on:
       - '.github/workflows/local-postgres-schema-ci.yml'
 permissions:
   contents: read
+
+concurrency:
+  # Keep one schema smoke run per PR/branch and discard stale candidates.
+  group: local-postgres-schema-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   schema-smoke:
     runs-on: ubuntu-latest
