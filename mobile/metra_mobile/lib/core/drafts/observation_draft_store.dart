@@ -20,7 +20,18 @@ class ObservationDraftStore extends ChangeNotifier {
 
   final MetraLocalSecureStore _secureStore;
 
-  static final ObservationDraftStore instance = ObservationDraftStore._();
+  static ObservationDraftStore _instance = ObservationDraftStore._();
+
+  static ObservationDraftStore get instance => _instance;
+
+  /// Recreates the singleton with the current test secure-store backend.
+  ///
+  /// Flutter widget tests use separate fake-async zones. Keeping a pending
+  /// persistence tail from a previous test can otherwise block the next test.
+  @visibleForTesting
+  static void resetForTesting() {
+    _instance = ObservationDraftStore._();
+  }
 
   static const _prefsKey = 'metra2027.observation_drafts.v2';
   static const _legacyPrefsKey = 'metra2027.observation_drafts.v1';
