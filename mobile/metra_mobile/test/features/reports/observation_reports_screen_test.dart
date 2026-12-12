@@ -85,9 +85,9 @@ void main() {
     final province = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-المحافظة')),
     );
-    expect(availability.enabled, isTrue);
-    expect(amountBand.enabled, isFalse);
-    expect(province.enabled, isFalse);
+    expect(availability.onChanged, isNotNull);
+    expect(amountBand.onChanged, isNull);
+    expect(province.onChanged, isNull);
 
     final applyFilters = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'تطبيق عوامل التصفية'),
@@ -118,8 +118,8 @@ void main() {
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-ساعة الرصد UTC')),
     );
-    expect(depth.enabled, isTrue);
-    expect(hour.enabled, isTrue);
+    expect(depth.onChanged, isNotNull);
+    expect(hour.onChanged, isNotNull);
   });
 
   testWidgets('hourly climate UTC choices match the local catalogue',
@@ -178,7 +178,7 @@ void main() {
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-النطاق الساعي UTC')),
     );
-    expect(hour.enabled, isFalse);
+    expect(hour.onChanged, isNull);
   });
 
   testWidgets('station directory failures are visible and can be retried',
