@@ -59,21 +59,14 @@ The API validates the local account and issues a short-lived token; the bootstra
 
 Run the Flutter app as a **non-release** build:
 
-Desktop / Windows host:
-```bash
-flutter run \
-  --dart-define=METRA_BACKEND_MODE=local \
-  --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+Android emulator (API running on the Windows host):
+```powershell
+adb reverse tcp:5000 tcp:5000
+cd mobile/metra_mobile
+flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
 ```
 
-Android emulator (API running on the host computer):
-```bash
-flutter run \
-  --dart-define=METRA_BACKEND_MODE=local \
-  --dart-define=METRA_API_BASE_URL=http://10.0.2.2:5000
-```
-
-Replace port 5000 with the actual local API listening port. The local Flutter auth flow is currently a single configured bootstrap identity, not multi-user registration/login. Local mode is unavailable in release builds and on Flutter Web.
+The ADB reverse tunnel lets the emulator reach the API through the host's loopback interface, preserving the API's loopback-only security check. Replace port 5000 with the actual local API listening port and use the same port in both sides of the reverse command. The Flutter local auth flow is currently a single configured bootstrap identity, not multi-user registration/login. Local mode is unavailable in release builds and on Flutter Web. The repository does not currently include a Windows desktop runner; Windows is the development host in this setup.
 
 ## Implemented client and backend scope
 
