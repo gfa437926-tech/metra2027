@@ -12,11 +12,20 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
+  // Report controls are eager ListView children; prefer their real scroll
+  // ancestor instead of assuming the first Scrollable is the right one.
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder.first);
+  } else {
+    final scrollables = find.byType(Scrollable);
+    if (scrollables.evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        300,
+        scrollable: scrollables.first,
+      );
+    }
+  }
   await tester.pumpAndSettle();
 }
 
