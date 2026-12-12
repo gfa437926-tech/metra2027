@@ -8,13 +8,12 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
-  var elapsed = Duration.zero;
-  const interval = Duration(milliseconds: 50);
-  const timeout = Duration(seconds: 5);
-  while (finder.evaluate().isEmpty && elapsed < timeout) {
-    await tester.pump(interval);
-    elapsed += interval;
-  }
+  await tester.scrollUntilVisible(
+    finder,
+    250,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
   expect(finder, findsOneWidget);
 }
 
@@ -101,9 +100,7 @@ void main() {
     // ListView uses lazy children: an off-screen heading is not in the
     // element tree, so ensureVisible cannot discover it. Scroll back to the
     // start of the list before asserting the catalogue warning.
-    await tester.drag(find.byType(ListView), const Offset(0, 1600));
-    await tester.pump();
-    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    await _pumpUntilFound(tester, find.text('المقارنة الجغرافية'));
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
@@ -221,8 +218,7 @@ void main() {
     await tester.ensureVisible(find.text('محطة ثانية'));
     await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
-    await tester.ensureVisible(find.text('المقارنة الجغرافية'));
-    await tester.pump();
+    await _pumpUntilFound(tester, find.text('المقارنة الجغرافية'));
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
 
     await tester.ensureVisible(find.text('تحديث الدليل'));
