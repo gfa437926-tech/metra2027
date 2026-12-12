@@ -105,7 +105,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: const Color(0xFFCBD5E1)),
                     ),
-                    child: Text(station.localCode.isEmpty ? station.nameArabic : station.localCode,
+                    child: Text(station.nameArabic,
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
                   ),
