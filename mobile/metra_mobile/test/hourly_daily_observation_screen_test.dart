@@ -511,7 +511,8 @@ void main() {
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
           accountAValues['dryTemp']);
       drafts.setActiveAccountKey('account-B');
-      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], 33.0);
+      // Draft values mirror editable form fields and are stored as strings.
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], '33');
       expect(
         find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
         findsNothing,
