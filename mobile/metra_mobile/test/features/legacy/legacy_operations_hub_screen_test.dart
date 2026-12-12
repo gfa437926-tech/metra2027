@@ -52,10 +52,13 @@ void main() {
     // store. Reusing the singleton across fake-async zones can leave queued
     // persistence futures attached to a previous test's plugin instance.
     SharedPreferences.setMockInitialValues({});
+    final backend = _MemoryCatalogSecureBackend()
+      // Mark the protected snapshot as an existing empty store. This keeps
+      // widget tests off the legacy SharedPreferences migration channel; that
+      // migration is covered by the secure-store tests themselves.
+      ..values['metra2027.local_catalog_records.v1'] = '[]';
     LocalCatalogRecordStore.resetForTesting(
-      secureStore: MetraLocalSecureStore.forTesting(
-        backend: _MemoryCatalogSecureBackend(),
-      ),
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
     );
     await LocalCatalogRecordStore.instance.ensureLoaded();
   });
