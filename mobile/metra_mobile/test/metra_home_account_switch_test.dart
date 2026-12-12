@@ -27,7 +27,10 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   if (finder.evaluate().isNotEmpty) {
     await tester.ensureVisible(finder.first);
   }
-  await tester.pumpAndSettle();
+  // The workspace contains indeterminate loading indicators while requests
+  // are pending; the target finder is already awaited above, so settling every
+  // animation can hang this helper indefinitely.
+  await tester.pump();
   expect(finder, findsOneWidget);
 }
 
