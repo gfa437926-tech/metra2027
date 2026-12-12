@@ -30,7 +30,7 @@ public sealed class LocalStationCatalogueReviewUnavailableServiceTests
     {
         var service = new LocalStationCatalogueReviewUnavailableService();
         using var cancellation = new CancellationTokenSource();
-        await cancellation.CancelAsync();
+        cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.DecideAsync(
