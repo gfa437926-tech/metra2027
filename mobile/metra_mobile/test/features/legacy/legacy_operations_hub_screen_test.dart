@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
@@ -19,7 +20,15 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
+  setUp(() async {
+    // Each widget test gets an isolated protected-storage adapter and catalogue
+    // store. Reusing the singleton across fake-async zones can leave queued
+    // persistence futures attached to a previous test's plugin instance.
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    LocalCatalogRecordStore.resetForTesting();
+    await LocalCatalogRecordStore.instance.ensureLoaded();
+  });
 
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
       (tester) async {
