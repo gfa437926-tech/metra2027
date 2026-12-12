@@ -39,7 +39,7 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
       await tester.scrollUntilVisible(
         finder,
         300,
-        scrollable: scrollables.first,
+        scrollable: scrollables.last,
       );
     }
   }
@@ -403,6 +403,7 @@ void main() {
         ),
       ),
     );
+    await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
 
@@ -424,6 +425,7 @@ void main() {
       formType: 'rainfall',
       values: const {'amount': 12.5, 'notes': 'night rainfall lifecycle'},
     );
+    await tester.pump();
     await tester.runAsync(() async {
       expect(await store.flush(), isTrue);
     });
@@ -437,6 +439,7 @@ void main() {
         ),
       ),
     );
+    await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
 
@@ -481,6 +484,7 @@ void main() {
       formType: 'soil',
       values: const {'depth_5cm': 18.2},
     );
+    await tester.pump();
     await tester.runAsync(() async {
       expect(await store.flush(), isTrue);
     });
@@ -492,6 +496,7 @@ void main() {
         ),
       ),
     );
+    await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('إجراءات السجل المحلي'));
