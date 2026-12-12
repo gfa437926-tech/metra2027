@@ -69,13 +69,13 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 
 ## Verified in repository/CI
 
-Latest candidate: `442c00837ccb8d54283337aab372eae6836c11a8` on PR #78.
+Latest candidate: `ff7941d38567bb1b92ef1dd00eae846d45d5f887` on PR #78 (2026-12-13 status check).
 
-- Backend build passed in Client CI companion workflow run `49027586764`.
-- Local PostgreSQL schema/smoke passed in workflow run `49027586783`.
-- Flutter dependency resolution, `flutter analyze --no-fatal-infos`, Web release build, Web self-contained renderer/bootstrap check, Android manifest hardening helper tests, Android runner identity checks, and Android/iOS source audits completed successfully in Client CI run `49027586955`.
-- The serial Flutter test command, Android release smoke APK build, and unsigned iOS build had not reached a reported terminal result when this readiness record was refreshed. They are not counted as passed.
-- The above are CI checks only. They do not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial.
+- Backend build passed for this candidate in workflow run `49027935055`.
+- Local PostgreSQL schema/smoke passed for this candidate in workflow run `49027935038`.
+- Flutter dependency resolution, `flutter analyze --no-fatal-infos`, Web release build, Web self-contained renderer/bootstrap check, Android manifest hardening helper tests, Android runner identity checks, and Android/iOS source audits completed successfully in Client CI run `49027935032`.
+- The serial Flutter test command, Android release smoke APK build, and unsigned iOS build remain reported as in progress in run `49027935032`. The run has not updated since `2026-12-12T21:23:16Z`; no terminal result or diagnostics artifact is available, so these checks are not counted as passed.
+- CI results do not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial.
 
 ## Additional hardening in the current PR
 
