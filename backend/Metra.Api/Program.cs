@@ -103,9 +103,7 @@ builder.Services.AddScoped<IRegistrationSubmissionService>(services => localMode
 builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
-builder.Services.AddScoped<IStationCatalogueReviewService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationCatalogueReviewService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationCatalogueReviewService>(services));
+builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
 builder.Services.AddOpenApi();
 
 builder.Services
@@ -208,7 +206,6 @@ app.MapGet("/api/v1/health/local-postgres", async (
     HttpContext http,
     ILocalPostgresReadiness? postgres,
     ILocalTokenIssuer? localTokens,
-    IStationCatalogueReviewService? stationReview,
     CancellationToken cancellationToken) =>
 {
     if (!localMode ||
@@ -216,8 +213,8 @@ app.MapGet("/api/v1/health/local-postgres", async (
         !IPAddress.IsLoopback(remoteAddress))
         return Results.NotFound();
 
-    if (postgres is null || localTokens is null || stationReview is null ||
-        !postgres.IsConfigured || !localTokens.IsConfigured || !stationReview.IsConfigured ||
+    if (postgres is null || localTokens is null ||
+        !postgres.IsConfigured || !localTokens.IsConfigured ||
         !await postgres.ProbeAsync(cancellationToken) ||
         !await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
         return Results.Problem(
