@@ -32,13 +32,17 @@ class ObservationSubmissionIdentityStore {
   // flows inject separate stores backed by the same protected storage.
   static Future<void> _globalTail = Future<void>.value();
 
-  final MetraLocalSecureStore _secureStore;
+  MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
   Future<void>? _loadFuture;
   bool _trusted = true;
 
   /// Test-only: clear in-memory state so suites do not leak untrusted flags.
   void resetForTesting() {
+    // The secure-store test adapter is replaced between widget-test zones.
+    // Refresh the singleton's backend as well as its in-memory state; otherwise
+    // retry identities keep using the previous zone's preferences instance.
+    _secureStore = MetraLocalSecureStore.instance;
     _entries.clear();
     _trusted = true;
     _loadFuture = null;
