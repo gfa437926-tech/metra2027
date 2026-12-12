@@ -70,8 +70,8 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
       const inset = 42.0;
       final width = constraints.maxWidth;
       final height = constraints.maxHeight;
-      final plotWidth = (width - inset * 2).clamp(1.0, double.infinity);
-      final plotHeight = (height - inset * 2).clamp(1.0, double.infinity);
+      final plotWidth = (width - inset * 2).clamp(1.0, double.infinity).toDouble();
+      final plotHeight = (height - inset * 2).clamp(1.0, double.infinity).toDouble();
       Offset pointFor(StationDirectoryItem station) {
         final xRatio = maxLon == minLon ? 0.5 : (station.longitude! - minLon) / (maxLon - minLon);
         final yRatio = maxLat == minLat ? 0.5 : (maxLat - station.latitude!) / (maxLat - minLat);
@@ -82,8 +82,8 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         const CustomPaint(painter: _OfflineCoordinateGridPainter()),
         for (final station in located)
           Positioned(
-            left: (pointFor(station).dx - 22).clamp(0.0, (width - 44).clamp(0.0, double.infinity)),
-            top: (pointFor(station).dy - 26).clamp(0.0, (height - 52).clamp(0.0, double.infinity)),
+            left: (pointFor(station).dx - 22).clamp(0.0, (width - 44).clamp(0.0, double.infinity)).toDouble(),
+            top: (pointFor(station).dy - 26).clamp(0.0, (height - 52).clamp(0.0, double.infinity)).toDouble(),
             child: Tooltip(
               message: '${station.nameArabic} • ${station.localCode}\n${station.latitude!.toStringAsFixed(5)}, ${station.longitude!.toStringAsFixed(5)}',
               child: InkWell(
