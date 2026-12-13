@@ -87,6 +87,12 @@ void main() {
 
   testWidgets('account switch clears the previously selected station context',
       (tester) async {
+    // Give the desktop navigation rail enough height for every destination.
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
@@ -270,6 +276,13 @@ void main() {
 
   testWidgets('home dashboard exposes shortcuts and opens the complete module hub',
       (tester) async {
+    // Keep the responsive dashboard inside the viewport so the shortcut tap
+    // tests navigation rather than an off-screen hit target.
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
