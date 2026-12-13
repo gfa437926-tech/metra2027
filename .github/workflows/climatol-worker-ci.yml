@@ -5,13 +5,12 @@ on:
     paths:
       - "services/climatol-worker/**"
       - ".github/workflows/climatol-worker-ci.yml"
-  push:
-    paths:
-      - "services/climatol-worker/**"
-      - ".github/workflows/climatol-worker-ci.yml"
-
 permissions:
   contents: read
+
+concurrency:
+  group: climatol-worker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate-worker:
