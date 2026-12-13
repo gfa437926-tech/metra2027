@@ -160,3 +160,30 @@ All queue values are explicitly unavailable and all operational actions remain a
 The local communications fault catalogue now includes a conditional **FTN / نقل ملفات** category with dedicated fields for station/link code, transfer direction, file/bulletin type, message/file reference, last successful transfer UTC, failure type, system error code/message, and operational impact on bulletin delivery. The existing Wi-Fi brand field is retained. The catalogue integrity test continues to enforce unique field IDs and valid conditional dependencies.
 
 These values are stored only through the existing device-local catalogue workflow. This does not add or imply a central incident endpoint, FTN queue API, or remote retry operation.
+
+
+### Requested interface coverage matrix (2026-12-13)
+
+| Requested area | Flutter entry / screen | Current execution boundary |
+|---|---|---|
+| Hourly and daily observations | HourlyObservationScreen / DailyObservationScreen | Existing server API path; server validation remains authoritative |
+| Phenomena | PhenomenonObservationScreen | Existing server observation path |
+| Rainfall, soil, agriculture, hourly climate | CatalogObservationScreen via local catalog | Device-local drafts/records; no central submit claim |
+| Observation equipment faults | Equipment fault catalogue + equipment-fault department workspace | Local fault capture; central incident workflow unavailable |
+| Communications faults | Telecom fault catalogue | Device-local capture |
+| FTN transfer faults | Dedicated FTN category in telecom fault catalogue | Device-local capture with FTN-specific conditional fields |
+| IT faults | IT fault catalogue | Device-local capture |
+| General manager | StationAdministrationScreen (users, registration requests, observation queue, audit) | Uses existing API methods and server authorization |
+| Station chief / general auditor | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; central data/actions gated |
+| Network division chief | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; no invented monitoring source |
+| Observation manager / climate manager / system manager | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; central data/actions gated |
+| FTN manager | FtnCommunicationsWorkspaceScreen (overview, queues, links, governance) | Dedicated UI; queue/diagnostics/retry remain gated |
+| Network department | Existing station directory/network manager | Existing station-directory API |
+| Communications / IT / workshop | Existing manager workspaces | Detailed UI shells and local form preparation; central incident API unavailable |
+| Observation, climate, agriculture, rainfall, soil, phenomena, climate analysis reports | ObservationReportsScreen | Device-local reports for rainfall/soil/agriculture/hourly climate; central report queries remain unavailable where no approved contract exists |
+| Station directory | Station directory screen | Existing station-directory API |
+| Forecast-centre comparison | ForecastCentreScreen | Existing forecast-centre catalogue/distance source |
+| Authority access review | AuthorityAccessScreen | Existing authority API and server-side permission checks |
+| Local records | LocalCatalogRecordsScreen | Account- and station-scoped device-local records |
+
+The operations hub contains 36 navigation modules. This matrix distinguishes screen coverage from operational backend coverage; it must not be interpreted as proof that all listed workflows are centrally connected or production-ready.
