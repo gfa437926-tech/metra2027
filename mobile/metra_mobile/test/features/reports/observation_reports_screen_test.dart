@@ -781,7 +781,7 @@ void main() {
     await tester.tap(find.text('rainfall'));
     await tester.pumpAndSettle();
     expect(find.textContaining('"rainAmount": "3"'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.text('إغلاق'));
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(buildScreen('station-parent-b'));
