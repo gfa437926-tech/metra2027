@@ -707,7 +707,7 @@ void main() {
       expect(newStationSubmit.onPressed, isNotNull);
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is EditableText && widget.controller.text == '34',
+          (widget) => widget is EditableText && widget.controller.text == '34.0',
         ),
         findsOneWidget,
       );
