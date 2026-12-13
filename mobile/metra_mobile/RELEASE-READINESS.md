@@ -143,7 +143,7 @@ This section supersedes earlier candidate/run/artifact references above for the 
 
 This section supersedes every earlier candidate, run, and artifact reference in this document.
 
-- Exact PR head: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549`; PR #78 remains open as a draft and has not been merged. Base branch: `feature/local-postgres-operational-baseline`.
+- Verified application/code candidate: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549`. PR #78 remains open as a draft and has not been merged. Two subsequent commits update only these readiness/deployment documents; no application, API, SQL, or workflow source changed after the verified code candidate.
 - Client CI run [49116880831](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831): **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web smoke build passed; Android Release smoke APK and local-loopback Debug APK builds and ZIP checks passed; unsigned iOS build passed; Windows local PostgreSQL script checks passed.
 - Backend CI run [49116880916](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880916): **success**. The .NET API build and test job passed.
 - Local PostgreSQL schema CI run [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840): **success**.
