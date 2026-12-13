@@ -101,6 +101,8 @@ void main() {
       expect(find.text('محطة تجريبية'), findsNothing);
       expect(find.text('محطة غير معتمدة'), findsNothing);
 
+      await tester.ensureVisible(find.byType(CheckboxListTile).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile).first);
       await tester.pump();
 
