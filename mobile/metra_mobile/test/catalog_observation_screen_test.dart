@@ -337,44 +337,6 @@ void main() {
     },
   );
 
-}
-
-
-class _PendingCatalogueRepository implements CatalogObservationRepository {
-  final Completer<CatalogSubmissionResult> pending =
-      Completer<CatalogSubmissionResult>();
-  bool wasCalled = false;
-
-  @override
-  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
-      const <MetraObservationField>[];
-
-  @override
-  Future<CatalogSubmissionResult> submitLocal({
-    required CatalogFormType type,
-    required String stationId,
-    required Map<String, Object?> values,
-  }) {
-    wasCalled = true;
-    return pending.future;
-  }
-}
-
-class _ImmediateCatalogueRepository implements CatalogObservationRepository {
-  @override
-  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
-      const <MetraObservationField>[];
-
-  @override
-  Future<CatalogSubmissionResult> submitLocal({
-    required CatalogFormType type,
-    required String stationId,
-    required Map<String, Object?> values,
-  }) async =>
-      const CatalogSubmissionResult(
-        phase: CatalogSubmissionPhase.localAccepted,
-        messageAr: 'حُفظ محلياً',
-      );
 
   testWidgets(
     'discard confirmation cannot clear a different station draft after station switch',
@@ -422,7 +384,6 @@ class _ImmediateCatalogueRepository implements CatalogObservationRepository {
     },
   );
 
-
   testWidgets(
     'discard confirmation preserves a newer edit to the same local draft',
     (tester) async {
@@ -464,5 +425,49 @@ class _ImmediateCatalogueRepository implements CatalogObservationRepository {
       expect(drafts.get(station, 'rainfall')!.values['amount_mm'], 27.5);
     },
   );
+
+}
+
+
+class _PendingCatalogueRepository implements CatalogObservationRepository {
+  final Completer<CatalogSubmissionResult> pending =
+      Completer<CatalogSubmissionResult>();
+  bool wasCalled = false;
+
+  @override
+  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
+      const <MetraObservationField>[];
+
+  @override
+  Future<CatalogSubmissionResult> submitLocal({
+    required CatalogFormType type,
+    required String stationId,
+    required Map<String, Object?> values,
+  }) {
+    wasCalled = true;
+    return pending.future;
+  }
+}
+
+class _ImmediateCatalogueRepository implements CatalogObservationRepository {
+  @override
+  List<MetraObservationField> fieldsFor(CatalogFormType type) =>
+      const <MetraObservationField>[];
+
+  @override
+  Future<CatalogSubmissionResult> submitLocal({
+    required CatalogFormType type,
+    required String stationId,
+    required Map<String, Object?> values,
+  }) async =>
+      const CatalogSubmissionResult(
+        phase: CatalogSubmissionPhase.localAccepted,
+        messageAr: 'حُفظ محلياً',
+      );
+
+
+
+
+
 
 }
