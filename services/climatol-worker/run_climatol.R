@@ -10,7 +10,8 @@ validate_manifest <- function(x) {
                 "frequency", "startYear", "endYear")
   if (!is.list(x) || !all(required %in% names(x)))
     stop("manifest_missing_required_fields", call. = FALSE)
-  if (!identical(as.integer(x$schemaVersion), 1L))
+  if (!is.numeric(x$schemaVersion) || length(x$schemaVersion) != 1L ||
+      !is.finite(x$schemaVersion) || x$schemaVersion != 1)
     stop("unsupported_manifest_schema_version", call. = FALSE)
   if (!is.character(x$jobId) || length(x$jobId) != 1L ||
       !grepl("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$", x$jobId))
@@ -29,10 +30,13 @@ validate_manifest <- function(x) {
       any(!is.finite(as.numeric(years))) ||
       any(as.numeric(years) != floor(as.numeric(years))))
     stop("invalid_year_range", call. = FALSE)
-  first <- as.integer(x$startYear)
-  last <- as.integer(x$endYear)
-  if (first < 1800L || last > 2200L || first > last)
+  first_numeric <- as.numeric(x$startYear)
+  last_numeric <- as.numeric(x$endYear)
+  if (first_numeric < 1800 || last_numeric > 2200 ||
+      first_numeric > last_numeric)
     stop("invalid_year_range", call. = FALSE)
+  first <- as.integer(first_numeric)
+  last <- as.integer(last_numeric)
   invisible(list(jobId=x$jobId, stationId=x$stationId,
     variableCode=x$variableCode, frequency=x$frequency,
     startYear=first, endYear=last))
