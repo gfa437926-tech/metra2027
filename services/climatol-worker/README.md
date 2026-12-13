@@ -73,7 +73,7 @@ Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worke
 Rscript services/climatol-worker/tests/smoke_climatol_engine.R services/climatol-worker/run_climatol.R
 ```
 
-CI also executes the engine on the package's published Temp.dat/Temp.est example fixture (mapped to TM) and verifies the .rda/.txt outputs plus immutable input hashes. This is an engine smoke test only, not METRA station-data validation or a scientific acceptance test. Full qualification requires representative authorized station datasets, known reference results, meteorological review, and performance/resource limits in the production worker host.
+CI also executes the engine on the package's published Temp.dat/Temp.est example fixture (mapped to TM) and verifies the .rda/.txt outputs, immutable input hashes, and fail-closed behavior when requested frequency disagrees with the engine's output metadata. This is an engine smoke test only, not METRA station-data validation or a scientific acceptance test. Full qualification requires representative authorized station datasets, known reference results, meteorological review, and performance/resource limits in the production worker host.
 
 ## Safety and licensing
 
