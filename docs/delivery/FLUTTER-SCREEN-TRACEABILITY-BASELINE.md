@@ -78,3 +78,43 @@ The repository contains `10-5-2026 برنامج ادارة البيانات ال
 - Database changes: **none**.
 - Flutter implementation changes: **none in this inventory-only round**.
 - Next: complete authoritative requirements extraction, then implement the Flutter shared navigation/access context and one complete observation workflow end-to-end with tests before expanding to the remaining modules.
+
+
+---
+
+## 2026-12-13 implementation addendum — Flutter legacy and department workspaces
+
+This addendum supersedes older "not found" statements above where current source now contains the named Flutter screens. It is a source-level inventory; it does not claim that every screen is backed by a live operational API.
+
+### Current Flutter interface inventory
+
+The operations directory in `mobile/metra_mobile/lib/features/legacy/legacy_operations_hub_screen.dart` currently registers **35 modules**:
+
+| Area | Flutter interfaces |
+|---|---|
+| Core observations | Hourly observation, daily observation, phenomenon registration, incoming-observation review |
+| Local observation catalogues | Agricultural, hourly climate, rainfall, soil temperature, local record archive |
+| Fault reporting | Observation equipment faults, telecom faults, IT faults |
+| Department and management | General manager, network/stations administration, IT manager, telecom manager, workshop/maintenance manager |
+| Requested role workspaces | General auditor, station chief, observation division manager, climate division manager, system/permissions manager, communications/FTN manager, network division chief, observation-equipment fault management |
+| Reports and analysis | Hourly, daily, climate-hourly, agricultural, soil temperature, rainfall, phenomena reports, climate analytics |
+| Other workspaces | Forecast-centre/station comparison, authority access review |
+
+### Implementation evidence and limits
+
+- Department workspaces use `features/workspaces/department_workspace_screen.dart` and provide overview, workflow, and governance tabs.
+- The directory supports text search and category filters; the displayed count is derived from the module inventory.
+- Department screens intentionally show a contract/permission gate. Their workflow descriptions are UI structure, not live queue data, role grants, or executable operations.
+- Existing station administration, authority access, station directory, forecast comparison, observation review, and observation entry screens are distinct feature screens; their real API coverage must be assessed individually.
+- The local agricultural, climate-hourly, rainfall, soil and equipment/telecom/IT fault catalogue forms are device-local where their current source says so. They must not be described as centrally submitted or synchronized.
+- CLIMATOL screens prepare and inspect job drafts; they do not by themselves prove that the R homogenization engine is executing.
+- No new API endpoint, database table, migration, RLS policy, RPC, role grant, or seeded identity/station was introduced by the role-workspace UI additions.
+
+### Current verification gate
+
+The latest source revision in this addendum adds the network division chief and observation-equipment fault management workspaces. The associated Flutter analyze/test, Web/Android, iOS unsigned, backend and PostgreSQL workflow results must be taken from the Actions run for the exact commit under review. Do not carry forward a result from a previous commit. Windows PostgreSQL setup-script CI is not equivalent to running the local PostgreSQL/API/Flutter acceptance flow on the user's workstation.
+
+- PR: `#78` (draft/open; not merged).
+- Branch: `fix/flutter-ci-regressions-2026-12-12`.
+- Database and authorization changes: none.
+- Operational acceptance: pending local PostgreSQL + API + Flutter trial, with an existing authorized account and approved station.
