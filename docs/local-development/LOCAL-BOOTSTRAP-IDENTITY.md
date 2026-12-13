@@ -8,7 +8,7 @@ This document describes the configuration and verification boundary only. It doe
 
 ## What the bootstrap values mean
 
-The API reads these process configuration keys:
+Local mode also requires `METRA_BACKEND_MODE=local` and `METRA_POSTGRES_CONNECTION_STRING` pointing only to loopback PostgreSQL database `metra_local` with the dedicated restricted API role. The API reads these authentication configuration keys:
 
 | Configuration key | Meaning |
 | --- | --- |
@@ -28,7 +28,7 @@ The local token endpoint is `POST /api/v1/auth/local/token`. It is loopback-only
 2. Obtain the bootstrap account GUID from an authorized, reviewed METRA identity source. Do not invent a GUID, reuse an unrelated account, or assume that the local schema seeded a user.
 3. Have the account's existence and active status verified against the existing approved account data. If no approved account exists, stop here; the application cannot create one.
 4. Obtain an approved operational station identifier and confirm that the station is active and approved. A successful token request alone does not prove that a user can access an operational station.
-5. Configure the four values above only in the local API process environment or an approved local secret store. Do not put passwords, signing keys, or connection strings in source control, Flutter `--dart-define` arguments, screenshots, issue comments, or committed `.env` files.
+5. Configure the required backend, database, and authentication values only in the local API process environment or an approved local secret store. Issuer and audience overrides are optional. Do not put passwords, signing keys, or connection strings in source control, Flutter `--dart-define` arguments, screenshots, issue comments, or committed `.env` files.
 6. Run the repository's read-only local-trial verification procedure and resolve every reported prerequisite before attempting the Flutter trial. Do not bypass a failed check.
 7. Start the API bound to loopback only, then run a non-release Flutter build against `http://127.0.0.1:5000` (or the actual loopback API port). For an Android emulator, use the documented ADB reverse tunnel.
 8. Verify the account and station scope in the application. A token is not evidence that any specific workflow permission is present.
