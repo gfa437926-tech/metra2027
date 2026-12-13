@@ -197,3 +197,9 @@ The previous shared manager shell has been replaced for three departments with d
 - **Workshop and Maintenance:** maintenance orders, preventive schedules, calibration, spare parts, equipment readiness, and post-repair return-to-service lifecycle.
 
 These screens are department-specific workflow maps, not live incident management. They intentionally do not fabricate queues, assignment, technician identities, stock counts, link status, SLA metrics, or repair progress. Reading central incidents, assigning work, changing statuses, exporting, and closing records remain disabled until reviewed API contracts and server-enforced authorization are available.
+
+### Role-specific leadership and assurance workspaces (2026-12-13)
+
+The auditor, station chief, observation division manager, climate division manager, system/authority manager, network chief, and observation-equipment fault workspaces now have role-specific responsibility areas, workflow stages, and governance controls. Each uses a four-tab layout (home, role responsibilities, workflow, governance) and explicitly distinguishes its target workflow from live server data.
+
+No live review queue, station KPI, climate result, system permission, network health metric, or equipment repair status is fabricated. Central decisions, access changes, assignment, approvals, and exports remain server-authorized operations and are unavailable until the relevant API contract and permission checks are reviewed and implemented.
