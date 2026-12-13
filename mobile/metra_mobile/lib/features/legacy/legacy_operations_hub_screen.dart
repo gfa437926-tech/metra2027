@@ -765,7 +765,10 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
   Widget _editor(BuildContext context) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('تسجيل / تحديث بلاغ', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            _workshop ? 'تسجيل / تحديث أمر صيانة' : 'تسجيل / تحديث بلاغ',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             decoration: const InputDecoration(
@@ -786,7 +789,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           const SizedBox(height: 12),
           TextField(
             decoration: const InputDecoration(
-              labelText: 'وصف العطل / المشكلة',
+              labelText: _workshop ? 'وصف العطل والأثر على عمل المحطة' : 'وصف العطل / المشكلة',
               border: OutlineInputBorder(),
             ),
             minLines: 3,
@@ -806,7 +809,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             decoration: const InputDecoration(
-              labelText: 'تحديث حالة البلاغ',
+              labelText: _workshop ? 'حالة أمر الصيانة' : 'تحديث حالة البلاغ',
               border: OutlineInputBorder(),
             ),
             items: _statuses.map((value) =>
@@ -842,6 +845,14 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
                 ),
                 minLines: 2,
                 maxLines: 3,
+                enabled: false,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'تاريخ آخر معايرة / فحص دوري',
+                  border: OutlineInputBorder(),
+                ),
                 enabled: false,
               ),
               const SizedBox(height: 12),
