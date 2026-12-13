@@ -723,10 +723,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _scrollUntilVisible(
-      tester,
-      find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
-    );
+    expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
     expect(
       find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
       findsOneWidget,
