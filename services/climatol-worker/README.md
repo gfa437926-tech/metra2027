@@ -13,7 +13,7 @@ Install support packages and the engine:
 
 ```r
 install.packages(c("jsonlite", "digest", "climatol"))
-stopifnot(as.character(packageVersion("climatol")) == "4.5-0")
+stopifnot(as.character(packageVersion("climatol")) == "4.5.0")
 ```
 
 The worker deliberately rejects other CLIMATOL versions until qualified.
