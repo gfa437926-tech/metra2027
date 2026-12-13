@@ -375,17 +375,17 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         onChanged: effectiveChoices.isEmpty
             ? null
             : (v) {
-          setState(() {
-            _choices[field.id] = v;
-            // Dependent selections are invalidated when their source changes.
-            for (final dependent in widget.fields.where(
-              (candidate) => candidate.visibleWhenField == field.id,
-            )) {
-              _choices.remove(dependent.id);
-            }
-          });
-          _notifyValuesChanged();
-        },
+                setState(() {
+                  _choices[field.id] = v;
+                  // Dependent selections are invalidated when their source changes.
+                  for (final dependent in widget.fields.where(
+                    (candidate) => candidate.visibleWhenField == field.id,
+                  )) {
+                    _choices.remove(dependent.id);
+                  }
+                });
+                _notifyValuesChanged();
+              },
         validator: (v) {
           if (field.required && (v == null || v.isEmpty)) {
             return 'هذا الحقل مطلوب';
