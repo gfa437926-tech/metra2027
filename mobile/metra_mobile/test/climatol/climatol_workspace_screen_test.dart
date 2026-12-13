@@ -96,6 +96,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('عامل CLIMATOL الأولي موجود — غير مربوط بالتطبيق'), findsOneWidget);
+      await _scrollUntilFound(
+        tester,
+        find.text('إرسال مهمة التجانس إلى المحرك'),
+      );
       final engineButton = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'إرسال مهمة التجانس إلى المحرك'),
       );
