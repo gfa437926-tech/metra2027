@@ -587,6 +587,19 @@ void main() {
     expect(find.text('المؤشرات والتقارير'), findsOneWidget);
     expect(find.textContaining('غير موصولة حالياً بعقد API'), findsOneWidget);
 
+    await tester.tap(find.text('قطاعات العمل'));
+    await tester.pumpAndSettle();
+    expect(find.text('شبكة المحطات'), findsOneWidget);
+    expect(find.text('جودة الرصد والنشرات'), findsOneWidget);
+
+    await tester.tap(find.text('المؤشرات والتقارير'));
+    await tester.pumpAndSettle();
+    expect(find.text('بانتظار مصدر بيانات API موثوق'), findsWidgets);
+
+    await tester.tap(find.text('الحوكمة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا تظهر أعداد المحطات'), findsOneWidget);
+
     api.close();
   });
 
