@@ -51,6 +51,16 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
         'Target was not built and the active screen has no vertical scrollable: $finder',
       );
     }
+    for (final scrollable in activeVerticalScrollables()) {
+      final state = tester.state<ScrollableState>(find.byWidget(scrollable));
+      if (state.position.hasPixels) state.position.jumpTo(0);
+    }
+    await tester.pumpAndSettle();
+    if (finder.evaluate().isNotEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pumpAndSettle();
+      return;
+    }
     var attempts = 0;
     while (finder.evaluate().isEmpty && attempts < 40) {
       final candidates = activeVerticalScrollables();
