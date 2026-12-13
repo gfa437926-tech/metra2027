@@ -139,8 +139,8 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'تم حصر 27 وجهة عمل وواجهة تشغيلية في مركز METRA، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.',
+                  Text(
+                    'يضم مركز METRA ${LegacyOperationsHubScreen._modules.length} واجهة عمل تشمل الرصد والتقارير والإدارة والأقسام. النماذج المحلية تعمل دون خادم، أما الوظائف المركزية فتنتظر عقوداً موثقة وصلاحيات خادمية.',
                   ),
                 ],
               ),
