@@ -129,6 +129,12 @@ void main() {
     expect(find.text('إدارة تقنية المعلومات'), findsOneWidget);
     expect(find.text('إدارة الاتصالات'), findsOneWidget);
     expect(find.text('إدارة الورش والصيانة'), findsOneWidget);
+    expect(find.text('واجهة المدقق العام'), findsOneWidget);
+    expect(find.text('واجهة رئيس المحطة'), findsOneWidget);
+    expect(find.text('إدارة شعبة الرصد'), findsOneWidget);
+    expect(find.text('إدارة شعبة المناخ'), findsOneWidget);
+    expect(find.text('إدارة النظام والصلاحيات'), findsOneWidget);
+    expect(find.text('إدارة الاتصالات وFTN'), findsOneWidget);
     expect(find.text('تقارير الرصد الساعي'), findsOneWidget);
     expect(find.text('تقارير الرصد اليومي'), findsOneWidget);
     expect(find.text('تقارير المناخ الساعي'), findsOneWidget);
@@ -189,6 +195,31 @@ void main() {
     expect(find.text('متوسط زمن الحل'), findsOneWidget);
     expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
   });
+  testWidgets('opens department workspace tabs and preserves the API contract gate',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+    await _scrollUntilVisible(tester, find.text('واجهة المدقق العام'));
+    await tester.tap(find.text('واجهة المدقق العام'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('نظرة عامة'), findsOneWidget);
+    expect(find.text('مسارات العمل'), findsOneWidget);
+    expect(find.text('الصلاحيات والتدقيق'), findsOneWidget);
+    expect(find.text('قائمة المراجعات المطلوبة'), findsOneWidget);
+    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
+
+    await tester.tap(find.text('مسارات العمل'));
+    await tester.pumpAndSettle();
+    expect(find.text('مطابقة السجلات والحقول'), findsOneWidget);
+  });
+
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
