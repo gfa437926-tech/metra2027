@@ -95,6 +95,13 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
       return;
     }
     final store = LocalCatalogRecordStore.instance;
+    final stillUnassigned = store
+        .listUnassigned()
+        .any((current) => identical(current, record));
+    if (!stillUnassigned) {
+      _toast('تغير السجل أثناء التأكيد. أعد فتحه وراجع بياناته قبل الاسترداد.');
+      return;
+    }
     final claimed = store.claimToAccount(record.id, account);
     if (claimed == null) {
       _toast('تعذر الاسترداد. قد يكون السجل منسوبًا مسبقًا أو غير موجود.');
@@ -148,6 +155,13 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
       return;
     }
     final store = ObservationDraftStore.instance;
+    final stillUnassigned = store
+        .listUnassignedDrafts()
+        .any((current) => identical(current, draft));
+    if (!stillUnassigned) {
+      _toast('تغيرت المسودة أثناء التأكيد. أعد فتحها وراجع بياناتها قبل الاسترداد.');
+      return;
+    }
     final ok = store.claimUnassignedDraft(draft.stationId, draft.formType);
     if (!ok) {
       _toast(
