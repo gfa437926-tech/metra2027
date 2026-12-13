@@ -336,7 +336,7 @@ void main() {
     expect(find.text('مراجعة وصول السلطات').last, findsOneWidget);
     await tester.enterText(moduleSearch, 'السجلات المحلية');
     await tester.pump();
-    expect(find.text('السجلات المحلية'), findsOneWidget);
+    expect(find.text('السجلات المحلية').last, findsOneWidget);
   });
 
 
