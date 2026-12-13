@@ -41,6 +41,22 @@ void main() {
                 'approval_status': 'approved',
                 'is_demo': false,
               },
+              {
+                'id': '22222222-2222-4222-8222-222222222222',
+                'name_ar': 'محطة تجريبية',
+                'station_type': 'automatic',
+                'operational_status': 'active',
+                'approval_status': 'approved',
+                'is_demo': true,
+              },
+              {
+                'id': '33333333-3333-4333-8333-333333333333',
+                'name_ar': 'محطة قيد الاعتماد',
+                'station_type': 'classic',
+                'operational_status': 'active',
+                'approval_status': 'pending',
+                'is_demo': false,
+              },
             ]);
           }
           if (request.method == 'POST' &&
@@ -69,6 +85,8 @@ void main() {
       expect(dropdowns, findsNWidgets(2));
       await tester.tap(dropdowns.first);
       await tester.pumpAndSettle();
+      expect(find.text('محطة تجريبية'), findsNothing);
+      expect(find.text('محطة قيد الاعتماد'), findsNothing);
       await tester.tap(find.text('محطة دمشق · DAM-01 · آلية').last);
       await tester.pumpAndSettle();
 
