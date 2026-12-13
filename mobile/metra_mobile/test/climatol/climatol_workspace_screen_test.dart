@@ -25,6 +25,19 @@ Map<String, Object?> _station({
       'station_coordinates': <Object>[],
     };
 
+Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
+  final scrollable = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  ).last;
+  await tester.scrollUntilVisible(
+    finder,
+    260,
+    scrollable: scrollable,
+  );
+  await tester.ensureVisible(finder);
+}
+
 void main() {
   testWidgets(
     'CLIMATOL reference stations come only from approved production directory rows',
@@ -82,6 +95,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await _scrollUntilFound(tester, find.text('محطة مرجعية معتمدة'));
       expect(find.text('محطة مرجعية معتمدة'), findsOneWidget);
       expect(find.text('المحطة الحالية'), findsNothing);
       expect(find.text('محطة تجريبية'), findsNothing);
