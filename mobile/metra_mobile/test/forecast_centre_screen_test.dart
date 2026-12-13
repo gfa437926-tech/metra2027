@@ -249,4 +249,74 @@ void main() {
     expect(find.text('المقارنة الجغرافية'), findsNothing);
   });
 
+
+  testWidgets('replacing API client clears selected forecast-centre comparison', (tester) async {
+    http.Client makeClient(String prefix) => MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/stations');
+      if (request.url.queryParameters['offset'] != '0') {
+        return http.Response('[]', 200,
+            headers: {'content-type': 'application/json'});
+      }
+      return http.Response(
+        jsonEncode([
+          _station(
+            id: '11111111-1111-4111-8111-111111111111',
+            code: '${prefix}01',
+            name: '${prefix} محطة أولى',
+            latitude: 0,
+            longitude: 0,
+          ),
+          _station(
+            id: '22222222-2222-4222-8222-222222222222',
+            code: '${prefix}02',
+            name: '${prefix} محطة ثانية',
+            latitude: 0,
+            longitude: 1,
+          ),
+        ]),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    final firstApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'first-token',
+      client: makeClient('قديمة'),
+    );
+    final secondApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'second-token',
+      client: makeClient('محدثة'),
+    );
+    addTearDown(firstApi.close);
+    addTearDown(secondApi.close);
+
+    Widget screen(MetraApiClient api) => MaterialApp(
+          home: Scaffold(body: ForecastCentreScreen(api: api)),
+        );
+
+    await tester.pumpWidget(screen(firstApi));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _pumpUntilFound(tester, find.text('قديمة محطة أولى'));
+    await _pumpUntilFound(tester, find.text('قديمة محطة ثانية'));
+
+    await tester.tap(find.byType(CheckboxListTile).at(0));
+    await tester.pump();
+    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+
+    await tester.pumpWidget(screen(secondApi));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _pumpUntilFound(tester, find.text('محدثة محطة أولى'));
+    await _pumpUntilFound(tester, find.text('محدثة محطة ثانية'));
+
+    expect(find.text('المقارنة الجغرافية'), findsNothing);
+    expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
+  });
+
 }
