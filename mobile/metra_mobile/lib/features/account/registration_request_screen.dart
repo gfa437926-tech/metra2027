@@ -351,25 +351,36 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                                 : null,
                       ),
                     const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: _roleCode,
-                      decoration: const InputDecoration(
-                        labelText: 'الدور المطلوب',
-                        border: OutlineInputBorder(),
+                    if (_roles.isEmpty)
+                      MetraAsyncStatePanel.empty(
+                        icon: Icons.badge_outlined,
+                        title: 'لا توجد أدوار تسجيل متاحة',
+                        subtitle:
+                            'تحقق من صلاحيات الحساب أو أعد تحميل قائمة الأدوار.',
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        initialValue: _roleCode,
+                        decoration: const InputDecoration(
+                          labelText: 'الدور المطلوب',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: _roles
+                            .map(
+                              (r) => DropdownMenuItem(
+                                value: (r['role_code'] ??
+                                        r['roleCode'] ??
+                                        r['code'])
+                                    ?.toString(),
+                                child: Text(_roleLabel(r)),
+                              ),
+                            )
+                            .where(
+                              (e) => e.value != null && e.value!.isNotEmpty,
+                            )
+                            .toList(),
+                        onChanged: (v) => setState(() => _roleCode = v),
                       ),
-                      items: _roles
-                          .map(
-                            (r) => DropdownMenuItem(
-                              value:
-                                  (r['role_code'] ?? r['roleCode'] ?? r['code'])
-                                      ?.toString(),
-                              child: Text(_roleLabel(r)),
-                            ),
-                          )
-                          .where((e) => e.value != null && e.value!.isNotEmpty)
-                          .toList(),
-                      onChanged: (v) => setState(() => _roleCode = v),
-                    ),
                     const SizedBox(height: 8),
                     CheckboxListTile(
                       value: _terms,
@@ -399,7 +410,8 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                       onPressed: _submitting ||
                               _loadingStations ||
                               _stationError != null ||
-                              _stations.isEmpty
+                              _stations.isEmpty ||
+                              _roles.isEmpty
                           ? null
                           : _submit,
                       icon: _submitting
