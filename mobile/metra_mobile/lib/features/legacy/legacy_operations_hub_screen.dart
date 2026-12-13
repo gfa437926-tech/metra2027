@@ -129,7 +129,10 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 tooltip: 'مسح البحث',
-                onPressed: _searchController.clear,
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                },
                 icon: const Icon(Icons.clear),
               ),
               border: const OutlineInputBorder(),
