@@ -157,7 +157,7 @@ void main() {
 
     expect(find.text('محلي على الجهاز — بلا مزامنة'), findsWidgets);
     expect(find.text('مرتبط بعقود الرصد الخادمية'), findsWidgets);
-    expect(find.text('تقارير تتطلب API الخادم'), findsWidgets);
+    expect(find.text('سجلات محلية — الأرشيف المركزي غير متاح'), findsWidgets);
     expect(find.text('واجهة فقط — بانتظار عقود الخادم'), findsWidgets);
     expect(find.text('إدارة عبر API وصلاحيات الخادم'), findsWidgets);
     expect(find.text('قراءة دليل المحطات عبر API'), findsOneWidget);
