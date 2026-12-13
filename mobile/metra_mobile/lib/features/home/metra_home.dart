@@ -123,8 +123,14 @@ class _MetraHomeState extends State<MetraHome> {
             stationId: _selectedStationId!,
             accountKey: widget.userId,
           ),
-      const NotificationsCenterScreen(),
-      ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
+      NotificationsCenterScreen(
+        key: ValueKey('notifications:${widget.userId ?? "signed-out"}'),
+      ),
+      ObservationReportsScreen(
+        key: ValueKey('reports:${widget.userId ?? "signed-out"}'),
+        api: widget.api,
+        initialStationId: _selectedStationId,
+      ),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,
@@ -137,6 +143,7 @@ class _MetraHomeState extends State<MetraHome> {
               stationId: _selectedStationId!,
             ),
       SystemSettingsScreen(
+        key: ValueKey('settings:${widget.userId ?? "signed-out"}'),
         userEmail: widget.userEmail,
         onSignOut: widget.onSignOut,
         api: widget.api,
