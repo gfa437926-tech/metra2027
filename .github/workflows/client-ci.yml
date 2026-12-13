@@ -88,9 +88,24 @@ jobs:
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
-        timeout-minutes: 20
-        run: flutter build apk --release
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android release build attempt ${attempt}/3"
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry (dependency repositories may be rate-limiting)."
+              sleep "${delay}"
+            fi
+          done
+          echo "Android release build failed after three attempts."
+          exit 1
       - name: Build local-loopback Android debug trial APK
+        if: ${{ !cancelled() }}
         timeout-minutes: 20
         run: flutter build apk --debug --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
       - name: Upload Android native runner source
