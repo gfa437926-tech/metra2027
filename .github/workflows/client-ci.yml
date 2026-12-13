@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Isolate each candidate SHA so a stalled runner from an older commit cannot block fresh validation.
-  group: client-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  # Keep only the newest validation run for this PR/branch; stale queued SHAs must not consume runner capacity.
+  group: client-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
