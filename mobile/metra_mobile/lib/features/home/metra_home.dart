@@ -100,6 +100,8 @@ class _MetraHomeState extends State<MetraHome> {
               body: LegacyOperationsHubScreen(
                 api: widget.api,
                 stationId: _selectedStationId,
+                onStationSelected: (id) =>
+                    setState(() => _selectedStationId = id),
               ),
             ),
           ),
@@ -160,7 +162,12 @@ class _MetraHomeState extends State<MetraHome> {
               MaterialPageRoute(
                 builder: (_) => Scaffold(
                   appBar: AppBar(title: const Text('مركز العمليات والتقارير')),
-                  body: LegacyOperationsHubScreen(api: widget.api, stationId: _selectedStationId),
+                  body: LegacyOperationsHubScreen(
+                    api: widget.api,
+                    stationId: _selectedStationId,
+                    onStationSelected: (id) =>
+                        setState(() => _selectedStationId = id),
+                  ),
                 ),
               ),
             ),
