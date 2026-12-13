@@ -446,7 +446,9 @@ void main() {
 
     await tester.tap(find.text('لوحة المدير العام').first);
     await tester.pumpAndSettle();
-    expect(find.textContaining('تتطلب إدارة المحطة حساباً مخولاً'), findsOneWidget);
+    expect(find.byType(GeneralDirectorWorkspaceScreen), findsOneWidget);
+    expect(find.textContaining('غير موصولة حالياً بعقد API'), findsOneWidget);
+    expect(find.text('الرؤية العامة'), findsOneWidget);
   });
 
   testWidgets('fails closed for network directory without an API client',
