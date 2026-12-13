@@ -133,3 +133,12 @@ The existing `workshop_manager` workspace has been expanded with maintenance-spe
 - Dashboard labels distinguish completed maintenance work, equipment out of service, spare-part needs, and preventive maintenance.
 
 All controls that would read or change central incident/maintenance records remain disabled until an approved API contract and server-enforced permissions exist. These fields are UI readiness only; no central maintenance records are created, edited, or represented as live.
+
+
+### FTN fault intake and catalogue coverage (2026-12-13)
+
+The Flutter operations hub now has a dedicated **FTN transfer fault intake** entry in addition to the general communications fault form and the FTN communications manager workspace. Its local form catalogue covers station/link reference, send/receive direction, file/message reference, last successful UTC transfer, delay/rejection description, system error, impact on bulletin delivery, and reporter notes.
+
+The module reuses the existing `CatalogFormType.faultTelecom` local catalogue path. This is not a newly invented server endpoint and does not create a central FTN incident. Central submission, FTN queue reads, retry/reprocess actions, and delivery acknowledgements remain unavailable until approved server contracts and permissions are implemented.
+
+The operations hub inventory is now **36 modules**. The widget inventory test asserts the dedicated FTN entry and updated total. This count is navigation inventory only, not a claim that all modules have live backend integrations.
