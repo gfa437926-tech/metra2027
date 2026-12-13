@@ -704,4 +704,47 @@ void main() {
     );
   });
 
+
+  testWidgets('local report list refreshes on record writes and account changes',
+      (tester) async {
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-reactive-account-a');
+    await store.ensureLoaded();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ObservationReportsScreen(
+            initialType: 'الأمطار',
+            initialStationId: 'station-reactive',
+            localStore: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(
+      tester,
+      find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
+    );
+    expect(
+      find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
+      findsOneWidget,
+    );
+
+    store.upsert(
+      stationId: 'station-reactive',
+      formType: 'rainfall',
+      values: const {'rainAmount': '7'},
+    );
+    await tester.pump();
+    expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
+    expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'), findsNothing);
+
+    store.setActiveAccountKey('reports-reactive-account-b');
+    await tester.pump();
+    expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
+    expect(find.text('rainfall'), findsNothing);
+  });
+
 }
