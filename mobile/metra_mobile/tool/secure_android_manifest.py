@@ -25,6 +25,24 @@ def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
     return trimmed + f' android:{name}="{value}"' + closing
 
 
+
+def _set_string_attribute(tag: str, name: str, value: str) -> str:
+    marker = f'android:{name}="'
+    if marker in tag:
+        prefix, remainder = tag.split(marker, 1)
+        _, separator, suffix = remainder.partition('"')
+        if not separator:
+            raise SystemExit(f"Malformed android:{name} attribute")
+        return prefix + marker + value + '"' + suffix
+
+    trimmed = tag.rstrip()
+    closing = ""
+    if trimmed.endswith("/"):
+        trimmed = trimmed[:-1].rstrip()
+        closing = " /"
+    return trimmed + f' android:{name}="{value}"' + closing
+
+
 def _application_tag(content: str) -> tuple[int, int]:
     application_start = content.find("<application")
     if application_start < 0:
@@ -88,12 +106,15 @@ def harden_manifest(path: Path) -> None:
 
     application_start, application_end = _application_tag(content)
     tag = content[application_start:application_end]
+    tag = _set_string_attribute(tag, "label", "METRA")
     tag = _set_boolean_attribute(tag, "allowBackup", "false")
     tag = _set_boolean_attribute(tag, "usesCleartextTraffic", "false")
     hardened = content[:application_start] + tag + content[application_end:]
 
     if "android.permission.INTERNET" not in hardened:
         raise SystemExit("Failed to add Android INTERNET permission")
+    if 'android:label="METRA"' not in hardened:
+        raise SystemExit("Failed to set the Android application label")
     if 'android:allowBackup="false"' not in hardened:
         raise SystemExit("Failed to disable Android app backup")
     if 'android:usesCleartextTraffic="false"' not in hardened:
