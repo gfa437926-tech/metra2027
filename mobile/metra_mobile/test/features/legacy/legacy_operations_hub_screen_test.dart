@@ -297,7 +297,7 @@ void main() {
       ),
     );
 
-    await _scrollUntilVisible(tester, find.text('إدارة الشبكة والمحطات').first);
+    await _scrollUntilVisible(tester, find.text('إدارة الشبكة والمحطات'));
 
     await tester.tap(find.text('إدارة الشبكة والمحطات').first);
     await tester.pumpAndSettle();
