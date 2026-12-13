@@ -8,7 +8,7 @@ import 'rainfall_soil_local_rules.dart';
 
 /// Local-only catalogue repository.
 ///
-/// - Validates required fields and basic numeric shapes.
+/// - Validates required fields, approved choices, numeric values, dates and times.
 /// - Persists session drafts via [ObservationDraftStore] (no secrets).
 /// - Never calls the network and never invents API routes.
 class LocalCatalogObservationRepository
