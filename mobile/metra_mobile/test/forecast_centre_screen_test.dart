@@ -112,10 +112,9 @@ void main() {
     // the result cards are brought into view. Assert the visible distance
     // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
-    // The result cards are below the station selector in the lazy list.
-    // Drag back to the top explicitly: scrollUntilVisible only searches
-    // forward and cannot discover a child that is above the current offset.
-    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    // Bring the actual comparison heading into view. A fixed reverse drag
+    // can leave the list offset nonzero when result cards grow in height.
+    await tester.ensureVisible(find.text('المقارنة الجغرافية'));
     await tester.pumpAndSettle();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
