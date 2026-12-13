@@ -26,17 +26,29 @@ Map<String, Object?> _station({
     };
 
 Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
-  final scrollable = find.byWidgetPredicate(
-    (widget) =>
-        widget is Scrollable && widget.axisDirection == AxisDirection.down,
-  ).last;
+  final scrollables = find.descendant(
+    of: find.byType(TabBarView),
+    matching: find.byType(Scrollable),
+  );
+  final activeScrollables = scrollables.evaluate().where((element) {
+    final state = (element as StatefulElement).state;
+    return state is ScrollableState && state.position.hasContentDimensions &&
+        state.position.maxScrollExtent > 0;
+  }).toList(growable: false);
+  if (activeScrollables.isEmpty) {
+    throw TestFailure('No scrollable CLIMATOL tab content was found.');
+  }
+  final scrollableFinder = find.byElementPredicate(
+    (element) => identical(element, activeScrollables.first),
+  );
   await tester.scrollUntilVisible(
     finder,
     260,
-    scrollable: scrollable,
+    scrollable: scrollableFinder,
   );
   await tester.ensureVisible(finder);
 }
+
 
 void main() {
   testWidgets(
