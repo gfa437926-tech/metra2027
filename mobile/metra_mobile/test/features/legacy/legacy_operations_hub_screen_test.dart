@@ -34,21 +34,27 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isNotEmpty) {
     await tester.ensureVisible(finder.first);
   } else {
-    final verticalScrollables = tester
-        .widgetList<Scrollable>(find.byType(Scrollable))
-        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
-        .toList(growable: false);
-    if (verticalScrollables.isEmpty) {
+    const interval = Duration(milliseconds: 50);
+    var elapsed = Duration.zero;
+    final verticalScrollable = find.byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      skipOffstage: false,
+    );
+    while (finder.evaluate().isEmpty &&
+        verticalScrollable.evaluate().isEmpty &&
+        elapsed < const Duration(seconds: 5)) {
+      await tester.pump(interval);
+      elapsed += interval;
+    }
+    if (verticalScrollable.evaluate().isEmpty) {
       throw TestFailure(
-        'Target was not built and the screen has no vertical scrollable: $finder',
+        'Target was not built and the active screen has no vertical scrollable: $finder',
       );
     }
     await tester.scrollUntilVisible(
       finder,
       300,
-      scrollable: find.byWidgetPredicate(
-        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
-      ).last,
+      scrollable: verticalScrollable.last,
     );
   }
   await tester.pumpAndSettle();
@@ -434,9 +440,7 @@ void main() {
       values: const {'amount': 12.5, 'notes': 'night rainfall lifecycle'},
     );
     await tester.pump();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
 
     await tester.pumpWidget(
       const MaterialApp(
