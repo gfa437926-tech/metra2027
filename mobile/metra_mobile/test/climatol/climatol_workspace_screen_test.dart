@@ -26,14 +26,17 @@ Map<String, Object?> _station({
     };
 
 Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
-  final scrollable = find.byWidgetPredicate(
-    (widget) =>
-        widget is Scrollable && widget.axisDirection == AxisDirection.down,
-  ).last;
+  final scrollableFinder = find.descendant(
+    of: find.byType(TabBarView),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  ).first;
   await tester.scrollUntilVisible(
     finder,
     260,
-    scrollable: scrollable,
+    scrollable: scrollableFinder,
   );
   await tester.ensureVisible(finder);
 }
@@ -95,6 +98,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('عامل CLIMATOL الأولي موجود — غير مربوط بالتطبيق'), findsOneWidget);
+
+      // The reference-station section appears before the run control in the
+      // same ListView, so exercise it first while scrolling forward.
       await _scrollUntilFound(tester, find.text('محطة مرجعية معتمدة'));
       expect(find.text('محطة مرجعية معتمدة'), findsOneWidget);
       expect(find.text('المحطة الحالية'), findsNothing);
@@ -105,8 +112,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile).first);
       await tester.pump();
-
       expect(find.text('مرجعية: $approvedReferenceId'), findsOneWidget);
+
+      await _scrollUntilFound(
+        tester,
+        find.text('إرسال مهمة التجانس إلى المحرك'),
+      );
+      final engineButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'إرسال مهمة التجانس إلى المحرك'),
+      );
+      expect(engineButton.onPressed, isNull);
     },
   );
 }

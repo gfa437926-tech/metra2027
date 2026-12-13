@@ -15,7 +15,7 @@ const _amberFg = Color(0xFF9A6700);
 /// CLIMATOL workspace: job configuration and QC checklist.
 ///
 /// Does **not** run homogenization or invent results. Run/export actions stay
-/// disabled until an approved API + R worker contract exists.
+/// disabled until the isolated R worker is connected through an approved API contract.
 class ClimatolWorkspaceScreen extends StatefulWidget {
   const ClimatolWorkspaceScreen({
     super.key,
@@ -168,7 +168,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'محرك التحليل غير متصل',
+                                  'عامل CLIMATOL الأولي موجود — غير مربوط بالتطبيق',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF9A6700),
@@ -176,8 +176,8 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  'واجهة إعداد ومراجعة جاهزية فقط. لا يُشغَّل محرك CLIMATOL '
-                                  'ولا تُنتج سلاسل مصححة حتى يتوفر عقد API معتمد وعمال R معزول.',
+                                  'أُضيف عامل R/CLIMATOL كأداة تشغيل محلية أولية، لكنه غير متصل بعد بواجهة METRA. '
+                                  'لا تُرسل المهام ولا تُنتج نتائج حتى اعتماد API وتصدير بيانات .dat/.est واستكمال المراجعة.',
                                   style: TextStyle(
                                     color: Color(0xFF7C5E10),
                                     height: 1.4,
@@ -407,7 +407,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
         const SizedBox(height: 12),
         Tooltip(
           message:
-              'غير متاح — لا يوجد مسار API معتمد لإرسال مهمة إلى محرك R/CLIMATOL',
+              'عامل R متاح كأداة CLI منفصلة، لكن لا يوجد مسار API معتمد لإرسال المهمة أو جلب نتائجها',
           child: FilledButton.icon(
             onPressed: null,
             icon: const Icon(Icons.science_outlined),
@@ -462,7 +462,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
           icon: Icons.insights_outlined,
           title: 'لا توجد مقاييس جودة حية',
           subtitle:
-              'عند ربط عامل R ستُعرض نسب الاكتمال والشواذ والفجوات لكل متغير دون تعديل الأصل.',
+              'بعد ربط عامل R بالخادم ستُعرض نسب الاكتمال والشواذ والفجوات لكل متغير دون تعديل الأصل.',
         ),
       ],
     );

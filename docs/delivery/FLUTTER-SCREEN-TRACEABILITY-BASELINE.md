@@ -210,6 +210,15 @@ The current operations hub source registers **36 modules** (not 35). Widget inve
 
 This is a routing and interface-coverage confirmation only. It does not upgrade any UI-only module into a server-backed workflow or imply local Windows end-to-end acceptance.
 
+
+### CLIMATOL executable worker foundation (2026-12-13)
+
+The repository now contains `services/climatol-worker/run_climatol.R`, a local command-line worker pinned to CRAN climatol 4.5-0. It validates a constrained manifest, stages native `.dat/.est` files in a separate empty output directory, runs `climatol::homogen(test="snht")`, verifies temporal frequency from engine output metadata, and records SHA-256 provenance for source and generated files. It verifies staged-copy hashes and checks that source files remain unchanged during execution. Results are marked for human review; the worker never publishes corrected observations.
+
+Automated Linux and Windows jobs execute the package's published example fixture and negative frequency-mismatch test. Passing those jobs establishes worker invocation and output-path behavior only; it does not validate METRA station exports, reference-station selection, scientific acceptance, production resource isolation, or a complete job lifecycle.
+
+The worker is not yet registered as a METRA API service and is not called by Flutter. There is no approved job queue, export adapter, durable job/result storage, review/acceptance endpoint, or permission model for this integration. The CLIMATOL UI therefore remains a job-draft/inspection interface, not an end-to-end operational homogenization workflow. No database or authorization changes were made by this worker foundation.
+
 ### General director executive workspace (2026-12-13)
 
 The `لوحة المدير العام` module now routes to `GeneralDirectorWorkspaceScreen`, a dedicated cross-sector executive view with four tabs: executive overview, sector responsibilities, indicators/reports, and governance. It is intentionally separate from `StationAdministrationScreen`, which is station-scoped and must not be presented as a national/general director dashboard. Executive totals, alerts, rankings, assignments, approvals, and exports remain gated until an approved multi-station API contract and server authorization are available. The widget test verifies this routing and the honest unavailable state.

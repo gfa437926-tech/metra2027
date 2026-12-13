@@ -22,7 +22,7 @@ Set these environment variables on the API process (PowerShell example):
 
 ```powershell
 $env:METRA_BACKEND_MODE = "local"
-$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>"
+$env:ConnectionStrings__MetraLocal = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>"
 $env:Authentication__Local__SigningKey = "<random-secret-at-least-32-bytes>"
 $env:Authentication__Local__BootstrapPassword = "<local-password-at-least-16-characters>"
 $env:Authentication__Local__BootstrapUserId = "<existing-active-account-guid>"
@@ -35,7 +35,7 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the successful Client CI run for the candidate you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The verified Android runner source for the current candidate `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` is artifact `16677262631` from Client CI run `49116880831`. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. It expires on 2026-12-27; download it from the [matching Client CI run](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831), and confirm the candidate SHA before copying it. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
+Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the latest successful Client CI run for the exact commit you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Confirm that the artifact's workflow run SHA matches the source commit before copying; artifacts from older commits must not be substituted. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
 
 ```powershell
 cd mobile/metra_mobile
@@ -73,3 +73,15 @@ Dart/Flutter dependencies are resolved at build time and bundled/compiled into t
 - PostgreSQL schema CI: [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840) — success.
 - Android local Debug APK artifact: `16677198068`; SHA-256: `8ccde4754c07d31994160c71adf431a927a19a35b90915f8c99b70687784e693`.
 - The APK was built and its ZIP structure verified in CI; this is not evidence of a successful install/login/database round trip on the operator's workstation.
+
+
+## Latest verified PR #81 candidate — 2026-12-13
+
+- Candidate commit: `21a786f00f67d865fe9b50e30f46422a1ef8dbc9` on PR #81, branch `feature/climatol-worker-foundation-2026-12-13`.
+- Client CI [49139508967](https://github.com/gfa437926-tech/metra2027/actions/runs/49139508967) and CLIMATOL worker CI [49139508963](https://github.com/gfa437926-tech/metra2027/actions/runs/49139508963) both completed successfully for that exact commit.
+- For a local Android trial, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact (`16686473594`) from the matching Client CI run. Verify the workflow run SHA equals the intended source commit before copying its generated `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not use an artifact from another commit.
+- Exact-commit Android local Debug APK artifact: `16686971701`. It is a development build for the loopback local API, not a production release.
+- Exact-commit Android Release smoke artifact: `16686503475`. It uses template signing only and is not production-signed.
+- Exact-commit Web artifact: `16686403836`. Exact-commit unsigned iOS app artifact: `16687495307`. These are smoke/validation outputs, not hosted or store-ready releases.
+- The CI results do not replace the workstation trial: install PostgreSQL locally, provision only the documented local database, run the API on loopback, check `/api/v1/health/local-postgres`, configure `adb reverse tcp:5000 tcp:5000`, then test authentication, seeded station authorization, observation draft/submission and review persistence. Do not treat a liveness or structural readiness response as proof that every workflow works.
+- PR #81 remains an open draft and is not merged. No production signing, local Windows end-to-end acceptance, or NITC deployment is implied.
