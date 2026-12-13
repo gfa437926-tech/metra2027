@@ -622,4 +622,34 @@ void main() {
     expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
   });
 
+
+  testWidgets('module directory search filters titles and clears back to all modules',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('legacy-module-search')),
+      'عضويات السلطات',
+    );
+    await tester.pump();
+
+    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+    expect(find.text('الرصد الزراعي'), findsNothing);
+
+    await tester.tap(find.byTooltip('مسح البحث'));
+    await tester.pump();
+
+    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+    expect(find.text('الرصد الزراعي'), findsOneWidget);
+  });
+
 }
