@@ -294,6 +294,36 @@ void main() {
     expect(find.text('إثبات إعادة الجهاز للخدمة من الجهة المخولة'), findsOneWidget);
   });
 
+  testWidgets('opens station, observation, climate and system role workspaces',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+
+    final cases = <(String, String)>[
+      ('واجهة رئيس المحطة', 'مراجعة اكتمال الرصدات الساعية واليومية'),
+      ('إدارة شعبة الرصد', 'التحقق من الاكتمال والاتساق الزمني'),
+      ('إدارة شعبة المناخ', 'مراجعة الفجوات والقيم الشاذة وجودة البيانات'),
+      ('إدارة النظام والصلاحيات', 'مراجعة عضويات السلطات ونطاقاتها'),
+    ];
+
+    for (final item in cases) {
+      await _scrollUntilVisible(tester, find.text(item.$1));
+      await tester.tap(find.text(item.$1));
+      await tester.pumpAndSettle();
+      expect(find.text('اختصاصات الدور'), findsOneWidget);
+      expect(find.text(item.$2), findsOneWidget);
+      expect(find.textContaining('لا توجد طوابير أو أرقام افتراضية'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('opens the dedicated FTN communications workspace',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 5000);
