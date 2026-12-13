@@ -77,6 +77,16 @@ class LegacyOperationsHubScreen extends StatefulWidget {
 class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
   final TextEditingController _searchController = TextEditingController();
   String? _activeStationId;
+  String _selectedCategory = 'الكل';
+
+  static const _moduleCategories = <String>[
+    'الكل',
+    'الرصد والنماذج',
+    'الإدارة والأقسام',
+    'التقارير والتحليل',
+    'المحطات',
+    'السجلات المحلية',
+  ];
 
   @override
   void initState() {
@@ -94,8 +104,12 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
 
   List<_LegacyModule> get _filteredModules {
     final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return LegacyOperationsHubScreen._modules;
     return LegacyOperationsHubScreen._modules.where((module) {
+      if (_selectedCategory != 'الكل' &&
+          module.categoryLabel != _selectedCategory) {
+        return false;
+      }
+      if (query.isEmpty) return true;
       final searchable = <String>[
         module.title,
         module.subtitle,
@@ -166,6 +180,25 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
               border: const OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 10),
+          Text('تصنيف الواجهات', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final category in _moduleCategories)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(category),
+                      selected: _selectedCategory == category,
+                      onSelected: (_) => setState(() => _selectedCategory = category),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           ListTile(
@@ -253,6 +286,16 @@ class _LegacyModule {
   final String? serverForm;
   final String? reportType;
   final String? workspace;
+
+  String get categoryLabel {
+    if (formType != null || serverForm != null) return 'الرصد والنماذج';
+    if (reportType != null) return 'التقارير والتحليل';
+    if (workspace == 'local_records') return 'السجلات المحلية';
+    if (workspace == 'station_directory' || workspace == 'forecast_centre') {
+      return 'المحطات';
+    }
+    return 'الإدارة والأقسام';
+  }
 
   /// Explicitly communicates where each module gets its data and whether it
   /// is actually operational. A visible screen is not evidence of a backend.
