@@ -747,4 +747,50 @@ void main() {
     expect(find.text('rainfall'), findsNothing);
   });
 
+
+  testWidgets('report workspace follows the selected station from its parent',
+      (tester) async {
+    final store = LocalCatalogRecordStore.forTesting();
+    store.setActiveAccountKey('reports-station-propagation-account');
+    await store.ensureLoaded();
+    store.upsert(
+      stationId: 'station-parent-a',
+      formType: 'rainfall',
+      values: const {'rainAmount': '3'},
+    );
+    store.upsert(
+      stationId: 'station-parent-b',
+      formType: 'rainfall',
+      values: const {'rainAmount': '8'},
+    );
+    expect(await store.flush(), isTrue);
+
+    Widget buildScreen(String stationId) => MaterialApp(
+          home: Scaffold(
+            body: ObservationReportsScreen(
+              initialType: 'الأمطار',
+              initialStationId: stationId,
+              localStore: store,
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(buildScreen('station-parent-a'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 1'));
+    await tester.tap(find.text('rainfall'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('"rainAmount": "3"'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(buildScreen('station-parent-b'));
+    await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 1'));
+    await tester.tap(find.text('rainfall'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('"rainAmount": "8"'), findsOneWidget);
+    expect(find.textContaining('"rainAmount": "3"'), findsNothing);
+  });
+
 }
