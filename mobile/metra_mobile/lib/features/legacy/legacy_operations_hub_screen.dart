@@ -15,6 +15,7 @@ import '../workspaces/department_workspace_screen.dart';
 import '../workspaces/ftn_communications_workspace_screen.dart';
 import '../workspaces/specialized_department_workspaces.dart';
 import '../workspaces/role_department_workspaces.dart';
+import '../workspaces/general_director_workspace_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -637,13 +638,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
       );
     }
     if (module.workspace == 'station_admin') {
-      if (api == null || !(stationId?.trim().isNotEmpty ?? false)) {
-        return _unavailable(context, 'تتطلب إدارة المحطة حساباً مخولاً ومحطة محددة وعميل API صالحاً.');
-      }
-      return Scaffold(
-        appBar: AppBar(title: Text(module.title)),
-        body: StationAdministrationScreen(api: api!, stationId: stationId!),
-      );
+      return const GeneralDirectorWorkspaceScreen();
     }
     if (module.reportType != null) {
       return Scaffold(
