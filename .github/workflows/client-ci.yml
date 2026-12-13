@@ -101,15 +101,28 @@ jobs:
           path: mobile/metra_mobile/android/
           if-no-files-found: warn
           retention-days: 14
-      - name: Upload available Flutter Web and Android smoke artifacts
+      - name: Upload Android release smoke APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: metra-mobile-web-and-android-smoke-build
-          path: |
-            mobile/metra_mobile/build/web/
-            mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
-            mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
+          name: metra-mobile-android-release-smoke-apk
+          path: mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload local Android debug trial APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-android-local-debug-apk
+          path: mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload Flutter Web smoke build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-web-smoke-build
+          path: mobile/metra_mobile/build/web/
           if-no-files-found: warn
           retention-days: 14
 
