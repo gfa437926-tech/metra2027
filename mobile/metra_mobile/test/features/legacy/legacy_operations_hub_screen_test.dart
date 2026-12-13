@@ -148,6 +148,41 @@ void main() {
     expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
+  testWidgets('filters the full legacy directory by interface category',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    expect(find.text('الرصد الساعي'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'الإدارة والأقسام'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('واجهة المدقق العام'), findsOneWidget);
+    expect(find.text('إدارة الاتصالات وFTN'), findsOneWidget);
+    expect(find.text('لوحة المدير العام'), findsOneWidget);
+    expect(find.text('الرصد الساعي'), findsNothing);
+    expect(find.text('تقارير الأمطار'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'التقارير والتحليل'));
+    await tester.pumpAndSettle();
+    expect(find.text('تقارير الأمطار'), findsOneWidget);
+    expect(find.text('التحليل المناخي'), findsOneWidget);
+    expect(find.text('واجهة المدقق العام'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('الرصد الساعي'), findsOneWidget);
+    expect(find.text('واجهة المدقق العام'), findsOneWidget);
+  });
+
   testWidgets('module directory labels server, device-local and disabled scopes',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 5000);
