@@ -770,7 +770,7 @@ void main() {
 
     // Clearing restores the full catalogue; the matching module may be below
     // the viewport, so verify the count and scroll it into view before lookup.
-    expect(find.text('27 / 27'), findsOneWidget);
+    expect(find.text('33 / 33'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('مراجعة وصول السلطات'),
       280,
