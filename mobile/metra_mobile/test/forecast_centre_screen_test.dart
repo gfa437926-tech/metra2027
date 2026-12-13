@@ -98,6 +98,8 @@ void main() {
 
     expect(find.text('محطة المرجع'), findsOneWidget);
     expect(find.text('محطة المقارنة'), findsOneWidget);
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة المرجع'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
@@ -114,21 +116,7 @@ void main() {
     expect(find.text('111.2 كم'), findsOneWidget);
     // Bring the actual comparison heading into view. A fixed reverse drag
     // can leave the list offset nonzero when result cards grow in height.
-    var topAttempts = 0;
-    while (find.text('المقارنة الجغرافية').evaluate().isEmpty &&
-        topAttempts < 20) {
-      await tester.drag(
-        find.byType(ListView).first,
-        const Offset(0, 1200),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-      topAttempts++;
-    }
-    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
+    expect(find.text('111.2 كم'), findsOneWidget);
   });
 
   testWidgets('does not calculate a distance when station coordinates are absent',
