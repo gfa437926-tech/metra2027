@@ -597,9 +597,9 @@ void main() {
     final ftnCategory = find.byType(DropdownButtonFormField<String>).first;
     await tester.tap(ftnCategory);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مودم اتصالات').last);
+    await tester.tap(find.text('قمر صناعي').last);
     await tester.pumpAndSettle();
-    expect(find.text('المودم — نوع الاتصال'), findsOneWidget);
+    expect(find.text('القمر الصناعي — نوع النظام'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
