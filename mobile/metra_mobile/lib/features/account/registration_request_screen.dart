@@ -88,16 +88,24 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
           generation != _apiGeneration) {
         return;
       }
+      final seenRoleCodes = <String>{};
+      final availableRoles = roles.where((row) {
+        final code = (row['role_code'] ?? row['roleCode'] ?? row['code'])
+                ?.toString()
+                .trim() ??
+            '';
+        return code.isNotEmpty && seenRoleCodes.add(code);
+      }).toList(growable: false);
       setState(() {
-        _roles = roles;
+        _roles = availableRoles;
         _loadingRoles = false;
-        if (_roles.isNotEmpty) {
-          _roleCode =
-              (_roles.first['role_code'] ??
-                      _roles.first['roleCode'] ??
-                      _roles.first['code'])
-                  ?.toString();
-        }
+        _roleCode = availableRoles.isEmpty
+            ? null
+            : (availableRoles.first['role_code'] ??
+                    availableRoles.first['roleCode'] ??
+                    availableRoles.first['code'])
+                .toString()
+                .trim();
       });
     } catch (e) {
       if (!mounted ||
@@ -130,7 +138,7 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
           .where(
             (station) =>
                 !station.isDemo &&
-                station.approvalStatus.toLowerCase() == 'approved',
+                station.approvalStatus.trim().toLowerCase() == 'approved',
           )
           .toList(growable: false);
       setState(() {
