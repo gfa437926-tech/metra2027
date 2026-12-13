@@ -192,7 +192,9 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
-                      label: Text(category),
+                      label: Text(
+                        category == 'السجلات المحلية' ? 'محفوظات الجهاز' : category,
+                      ),
                       selected: _selectedCategory == category,
                       onSelected: (_) => setState(() => _selectedCategory = category),
                     ),
