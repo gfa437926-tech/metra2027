@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/auth/metra_auth.dart';
 
@@ -39,4 +40,21 @@ void main() {
       expect(isSupabasePublishableKey('not-a-jwt'), isFalse);
     });
   });
+  testWidgets('local login explains the preconfigured active bootstrap account requirement',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MetraLoginScreen(onLocalSignIn: (_) async {}),
+      ),
+    );
+
+    expect(
+      find.text(
+        'يتطلب حساباً محلياً واحداً مهيأ مسبقاً ونشطاً في metra_local؛ لا ينشئ التطبيق حسابات. يُحفظ الرمز في التخزين الآمن ولا تُحفظ كلمة المرور.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('نسيت كلمة المرور؟'), findsNothing);
+  });
+
 }
