@@ -175,6 +175,7 @@ void main() {
 
     await tester.pumpWidget(
       const MaterialApp(
+        key: ValueKey('legacy-hub-with-selected-station'),
         home: Scaffold(
           body: LegacyOperationsHubScreen(stationId: 'station-test'),
         ),
