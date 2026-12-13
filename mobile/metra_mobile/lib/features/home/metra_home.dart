@@ -140,6 +140,7 @@ class _MetraHomeState extends State<MetraHome> {
         userEmail: widget.userEmail,
         onSignOut: widget.onSignOut,
         api: widget.api,
+        localAuthMode: widget.localAuthMode,
       ),
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
