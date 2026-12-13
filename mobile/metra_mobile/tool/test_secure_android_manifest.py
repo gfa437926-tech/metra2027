@@ -7,6 +7,7 @@ from secure_android_manifest import allow_debug_loopback_http, harden_manifest
 
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+TOOLS = "{http://schemas.android.com/tools}"
 
 
 class SecureAndroidManifestTests(unittest.TestCase):
@@ -82,9 +83,14 @@ class SecureAndroidManifestTests(unittest.TestCase):
                 main_root.find("application").attrib[ANDROID + "usesCleartextTraffic"],
                 "false",
             )
+            debug_application = debug_root.find("application")
             self.assertEqual(
-                debug_root.find("application").attrib[ANDROID + "usesCleartextTraffic"],
+                debug_application.attrib[ANDROID + "usesCleartextTraffic"],
                 "true",
+            )
+            self.assertEqual(
+                debug_application.attrib[TOOLS + "replace"],
+                "android:usesCleartextTraffic",
             )
 
     def test_debug_manifest_updates_existing_application_element(self):
@@ -101,6 +107,10 @@ class SecureAndroidManifestTests(unittest.TestCase):
             app = root.find("application")
             self.assertEqual(app.attrib[ANDROID + "name"], ".DebugApp")
             self.assertEqual(app.attrib[ANDROID + "usesCleartextTraffic"], "true")
+            self.assertEqual(
+                app.attrib[TOOLS + "replace"],
+                "android:usesCleartextTraffic",
+            )
 
     def test_rejects_manifest_without_application_element(self):
         with tempfile.TemporaryDirectory() as directory:
