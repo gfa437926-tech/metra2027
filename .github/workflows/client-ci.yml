@@ -156,7 +156,12 @@ jobs:
           foreach ($check in $checks) {
             $rejected = $false
             try {
-              & (Join-Path $PWD $check.Path) -HostName $check.Host -WhatIf
+              if ($check.Path -eq 'scripts/local-postgres/verify-database.ps1') {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host
+              }
+              else {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host -WhatIf
+              }
             }
             catch {
               if ($_.Exception.Message -notmatch 'Refusing') { throw }
