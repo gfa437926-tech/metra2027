@@ -140,7 +140,7 @@ main <- function(args) {
   }
 
   output_files <- list.files(output_dir, full.names=TRUE, recursive=FALSE)
-  output_files <- output_files[basename(output_files) != "metra-worker-result.json"]
+  output_files <- output_files[!dir.exists(output_files) & basename(output_files) != "metra-worker-result.json"]
   records <- lapply(output_files, function(path) {
     info <- file.info(path)
     list(name=basename(path), bytes=unname(info$size),
