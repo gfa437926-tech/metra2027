@@ -187,3 +187,13 @@ These values are stored only through the existing device-local catalogue workflo
 | Local records | LocalCatalogRecordsScreen | Account- and station-scoped device-local records |
 
 The operations hub contains 36 navigation modules. This matrix distinguishes screen coverage from operational backend coverage; it must not be interpreted as proof that all listed workflows are centrally connected or production-ready.
+
+### Specialized department workspaces (2026-12-13)
+
+The previous shared manager shell has been replaced for three departments with dedicated four-tab workspaces:
+
+- **Information Technology:** device/workstation support, software and systems, account/access incidents, network/data problems, service continuity, and an explicit incident-resolution lifecycle.
+- **Communications:** station links, communication media, bulletin/file transfer, escalation/restoration, and link-quality evidence requirements. FTN transfer management remains in its separate dedicated workspace.
+- **Workshop and Maintenance:** maintenance orders, preventive schedules, calibration, spare parts, equipment readiness, and post-repair return-to-service lifecycle.
+
+These screens are department-specific workflow maps, not live incident management. They intentionally do not fabricate queues, assignment, technician identities, stock counts, link status, SLA metrics, or repair progress. Reading central incidents, assigning work, changing statuses, exporting, and closing records remain disabled until reviewed API contracts and server-enforced authorization are available.
