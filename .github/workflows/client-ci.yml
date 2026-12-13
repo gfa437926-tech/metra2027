@@ -125,7 +125,8 @@ jobs:
           $scripts = @(
             'scripts/local-postgres/create-database.ps1',
             'scripts/local-postgres/setup-runtime-role.ps1',
-            'scripts/local-postgres/verify-database.ps1'
+            'scripts/local-postgres/verify-database.ps1',
+            'scripts/local-postgres/verify-local-trial.ps1'
           )
           foreach ($script in $scripts) {
             $path = Join-Path $PWD $script
@@ -151,13 +152,17 @@ jobs:
           $checks = @(
             @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'db.example.com' },
             @{ Path = 'scripts/local-postgres/setup-runtime-role.ps1'; Host = '10.0.0.8' },
-            @{ Path = 'scripts/local-postgres/verify-database.ps1'; Host = 'localhost' }
+            @{ Path = 'scripts/local-postgres/verify-database.ps1'; Host = 'localhost' },
+            @{ Path = 'scripts/local-postgres/verify-local-trial.ps1'; Host = 'db.example.com' }
           )
           foreach ($check in $checks) {
             $rejected = $false
             try {
               if ($check.Path -eq 'scripts/local-postgres/verify-database.ps1') {
                 & (Join-Path $PWD $check.Path) -HostName $check.Host
+              }
+              elseif ($check.Path -eq 'scripts/local-postgres/verify-local-trial.ps1') {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host -BootstrapUserId 'bad' -StationId 'bad'
               }
               else {
                 & (Join-Path $PWD $check.Path) -HostName $check.Host -WhatIf
