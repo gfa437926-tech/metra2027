@@ -478,8 +478,10 @@ void main() {
     expect(find.text('الفني المسؤول'), findsOneWidget);
     expect(find.text('تاريخ الإصلاح المتوقع'), findsOneWidget);
     expect(find.text('رقم أمر الصيانة / مرجع الإحالة'), findsOneWidget);
+    // The maintenance type selector is intentionally disabled until a
+    // server-backed maintenance contract and authorization are available.
+    // Its options must not be exposed as selectable controls in this state.
     expect(find.text('نوع الصيانة'), findsOneWidget);
-    expect(find.text('وقائية'), findsOneWidget);
     expect(find.text('قطع الغيار والمواد المطلوبة'), findsOneWidget);
     expect(find.text('تسجيل / تحديث أمر صيانة'), findsOneWidget);
     expect(find.text('حالة أمر الصيانة'), findsOneWidget);
