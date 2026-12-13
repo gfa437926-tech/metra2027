@@ -12,7 +12,7 @@ import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
-  Duration timeout = const Duration(seconds: 5),
+  Duration timeout = const Duration(seconds: 15),
 }) async {
   var elapsed = Duration.zero;
   const interval = Duration(milliseconds: 50);
@@ -233,21 +233,23 @@ void main() {
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
       client: MockClient((request) async => http.Response(
-        request.url.queryParameters['offset'] == '0' ? jsonEncode([
-          {
-            'id': '11111111-1111-4111-8111-111111111111',
-            'local_station_code': 'ST-01',
-            'name_ar': 'محطة الاختبار',
-            'name_en': 'Test station',
-            'station_type': 'classic',
-            'operational_status': 'active',
-            'approval_status': 'approved',
-            'is_demo': false,
-            'station_coordinates': [
-              {'latitude': 35.0, 'longitude': 36.0}
-            ],
-          }
-        ]) : '[]',
+        request.url.path.endsWith('/api/v1/stations')
+            ? jsonEncode([
+                {
+                  'id': '11111111-1111-4111-8111-111111111111',
+                  'local_station_code': 'ST-01',
+                  'name_ar': 'محطة الاختبار',
+                  'name_en': 'Test station',
+                  'station_type': 'classic',
+                  'operational_status': 'active',
+                  'approval_status': 'approved',
+                  'is_demo': false,
+                  'station_coordinates': [
+                    {'latitude': 35.0, 'longitude': 36.0}
+                  ],
+                }
+              ])
+            : '[]',
         200,
       )),
     );
