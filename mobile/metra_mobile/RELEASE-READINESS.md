@@ -111,3 +111,16 @@ The following are release blockers, not assumed completed:
 ## Change control
 
 No production database, schema, RLS, RPC, migration, secret, or cloud deployment change is authorized by this readiness document. Those actions require separate approval. No PR is merged automatically.
+
+## Latest verified CI candidate — 2026-12-13
+
+This section supersedes earlier candidate/run/artifact references above for the latest verified candidate only.
+
+- Candidate commit: `73d7f56b18986c63798bc87cb3ce5b8c6220d42b`.
+- Client CI run `49113839840`: **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web build passed; Android Release smoke APK and local-loopback Debug APK both built and passed output verification; unsigned iOS build passed; Windows local PostgreSQL setup-script checks passed.
+- Backend build and tests run `49113839853`: **success**.
+- Local PostgreSQL schema workflow run `49113839849`: **success**.
+- Artifacts for this exact candidate: Android Release smoke APK `16676281539`; Android local Debug APK `16676121909`; Flutter Web smoke build `16675544039`; Android native runner source `16675973046`; unsigned iOS app `16675679545`; iOS native runner source `16676003174`.
+- Artifact expiry reported by GitHub: 2026-12-27. Download from the run's Actions artifacts; do not use an artifact from a different commit as a substitute.
+- The Release APK uses template signing only. The Debug APK is intended for local loopback trial and is not production-signed. The iOS output is unsigned. None is a store-ready release.
+- The PR remains open and draft. CI has not performed a real Windows workstation end-to-end test with the operator's PostgreSQL installation, .NET API, and Android emulator. Database persistence, local login, station permissions, and operational flows still require that acceptance test.
