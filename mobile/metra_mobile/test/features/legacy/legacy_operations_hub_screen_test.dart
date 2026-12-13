@@ -317,6 +317,8 @@ void main() {
       await tester.tap(find.text(item.$1));
       await tester.pumpAndSettle();
       expect(find.text('اختصاصات الدور'), findsOneWidget);
+      await tester.tap(find.text('سير العمل'));
+      await tester.pumpAndSettle();
       expect(find.text(item.$2), findsOneWidget);
       expect(find.textContaining('لا توجد طوابير أو أرقام افتراضية'), findsOneWidget);
       await tester.pageBack();
