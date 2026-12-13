@@ -84,12 +84,15 @@ jobs:
       - name: Verify Android application ID
         run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
-        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml android/app/src/debug/AndroidManifest.xml
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         timeout-minutes: 20
         run: flutter build apk --release
+      - name: Build local-loopback Android debug trial APK
+        timeout-minutes: 20
+        run: flutter build apk --debug --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
       - name: Upload Android native runner source
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,6 +109,7 @@ jobs:
           path: |
             mobile/metra_mobile/build/web/
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
 

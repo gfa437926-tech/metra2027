@@ -35,11 +35,18 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Windows is the development host in this workflow; the repository does not currently contain a Windows desktop runner. Keep the local API bound to loopback and run the Flutter mobile app on an Android emulator:
+Windows is the development host in this workflow; the repository does not currently contain a Windows desktop runner or a checked-in Android platform runner. Generate the Android runner in the existing Flutter project (this does not create a second Flutter project), then apply the manifest policy:
+
+```powershell
+cd mobile/metra_mobile
+flutter create --platforms=android --org org.metra2027 --project-name mobile .
+python tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml android/app/src/debug/AndroidManifest.xml
+```
+
+The main/release manifest keeps cleartext traffic disabled. The debug-only manifest permits HTTP so the local loopback API can be reached; the Flutter API configuration still accepts HTTP only for localhost/127.0.0.1/::1 in explicit local mode. Keep the local API bound to loopback and run the Flutter mobile app on an Android emulator:
 
 ```powershell
 adb reverse tcp:5000 tcp:5000
-cd mobile/metra_mobile
 flutter run --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
 ```
 
