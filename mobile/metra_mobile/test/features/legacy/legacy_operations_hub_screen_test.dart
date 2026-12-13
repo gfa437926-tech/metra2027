@@ -449,6 +449,9 @@ void main() {
     expect(find.text('نوع الصيانة'), findsOneWidget);
     expect(find.text('وقائية'), findsOneWidget);
     expect(find.text('قطع الغيار والمواد المطلوبة'), findsOneWidget);
+    expect(find.text('تسجيل / تحديث أمر صيانة'), findsOneWidget);
+    expect(find.text('حالة أمر الصيانة'), findsOneWidget);
+    expect(find.text('تاريخ آخر معايرة / فحص دوري'), findsOneWidget);
     expect(find.text('نتيجة الاختبار بعد الإصلاح / المعايرة'), findsOneWidget);
   });
 
