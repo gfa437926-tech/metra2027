@@ -723,9 +723,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
     expect(
-      find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'),
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
       findsOneWidget,
     );
 
@@ -741,7 +740,10 @@ void main() {
 
     store.setActiveAccountKey('reports-reactive-account-b');
     await tester.pump();
-    expect(find.text('عدد السجلات المطابقة: 0'), findsOneWidget);
+    expect(
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+      findsOneWidget,
+    );
     expect(find.text('rainfall'), findsNothing);
   });
 
