@@ -577,4 +577,26 @@ void main() {
     );
   });
 
+
+  test('equipment fault datetime rejects impossible timestamps', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: const {
+        'reportMode': 'بلاغ عطل جهاز',
+        'stationType': 'automatic',
+        'measurementType': 'temperature_sensor',
+        'failureDescription': 'تعطل حساس الحرارة',
+        'failureDate': '2026-02-30T25:61:00',
+        'failureSeverity': 'مرتفع',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['failureDate'],
+      contains('تاريخاً ووقتاً صالحين'),
+    );
+  });
+
 }
