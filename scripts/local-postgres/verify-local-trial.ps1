@@ -25,6 +25,11 @@ if (-not [guid]::TryParse($StationId, [ref]$stationGuid) -or $stationGuid -eq [g
 $psql = Get-Command psql -ErrorAction SilentlyContinue
 if (-not $psql) { throw 'psql was not found. Install PostgreSQL for Windows and add its bin directory to PATH.' }
 
+$pgEnvironmentNames = @('PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'PGCONNECT_TIMEOUT', 'PGSSLMODE')
+$previousPgEnvironment = @{}
+foreach ($name in $pgEnvironmentNames) {
+    $previousPgEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
 $env:PGHOST = $HostName
 $env:PGPORT = [string]$Port
 $env:PGUSER = $DatabaseUser
@@ -96,5 +101,13 @@ SELECT EXISTS (
     Write-Host 'Local trial prerequisites passed. This script made no database changes.' -ForegroundColor Green
 }
 finally {
-    Remove-Item Env:PGHOST, Env:PGPORT, Env:PGUSER, Env:PGDATABASE, Env:PGCONNECT_TIMEOUT, Env:PGSSLMODE -ErrorAction SilentlyContinue
+    foreach ($name in $pgEnvironmentNames) {
+        $previousValue = $previousPgEnvironment[$name]
+        if ($null -eq $previousValue) {
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+        }
+        else {
+            [Environment]::SetEnvironmentVariable($name, $previousValue, 'Process')
+        }
+    }
 }
