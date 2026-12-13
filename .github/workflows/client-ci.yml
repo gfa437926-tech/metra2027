@@ -206,6 +206,7 @@ jobs:
         run: |
           $checks = @(
             @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'db.example.com' },
+            @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'localhost' },
             @{ Path = 'scripts/local-postgres/setup-runtime-role.ps1'; Host = '10.0.0.8' },
             @{ Path = 'scripts/local-postgres/verify-database.ps1'; Host = 'localhost' },
             @{ Path = 'scripts/local-postgres/verify-local-trial.ps1'; Host = 'db.example.com' }
