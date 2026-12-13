@@ -114,10 +114,14 @@ void main() {
     expect(find.text('111.2 كم'), findsOneWidget);
     // Bring the actual comparison heading into view. A fixed reverse drag
     // can leave the list offset nonzero when result cards grow in height.
-    final comparisonScroll = tester.state<ScrollableState>(
-      find.byType(Scrollable).last,
-    );
-    comparisonScroll.position.jumpTo(0);
+    final verticalScrollables = tester
+        .widgetList<Scrollable>(find.byType(Scrollable))
+        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+        .toList(growable: false);
+    for (final scrollable in verticalScrollables) {
+      final state = tester.state<ScrollableState>(find.byWidget(scrollable));
+      if (state.position.hasPixels) state.position.jumpTo(0);
+    }
     await tester.pumpAndSettle();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
