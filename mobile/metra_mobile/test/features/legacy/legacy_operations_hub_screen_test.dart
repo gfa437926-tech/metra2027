@@ -284,6 +284,34 @@ void main() {
     expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
   });
 
+  testWidgets('opens the dedicated FTN communications workspace',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+
+    await tester.tap(find.text('إدارة الاتصالات وFTN'));
+    await tester.pumpAndSettle();
+    expect(find.text('مركز الاتصالات وFTN'), findsOneWidget);
+    expect(find.text('طوابير النقل'), findsOneWidget);
+    expect(find.text('الروابط والتشخيص'), findsOneWidget);
+    expect(find.text('مصدر FTN غير موصول'), findsOneWidget);
+
+    await tester.tap(find.text('طوابير النقل'));
+    await tester.pumpAndSettle();
+    expect(find.text('طابور FTN غير متصل'), findsOneWidget);
+    expect(find.textContaining('لن تظهر ملفات أو حالات افتراضية'), findsOneWidget);
+
+    await tester.tap(find.text('الروابط والتشخيص'));
+    await tester.pumpAndSettle();
+    expect(find.text('تشخيص الروابط غير متاح'), findsOneWidget);
+  });
+
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
