@@ -30,6 +30,7 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   String? _selectedStationId;
   String? _stationError;
   bool _loadingStations = true;
+  int _apiGeneration = 0;
   String? _roleCode;
   bool _loadingRoles = true;
   bool _submitting = false;
@@ -45,6 +46,26 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant RegistrationRequestScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) {
+      _apiGeneration++;
+      _roles = const [];
+      _stations = const [];
+      _roleCode = null;
+      _selectedStationId = null;
+      _loadingRoles = true;
+      _loadingStations = true;
+      _submitting = false;
+      _stationError = null;
+      _error = null;
+      _success = null;
+      _loadRoles();
+      _loadStations();
+    }
+  }
+
+  @override
   void dispose() {
     _first.dispose();
     _father.dispose();
@@ -54,13 +75,19 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   }
 
   Future<void> _loadRoles() async {
+    final api = widget.api;
+    final generation = _apiGeneration;
     setState(() {
       _loadingRoles = true;
       _error = null;
     });
     try {
-      final roles = await widget.api.getRegistrationRoles();
-      if (!mounted) return;
+      final roles = await api.getRegistrationRoles();
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _roles = roles;
         _loadingRoles = false;
@@ -73,7 +100,11 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
         }
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _loadingRoles = false;
         _error = MetraErrorPresenter.messageFor(e);
@@ -82,13 +113,19 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   }
 
   Future<void> _loadStations() async {
+    final api = widget.api;
+    final generation = _apiGeneration;
     setState(() {
       _loadingStations = true;
       _stationError = null;
     });
     try {
-      final stations = await widget.api.getAllStationDirectory();
-      if (!mounted) return;
+      final stations = await api.getAllStationDirectory();
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _stations = stations;
         _loadingStations = false;
@@ -98,7 +135,11 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
         }
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _loadingStations = false;
         _stationError = MetraErrorPresenter.messageFor(error);
@@ -122,6 +163,8 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+    final api = widget.api;
+    final generation = _apiGeneration;
     if (!_formKey.currentState!.validate()) return;
     final stationId = _selectedStationId;
     if (stationId == null || stationId.isEmpty) return;
@@ -141,7 +184,7 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     try {
       final key =
           'reg-${DateTime.now().toUtc().millisecondsSinceEpoch}-$stationId';
-      await widget.api.submitRegistrationRequest(
+      await api.submitRegistrationRequest(
         firstName: _first.text.trim(),
         fatherName: _father.text.trim(),
         lastName: _last.text.trim(),
@@ -150,15 +193,25 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
         stationId: stationId,
         idempotencyKey: key.length > 128 ? key.substring(0, 128) : key,
       );
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _success = 'تم استلام طلب التسجيل. ستظهر الحالة بعد مراجعة مسؤول المحطة/النظام.';
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted && generation == _apiGeneration) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
