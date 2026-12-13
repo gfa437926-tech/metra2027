@@ -8,7 +8,7 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
-import 'package:metra_mobile/features/admin/station_administration_screen.dart';
+import 'package:metra_mobile/features/workspaces/general_director_workspace_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
 class _MemoryCatalogSecureBackend implements MetraLocalSecureBackend {
@@ -575,20 +575,17 @@ void main() {
     expect(selectedStationId, '11111111-1111-4111-8111-111111111111');
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
-    // The hub retains the selected station after returning from the network
-    // workspace, so the next station-admin module receives that exact ID.
+    // The general director receives a dedicated cross-sector executive
+    // workspace, not a station-scoped administration screen.
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('لوحة المدير العام'));
     await tester.tap(find.text('لوحة المدير العام'));
     await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is StationAdministrationScreen &&
-            widget.stationId == '11111111-1111-4111-8111-111111111111',
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(GeneralDirectorWorkspaceScreen), findsOneWidget);
+    expect(find.text('قطاعات العمل'), findsOneWidget);
+    expect(find.text('المؤشرات والتقارير'), findsOneWidget);
+    expect(find.textContaining('غير موصولة حالياً بعقد API'), findsOneWidget);
 
     api.close();
   });
