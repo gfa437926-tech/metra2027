@@ -139,13 +139,17 @@ This section supersedes earlier candidate/run/artifact references above for the 
 - The Android Release APK uses template signing only. The Debug APK is for local loopback trial and is not production-signed. The iOS output is unsigned. None is a store-ready release.
 - The PR remains open and draft. CI has not performed a real Windows workstation end-to-end test with the operator's PostgreSQL installation, .NET API, and Android emulator. Database persistence, local login, station permissions, and operational flows still require that acceptance test.
 
-## Latest verified PR head — 2026-12-13 (supersedes earlier candidate references)
+## Latest verified PR head — 2026-12-13 (current)
 
-- Exact PR head: `49c0e6d170d791325c5c5f0c030be7f0853a2ac9`; PR #78 remains open as a draft and has not been merged.
-- Client CI run `49115902340`: **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web build and renderer/bootstrap checks passed; Android manifest hardening checks passed; Android Release smoke APK and local-loopback Debug APK builds and output verification passed; unsigned iOS build and bundle checks passed; Windows local PostgreSQL setup-script checks passed.
-- Backend CI run `49115902166`: **success**. .NET API build succeeded and **349 API/domain tests passed**.
-- Local PostgreSQL schema CI run `49115902218`: **success**. The isolated schema smoke completed its local schema and registration-review checks.
-- Artifacts published for this exact candidate (GitHub expiry 2026-12-27): Android Debug APK `16676879040`; Android Release smoke APK `16676988445`; Flutter Web smoke build `16676908414`; Android native runner source `16677650037`; unsigned iOS app `16677480815`; iOS native runner source `16676894011`. Download only from the matching Client CI run; never substitute artifacts from another commit.
-- The Debug APK is a loopback-development trial build. The Release APK uses template/debug signing only. The iOS output is unsigned. None is a production-signed/store-ready release.
-- The Android runner archive has been inspected: it contains the approved `org.metra2027.mobile` application ID, Java/Kotlin 17 configuration, INTERNET permission, disabled backup, and cleartext traffic disabled in the main manifest. The debug manifest permits cleartext only for the local development build. The generated runner source is still an artifact and is not yet committed into the Flutter project.
-- CI success is not a real Windows workstation end-to-end acceptance test. The operator's PostgreSQL installation, API process, emulator tunnel, actual persistence, and user workflow still need to be exercised together. Production signing, multi-user local authentication, and the documented unavailable operational modules remain release blockers.
+This section supersedes every earlier candidate, run, and artifact reference in this document.
+
+- Exact PR head: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549`; PR #78 remains open as a draft and has not been merged. Base branch: `feature/local-postgres-operational-baseline`.
+- Client CI run [49116880831](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831): **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web smoke build passed; Android Release smoke APK and local-loopback Debug APK builds and ZIP checks passed; unsigned iOS build passed; Windows local PostgreSQL script checks passed.
+- Backend CI run [49116880916](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880916): **success**. The .NET API build and test job passed.
+- Local PostgreSQL schema CI run [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840): **success**.
+- Exact-head artifacts (GitHub expiry: 2026-12-27): Android local Debug APK `16677198068`; Android Release smoke APK `16676674629`; Flutter Web smoke build `16677208068`; Android native runner `16677262631`; unsigned iOS app `16677068219`; iOS native runner `16677147970`. Download only from the matching Client CI run.
+- The Debug APK is a local-loopback trial build. The Release APK uses template signing only. The iOS app is unsigned. None is a production-signed/store-ready release.
+- Android Debug APK SHA-256: `8ccde4754c07d31994160c71adf431a927a19a35b90915f8c99b70687784e693`.
+- The Android runner source is generated in CI and remains separate from the Flutter source tree; it is not committed under `mobile/metra_mobile/android/`.
+- CI has not performed a real Windows workstation end-to-end trial against the operator's PostgreSQL installation, local .NET API, and Android emulator. Actual login, persistence, station permissions, and operational workflows still require that integrated trial.
+- Local mode remains a development baseline: one configured bootstrap identity, and only the documented Npgsql-backed workflows. Station catalogue review and other explicitly unavailable modules remain fail-closed/UI-only. No production signing, deployment, or NITC acceptance is implied.
