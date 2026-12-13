@@ -1,0 +1,50 @@
+args <- commandArgs(trailingOnly=TRUE)
+worker <- if (length(args)) args[[1]] else "services/climatol-worker/run_climatol.R"
+source(worker, local=TRUE)
+
+stopifnot(requireNamespace("climatol", quietly=TRUE))
+fixture <- new.env(parent=baseenv())
+utils::data("climatol_data", package="climatol", envir=fixture)
+stopifnot(exists("Temp.dat", envir=fixture, inherits=FALSE))
+stopifnot(exists("Temp.est", envir=fixture, inherits=FALSE))
+
+root <- tempfile("metra-climatol-smoke-")
+dir.create(root)
+on.exit(unlink(root, recursive=TRUE), add=TRUE)
+input <- file.path(root, "input")
+output <- file.path(root, "output")
+dir.create(input)
+
+base <- "TM_1961-2005"
+dat_path <- file.path(input, paste0(base, ".dat"))
+est_path <- file.path(input, paste0(base, ".est"))
+write(fixture$Temp.dat, file=dat_path, ncolumns=12)
+write.table(fixture$Temp.est, file=est_path, row.names=FALSE, col.names=FALSE)
+before <- digest::digest(file=dat_path, algo="sha256", serialize=FALSE)
+before_est <- digest::digest(file=est_path, algo="sha256", serialize=FALSE)
+
+manifest <- list(
+  schemaVersion=1L,
+  jobId="550e8400-e29b-41d4-a716-446655440000",
+  stationId="public-climatol-fixture",
+  variableCode="TM",
+  frequency="monthly",
+  startYear=1961L,
+  endYear=2005L
+)
+manifest_path <- file.path(root, "manifest.json")
+jsonlite::write_json(manifest, manifest_path, auto_unbox=TRUE, pretty=TRUE)
+
+main(c(manifest_path, input, output))
+result_path <- file.path(output, "metra-worker-result.json")
+stopifnot(file.exists(result_path))
+result <- jsonlite::fromJSON(result_path, simplifyVector=FALSE)
+stopifnot(identical(result$status, "completed"))
+stopifnot(identical(result$climatolVersion, as.character(utils::packageVersion("climatol"))))
+stopifnot(isTRUE(result$originalSeriesModified == FALSE))
+stopifnot(isTRUE(result$requiresHumanReview == TRUE))
+stopifnot(file.exists(file.path(output, paste0(base, ".rda"))))
+stopifnot(file.exists(file.path(output, paste0(base, ".txt"))))
+stopifnot(identical(before, digest::digest(file=dat_path, algo="sha256", serialize=FALSE)))
+stopifnot(identical(before_est, digest::digest(file=est_path, algo="sha256", serialize=FALSE)))
+cat("CLIMATOL engine smoke run: PASS (public package fixture; not METRA production data)\n")
