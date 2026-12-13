@@ -126,11 +126,20 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
           generation != _apiGeneration) {
         return;
       }
+      final selectableStations = stations
+          .where(
+            (station) =>
+                !station.isDemo &&
+                station.approvalStatus.toLowerCase() == 'approved',
+          )
+          .toList(growable: false);
       setState(() {
-        _stations = stations;
+        _stations = selectableStations;
         _loadingStations = false;
         if (_selectedStationId != null &&
-            !stations.any((station) => station.id == _selectedStationId)) {
+            !selectableStations.any(
+              (station) => station.id == _selectedStationId,
+            )) {
           _selectedStationId = null;
         }
       });
@@ -326,7 +335,7 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                         decoration: const InputDecoration(
                           labelText: 'المحطة المطلوبة',
                           border: OutlineInputBorder(),
-                          helperText: 'اختر محطة من دليل METRA المعتمد',
+                          helperText: 'اختر محطة معتمدة وغير تجريبية من دليل METRA',
                         ),
                         items: [
                           for (final station in _stations)
