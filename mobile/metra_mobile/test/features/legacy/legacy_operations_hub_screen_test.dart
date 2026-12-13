@@ -250,15 +250,16 @@ void main() {
     await tester.tap(find.text('واجهة المدقق العام'));
     await tester.pumpAndSettle();
 
-    expect(find.text('نظرة عامة'), findsOneWidget);
-    expect(find.text('مسارات العمل'), findsOneWidget);
-    expect(find.text('الصلاحيات والتدقيق'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('اختصاصات الدور'), findsOneWidget);
+    expect(find.text('سير العمل'), findsOneWidget);
+    expect(find.text('الحوكمة'), findsOneWidget);
     expect(find.text('قائمة المراجعات المطلوبة'), findsOneWidget);
-    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
+    expect(find.textContaining('لا توجد طوابير أو أرقام افتراضية'), findsOneWidget);
 
-    await tester.tap(find.text('مسارات العمل'));
+    await tester.tap(find.text('سير العمل'));
     await tester.pumpAndSettle();
-    expect(find.text('مطابقة السجلات والحقول'), findsOneWidget);
+    expect(find.text('مطابقة الحقول والتوقيت وهوية المحطة'), findsOneWidget);
   });
 
   testWidgets('opens network chief and observation equipment fault workspaces',
@@ -275,8 +276,11 @@ void main() {
     await tester.tap(find.text('واجهة رئيس شعبة الشبكة'));
     await tester.pumpAndSettle();
     expect(find.text('جاهزية شبكة المحطات وروابط الاتصال'), findsOneWidget);
-    expect(find.text('الصلاحيات والتدقيق'), findsOneWidget);
-    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
+    expect(find.text('اختصاصات الدور'), findsOneWidget);
+    expect(find.textContaining('لا توجد طوابير أو أرقام افتراضية'), findsOneWidget);
+    await tester.tap(find.text('سير العمل'));
+    await tester.pumpAndSettle();
+    expect(find.text('مراجعة أدلة جاهزية الاتصال وتوقيت القياس'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -284,7 +288,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('نوع الجهاز ورقمه التعريفي'), findsOneWidget);
     expect(find.text('توثيق إعادة الجهاز للخدمة'), findsOneWidget);
-    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
+    expect(find.text('اختصاصات الدور'), findsOneWidget);
+    await tester.tap(find.text('سير العمل'));
+    await tester.pumpAndSettle();
+    expect(find.text('إثبات إعادة الجهاز للخدمة من الجهة المخولة'), findsOneWidget);
   });
 
   testWidgets('opens the dedicated FTN communications workspace',
