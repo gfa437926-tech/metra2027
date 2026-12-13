@@ -23,9 +23,10 @@ class _FailOnDraftDeletionWriteSecureBackend implements MetraLocalSecureBackend 
   @override
   Future<void> write(String key, String value) async {
     writeAttempts++;
-    // Save and explicit pre-network flush are the first two writes. Reject
-    // the third transaction: deletion after the server has accepted submit.
-    if (writeAttempts == 3) {
+    final decoded = jsonDecode(value);
+    // Reject the actual post-submit deletion snapshot, not an assumed write
+    // ordinal: concurrent persistence may coalesce the initial draft writes.
+    if (decoded is Map && decoded.isEmpty) {
       rejectedDeletionWrite = true;
       throw StateError('simulated durable draft deletion failure');
     }
@@ -1363,9 +1364,9 @@ void main() {
         expect(outcome.succeeded, isTrue, reason: outcome.messageAr);
         expect(outcome.clearedDraft, isFalse);
         expect(drafts.get(stationId, 'hourly')?.values['temp'], 29);
-        expect(draftBackend.successfulWrites, 2);
-        expect(draftBackend.writeAttempts, 3,
-            reason: 'the third write must be the rejected post-submit deletion');
+        expect(draftBackend.successfulWrites, greaterThanOrEqualTo(1));
+        expect(draftBackend.writeAttempts, greaterThanOrEqualTo(2),
+            reason: 'the post-submit empty snapshot must be rejected');
         expect(draftBackend.rejectedDeletionWrite, isTrue);
         expect(submittedKey, isNotEmpty);
         final fingerprint = jsonEncode({
