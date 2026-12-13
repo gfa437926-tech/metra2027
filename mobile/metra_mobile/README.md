@@ -42,6 +42,10 @@ flutter run \
 
 The values are placeholders. Never embed a Supabase service-role/secret key in Flutter.
 
+
+
+Bootstrap identity requirements and the safe operator sequence are documented in [`docs/local-development/LOCAL-BOOTSTRAP-IDENTITY.md`](../../docs/local-development/LOCAL-BOOTSTRAP-IDENTITY.md). The document is intentionally non-provisioning: it does not seed users/stations or change database grants.
+
 ## Local PostgreSQL development mode
 
 The backend now includes direct Npgsql providers for a defined set of local operational workflows. Local mode is restricted to loopback and the database name `metra_local`; it is not a production deployment mode.
