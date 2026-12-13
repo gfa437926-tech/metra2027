@@ -369,16 +369,20 @@ void main() {
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'access-token',
       client: MockClient((request) async => http.Response.bytes(
-        utf8.encode(jsonEncode([station])),
+        utf8.encode([station]),
         200,
         headers: const {'content-type': 'application/json; charset=utf-8'},
       )),
     );
+    String? selectedStationId;
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: LegacyOperationsHubScreen(api: api),
+          body: LegacyOperationsHubScreen(
+            api: api,
+            onStationSelected: (id) => selectedStationId = id,
+          ),
         ),
       ),
     );
@@ -391,6 +395,15 @@ void main() {
     expect(find.text('حسب نوع المحطة'), findsOneWidget);
     expect(find.text('automatic'), findsOneWidget);
     expect(find.text('حسب الحالة التشغيلية المسجلة'), findsOneWidget);
+
+    await tester.tap(find.text('دليل المحطات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('محطة اختبار'));
+    await tester.pumpAndSettle();
+    expect(selectedStationId, '11111111-1111-4111-8111-111111111111');
+
     api.close();
   });
 
