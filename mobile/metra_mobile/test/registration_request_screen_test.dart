@@ -59,7 +59,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('محطة دمشق · DAM-01 · آلية'), findsNothing);
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'أحمد');
       await tester.enterText(fields.at(1), 'محمد');
@@ -117,11 +116,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('تعذر تحميل دليل المحطات'), findsOneWidget);
-      expect(find.text('إرسال طلب التسجيل'), findsOneWidget);
-      await tester.ensureVisible(find.text('إرسال طلب التسجيل'));
-      await tester.tap(find.text('إرسال طلب التسجيل'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('لا يمكن إرسال طلب تسجيل'), findsNothing);
+      final submit = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'إرسال طلب التسجيل'),
+      );
+      expect(submit.onPressed, isNull);
       expect(find.text('تعذر تحميل دليل المحطات'), findsOneWidget);
 
       api.close();
