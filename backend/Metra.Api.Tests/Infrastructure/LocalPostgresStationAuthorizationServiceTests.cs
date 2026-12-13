@@ -25,12 +25,15 @@ public sealed class LocalPostgresStationAuthorizationServiceTests
     }
 
     [Fact]
-    public async Task Rejects_empty_identity_and_owner_authority_permission_without_database_access()
+    public async Task Rejects_empty_identity_before_database_access_for_both_permission_contracts()
     {
         var service = new LocalPostgresStationAuthorizationService(Configuration(
             "Host=127.0.0.1;Database=metra_local;Username=metra;Password=local-password"));
+        var stationId = Guid.NewGuid();
 
-        Assert.False(await service.HasStationPermissionAsync(Guid.Empty, Guid.NewGuid(), "observation.create"));
-        Assert.False(await service.HasStationOwnerAuthorityPermissionAsync(Guid.NewGuid(), Guid.NewGuid(), "authority.manage"));
+        Assert.False(await service.HasStationPermissionAsync(
+            Guid.Empty, stationId, "observation.create"));
+        Assert.False(await service.HasStationOwnerAuthorityPermissionAsync(
+            Guid.Empty, stationId, "authority.manage"));
     }
 }

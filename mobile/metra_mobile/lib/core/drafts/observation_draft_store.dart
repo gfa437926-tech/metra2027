@@ -73,6 +73,31 @@ class ObservationDraftStore extends ChangeNotifier {
   Future<void> flush() async {
     await _persist();
     if (!_diskTrusted) return;
+
+    // Concurrent form submissions may supersede an earlier queued snapshot.
+    // Drain the latest shared-backend transaction and retry any still-dirty
+    // keys before reporting persistence as durable. A single _persist() call
+    // can legitimately be superseded while another save is entering the queue.
+    final coordinationKey = _secureStore.coordinationKey;
+    var drainAttempts = 0;
+    while ((_dirtyKeys.isNotEmpty || _pendingStationClears.isNotEmpty) &&
+        drainAttempts < 8) {
+      final tail = _persistTails[coordinationKey];
+      if (tail != null) await tail;
+      if (!_diskTrusted) return;
+      if (_dirtyKeys.isNotEmpty || _pendingStationClears.isNotEmpty) {
+        await _persist();
+      }
+      if (!_diskTrusted) return;
+      drainAttempts++;
+    }
+    if (_dirtyKeys.isNotEmpty || _pendingStationClears.isNotEmpty) {
+      _diskTrusted = false;
+      lastPersistError =
+          'تعذر تأكيد حفظ المسودات بعد عمليات متزامنة؛ لم يتم إرسال الرصد.';
+      notifyListeners();
+      return;
+    }
     try {
       if (_dirtyKeys.isNotEmpty || _pendingStationClears.isNotEmpty) {
         throw const FormatException('Draft writes remain pending');

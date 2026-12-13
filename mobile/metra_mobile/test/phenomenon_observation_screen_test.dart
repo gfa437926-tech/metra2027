@@ -292,4 +292,102 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'replacing API client invalidates pending validation and uses the new client',
+    (tester) async {
+      final oldValidationStarted = Completer<void>();
+      final oldValidationResponse = Completer<http.Response>();
+      var oldSubmitCalls = 0;
+      var newValidationCalls = 0;
+      var newSubmitCalls = 0;
+
+      final oldApi = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/phenomena/validate')) {
+          if (!oldValidationStarted.isCompleted) {
+            oldValidationStarted.complete();
+          }
+          return oldValidationResponse.future;
+        }
+        if (request.url.path.endsWith('/observations')) oldSubmitCalls++;
+        return http.Response('{}', 200);
+      });
+      final newApi = apiWith((request) async {
+        if (request.url.path.endsWith('/observations/phenomena/validate')) {
+          newValidationCalls++;
+          return http.Response(
+            '{"isValid":true,"issues":[]}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/observations')) {
+          newSubmitCalls++;
+          return http.Response(
+            '{"id":"new-api-submission","status":"submitted"}',
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      const submittedValues = <String, Object?>{
+        'phenomenonType': 'rain',
+        'phenomenonDate': '2026-11-23',
+        'startTime': '12:00:00',
+        'responsibilityAgreement': true,
+      };
+      ObservationDraftStore.instance.save(
+        stationId: stationId,
+        formType: 'phenomenon',
+        values: submittedValues,
+      );
+      await ObservationDraftStore.instance.flush();
+
+      Widget screen(MetraApiClient api) => MaterialApp(
+            home: Scaffold(
+              body: PhenomenonObservationScreen(
+                api: api,
+                stationId: stationId,
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(screen(oldApi));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final submit = find.byKey(const Key('metra-observation-submit'));
+      await tester.tap(submit);
+      await tester.pump();
+      await _pumpUntil(tester, oldValidationStarted.future);
+
+      await tester.pumpWidget(screen(newApi));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      oldValidationResponse.complete(
+        http.Response(
+          '{"isValid":true,"issues":[]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(oldSubmitCalls, 0);
+      expect(find.textContaining('أُرسل بلاغ الظاهرة إلى الخادم'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('metra-observation-submit')));
+      await tester.pumpAndSettle();
+
+      expect(newValidationCalls, 1);
+      expect(newSubmitCalls, 1);
+      oldApi.close();
+      newApi.close();
+    },
+  );
+
 }

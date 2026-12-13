@@ -26,9 +26,7 @@ class HourlyObservationScreen extends StatefulWidget {
 class _HourlyObservationScreenState extends State<HourlyObservationScreen> {
   static const _formType = 'hourly';
 
-  late final ObservationSubmitFlow _flow = ObservationSubmitFlow(
-    api: widget.api,
-  );
+  late ObservationSubmitFlow _flow;
   bool _submitting = false;
   ObservationDraft? _draft;
   Map<String, String> _fieldErrors = const {};
@@ -39,6 +37,7 @@ class _HourlyObservationScreenState extends State<HourlyObservationScreen> {
   @override
   void initState() {
     super.initState();
+    _flow = ObservationSubmitFlow(api: widget.api);
     final drafts = ObservationDraftStore.instance;
     _observedAccountKey = drafts.activeAccountKey;
     drafts.addListener(_handleDraftStoreChanged);
@@ -64,8 +63,13 @@ class _HourlyObservationScreenState extends State<HourlyObservationScreen> {
   @override
   void didUpdateWidget(covariant HourlyObservationScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.stationId != widget.stationId) {
-      _flow.resetPending();
+    final apiChanged = !identical(oldWidget.api, widget.api);
+    final stationChanged = oldWidget.stationId != widget.stationId;
+    if (apiChanged || stationChanged) {
+      // Bind future submissions to the replacement authenticated API client.
+      // Incrementing the form generation makes every in-flight response from
+      // the previous client/station stale before it can mutate this screen.
+      _flow = ObservationSubmitFlow(api: widget.api);
       _submitting = false;
       _loadDraftForStation(resetForm: true);
     }

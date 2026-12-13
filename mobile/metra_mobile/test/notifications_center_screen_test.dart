@@ -108,4 +108,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('لا يوجد مقروء'), findsOneWidget);
   });
+
+  testWidgets(
+    'clear confirmation cannot delete notifications after active account changes',
+    (tester) async {
+      final store = LocalNotificationStore.instance;
+      const accountA = 'account-a-notification-scope';
+      const accountB = 'account-b-notification-scope';
+      store.setActiveAccountKey(accountA);
+      store.clearAll();
+      store.add(
+        titleAr: 'إشعار الحساب الأول',
+        bodyAr: 'يبقى ضمن الحساب الأول',
+        category: 'system',
+        sourceKey: 'clear-scope-account-a',
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: NotificationsCenterScreen())),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.text('مسح الإشعارات'));
+      await tester.pumpAndSettle();
+      expect(find.text('مسح الإشعارات المحلية؟'), findsOneWidget);
+
+      store.setActiveAccountKey(accountB);
+      store.add(
+        titleAr: 'إشعار الحساب الثاني',
+        bodyAr: 'يجب ألا يُمسح',
+        category: 'system',
+        sourceKey: 'clear-scope-account-b',
+      );
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'مسح'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(store.items.map((item) => item.titleAr), contains('إشعار الحساب الثاني'));
+      store.setActiveAccountKey(accountA);
+      expect(store.items.map((item) => item.titleAr), contains('إشعار الحساب الأول'));
+
+      store.clearAll();
+      store.setActiveAccountKey(accountB);
+      store.clearAll();
+      store.setActiveAccountKey(null);
+    },
+  );
+
 }

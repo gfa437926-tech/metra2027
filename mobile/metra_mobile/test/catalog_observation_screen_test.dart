@@ -337,6 +337,95 @@ void main() {
     },
   );
 
+
+  testWidgets(
+    'discard confirmation cannot clear a different station draft after station switch',
+    (tester) async {
+      const stationA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const stationB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+      final drafts = ObservationDraftStore.instance;
+      drafts.save(
+        stationId: stationA,
+        formType: 'rainfall',
+        values: const {'amount_mm': 12.5},
+      );
+      drafts.save(
+        stationId: stationB,
+        formType: 'rainfall',
+        values: const {'amount_mm': 24.0},
+      );
+
+      Widget screen(String stationId) => MaterialApp(
+            home: Scaffold(
+              body: CatalogObservationScreen(
+                title: 'رصد الأمطار',
+                fields: ObservationFieldCatalogs.rainfall,
+                formCode: 'rainfall',
+                formType: CatalogFormType.rainfall,
+                stationId: stationId,
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(screen(stationA));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تجاهل المسودة المحلية'));
+      await tester.pumpAndSettle();
+      expect(find.text('تجاهل المسودة المحلية؟'), findsOneWidget);
+
+      // Keep the confirmation visible while reusing the form State for B.
+      await tester.pumpWidget(screen(stationB));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تجاهل المسودة'));
+      await tester.pumpAndSettle();
+
+      expect(drafts.hasDraft(stationA, 'rainfall'), isTrue);
+      expect(drafts.hasDraft(stationB, 'rainfall'), isTrue);
+    },
+  );
+
+  testWidgets(
+    'discard confirmation preserves a newer edit to the same local draft',
+    (tester) async {
+      const station = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+      final drafts = ObservationDraftStore.instance;
+      drafts.save(
+        stationId: station,
+        formType: 'rainfall',
+        values: const {'amount_mm': 12.5},
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: CatalogObservationScreen(
+              title: 'رصد الأمطار',
+              fields: ObservationFieldCatalogs.rainfall,
+              formCode: 'rainfall',
+              formType: CatalogFormType.rainfall,
+              stationId: station,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تجاهل المسودة المحلية'));
+      await tester.pumpAndSettle();
+
+      // Simulate a later field save while the confirmation dialog is open.
+      drafts.save(
+        stationId: station,
+        formType: 'rainfall',
+        values: const {'amount_mm': 27.5},
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'تجاهل المسودة'));
+      await tester.pumpAndSettle();
+
+      expect(drafts.hasDraft(station, 'rainfall'), isTrue);
+      expect(drafts.get(station, 'rainfall')!.values['amount_mm'], 27.5);
+    },
+  );
+
 }
 
 
@@ -375,4 +464,10 @@ class _ImmediateCatalogueRepository implements CatalogObservationRepository {
         phase: CatalogSubmissionPhase.localAccepted,
         messageAr: 'حُفظ محلياً',
       );
+
+
+
+
+
+
 }

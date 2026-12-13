@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Isolate each candidate commit so a GitHub runner-stalled older attempt cannot block the newest PR validation.
+  # Isolate each candidate SHA so a stalled runner from an older commit cannot block fresh validation.
   group: client-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
@@ -69,6 +69,15 @@ jobs:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
+      - name: Cache Gradle dependencies for Android builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-flutter-3.47.5-${{ hashFiles('mobile/metra_mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-flutter-3.47.5-
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
@@ -76,7 +85,9 @@ jobs:
         timeout-minutes: 15
         run: flutter build web --release --no-web-resources-cdn
       - name: Verify Web renderer and bootstrap are bundled locally
-        run: python3 tool/check_web_bundle_self_contained.py build/web
+        run: |
+          test -s build/web/index.html
+          python3 tool/check_web_bundle_self_contained.py build/web
       - name: Test Android manifest hardening helper
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner with approved application ID
@@ -84,30 +95,147 @@ jobs:
       - name: Verify Android application ID
         run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
-        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml android/app/src/debug/AndroidManifest.xml
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android release build attempt ${attempt}/3"
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry (dependency repositories may be rate-limiting)."
+              sleep "${delay}"
+            fi
+          done
+          echo "Android release build failed after three attempts."
+          exit 1
+      - name: Verify Android release APK output
+        run: |
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          unzip -tq build/app/outputs/flutter-apk/app-release.apk
+      - name: Build local-loopback Android debug trial APK
+        if: ${{ !cancelled() }}
         timeout-minutes: 20
-        run: flutter build apk --release
+        run: flutter build apk --debug --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+      - name: Verify Android local Debug APK output
+        run: |
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          unzip -tq build/app/outputs/flutter-apk/app-debug.apk
       - name: Upload Android native runner source
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-android-runner-org-metra2027-mobile
-          path: mobile/metra_mobile/android/
+          path: |
+            mobile/metra_mobile/android/app/build.gradle.kts
+            mobile/metra_mobile/android/app/src/**
+            mobile/metra_mobile/android/build.gradle.kts
+            mobile/metra_mobile/android/gradle.properties
+            mobile/metra_mobile/android/gradle/**
+            mobile/metra_mobile/android/gradlew
+            mobile/metra_mobile/android/gradlew.bat
+            mobile/metra_mobile/android/settings.gradle.kts
           if-no-files-found: warn
           retention-days: 14
-      - name: Upload available Flutter Web and Android smoke artifacts
+      - name: Upload Android release smoke APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: metra-mobile-web-and-android-smoke-build
-          path: |
-            mobile/metra_mobile/build/web/
-            mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+          name: metra-mobile-android-release-smoke-apk
+          path: mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload local Android debug trial APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-android-local-debug-apk
+          path: mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload Flutter Web smoke build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-web-smoke-build
+          path: mobile/metra_mobile/build/web/
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows-local-postgres-scripts:
+    name: Windows local PostgreSQL setup scripts
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse Windows setup scripts and verify local SQL paths
+        shell: pwsh
+        run: |
+          $scripts = @(
+            'scripts/local-postgres/create-database.ps1',
+            'scripts/local-postgres/setup-runtime-role.ps1',
+            'scripts/local-postgres/verify-database.ps1',
+            'scripts/local-postgres/verify-local-trial.ps1',
+            'scripts/local-postgres/test-script-environment.ps1'
+          )
+          foreach ($script in $scripts) {
+            $path = Join-Path $PWD $script
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Missing Windows setup script: $path"
+            }
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $path, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              throw "PowerShell syntax errors in ${script}: $($errors | Out-String)"
+            }
+          }
+          $sql = Join-Path $PWD 'database/local/000_create_metra_local.sql'
+          if (-not (Test-Path -LiteralPath $sql -PathType Leaf)) {
+            throw "Windows database bootstrap SQL path did not resolve: $sql"
+          }
+      - name: Verify remote hosts are rejected before PostgreSQL access
+        shell: pwsh
+        run: |
+          $checks = @(
+            @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'db.example.com' },
+            @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'localhost' },
+            @{ Path = 'scripts/local-postgres/setup-runtime-role.ps1'; Host = '10.0.0.8' },
+            @{ Path = 'scripts/local-postgres/verify-database.ps1'; Host = 'localhost' },
+            @{ Path = 'scripts/local-postgres/verify-local-trial.ps1'; Host = 'db.example.com' }
+          )
+          foreach ($check in $checks) {
+            $rejected = $false
+            try {
+              if ($check.Path -eq 'scripts/local-postgres/verify-database.ps1') {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host
+              }
+              elseif ($check.Path -eq 'scripts/local-postgres/verify-local-trial.ps1') {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host -BootstrapUserId 'bad' -StationId 'bad'
+              }
+              else {
+                & (Join-Path $PWD $check.Path) -HostName $check.Host -WhatIf
+              }
+            }
+            catch {
+              if ($_.Exception.Message -notmatch 'Refusing') { throw }
+              $rejected = $true
+            }
+            if (-not $rejected) {
+              throw "The local-only host guard did not reject $($check.Host) in $($check.Path)."
+            }
+          }
+      - name: Verify local PostgreSQL scripts restore caller environment
+        shell: pwsh
+        run: ./scripts/local-postgres/test-script-environment.ps1
 
   ios:
     name: Flutter iOS build (unsigned validation)
@@ -131,19 +259,37 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner with approved bundle ID
         run: flutter create --platforms=ios --org org.metra2027 --project-name mobile .
-      - name: Verify iOS bundle identifier
-        run: grep -F 'PRODUCT_BUNDLE_IDENTIFIER = org.metra2027.mobile;' ios/Runner.xcodeproj/project.pbxproj
+      - name: Set iOS app display name to METRA
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName METRA" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName METRA" ios/Runner/Info.plist
+      - name: Verify iOS bundle identifier and branding
+        run: |
+          grep -F 'PRODUCT_BUNDLE_IDENTIFIER = org.metra2027.mobile;' ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" ios/Runner/Info.plist | grep -Fx METRA
+          /usr/libexec/PlistBuddy -c "Print :CFBundleName" ios/Runner/Info.plist | grep -Fx METRA
       - name: Audit iOS and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build unsigned iOS application
         timeout-minutes: 25
         run: flutter build ios --release --no-codesign
+      - name: Verify unsigned iOS application output
+        run: |
+          test -d build/ios/iphoneos/Runner.app
+          test -s build/ios/iphoneos/Runner.app/Info.plist
       - name: Upload iOS native runner source
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-ios-runner-org-metra2027-mobile
-          path: mobile/metra_mobile/ios/
+          path: |
+            mobile/metra_mobile/ios/Flutter/AppFrameworkInfo.plist
+            mobile/metra_mobile/ios/Flutter/Debug.xcconfig
+            mobile/metra_mobile/ios/Flutter/Release.xcconfig
+            mobile/metra_mobile/ios/Runner/**
+            mobile/metra_mobile/ios/Runner.xcodeproj/**
+            mobile/metra_mobile/ios/Runner.xcworkspace/**
+            mobile/metra_mobile/ios/RunnerTests/**
           if-no-files-found: warn
           retention-days: 14
       - name: Upload available unsigned iOS validation artifact

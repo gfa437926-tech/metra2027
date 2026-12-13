@@ -7,10 +7,14 @@ import '../observations/hourly_observation_screen.dart';
 import '../observations/observation_review_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
 import '../reports/observation_reports_screen.dart';
-import '../admin/station_administration_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../authorities/authority_access_screen.dart';
+import '../workspaces/department_workspace_screen.dart';
+import '../workspaces/ftn_communications_workspace_screen.dart';
+import '../workspaces/specialized_department_workspaces.dart';
+import '../workspaces/role_department_workspaces.dart';
+import '../workspaces/general_director_workspace_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -20,11 +24,17 @@ import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../observations/catalog_observation_screen.dart';
 
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
-class LegacyOperationsHubScreen extends StatelessWidget {
-  const LegacyOperationsHubScreen({super.key, this.stationId, this.api});
+class LegacyOperationsHubScreen extends StatefulWidget {
+  const LegacyOperationsHubScreen({
+    super.key,
+    this.stationId,
+    this.api,
+    this.onStationSelected,
+  });
 
   final String? stationId;
   final MetraApiClient? api;
+  final ValueChanged<String>? onStationSelected;
 
   static const _modules = <_LegacyModule>[
     _LegacyModule(title: 'الرصد الساعي', subtitle: 'نموذج الرصد الساعي المعتمد وإرساله للتحقق الخادمي', icon: Icons.schedule_outlined, source: 'pages/hourly/hourly_send/hourly_reports.html', serverForm: 'hourly', sections: ['وقت الرصد UTC', 'عناصر الرصد الساعي', 'التحقق والإرسال إلى الخادم', 'المسودة وحالة الإرسال']),
@@ -38,12 +48,21 @@ class LegacyOperationsHubScreen extends StatelessWidget {
     _LegacyModule(title: 'رصد التربة', subtitle: 'نموذج درجات حرارة التربة المحلي', icon: Icons.thermostat_outlined, source: 'pages/soil/soil_send/soil-send.html', formType: CatalogFormType.soil, sections: ['وقت الرصد UTC', 'حرارة التربة عند 5 سم', 'حرارة التربة عند 10 سم', 'حرارة التربة عند 20 سم', 'حرارة التربة عند 50 سم', 'ملاحظات الراصد']),
     _LegacyModule(title: 'بلاغ أعطال الأجهزة', subtitle: 'نموذج بلاغ عطل المعدات المحلي', icon: Icons.build_outlined, source: 'pages/fix/fix.html', formType: CatalogFormType.faultEquipment, sections: ['بيانات الجهاز والعطل', 'وصف المشكلة', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'بلاغ أعطال الاتصالات', subtitle: 'نموذج بلاغ الاتصالات المحلي', icon: Icons.settings_input_antenna_outlined, source: 'pages/fix/fix-tel.html', formType: CatalogFormType.faultTelecom, sections: ['نوع عطل الاتصالات', 'وصف المشكلة', 'ملاحظات المبلّغ']),
+    _LegacyModule(title: 'بلاغ أعطال FTN ونقل الملفات', subtitle: 'تسجيل أعطال استقبال وإرسال ملفات FTN وتأخر النقل محلياً', icon: Icons.sync_problem_outlined, source: 'طلب المستخدم: بلاغات FTN', formType: CatalogFormType.faultTelecom, sections: ['المحطة ورمز الاتصال', 'اتجاه النقل: إرسال أو استقبال', 'نوع الملف ومرجع الرسالة', 'وقت آخر نقل ناجح UTC', 'وصف التأخير أو الرفض', 'رمز الخطأ ورسالة النظام', 'أثر العطل على وصول النشرات', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'بلاغات تقنية المعلومات', subtitle: 'نموذج البلاغ التقني المحلي', icon: Icons.computer_outlined, source: 'pages/fix/it.html', formType: CatalogFormType.faultIt, sections: ['نوع المشكلة التقنية', 'وصف المشكلة', 'ملاحظات المبلّغ']),
     _LegacyModule(title: 'لوحة المدير العام', subtitle: 'المستخدمون والمحطات والرصدات المعلقة والتنبيهات', icon: Icons.dashboard_customize_outlined, source: 'managers/manager-dashboard.html', workspace: 'station_admin', sections: ['ملخص المستخدمين والصلاحيات', 'حالة المحطات', 'الرصدات الواردة والمعلقة', 'التنبيهات والتذكيرات', 'سجل النشاط', 'طلبات التسجيل', 'إحصائيات النظام']),
     _LegacyModule(title: 'إدارة الشبكة والمحطات', subtitle: 'متابعة المحطات والرصدين والنشرات والأعطال', icon: Icons.hub_outlined, source: 'managers/manag-net.html', workspace: 'station_directory', sections: ['إحصائيات المحطات النشطة', 'إحصائيات الرصدين', 'النشرات الجوية', 'أعطال المعدات', 'أعطال الاتصالات', 'مشاكل تقنية المعلومات', 'التذكيرات', 'سجل النشاط', 'رسائل المستخدمين', 'طلبات التسجيل']),
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', workspace: 'it_manager', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
     _LegacyModule(title: 'إدارة الاتصالات', subtitle: 'متابعة بلاغات الاتصالات وجودة المعالجة', icon: Icons.settings_input_antenna_outlined, source: 'managers/telecom-manager.html', workspace: 'telecom_manager', sections: ['بلاغات الاتصالات', 'حالة البلاغات', 'الأولوية ومدة المعالجة', 'توزيع البلاغات حسب المحطة', 'سجل الإجراءات']),
-    _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'متابعة أعطال الأجهزة وأعمال الصيانة', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', workspace: 'workshop_manager', sections: ['بلاغات أعطال المعدات', 'حالة أعمال الصيانة', 'توزيع الأعطال حسب المحطة', 'الأجهزة المتكررة الأعطال', 'سجل الصيانة']),
+    _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'إدارة أوامر الصيانة الوقائية والتصحيحية ومعايرة أجهزة الرصد وقطع الغيار', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', workspace: 'workshop_manager', sections: ['طلبات وأوامر الصيانة حسب المحطة', 'خطة الصيانة الوقائية والاستحقاقات القادمة', 'الأجهزة خارج الخدمة وتأثيرها على الرصد', 'توزيع مهام الفنيين والفرق', 'قطع الغيار والمواد المطلوبة والمتاحة', 'معايرة الأجهزة والفحوصات الدورية', 'اختبارات ما بعد الإصلاح وإعادة الخدمة', 'سجل الصيانة والأعطال المتكررة']),
+    _LegacyModule(title: 'واجهة المدقق العام', subtitle: 'مراجعة سلامة السجلات والقرارات وأدلة التدقيق دون تعديل المصدر', icon: Icons.fact_check_outlined, source: 'طلب المستخدم: واجهة المدقق', workspace: 'department_auditor', sections: ['قائمة المراجعات المطلوبة', 'مطابقة السجلات والحقول', 'تتبع قرارات الاعتماد والإرجاع', 'سجل الإجراءات والأدلة', 'تقارير الامتثال والتصدير']),
+    _LegacyModule(title: 'واجهة رئيس المحطة', subtitle: 'إشراف المحطة على الرصدين والمناوبات وجودة الإرسال', icon: Icons.home_work_outlined, source: 'طلب المستخدم: واجهة رئيس المحطة', workspace: 'department_station_chief', sections: ['ملخص حالة المحطة', 'الرصدات الساعية واليومية', 'مراجعة اكتمال المناوبات', 'ملاحظات الراصدين', 'الأعطال والبلاغات المفتوحة', 'سجل المحطة']),
+    _LegacyModule(title: 'إدارة شعبة الرصد', subtitle: 'متابعة جودة الرصدات الواردة واعتماد سير العمل', icon: Icons.assignment_turned_in_outlined, source: 'طلب المستخدم: مدير/رئيس شعبة الرصد', workspace: 'department_observation_manager', sections: ['طابور الرصدات الواردة', 'مؤشرات اكتمال النشرات', 'الرصدات المعادة للتصحيح', 'توزيع العمل على المحطات', 'تقارير جودة الرصد', 'سجل قرارات المراجعة']),
+    _LegacyModule(title: 'إدارة شعبة المناخ', subtitle: 'الإشراف على السلاسل المناخية والتحليل وعمليات CLIMATOL', icon: Icons.cloud_outlined, source: 'طلب المستخدم: مدير/رئيس شعبة المناخ', workspace: 'department_climate_manager', sections: ['السلاسل المناخية المتاحة', 'فحوص الجودة والتجانس', 'مهام CLIMATOL وحالاتها', 'مراجعة النتائج والتشخيصات', 'تقارير المناخ الشهرية والسنوية', 'سجل اعتماد النتائج']),
+    _LegacyModule(title: 'إدارة النظام والصلاحيات', subtitle: 'مراقبة الحسابات والسلطات والإعدادات وسجل التدقيق', icon: Icons.admin_panel_settings_outlined, source: 'طلب المستخدم: مدير النظام', workspace: 'department_system_manager', sections: ['طلبات التسجيل وحالاتها', 'مراجعة عضويات السلطات', 'توزيع الأدوار ونطاق المحطات', 'إعدادات النظام المعتمدة', 'سجل الدخول والإجراءات', 'حالة الخدمات والنسخ الاحتياطية']),
+    _LegacyModule(title: 'إدارة الاتصالات وFTN', subtitle: 'متابعة روابط الاتصالات ونقل الملفات والتنبيهات الفنية', icon: Icons.settings_input_antenna_outlined, source: 'طلب المستخدم: مسؤول الاتصالات وFTN', workspace: 'department_ftn_manager', sections: ['حالة روابط الاتصالات', 'طوابير نقل ملفات FTN', 'الملفات المتأخرة أو المرفوضة', 'بلاغات الاتصالات حسب المحطة', 'مؤشرات نجاح النقل', 'سجل إجراءات المعالجة']),
+    _LegacyModule(title: 'واجهة رئيس شعبة الشبكة', subtitle: 'الإشراف على جاهزية شبكة المحطات وتنسيق فرق الشبكة والاتصالات', icon: Icons.device_hub_outlined, source: 'طلب المستخدم: رئيس شعبة الشبكة', workspace: 'department_network_chief', sections: ['جاهزية شبكة المحطات وروابط الاتصال', 'توزيع مهام فرق الشبكة', 'المحطات المنقطعة ومتابعة الاستعادة', 'أعطال الربط والتصعيد الفني', 'مؤشرات استمرارية الخدمة', 'سجل قرارات الشعبة']),
+    _LegacyModule(title: 'إدارة أعطال أجهزة الرصد', subtitle: 'متابعة بلاغات أعطال أجهزة القياس والرصد والصيانة المرتبطة بها', icon: Icons.build_outlined, source: 'طلب المستخدم: أعطال أجهزة الرصد', workspace: 'department_observation_equipment_faults', sections: ['بلاغات أجهزة الرصد حسب المحطة', 'نوع الجهاز ورقمه التعريفي', 'وصف العطل وأثره على الرصد', 'تقييم الأولوية والإحالة الفنية', 'حالة الفحص والإصلاح', 'توثيق إعادة الجهاز للخدمة']),
     _LegacyModule(title: 'تقارير الرصد الساعي', subtitle: 'البحث في النشرات الساعية المعتمدة', icon: Icons.schedule_outlined, source: 'view-data/pages/hourly_reports.html', reportType: 'الرصد الساعي', sections: ['المحطة والفترة الزمنية', 'وقت الرصد UTC', 'عناصر الرصد الساعي', 'حالة الاعتماد', 'تفاصيل السجل']),
     _LegacyModule(title: 'تقارير الرصد اليومي', subtitle: 'عرض النشرات اليومية وفتراتها', icon: Icons.calendar_month_outlined, source: 'view-data/pages/daily_reports.html', reportType: 'الرصد اليومي', sections: ['المحطة وتاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول', 'الظواهر والثلوج', 'حالة الاعتماد']),
     _LegacyModule(title: 'تقارير المناخ الساعي', subtitle: 'استعراض بيانات الرصد المناخي الساعي', icon: Icons.cloud_outlined, source: 'view-data/pages/climate_hourly_reports.html', reportType: 'المناخ الساعي', sections: ['المحطة والتاريخ والساعة UTC', 'الحرارة والرطوبة', 'ضغط البخار ونقطة الندى', 'الرياح والغيوم', 'حالة الاعتماد']),
@@ -57,25 +76,211 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
-        const SizedBox(height: 8),
-        Text('تم حصر 27 وجهة عمل وواجهة تشغيلية في مركز METRA، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
-      ]))),
-      const SizedBox(height: 12),
-      for (final module in _modules)
-        Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
-          leading: CircleAvatar(child: Icon(module.icon)),
-          title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(module.subtitle),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId, api: api))),
-        )),
-    ]),
-  );
+  State<LegacyOperationsHubScreen> createState() =>
+      _LegacyOperationsHubScreenState();
+}
+
+class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String? _activeStationId;
+  String _selectedCategory = 'الكل';
+
+  static const _moduleCategories = <String>[
+    'الكل',
+    'الرصد والنماذج',
+    'الإدارة والأقسام',
+    'التقارير والتحليل',
+    'المحطات',
+    'السجلات المحلية',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _activeStationId = widget.stationId;
+  }
+
+  @override
+  void didUpdateWidget(covariant LegacyOperationsHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stationId != widget.stationId) {
+      _activeStationId = widget.stationId;
+    }
+  }
+
+  List<_LegacyModule> get _filteredModules {
+    final query = _searchController.text.trim().toLowerCase();
+    return LegacyOperationsHubScreen._modules.where((module) {
+      if (_selectedCategory != 'الكل' &&
+          module.categoryLabel != _selectedCategory) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final searchable = <String>[
+        module.title,
+        module.subtitle,
+        ...module.sections,
+      ].join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList(growable: false);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modules = _filteredModules;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'مركز واجهات METRA القديم',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'يضم مركز METRA ${LegacyOperationsHubScreen._modules.length} واجهة عمل تشمل الرصد والتقارير والإدارة والأقسام. النماذج المحلية تعمل دون خادم، أما الوظائف المركزية فتنتظر عقوداً موثقة وصلاحيات خادمية.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('legacy-module-search'),
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'ابحث في الواجهات والوحدات',
+              hintText: 'اسم الواجهة أو نوع التقرير أو الوظيفة',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'مسح البحث',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                },
+                icon: const Icon(Icons.clear),
+              ),
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 10),
+          Text('تصنيف الواجهات', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final category in _moduleCategories)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        category == 'السجلات المحلية' ? 'محفوظات الجهاز' : category,
+                      ),
+                      selected: _selectedCategory == category,
+                      onSelected: (_) => setState(() => _selectedCategory = category),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('الوحدات المطابقة'),
+            trailing: Text(
+              '${modules.length} / ${LegacyOperationsHubScreen._modules.length}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          if (modules.isEmpty)
+            const Card(
+              elevation: 0,
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(Icons.search_off_outlined, size: 32),
+                    SizedBox(height: 8),
+                    Text('لا توجد واجهات تطابق عبارة البحث.'),
+                  ],
+                ),
+              ),
+            ),
+          for (final module in modules)
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: CircleAvatar(child: Icon(module.icon)),
+                title: Text(
+                  module.title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(module.subtitle),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Chip(
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        label: Text(
+                          module.scopeLabel,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                isThreeLine: true,
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => _LegacyOperationsModuleScreen(
+                      module: module,
+                      stationId: _activeStationId,
+                      api: widget.api,
+                      onStationSelected: (id) {
+                        setState(() => _activeStationId = id);
+                        widget.onStationSelected?.call(id);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LegacyModule {
@@ -89,6 +294,46 @@ class _LegacyModule {
   final String? serverForm;
   final String? reportType;
   final String? workspace;
+
+  String get categoryLabel {
+    if (formType != null || serverForm != null) return 'الرصد والنماذج';
+    if (reportType != null) return 'التقارير والتحليل';
+    if (workspace == 'local_records') return 'السجلات المحلية';
+    if (workspace == 'station_directory' || workspace == 'forecast_centre') {
+      return 'المحطات';
+    }
+    return 'الإدارة والأقسام';
+  }
+
+  /// Explicitly communicates where each module gets its data and whether it
+  /// is actually operational. A visible screen is not evidence of a backend.
+  String get scopeLabel {
+    if (formType != null || workspace == 'local_records') {
+      return 'محلي على الجهاز — بلا مزامنة';
+    }
+    if (serverForm != null) return 'مرتبط بعقود الرصد الخادمية';
+    if (reportType != null) return 'سجلات محلية — الأرشيف المركزي غير متاح';
+    if (workspace == 'station_admin' || workspace == 'authority_access') {
+      return 'إدارة عبر API وصلاحيات الخادم';
+    }
+    if (workspace == 'station_directory') {
+      return 'قراءة دليل المحطات عبر API';
+    }
+    if (workspace == 'forecast_centre') {
+      return 'مقارنة جغرافية من دليل API فقط';
+    }
+    if (workspace?.startsWith('department_') == true) {
+      return 'واجهة القسم — البيانات والإجراءات تنتظر عقود API والصلاحيات';
+    }
+    if (const {
+      'it_manager',
+      'telecom_manager',
+      'workshop_manager',
+    }.contains(workspace)) {
+      return 'واجهة فقط — بانتظار عقود الخادم';
+    }
+    return 'واجهة فقط — غير مفعّلة تشغيلياً';
+  }
 }
 
 
@@ -96,9 +341,14 @@ class _LegacyModule {
 /// Network manager workspace using only the approved station-directory API.
 /// Observation, ticket, and communication analytics remain visibly unavailable.
 class _LegacyNetworkManagerScreen extends StatefulWidget {
-  const _LegacyNetworkManagerScreen({required this.api, this.stationId});
+  const _LegacyNetworkManagerScreen({
+    required this.api,
+    this.stationId,
+    this.onStationSelected,
+  });
   final MetraApiClient api;
   final String? stationId;
+  final ValueChanged<String>? onStationSelected;
 
   @override
   State<_LegacyNetworkManagerScreen> createState() => _LegacyNetworkManagerScreenState();
@@ -106,11 +356,29 @@ class _LegacyNetworkManagerScreen extends StatefulWidget {
 
 class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen> {
   late Future<List<StationDirectoryItem>> _stations;
+  String? _selectedStationId;
 
   @override
   void initState() {
     super.initState();
+    _selectedStationId = widget.stationId;
     _stations = widget.api.getAllStationDirectory();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LegacyNetworkManagerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stationId != widget.stationId) {
+      _selectedStationId = widget.stationId;
+    }
+    if (oldWidget.api != widget.api) {
+      _stations = widget.api.getAllStationDirectory();
+    }
+  }
+
+  void _selectStation(String id) {
+    setState(() => _selectedStationId = id);
+    widget.onStationSelected?.call(id);
   }
 
   void _refresh() => setState(() => _stations = widget.api.getAllStationDirectory());
@@ -220,7 +488,11 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
                 );
               },
             ),
-            StationDirectoryScreen(api: widget.api, selectedStationId: widget.stationId),
+            StationDirectoryScreen(
+              api: widget.api,
+              selectedStationId: _selectedStationId,
+              onStationSelected: _selectStation,
+            ),
             ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -254,352 +526,17 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
   );
 }
 
-/// Complete legacy manager page layout. Live rows and actions remain disabled
-/// until the backend exposes approved, permission-checked incident contracts.
-class _LegacyManagerWorkspaceScreen extends StatelessWidget {
-  const _LegacyManagerWorkspaceScreen({required this.module});
-
-  final _LegacyModule module;
-
-  bool get _it => module.workspace == 'it_manager';
-  bool get _telecom => module.workspace == 'telecom_manager';
-
-  List<String> get _statuses => _it
-      ? const ['قيد الانتظار', 'قيد المعالجة', 'تم الحل', 'مغلق']
-      : _telecom
-          ? const ['معلق', 'قيد المراجعة', 'تم الإصلاح', 'ملغي']
-          : const ['قيد المعالجة', 'في انتظار المراجعة', 'قيد التنفيذ', 'تم الإصلاح', 'ملغي'];
-
-  List<String> get _priorities => _it
-      ? const ['منخفضة', 'متوسطة', 'عالية', 'حرجة']
-      : const ['غير عاجل', 'عاجل'];
-
-  @override
-  Widget build(BuildContext context) {
-    final title = module.title;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(icon: Icon(Icons.dashboard_outlined), text: 'المؤشرات'),
-              Tab(icon: Icon(Icons.list_alt), text: 'قائمة البلاغات'),
-              Tab(icon: Icon(Icons.edit_note), text: 'إدارة البلاغ'),
-            ],
-          ),
-        ),
-        body: Directionality(
-          textDirection: TextDirection.rtl,
-          child: TabBarView(
-            children: [
-              _overview(context),
-              _queue(context),
-              _editor(context),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _overview(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            elevation: 0,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(module.subtitle,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  const Text('المؤشرات الحية غير متاحة قبل ربط مصدر البلاغات المعتمد.'),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final period in ['اليوم', 'هذا الأسبوع', 'هذا الشهر', 'هذه السنة', 'الكل'])
-                        Chip(label: Text(period)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: MediaQuery.sizeOf(context).width > 700 ? 3 : 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.8,
-            children: [
-              _metric(context, 'إجمالي البلاغات', '—', Icons.assignment_outlined),
-              _metric(context, 'قيد المعالجة', '—', Icons.pending_actions_outlined),
-              _metric(context, _it ? 'متوسط زمن الحل' : 'تم الإصلاح', '—', Icons.timer_outlined),
-              _metric(context, _it ? 'نسبة الحل' : 'عاجل', '—', Icons.task_alt_outlined),
-              _metric(context, 'عدد المبلغين', '—', Icons.people_outline),
-              _metric(context, 'المحطات المتأثرة', '—', Icons.location_on_outlined),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _unavailableNotice(),
-          const SizedBox(height: 12),
-          for (final section in module.sections)
-            ListTile(
-              leading: const Icon(Icons.analytics_outlined),
-              title: Text(section),
-              subtitle: const Text('تظهر بعد توفر بيانات البلاغات المصرح بها'),
-            ),
-        ],
-      );
-
-  Widget _metric(BuildContext context, String label, String value, IconData icon) => Card(
-        elevation: 0,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon),
-              const Spacer(),
-              Text(value, style: Theme.of(context).textTheme.headlineSmall),
-              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
-          ),
-        ),
-      );
-
-  Widget _queue(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            decoration: InputDecoration(
-              labelText: _it ? 'البحث في البلاغات التقنية' : 'البحث في البلاغات',
-              prefixIcon: const Icon(Icons.search),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'حالة البلاغ',
-              border: OutlineInputBorder(),
-            ),
-            items: _statuses.map((value) =>
-              DropdownMenuItem(value: value, child: Text(value))).toList(),
-            onChanged: null,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'الأهمية / الشدة',
-              border: OutlineInputBorder(),
-            ),
-            items: _priorities.map((value) =>
-              DropdownMenuItem(value: value, child: Text(value))).toList(),
-            onChanged: null,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'المحطة',
-              prefixIcon: Icon(Icons.location_on_outlined),
-              border: OutlineInputBorder(),
-            ),
-            enabled: false,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'الفترة الزمنية',
-              border: OutlineInputBorder(),
-            ),
-            items: const ['اليوم', 'آخر أسبوع', 'آخر شهر', 'آخر 3 أشهر', 'الكل']
-                .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                .toList(),
-            onChanged: null,
-          ),
-          const SizedBox(height: 16),
-          const Card(
-            elevation: 0,
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Icon(Icons.cloud_off_outlined, size: 36),
-                  SizedBox(height: 8),
-                  Text('قائمة البلاغات غير متاحة'),
-                  SizedBox(height: 6),
-                  Text(
-                    'لا يوجد عقد API معتمد لقراءة بلاغات الأعطال أو تصفيتها. لن نعرض سجلات محلية أو أرقاماً تجريبية على أنها بلاغات مركزية.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.refresh),
-                label: const Text('تحديث'),
-              ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.table_view_outlined),
-                label: const Text('Excel'),
-              ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('PDF'),
-              ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.print_outlined),
-                label: const Text('طباعة'),
-              ),
-            ],
-          ),
-        ],
-      );
-
-  Widget _editor(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('تسجيل / تحديث بلاغ', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'نوع الجهاز أو المشكلة',
-              border: OutlineInputBorder(),
-            ),
-            items: (_telecom
-                    ? const ['هاتف', 'كمبيوتر', 'طابعة', 'لابتوب', 'شبكة سلكية', 'واي فاي', 'برج اتصالات', 'قمر صناعي', 'فاكس']
-                    : _it
-                        ? const ['برمجيات', 'بيانات', 'حسابات وصلاحيات', 'شبكة', 'أجهزة', 'حقل أو نموذج']
-                        : const ['مستشعر حرارة', 'مستشعر رطوبة', 'بارومتر', 'أنيمومتر', 'مقياس مطر', 'مرسل لاسلكي', 'مودم اتصالات', 'لوحة شمسية'])
-                .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                .toList(),
-            onChanged: null,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'وصف العطل / المشكلة',
-              border: OutlineInputBorder(),
-            ),
-            minLines: 3,
-            maxLines: 5,
-            enabled: false,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'بيانات الجهاز / JSON أو الرقم التسلسلي',
-              border: OutlineInputBorder(),
-            ),
-            minLines: 2,
-            maxLines: 4,
-            enabled: false,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
-              labelText: 'تحديث حالة البلاغ',
-              border: OutlineInputBorder(),
-            ),
-            items: _statuses.map((value) =>
-              DropdownMenuItem(value: value, child: Text(value))).toList(),
-            onChanged: null,
-          ),
-          const SizedBox(height: 12),
-          if (!_it) ...[
-            const Text('نسبة تقدم الإصلاح'),
-            const Slider(value: 0, onChanged: null),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: 'الفني المسؤول',
-                border: OutlineInputBorder(),
-              ),
-              enabled: false,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: 'تاريخ الإصلاح المتوقع',
-                border: OutlineInputBorder(),
-              ),
-              enabled: false,
-            ),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'ملاحظات التحديث والإجراء المتخذ',
-              border: OutlineInputBorder(),
-            ),
-            minLines: 2,
-            maxLines: 4,
-            enabled: false,
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.attach_file),
-            label: const Text('إرفاق صور أو ملفات داعمة'),
-          ),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            value: false,
-            onChanged: null,
-            title: const Text('بلاغ عاجل / يحتاج متابعة'),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('حفظ التغييرات'),
-          ),
-          const SizedBox(height: 12),
-          _unavailableNotice(),
-        ],
-      );
-
-  Widget _unavailableNotice() => const Card(
-        elevation: 0,
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.lock_outline),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'التشغيل والبيانات غير موصولين بعد. يتطلب تفعيل القراءة والإنشاء والتكليف وتحديث الحالة والإغلاق عقد خادم موثقاً وصلاحيات مفروضة من الخادم واختبارات قبول. لا تُعرض بيانات وهمية ولا تُرسل أي تغييرات.',
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
 class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({required this.module, this.api, this.stationId});
+  const _LegacyOperationsModuleScreen({
+    required this.module,
+    this.api,
+    this.stationId,
+    this.onStationSelected,
+  });
   final _LegacyModule module;
   final MetraApiClient? api;
   final String? stationId;
+  final ValueChanged<String>? onStationSelected;
 
   Widget _unavailable(BuildContext context, String message) => Scaffold(
     appBar: AppBar(title: Text(module.title)),
@@ -613,9 +550,59 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
-        .contains(module.workspace)) {
-      return _LegacyManagerWorkspaceScreen(module: module);
+    if (module.workspace == 'department_ftn_manager') {
+      return const FtnCommunicationsWorkspaceScreen();
+    }
+    final roleKind = switch (module.workspace) {
+      'department_auditor' => RoleDepartmentKind.auditor,
+      'department_station_chief' => RoleDepartmentKind.stationChief,
+      'department_observation_manager' => RoleDepartmentKind.observationManager,
+      'department_climate_manager' => RoleDepartmentKind.climateManager,
+      'department_system_manager' => RoleDepartmentKind.systemManager,
+      'department_network_chief' => RoleDepartmentKind.networkChief,
+      'department_observation_equipment_faults' =>
+        RoleDepartmentKind.observationEquipmentFaults,
+      _ => null,
+    };
+    if (roleKind != null) {
+      return RoleDepartmentWorkspaceScreen(
+        kind: roleKind,
+        title: module.title,
+        subtitle: module.subtitle,
+        icon: module.icon,
+        sections: module.sections,
+      );
+    }
+    if (module.workspace?.startsWith('department_') == true) {
+      return DepartmentWorkspaceScreen(
+        title: module.title,
+        subtitle: module.subtitle,
+        icon: module.icon,
+        sections: module.sections
+            .map((section) => DepartmentWorkspaceSection(
+                  title: section,
+                  description: 'يتطلب بيانات موثقة وصلاحية خادمية قبل إتاحة التنفيذ.',
+                ))
+            .toList(growable: false),
+      );
+    }
+    if (module.workspace == 'it_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.informationTechnology,
+        title: module.title,
+      );
+    }
+    if (module.workspace == 'telecom_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.communications,
+        title: module.title,
+      );
+    }
+    if (module.workspace == 'workshop_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.workshop,
+        title: module.title,
+      );
     }
     if (module.workspace == 'local_records') {
       if (!(stationId?.trim().isNotEmpty ?? false)) {
@@ -625,7 +612,11 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
     }
     if (module.workspace == 'station_directory') {
       if (api == null) return _unavailable(context, 'تعذر فتح إدارة الشبكة: لا يوجد عميل API موثوق.');
-      return _LegacyNetworkManagerScreen(api: api!, stationId: stationId);
+      return _LegacyNetworkManagerScreen(
+        api: api!,
+        stationId: stationId,
+        onStationSelected: onStationSelected,
+      );
     }
     if (module.workspace == 'forecast_centre') {
       if (api == null) {
@@ -646,13 +637,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
       );
     }
     if (module.workspace == 'station_admin') {
-      if (api == null || !(stationId?.trim().isNotEmpty ?? false)) {
-        return _unavailable(context, 'تتطلب إدارة المحطة حساباً مخولاً ومحطة محددة وعميل API صالحاً.');
-      }
-      return Scaffold(
-        appBar: AppBar(title: Text(module.title)),
-        body: StationAdministrationScreen(api: api!, stationId: stationId!),
-      );
+      return const GeneralDirectorWorkspaceScreen();
     }
     if (module.reportType != null) {
       return Scaffold(

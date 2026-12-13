@@ -8,7 +8,7 @@ import 'rainfall_soil_local_rules.dart';
 
 /// Local-only catalogue repository.
 ///
-/// - Validates required fields and basic numeric shapes.
+/// - Validates required fields, approved choices, numeric values, dates and times.
 /// - Persists session drafts via [ObservationDraftStore] (no secrets).
 /// - Never calls the network and never invents API routes.
 class LocalCatalogObservationRepository
@@ -17,6 +17,49 @@ class LocalCatalogObservationRepository
     : _drafts = draftStore ?? ObservationDraftStore.instance;
 
   final ObservationDraftStore _drafts;
+
+  bool _isAsciiDigits(String value) =>
+      value.codeUnits.every((unit) => unit >= 48 && unit <= 57);
+
+  bool _isValidCalendarDate(String value) {
+    if (value.length != 10 ||
+        value[4] != '-' ||
+        value[7] != '-' ||
+        !_isAsciiDigits(value.substring(0, 4)) ||
+        !_isAsciiDigits(value.substring(5, 7)) ||
+        !_isAsciiDigits(value.substring(8, 10))) {
+      return false;
+    }
+    final year = int.tryParse(value.substring(0, 4));
+    final month = int.tryParse(value.substring(5, 7));
+    final day = int.tryParse(value.substring(8, 10));
+    if (year == null || month == null || day == null) return false;
+    final parsed = DateTime(year, month, day);
+    return parsed.year == year &&
+        parsed.month == month &&
+        parsed.day == day;
+  }
+
+  bool _isValidClockTime(String value) {
+    final parts = value.split(':');
+    if ((parts.length != 2 && parts.length != 3) ||
+        parts.any((part) => part.length != 2 || !_isAsciiDigits(part))) {
+      return false;
+    }
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+    final second = parts.length == 3 ? int.parse(parts[2]) : 0;
+    return hour <= 23 && minute <= 59 && second <= 59;
+  }
+
+  bool _isValidDateTime(String value) {
+    final separatorIndex = value.indexOf('T') >= 0
+        ? value.indexOf('T')
+        : value.indexOf(' ');
+    return separatorIndex == 10 &&
+        _isValidCalendarDate(value.substring(0, 10)) &&
+        DateTime.tryParse(value) != null;
+  }
 
   @override
   List<MetraObservationField> fieldsFor(CatalogFormType type) {
@@ -211,11 +254,10 @@ class LocalCatalogObservationRepository
               : field.choicesByDependency[
                     values[field.visibleWhenField]?.toString()] ??
                   const <String>[];
-          if (allowedChoices.isNotEmpty && !allowedChoices.contains(text)) {
+          if (allowedChoices.isEmpty) {
+            errors[field.id] = 'لا توجد قائمة خيارات معتمدة لهذا الحقل؛ لا يمكن قبول قيمة حرة.';
+          } else if (!allowedChoices.contains(text)) {
             errors[field.id] = 'قيمة غير معتمدة في القائمة';
-          } else if (field.choicesByDependency.isNotEmpty &&
-              allowedChoices.isEmpty) {
-            errors[field.id] = 'لا توجد قائمة معتمدة لهذا الاختيار';
           }
         }
         continue;
@@ -228,6 +270,18 @@ class LocalCatalogObservationRepository
       }
       if (text.isEmpty) continue;
       if (field.specialValues.contains(text)) continue;
+      if (field.kind == MetraFieldKind.date && !_isValidCalendarDate(text)) {
+        errors[field.id] = 'أدخل تاريخاً تقويمياً صالحاً بصيغة YYYY-MM-DD';
+        continue;
+      }
+      if (field.kind == MetraFieldKind.time && !_isValidClockTime(text)) {
+        errors[field.id] = 'أدخل وقتاً صالحاً بصيغة HH:mm أو HH:mm:ss';
+        continue;
+      }
+      if (field.kind == MetraFieldKind.datetime && !_isValidDateTime(text)) {
+        errors[field.id] = 'أدخل تاريخاً ووقتاً صالحين بصيغة ISO';
+        continue;
+      }
       if (text.length < field.minLength) {
         errors[field.id] = 'الحد الأدنى ${field.minLength} محرف';
         continue;

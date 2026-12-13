@@ -3,8 +3,7 @@ import 'package:flutter/foundation.dart';
 /// API configuration for the standalone Flutter client.
 ///
 /// Production providers require HTTPS. Plain HTTP is accepted only for
-/// loopback hosts and the Android emulator's host-loopback alias when an
-/// explicit non-release local build is used.
+/// loopback hosts when an explicit non-release local build is used.
 class ApiConfig {
   ApiConfig._();
 
@@ -33,11 +32,11 @@ class ApiConfig {
     if (uri.scheme == 'https') return true;
     if (!allowLocalHttp || uri.scheme != 'http') return false;
 
-    // 10.0.2.2 is the Android emulator's fixed host-loopback alias. It is
-    // accepted only in explicit non-release local mode; arbitrary LAN and
-    // public HTTP endpoints remain rejected.
+    // Keep the client origin aligned with the API's loopback-only local
+    // authentication and health endpoints. Android emulators should use an
+    // ADB reverse tunnel rather than a host-gateway address that is not
+    // loopback from the API process's perspective.
     final host = uri.host.toLowerCase();
-    return const {'localhost', '127.0.0.1', '::1', '10.0.2.2'}
-        .contains(host);
+    return const {'localhost', '127.0.0.1', '::1'}.contains(host);
   }
 }

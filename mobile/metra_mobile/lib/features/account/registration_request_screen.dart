@@ -24,9 +24,13 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   final _father = TextEditingController();
   final _last = TextEditingController();
   final _phone = TextEditingController();
-  final _stationId = TextEditingController();
 
   List<Map<String, dynamic>> _roles = const [];
+  List<StationDirectoryItem> _stations = const [];
+  String? _selectedStationId;
+  String? _stationError;
+  bool _loadingStations = true;
+  int _apiGeneration = 0;
   String? _roleCode;
   bool _loadingRoles = true;
   bool _submitting = false;
@@ -38,6 +42,27 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   void initState() {
     super.initState();
     _loadRoles();
+    _loadStations();
+  }
+
+  @override
+  void didUpdateWidget(covariant RegistrationRequestScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) {
+      _apiGeneration++;
+      _roles = const [];
+      _stations = const [];
+      _roleCode = null;
+      _selectedStationId = null;
+      _loadingRoles = true;
+      _loadingStations = true;
+      _submitting = false;
+      _stationError = null;
+      _error = null;
+      _success = null;
+      _loadRoles();
+      _loadStations();
+    }
   }
 
   @override
@@ -46,31 +71,48 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     _father.dispose();
     _last.dispose();
     _phone.dispose();
-    _stationId.dispose();
     super.dispose();
   }
 
   Future<void> _loadRoles() async {
+    final api = widget.api;
+    final generation = _apiGeneration;
     setState(() {
       _loadingRoles = true;
       _error = null;
     });
     try {
-      final roles = await widget.api.getRegistrationRoles();
-      if (!mounted) return;
+      final roles = await api.getRegistrationRoles();
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
+      final seenRoleCodes = <String>{};
+      final availableRoles = roles.where((row) {
+        final code = (row['role_code'] ?? row['roleCode'] ?? row['code'])
+                ?.toString()
+                .trim() ??
+            '';
+        return code.isNotEmpty && seenRoleCodes.add(code);
+      }).toList(growable: false);
       setState(() {
-        _roles = roles;
+        _roles = availableRoles;
         _loadingRoles = false;
-        if (_roles.isNotEmpty) {
-          _roleCode =
-              (_roles.first['role_code'] ??
-                      _roles.first['roleCode'] ??
-                      _roles.first['code'])
-                  ?.toString();
-        }
+        _roleCode = availableRoles.isEmpty
+            ? null
+            : (availableRoles.first['role_code'] ??
+                    availableRoles.first['roleCode'] ??
+                    availableRoles.first['code'])
+                .toString()
+                .trim();
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _loadingRoles = false;
         _error = MetraErrorPresenter.messageFor(e);
@@ -78,9 +120,71 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     }
   }
 
+  Future<void> _loadStations() async {
+    final api = widget.api;
+    final generation = _apiGeneration;
+    setState(() {
+      _loadingStations = true;
+      _stationError = null;
+    });
+    try {
+      final stations = await api.getAllStationDirectory();
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
+      final selectableStations = stations
+          .where(
+            (station) =>
+                !station.isDemo &&
+                station.approvalStatus.trim().toLowerCase() == 'approved',
+          )
+          .toList(growable: false);
+      setState(() {
+        _stations = selectableStations;
+        _loadingStations = false;
+        if (_selectedStationId != null &&
+            !selectableStations.any(
+              (station) => station.id == _selectedStationId,
+            )) {
+          _selectedStationId = null;
+        }
+      });
+    } catch (error) {
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
+      setState(() {
+        _loadingStations = false;
+        _stationError = MetraErrorPresenter.messageFor(error);
+        _selectedStationId = null;
+      });
+    }
+  }
+
+  String _stationLabel(StationDirectoryItem station) {
+    final type = switch (station.stationType) {
+      'classic' => 'كلاسيكية',
+      'automatic' => 'آلية',
+      'synoptic' => 'سينوبتيكية',
+      _ => station.stationType,
+    };
+    final code = station.localCode.trim();
+    return code.isEmpty
+        ? '${station.nameArabic} · $type'
+        : '${station.nameArabic} · $code · $type';
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
+    final api = widget.api;
+    final generation = _apiGeneration;
     if (!_formKey.currentState!.validate()) return;
+    final stationId = _selectedStationId;
+    if (stationId == null || stationId.isEmpty) return;
     if (!_terms) {
       setState(() => _error = 'يجب الموافقة على شروط الاستخدام المعتمدة.');
       return;
@@ -96,25 +200,35 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     });
     try {
       final key =
-          'reg-${DateTime.now().toUtc().millisecondsSinceEpoch}-${_stationId.text.trim()}';
-      await widget.api.submitRegistrationRequest(
+          'reg-${DateTime.now().toUtc().millisecondsSinceEpoch}-$stationId';
+      await api.submitRegistrationRequest(
         firstName: _first.text.trim(),
         fatherName: _father.text.trim(),
         lastName: _last.text.trim(),
         phone: _phone.text.trim(),
         roleCode: _roleCode!,
-        stationId: _stationId.text.trim(),
+        stationId: stationId,
         idempotencyKey: key.length > 128 ? key.substring(0, 128) : key,
       );
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() {
         _success = 'تم استلام طلب التسجيل. ستظهر الحالة بعد مراجعة مسؤول المحطة/النظام.';
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(api, widget.api) ||
+          generation != _apiGeneration) {
+        return;
+      }
       setState(() => _error = MetraErrorPresenter.messageFor(e));
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted && generation == _apiGeneration) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -194,35 +308,96 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                       validator: RegistrationFieldRules.phone,
                     ),
                     const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _stationId,
-                      decoration: const InputDecoration(
-                        labelText: 'معرف المحطة (UUID)',
-                        border: OutlineInputBorder(),
-                        helperText: 'استخدم المعرف من دليل المحطات بعد اعتماده',
-                      ),
-                      validator: RegistrationFieldRules.stationId,
-                    ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: _roleCode,
-                      decoration: const InputDecoration(
-                        labelText: 'الدور المطلوب',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: _roles
-                          .map(
-                            (r) => DropdownMenuItem(
-                              value:
-                                  (r['role_code'] ?? r['roleCode'] ?? r['code'])
-                                      ?.toString(),
-                              child: Text(_roleLabel(r)),
+                    if (_loadingStations)
+                      MetraAsyncStatePanel.loading(
+                        message: 'جاري تحميل المحطات من الدليل…',
+                      )
+                    else if (_stationError != null)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.cloud_off_outlined),
+                          title: const Text('تعذر تحميل دليل المحطات'),
+                          subtitle: Text(_stationError!),
+                          trailing: IconButton(
+                            tooltip: 'إعادة المحاولة',
+                            onPressed: _loadStations,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ),
+                      )
+                    else if (_stations.isEmpty)
+                      const Card(
+                        child: ListTile(
+                          leading: Icon(Icons.location_off_outlined),
+                          title: Text('لا توجد محطات متاحة للاختيار'),
+                          subtitle: Text(
+                            'لا يمكن إرسال طلب تسجيل دون اختيار محطة موجودة في دليل الخادم.',
+                          ),
+                        ),
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(_selectedStationId),
+                        initialValue: _selectedStationId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'المحطة المطلوبة',
+                          border: OutlineInputBorder(),
+                          helperText: 'اختر محطة معتمدة وغير تجريبية من دليل METRA',
+                        ),
+                        items: [
+                          for (final station in _stations)
+                            DropdownMenuItem<String>(
+                              value: station.id,
+                              child: Text(
+                                _stationLabel(station),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          )
-                          .where((e) => e.value != null && e.value!.isNotEmpty)
-                          .toList(),
-                      onChanged: (v) => setState(() => _roleCode = v),
-                    ),
+                        ],
+                        onChanged: _submitting
+                            ? null
+                            : (value) => setState(() {
+                                  _selectedStationId = value;
+                                  _error = null;
+                                  _success = null;
+                                }),
+                        validator: (value) =>
+                            value == null || value.isEmpty
+                                ? 'اختر محطة من الدليل.'
+                                : null,
+                      ),
+                    const SizedBox(height: 10),
+                    if (_roles.isEmpty)
+                      MetraAsyncStatePanel.empty(
+                        icon: Icons.badge_outlined,
+                        title: 'لا توجد أدوار تسجيل متاحة',
+                        subtitle:
+                            'تحقق من صلاحيات الحساب أو أعد تحميل قائمة الأدوار.',
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        initialValue: _roleCode,
+                        decoration: const InputDecoration(
+                          labelText: 'الدور المطلوب',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: _roles
+                            .map(
+                              (r) => DropdownMenuItem(
+                                value: (r['role_code'] ??
+                                        r['roleCode'] ??
+                                        r['code'])
+                                    ?.toString(),
+                                child: Text(_roleLabel(r)),
+                              ),
+                            )
+                            .where(
+                              (e) => e.value != null && e.value!.isNotEmpty,
+                            )
+                            .toList(),
+                        onChanged: (v) => setState(() => _roleCode = v),
+                      ),
                     const SizedBox(height: 8),
                     CheckboxListTile(
                       value: _terms,
@@ -249,7 +424,13 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                         ),
                       ),
                     FilledButton.icon(
-                      onPressed: _submitting ? null : _submit,
+                      onPressed: _submitting ||
+                              _loadingStations ||
+                              _stationError != null ||
+                              _stations.isEmpty ||
+                              _roles.isEmpty
+                          ? null
+                          : _submit,
                       icon: _submitting
                           ? const SizedBox(
                               width: 18,
@@ -261,9 +442,21 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                         _submitting ? 'جاري الإرسال…' : 'إرسال طلب التسجيل',
                       ),
                     ),
-                    TextButton(
-                      onPressed: _loadingRoles ? null : _loadRoles,
-                      child: const Text('تحديث قائمة الأدوار'),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: _loadingRoles ? null : _loadRoles,
+                          child: const Text('تحديث قائمة الأدوار'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _loadingStations || _submitting
+                              ? null
+                              : _loadStations,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('تحديث المحطات'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -307,6 +500,14 @@ class _RegistrationStatusScreenState extends State<RegistrationStatusScreen> {
   void initState() {
     super.initState();
     _future = widget.api.getMyRegistrationStatus();
+  }
+
+  @override
+  void didUpdateWidget(covariant RegistrationStatusScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) {
+      _future = widget.api.getMyRegistrationStatus();
+    }
   }
 
   void _reload() {

@@ -53,4 +53,27 @@ void main() {
 
     expect(find.textContaining('غير متطابق'), findsOneWidget);
   });
+
+  testWidgets(
+    'local auth mode never exposes Supabase password management',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: AccountHubScreen(
+              userEmail: 'local-operator@metra.example',
+              localAuthMode: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('إدارة كلمة مرور الدخول المحلي'), findsOneWidget);
+      expect(find.textContaining('لا تُغيّر من التطبيق'), findsOneWidget);
+      expect(find.text('تغيير كلمة المرور'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('تحديث كلمة المرور'), findsNothing);
+    },
+  );
 }

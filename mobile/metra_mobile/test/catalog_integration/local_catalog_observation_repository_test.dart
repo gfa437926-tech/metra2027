@@ -42,6 +42,8 @@ void main() {
           values[field.id] = true;
         } else if (field.id == 'observationDate') {
           values[field.id] = '2026-11-17';
+        } else if (field.id == 'localTime') {
+          values[field.id] = '12:30';
         } else if (field.id == 'rainAmount') {
           values[field.id] = '001.0';
         } else if (field.id == 'snowDepth') {
@@ -532,6 +534,71 @@ void main() {
     expect(result.phase, CatalogSubmissionPhase.failed);
     expect(result.validationErrors.containsKey('utcTime'), isTrue);
     expect(result.validationErrors.containsKey('soilTemp5cm'), isTrue);
+  });
+
+
+  test('agricultural report date rejects impossible calendar dates', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.agricultural,
+      stationId: 'station-a',
+      values: const {
+        'reportDate': '2026-02-30',
+        'dew': 'موجود',
+        'fog': 'موجود',
+        'hail': 'موجود',
+        'sandstorm': 'موجود',
+        'responsibilityAgreement': true,
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['reportDate'],
+      contains('تاريخاً تقويمياً صالحاً'),
+    );
+  });
+
+
+  test('rainfall local time rejects out-of-range clock values', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.rainfall,
+      stationId: 'station-a',
+      values: const {
+        'observationDate': '2026-12-12',
+        'localTime': '25:61',
+        'rainAmount': '000.0',
+        'snowDepth': '000',
+        'responsibilityAgreement': true,
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['localTime'],
+      contains('وقتاً صالحاً'),
+    );
+  });
+
+
+  test('equipment fault datetime rejects impossible timestamps', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: const {
+        'reportMode': 'بلاغ عطل جهاز',
+        'stationType': 'automatic',
+        'measurementType': 'temperature_sensor',
+        'failureDescription': 'تعطل حساس الحرارة',
+        'failureDate': '2026-02-30T25:61:00',
+        'failureSeverity': 'مرتفع',
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['failureDate'],
+      contains('تاريخاً ووقتاً صالحين'),
+    );
   });
 
 }

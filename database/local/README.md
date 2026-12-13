@@ -19,12 +19,18 @@ From the repository root in PowerShell:
 .\scripts\local-postgres\create-database.ps1 -WhatIf
 .\scripts\local-postgres\create-database.ps1
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\002_core_baseline.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\005_registration_workflow.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\seeds\001_role_catalogue.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\004_seed_role_permissions.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\001_verify_metra_local_schema.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\003_verify_operational_baseline.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\006_registration_review_smoke.sql
+.\scripts\local-postgres\setup-runtime-role.ps1
+.\scripts\local-postgres\verify-database.ps1
+.\scripts\local-postgres\verify-local-trial.ps1 -BootstrapUserId <existing-active-user-uuid> -StationId <approved-station-uuid>
 ```
 
-The core baseline and reviewed role seed are idempotent for repeatable local setup. They never drop, truncate, or reset tables. The permission seed contains only role mappings already present in repository migrations; it does not grant permissions to any user. No observation role mapping is seeded because the checked-in source does not define one. The 006 smoke script creates fixtures inside a transaction and rolls them all back; it is a CI verification, not sample application data. Review the SQL before applying it to any database.
+The order above mirrors the PostgreSQL CI smoke workflow: core baseline, registration workflow functions, role catalogue, reviewed role-permission mappings, schema verification, and a rolled-back registration smoke test. The core baseline and seeds are idempotent and never drop, truncate, or reset tables. The permission seed contains only role mappings already present in repository migrations; it does not grant permissions to any user. No observation role mapping is seeded because the checked-in source does not define one. The 006 smoke script creates fixtures inside a transaction and rolls them all back; it is verification, not sample application data. Review the SQL before applying it to any database.
 
 ## What the baseline contains
 
@@ -39,9 +45,9 @@ The core baseline and reviewed role seed are idempotent for repeatable local set
 
 ## Important implementation status
 
-The schema baseline is not by itself a completed backend. Direct Npgsql providers are now connected for the read-only station and station-user directories, station audit projection, observation draft/submission, review decision and submitted queue, registration role/status/submission persistence, two-stage station/system registration review, station assignment request/decision/revocation, and authority membership/permission-grant lifecycle and read models. Station catalogue review remains outstanding. Local authentication is still a single configured bootstrap identity, not a multi-user sign-up/login provider and must continue to fail closed with 503 until implemented and verified. Overall API readiness therefore remains closed.
+The schema baseline is not by itself a completed backend. Direct Npgsql providers are connected for the read-only station and station-user directories, station audit projection, observation draft/submission, review decision and submitted queue, registration role/status/submission persistence, two-stage station/system registration review, station assignment request/decision/revocation, and authority membership/permission-grant lifecycle and read models. Station catalogue review remains outstanding: the restricted runtime role currently has no narrowly scoped UPDATE grant for station approval status or INSERT grant for the station audit log. The API therefore keeps this workflow fail-closed rather than broadening database privileges or changing the schema without approval. Local authentication can issue a short-lived token for one configured bootstrap identity after confirming that the account is active; it does not provide multi-user sign-up/login, account provisioning, or permission management. Overall API readiness remains limited by these outstanding workflows and has not been accepted as a complete local operational backend.
 
-The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account through a reviewed local administration workflow before using protected workflows.
+The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account and an approved station through a reviewed local administration workflow before using protected workflows. The read-only `verify-local-trial.ps1` preflight checks that the configured account is active and the selected non-demo station, its authority, and its country are active/approved; it also warns if current station coordinates are absent. It never creates or changes database data.
 
 ## Connection settings
 

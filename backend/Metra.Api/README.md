@@ -47,7 +47,7 @@ Supply these values through the process environment or a local secrets manager. 
 | Environment variable | Requirement |
 |---|---|
 | `METRA_BACKEND_MODE` | `local` |
-| `ConnectionStrings__MetraLocal` | Npgsql connection string, e.g. `Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local;Password=<strong-local-password>` |
+| `ConnectionStrings__MetraLocal` | Npgsql connection string, e.g. `Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<strong-local-password>`; the `setup-runtime-role.ps1` script creates this restricted runtime role |
 | `Authentication__Local__SigningKey` | Random secret of at least 32 UTF-8 bytes |
 | `Authentication__Local__BootstrapUserId` | Existing non-empty METRA user UUID; no account or permission is created by this setting |
 | `Authentication__Local__BootstrapPassword` | Local bootstrap password of at least 16 characters |
@@ -56,7 +56,9 @@ Supply these values through the process environment or a local secrets manager. 
 
 The local token endpoint is `POST /api/v1/auth/local/token` with JSON body `{"password":"<bootstrap-password>"}`. It is available only on loopback, has a five-request-per-minute process-wide limit, and issues a 30-minute HMAC-SHA256 bearer token. The signing key and bootstrap password must remain server-side. Use a new random signing key and a unique local password; never reuse production credentials.
 
-`GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified the configured local identity settings and opened a bounded connection to `metra_local` to execute `SELECT 1`. It also verifies the reviewed local core tables and station permission functions. It does not certify registration, authority-access, assignment, or audit workflows.
+`GET /api/v1/health/local-postgres` is also loopback-only. It returns success only after the API has verified local identity configuration, opened a bounded connection to `metra_local` and executed `SELECT 1`, and confirmed the presence of the required local tables and named authorization/workflow functions. This is a structural readiness check only: it does not prove that runtime-role grants, seeded account/station data, or every registration, authority-access, assignment, observation, and audit operation will succeed end to end.
+
+The `Metra.Api` development launch profile binds to `http://127.0.0.1:5000` only. Do not override it with `0.0.0.0`, a LAN address, or a public interface; the Android trial reaches this loopback listener through `adb reverse tcp:5000 tcp:5000`.
 
 This is an operational-provider baseline, not a completed local backend. Direct Npgsql implementations are present for station authorization and directory reads, station-user directory and audit projection, observation submission/review/queue, registration submission and two-stage review, station assignment lifecycle, and authority membership/permission-grant lifecycle. Station catalogue review is still registered to the Supabase provider and is not implemented for local mode; that workflow must remain unavailable/fail-closed until a reviewed local provider exists. Local authentication remains a single configured bootstrap identity: there is no multi-user local sign-up/password-login or local credential-administration workflow. The local trial is therefore not ready for general staff onboarding or production use.
 

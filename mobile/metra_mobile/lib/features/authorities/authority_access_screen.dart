@@ -126,8 +126,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       return;
     }
     final reason = _reason.text.trim();
-    if (reason.length < 5) {
-      setState(() => _error = 'أدخل سبب القرار (5 أحرف على الأقل).');
+    if (reason.length < 5 || reason.length > 2000) {
+      setState(() => _error = 'يجب أن يتراوح سبب القرار بين 5 و2000 حرف.');
       return;
     }
     setState(() {
@@ -299,8 +299,9 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
               controller: _reason,
               minLines: 2,
               maxLines: 4,
+              maxLength: 2000,
               decoration: const InputDecoration(
-                labelText: 'سبب القرار (إلزامي عند الاعتماد/الرفض)',
+                labelText: 'سبب القرار (5–2000 حرف)',
                 border: OutlineInputBorder(),
               ),
             ),

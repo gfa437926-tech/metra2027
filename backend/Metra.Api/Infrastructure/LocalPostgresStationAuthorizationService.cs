@@ -6,7 +6,7 @@ namespace Metra.Api.Infrastructure;
 
 /// <summary>
 /// Local PostgreSQL implementation of the existing station permission contract.
-/// It invokes the reviewed database predicate and never falls back to a permissive
+/// It invokes the reviewed database predicates and never falls back to a permissive
 /// application-side interpretation. The database role must already have EXECUTE.
 /// </summary>
 public sealed class LocalPostgresStationAuthorizationService : IStationAuthorizationService
@@ -52,13 +52,12 @@ public sealed class LocalPostgresStationAuthorizationService : IStationAuthoriza
             "SELECT public.metra_user_has_station_permission(@user_id, @station_id, @permission_code)",
             userId, stationId, permissionCode, cancellationToken);
 
-    // The station-owner-authority predicate has a distinct contract and is not
-    // substituted with the broader authority predicate. Keep it denied until its
-    // exact reviewed SQL function and local EXECUTE grant are verified.
     public Task<bool> HasStationOwnerAuthorityPermissionAsync(
         Guid userId, Guid stationId, string permissionCode,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(false);
+        EvaluateAsync(
+            "SELECT public.metra_user_has_station_owner_authority_permission(@user_id, @station_id, @permission_code)",
+            userId, stationId, permissionCode, cancellationToken);
 
     private async Task<bool> EvaluateAsync(
         string sql, Guid userId, Guid stationId, string permissionCode,
@@ -79,8 +78,7 @@ public sealed class LocalPostgresStationAuthorizationService : IStationAuthoriza
             command.Parameters.AddWithValue("user_id", userId);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.AddWithValue("permission_code", permissionCode);
-            var result = await command.ExecuteScalarAsync(cancellationToken);
-            return result is true;
+            return await command.ExecuteScalarAsync(cancellationToken) is true;
         }
         catch (NpgsqlException)
         {

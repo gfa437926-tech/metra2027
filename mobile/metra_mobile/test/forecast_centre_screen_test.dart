@@ -8,13 +8,27 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
-  var elapsed = Duration.zero;
-  const interval = Duration(milliseconds: 50);
-  const timeout = Duration(seconds: 5);
-  while (finder.evaluate().isEmpty && elapsed < timeout) {
-    await tester.pump(interval);
-    elapsed += interval;
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder.first);
+  } else {
+    final verticalScrollables = tester
+        .widgetList<Scrollable>(find.byType(Scrollable))
+        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+        .toList(growable: false);
+    if (verticalScrollables.isEmpty) {
+      throw TestFailure(
+        'Target was not built and the screen has no vertical scrollable: $finder',
+      );
+    }
+    await tester.scrollUntilVisible(
+      finder,
+      250,
+      scrollable: find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ).last,
+    );
   }
+  await tester.pumpAndSettle();
   expect(finder, findsOneWidget);
 }
 
@@ -84,6 +98,8 @@ void main() {
 
     expect(find.text('محطة المرجع'), findsOneWidget);
     expect(find.text('محطة المقارنة'), findsOneWidget);
+    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
 
     await tester.ensureVisible(find.text('محطة المرجع'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
@@ -94,19 +110,8 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
-    // The comparison heading scrolls out of the lazy list viewport when
-    // the result cards are brought into view. Assert the visible distance
-    // first, then return to the top before checking the catalogue warning.
+    // The computed distance is based only on the station-directory coordinates.
     expect(find.text('111.2 كم'), findsOneWidget);
-    // ListView uses lazy children: an off-screen heading is not in the
-    // element tree, so ensureVisible cannot discover it. Scroll back to the
-    // start of the list before asserting the catalogue warning.
-    await tester.drag(find.byType(ListView), const Offset(0, 1600));
-    await tester.pump();
-    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
 
   testWidgets('does not calculate a distance when station coordinates are absent',
@@ -200,7 +205,11 @@ void main() {
                   longitude: 0,
                 ),
               ];
-        return http.Response(jsonEncode(rows), 200);
+        return http.Response(
+          jsonEncode(rows),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       }),
     );
     addTearDown(api.close);
@@ -221,11 +230,14 @@ void main() {
     await tester.ensureVisible(find.text('محطة ثانية'));
     await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.pump();
-    await tester.ensureVisible(find.text('المقارنة الجغرافية'));
-    await tester.pump();
+    await _pumpUntilFound(tester, find.text('المقارنة الجغرافية'));
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('تحديث الدليل'));
+    // The refresh action is above the comparison cards and may have been
+    // disposed by ListView's lazy child builder while scrolling down.
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('تحديث الدليل'), findsOneWidget);
     await tester.tap(find.text('تحديث الدليل'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -235,6 +247,76 @@ void main() {
     await tester.pump();
     expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
     expect(find.text('المقارنة الجغرافية'), findsNothing);
+  });
+
+
+  testWidgets('replacing API client clears selected forecast-centre comparison', (tester) async {
+    http.Client makeClient(String prefix) => MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/stations');
+      if (request.url.queryParameters['offset'] != '0') {
+        return http.Response('[]', 200,
+            headers: {'content-type': 'application/json'});
+      }
+      return http.Response(
+        jsonEncode([
+          _station(
+            id: '11111111-1111-4111-8111-111111111111',
+            code: '${prefix}01',
+            name: '${prefix} محطة أولى',
+            latitude: 0,
+            longitude: 0,
+          ),
+          _station(
+            id: '22222222-2222-4222-8222-222222222222',
+            code: '${prefix}02',
+            name: '${prefix} محطة ثانية',
+            latitude: 0,
+            longitude: 1,
+          ),
+        ]),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    final firstApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'first-token',
+      client: makeClient('قديمة'),
+    );
+    final secondApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'second-token',
+      client: makeClient('محدثة'),
+    );
+    addTearDown(firstApi.close);
+    addTearDown(secondApi.close);
+
+    Widget screen(MetraApiClient api) => MaterialApp(
+          home: Scaffold(body: ForecastCentreScreen(api: api)),
+        );
+
+    await tester.pumpWidget(screen(firstApi));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _pumpUntilFound(tester, find.text('قديمة محطة أولى'));
+    await _pumpUntilFound(tester, find.text('قديمة محطة ثانية'));
+
+    await tester.tap(find.byType(CheckboxListTile).at(0));
+    await tester.pump();
+    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.pump();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+
+    await tester.pumpWidget(screen(secondApi));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _pumpUntilFound(tester, find.text('محدثة محطة أولى'));
+    await _pumpUntilFound(tester, find.text('محدثة محطة ثانية'));
+
+    expect(find.text('المقارنة الجغرافية'), findsNothing);
+    expect(find.text('اختر محطتين على الأقل'), findsOneWidget);
   });
 
 }

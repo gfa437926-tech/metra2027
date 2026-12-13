@@ -341,7 +341,7 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                         const SizedBox(height: 4),
                         Text(
                           widget.onLocalSignIn != null
-                              ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                              ? 'يتطلب حساباً محلياً واحداً مهيأ مسبقاً ونشطاً في metra_local؛ لا ينشئ التطبيق حسابات. يُحفظ الرمز في التخزين الآمن ولا تُحفظ كلمة المرور.'
                               : 'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 12, color: Colors.black54),
@@ -411,7 +411,7 @@ class MetraConfigurationScreen extends StatelessWidget {
                         remoteAuthMode
                             ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
                             : localAuthMode
-                                ? 'الوضع المحلي يستخدم API على loopback؛ وعلى محاكي Android يمكن استخدام 10.0.2.2 للوصول إلى خادم الكمبيوتر. يُقبل HTTP محلياً فقط في البناء غير الإنتاجي، مع تخزين آمن للرمز. لا تُدخل مفاتيح Supabase.'
+                                ? 'الوضع المحلي يستخدم API على loopback. على محاكي Android أنشئ نفقاً عبر adb reverse tcp:5000 tcp:5000 ثم استخدم عنوان 127.0.0.1؛ لا تستخدم عنوان بوابة المحاكي. يُقبل HTTP محلياً فقط في البناء غير الإنتاجي، مع تخزين آمن للرمز. لا تُدخل مفاتيح Supabase.'
                                 : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. اختر وضعاً مدعوماً واضبط خادم API.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import '../security/metra_local_secure_store.dart';
@@ -27,32 +28,42 @@ class ObservationSubmissionIdentityStore {
 
   static const _storageKey = 'metra2027.observation_submission_identities.v1';
 
-  // Serialize read-modify-write transactions across every store instance in
-  // this Dart isolate. An instance-local queue is insufficient when two
-  // flows inject separate stores backed by the same protected storage.
-  static Future<void> _globalTail = Future<void>.value();
+  // Serialize read-modify-write transactions for each shared protected
+  // backend. Separate test adapters must not inherit one another's pending
+  // fake-async transaction, while two stores sharing one backend still queue.
+  static final Map<Object, Future<void>> _tails =
+      HashMap<Object, Future<void>>.identity();
 
-  final MetraLocalSecureStore _secureStore;
+  MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
   Future<void>? _loadFuture;
   bool _trusted = true;
 
   /// Test-only: clear in-memory state so suites do not leak untrusted flags.
   void resetForTesting() {
+    // The secure-store test adapter is replaced between widget-test zones.
+    // Refresh the singleton's backend as well as its in-memory state; otherwise
+    // retry identities keep using the previous zone's preferences instance.
+    _secureStore = MetraLocalSecureStore.instance;
     _entries.clear();
     _trusted = true;
     _loadFuture = null;
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
-    final previous = _globalTail;
+    final key = _secureStore.coordinationKey;
+    final previous = _tails[key] ?? Future<void>.value();
     final release = Completer<void>();
-    _globalTail = release.future;
+    final currentTail = release.future;
+    _tails[key] = currentTail;
     await previous;
     try {
       return await action();
     } finally {
       release.complete();
+      if (identical(_tails[key], currentTail)) {
+        _tails.remove(key);
+      }
     }
   }
 

@@ -408,6 +408,58 @@ void main() {
     },
   );
 
+  testWidgets(
+    'API replacement while registration dialog is open drops stale action',
+    (tester) async {
+      var firstDecisionCalls = 0;
+      var secondDecisionCalls = 0;
+      final firstApi = apiWith((request) async {
+        if (request.method == 'POST' && request.url.path.contains('/decision')) {
+          firstDecisionCalls++;
+          return http.Response('{}', 200);
+        }
+        if (request.url.path.contains('registration-requests')) {
+          return jsonOk([registrationRequest()]);
+        }
+        return emptyList();
+      });
+      final secondApi = apiWith((request) async {
+        if (request.method == 'POST' && request.url.path.contains('/decision')) {
+          secondDecisionCalls++;
+          return http.Response('{}', 200);
+        }
+        if (request.url.path.contains('registration-requests')) {
+          return jsonOk([registrationRequest()]);
+        }
+        return emptyList();
+      });
+
+      Widget buildScreen(MetraApiClient api) => MaterialApp(
+        home: Scaffold(
+          body: StationAdministrationScreen(api: api, stationId: stationId),
+        ),
+      );
+
+      await tester.pumpWidget(buildScreen(firstApi));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('طلبات التسجيل'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اعتماد'));
+      await tester.pumpAndSettle();
+      expect(find.text('اعتماد طلب التسجيل'), findsOneWidget);
+
+      await tester.pumpWidget(buildScreen(secondApi));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'تأكيد'));
+      await tester.pumpAndSettle();
+
+      expect(firstDecisionCalls, 0);
+      expect(secondDecisionCalls, 0);
+      firstApi.close();
+      secondApi.close();
+    },
+  );
+
   testWidgets('concurrent registration approve only posts once', (
     tester,
   ) async {

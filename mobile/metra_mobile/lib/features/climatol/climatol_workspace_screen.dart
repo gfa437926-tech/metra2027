@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/api/metra_api_client.dart';
 import '../../core/widgets/metra_async_state.dart';
 import 'climatol_job_draft.dart';
 import 'climatol_variable_catalog.dart';
@@ -16,9 +17,14 @@ const _amberFg = Color(0xFF9A6700);
 /// Does **not** run homogenization or invent results. Run/export actions stay
 /// disabled until an approved API + R worker contract exists.
 class ClimatolWorkspaceScreen extends StatefulWidget {
-  const ClimatolWorkspaceScreen({super.key, required this.stationId});
+  const ClimatolWorkspaceScreen({
+    super.key,
+    required this.stationId,
+    required this.api,
+  });
 
   final String stationId;
+  final MetraApiClient api;
 
   @override
   State<ClimatolWorkspaceScreen> createState() =>
@@ -29,7 +35,8 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabs;
   late ClimatolJobDraft _draft;
-  final _refStations = TextEditingController();
+  late Future<List<StationDirectoryItem>> _referenceStationsFuture;
+  final Set<String> _selectedReferenceStationIds = <String>{};
   final _notes = TextEditingController();
   final _startYear = TextEditingController();
   final _endYear = TextEditingController();
@@ -39,14 +46,17 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
     super.initState();
     _tabs = TabController(length: 3, vsync: this);
     _draft = ClimatolJobDraft(stationId: widget.stationId);
+    _referenceStationsFuture = widget.api.getAllStationDirectory();
   }
 
   @override
   void didUpdateWidget(covariant ClimatolWorkspaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.stationId != widget.stationId) {
+    if (oldWidget.stationId != widget.stationId ||
+        !identical(oldWidget.api, widget.api)) {
       _draft = ClimatolJobDraft(stationId: widget.stationId);
-      _refStations.clear();
+      _selectedReferenceStationIds.clear();
+      _referenceStationsFuture = widget.api.getAllStationDirectory();
       _notes.clear();
       _startYear.clear();
       _endYear.clear();
@@ -57,7 +67,6 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
   @override
   void dispose() {
     _tabs.dispose();
-    _refStations.dispose();
     _notes.dispose();
     _startYear.dispose();
     _endYear.dispose();
@@ -88,11 +97,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
   }
 
   void _applyRefsAndNotes() {
-    final refs = _refStations.text
-        .split(RegExp(r'[\s,;]+'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final refs = _selectedReferenceStationIds.toList()..sort();
     setState(
       () => _draft = _draft.copyWith(
         referenceStationIds: refs,
@@ -318,14 +323,74 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
             ),
           ),
         const SizedBox(height: 16),
-        TextField(
-          controller: _refStations,
-          decoration: const InputDecoration(
-            labelText: 'معرفات محطات مرجعية (اختياري)',
-            hintText: 'معرّفات مفصولة بفاصلة — ليست أسماء عرض',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (_) => _applyRefsAndNotes(),
+        Text(
+          'المحطات المرجعية (اختياري)',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: _navy,
+              ),
+        ),
+        const SizedBox(height: 6),
+        FutureBuilder<List<StationDirectoryItem>>(
+          future: _referenceStationsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return MetraAsyncStatePanel.loading(
+                message: 'تحميل المحطات المرجعية من دليل الخادم…',
+              );
+            }
+            if (snapshot.hasError) {
+              return MetraAsyncStatePanel.error(
+                title: 'تعذر تحميل المحطات المرجعية',
+                subtitle: 'لم تُقبل معرفات يدوية. أعد المحاولة بعد التحقق من الاتصال والصلاحيات.',
+                onRetry: () => setState(() {
+                  _referenceStationsFuture = widget.api.getAllStationDirectory();
+                }),
+              );
+            }
+            final rows = (snapshot.data ?? const <StationDirectoryItem>[])
+                .where((station) =>
+                    !station.isDemo &&
+                    station.id != widget.stationId &&
+                    station.approvalStatus.trim().toLowerCase() == 'approved')
+                .toList(growable: false);
+            if (rows.isEmpty) {
+              return MetraAsyncStatePanel.empty(
+                title: 'لا توجد محطات مرجعية معتمدة',
+                subtitle: 'يمكن متابعة إعداد المسودة دون تحديد محطات مرجعية.',
+              );
+            }
+            return Card(
+              elevation: 0,
+              child: Column(
+                children: [
+                  for (final station in rows)
+                    CheckboxListTile(
+                      value: _selectedReferenceStationIds.contains(station.id),
+                      onChanged: (selected) {
+                        setState(() {
+                          if (selected == true) {
+                            _selectedReferenceStationIds.add(station.id);
+                          } else {
+                            _selectedReferenceStationIds.remove(station.id);
+                          }
+                          final refs = _selectedReferenceStationIds.toList()..sort();
+                          _draft = _draft.copyWith(
+                            referenceStationIds: refs,
+                            notes: _notes.text.trim(),
+                          );
+                        });
+                      },
+                      title: Text(station.nameArabic),
+                      subtitle: Text(
+                        '${station.localCode} • ${station.stationType}',
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
         TextField(

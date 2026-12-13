@@ -46,6 +46,7 @@ class MetraHome extends StatefulWidget {
 }
 class _MetraHomeState extends State<MetraHome> {
   int _index = 0;
+  int _apiGeneration = 0;
   String? _selectedStationId;
 
   @override
@@ -65,12 +66,22 @@ class _MetraHomeState extends State<MetraHome> {
   @override
   void didUpdateWidget(covariant MetraHome oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) {
+    final accountChanged = oldWidget.userId != widget.userId;
+    final apiChanged = oldWidget.api != widget.api;
+    if (accountChanged) {
       _applyAccountScope(widget.userId);
-      // A station selected in the previous account must never remain active
-      // in the new account's workspace, even if the station id is unchanged.
+    }
+    if (accountChanged || apiChanged) {
+      // A station selection and any open observation workflow belong to the
+      // authenticated API context that loaded them. Never carry them into a
+      // replacement account or API session.
       _selectedStationId = null;
       _index = 0;
+    }
+    if (apiChanged) {
+      // Force API-backed observation forms to dispose their pending futures
+      // and controllers rather than retaining a prior client's state.
+      _apiGeneration++;
     }
   }
 
@@ -90,7 +101,23 @@ class _MetraHomeState extends State<MetraHome> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _HomeOverview(onOpenStations: () => setState(() => _index = 1)),
+      _HomeOverview(
+        onOpenStations: () => setState(() => _index = 1),
+        onOpenDestination: (index) => setState(() => _index = index),
+        onOpenAllModules: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('جميع واجهات ووحدات METRA')),
+              body: LegacyOperationsHubScreen(
+                api: widget.api,
+                stationId: _selectedStationId,
+                onStationSelected: (id) =>
+                    setState(() => _selectedStationId = id),
+              ),
+            ),
+          ),
+        ),
+      ),
       StationDirectoryScreen(
         key: ValueKey('station-directory:${widget.userId ?? "signed-out"}'),
         api: widget.api,
@@ -104,13 +131,19 @@ class _MetraHomeState extends State<MetraHome> {
             message: 'اختر محطة أولاً من دليل المحطات لفتح نماذج الرصد والسجلات المحلية ومراجعة الرصدات المعتمدة.',
           )
         : _ObservationWorkspace(
-            key: ValueKey('observation:${widget.userId ?? "signed-out"}:$_selectedStationId'),
+            key: ValueKey('observation:${widget.userId ?? "signed-out"}:$_selectedStationId:$_apiGeneration'),
             api: widget.api,
             stationId: _selectedStationId!,
             accountKey: widget.userId,
           ),
-      const NotificationsCenterScreen(),
-      ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
+      NotificationsCenterScreen(
+        key: ValueKey('notifications:${widget.userId ?? "signed-out"}'),
+      ),
+      ObservationReportsScreen(
+        key: ValueKey('reports:${widget.userId ?? "signed-out"}'),
+        api: widget.api,
+        initialStationId: _selectedStationId,
+      ),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,
@@ -123,9 +156,11 @@ class _MetraHomeState extends State<MetraHome> {
               stationId: _selectedStationId!,
             ),
       SystemSettingsScreen(
+        key: ValueKey('settings:${widget.userId ?? "signed-out"}'),
         userEmail: widget.userEmail,
         onSignOut: widget.onSignOut,
         api: widget.api,
+        localAuthMode: widget.localAuthMode,
       ),
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
@@ -138,7 +173,12 @@ class _MetraHomeState extends State<MetraHome> {
               MaterialPageRoute(
                 builder: (_) => Scaffold(
                   appBar: AppBar(title: const Text('مركز العمليات والتقارير')),
-                  body: LegacyOperationsHubScreen(api: widget.api, stationId: _selectedStationId),
+                  body: LegacyOperationsHubScreen(
+                    api: widget.api,
+                    stationId: _selectedStationId,
+                    onStationSelected: (id) =>
+                        setState(() => _selectedStationId = id),
+                  ),
                 ),
               ),
             ),
@@ -209,7 +249,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
                   Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
-                  Tab(icon: Icon(Icons.science_outlined), text: 'CLIMATOL'),
+                  Tab(icon: Icon(Icons.science_outlined), text: 'إعداد CLIMATOL / QC'),
                 ],
               ),
             ),
@@ -219,7 +259,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
-                  ClimatolWorkspaceScreen(stationId: stationId),
+                  ClimatolWorkspaceScreen(stationId: stationId, api: api),
                 ],
               ),
             ),
@@ -389,24 +429,127 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
 }
 
 class _HomeOverview extends StatelessWidget {
-  const _HomeOverview({required this.onOpenStations});
+  const _HomeOverview({
+    required this.onOpenStations,
+    required this.onOpenDestination,
+    required this.onOpenAllModules,
+  });
+
   final VoidCallback onOpenStations;
+  final ValueChanged<int> onOpenDestination;
+  final VoidCallback onOpenAllModules;
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(20), children: [
-    Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF061746), Color(0xFF0754B5)])),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.cloud_outlined, color: Colors.white, size: 38), SizedBox(height: 16),
-        Text('جودة الرصد تبدأ من بيانات موثوقة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-        SizedBox(height: 8), Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
-      ])),
-    const SizedBox(height: 18),
-    const _StatusCard(icon: Icons.cloud_off_outlined, title: 'مصادر القياس المباشر غير متصلة',
-      description: 'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.'),
-    const SizedBox(height: 12),
-    _ActionCard(icon: Icons.map_outlined, title: 'استعراض المحطات',
-      description: 'عرض المحطات الكلاسيكية والآلية من الدليل المعتمد.', onTap: onOpenStations),
-  ]);
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF061746), Color(0xFF0754B5)],
+              ),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.cloud_outlined, color: Colors.white, size: 38),
+                SizedBox(height: 16),
+                Text(
+                  'جودة الرصد تبدأ من بيانات موثوقة',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          const _StatusCard(
+            icon: Icons.cloud_off_outlined,
+            title: 'مصادر القياس المباشر غير متصلة',
+            description:
+                'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.',
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'الوصول السريع',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: _navy,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 900
+                  ? 3
+                  : constraints.maxWidth >= 560
+                      ? 2
+                      : 1;
+              return GridView.count(
+                crossAxisCount: columns,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: columns == 1 ? 3.4 : 1.9,
+                children: [
+                  _ActionCard(
+                    icon: Icons.map_outlined,
+                    title: 'دليل المحطات',
+                    description: 'المحطات الكلاسيكية والآلية.',
+                    onTap: onOpenStations,
+                  ),
+                  _ActionCard(
+                    icon: Icons.fact_check_outlined,
+                    title: 'نماذج الرصد',
+                    description: 'افصل بين حفظ الجهاز وإرسال الرصد الساعي واليومي والظواهر للخادم.',
+                    onTap: () => onOpenDestination(2),
+                  ),
+                  _ActionCard(
+                    icon: Icons.notifications_outlined,
+                    title: 'مركز الإشعارات',
+                    description: 'إشعارات محلية على الجهاز فقط؛ لا يوجد دفع خادمي.',
+                    onTap: () => onOpenDestination(3),
+                  ),
+                  _ActionCard(
+                    icon: Icons.analytics_outlined,
+                    title: 'تقارير الرصد',
+                    description: 'عرض وتصدير السجلات المحلية؛ الأرشيف المركزي غير متصل.',
+                    onTap: () => onOpenDestination(4),
+                  ),
+                  _ActionCard(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: 'إدارة المحطة',
+                    description: 'أدوات الإدارة وفق صلاحيات الخادم.',
+                    onTap: () => onOpenDestination(5),
+                  ),
+                  _ActionCard(
+                    icon: Icons.settings_outlined,
+                    title: 'إعدادات النظام',
+                    description: 'الحساب والاتصال وإعدادات التطبيق.',
+                    onTap: () => onOpenDestination(6),
+                  ),
+                  _ActionCard(
+                    icon: Icons.apps_outlined,
+                    title: 'جميع الواجهات والوحدات',
+                    description: 'فتح مركز الوحدات التشغيلية والتقارير والإدارة.',
+                    onTap: onOpenAllModules,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      );
 }
 class _InformationPage extends StatelessWidget {
   const _InformationPage({required this.icon, required this.title, required this.message});

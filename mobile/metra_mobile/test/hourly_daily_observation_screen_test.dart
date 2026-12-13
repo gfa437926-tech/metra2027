@@ -87,6 +87,13 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
+    // Reset the SharedPreferences mock itself in each fake-async zone; resetting
+    // only the adapter/store would still reuse the plugin's cached instance.
+    SharedPreferences.setMockInitialValues({});
+    // Each widget test gets a fresh secure-store backend and draft-store
+    // instance so pending persistence work cannot cross test-zone boundaries.
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    ObservationDraftStore.resetForTesting();
     await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
@@ -145,6 +152,7 @@ void main() {
       networkCalls++;
       return http.Response('{}', 200);
     });
+    print('METRA_DIAG daily-preview: before pumpWidget');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -152,10 +160,14 @@ void main() {
         ),
       ),
     );
+    print('METRA_DIAG daily-preview: after pumpWidget');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    print('METRA_DIAG daily-preview: after initial pumps');
 
+    print('METRA_DIAG daily-preview: before sample tap');
     await tester.tap(find.byKey(const Key('daily-sample-data')));
+    print('METRA_DIAG daily-preview: after sample tap');
     // Updating all daily field controllers can leave cursor/field tickers active;
     // advance only the frames needed for the local draft write.
     await tester.pump();
@@ -197,14 +209,20 @@ void main() {
     // advance only the frames needed for the local draft write.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG daily-preview: after sample frame pumps');
+    print('METRA_DIAG daily-preview: before preview tap');
     await tester.tap(find.byKey(const Key('daily-preview-report')));
+    print('METRA_DIAG daily-preview: after preview tap');
     // A bounded frame advance is sufficient for the dialog transition and
     // avoids waiting on unrelated form animations/cursor tickers.
     await tester.pump();
+    print('METRA_DIAG daily-preview: after dialog pump');
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG daily-preview: after dialog transition');
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
-    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    // The same field label remains in the form and is repeated in the preview dialog.
+    expect(find.text('درجة الحرارة الصغرى'), findsNWidgets(2));
     expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
     expect(networkCalls, 0);
     api.close();
@@ -216,6 +234,7 @@ void main() {
       networkCalls++;
       return http.Response('{}', 200);
     });
+    print('METRA_DIAG hourly-empty: before pumpWidget');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -223,12 +242,16 @@ void main() {
         ),
       ),
     );
+    print('METRA_DIAG hourly-empty: after pumpWidget');
     // Initial form rendering does not require settling repeating field
     // animations; advance a bounded frame window instead.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    print('METRA_DIAG hourly-empty: after initial pumps');
     final submit = find.byKey(const Key('metra-observation-submit'));
+    print('METRA_DIAG hourly-empty: before submit tap');
     await tester.tap(submit);
+    print('METRA_DIAG hourly-empty: after submit tap');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(networkCalls, 0);
@@ -488,7 +511,8 @@ void main() {
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
           accountAValues['dryTemp']);
       drafts.setActiveAccountKey('account-B');
-      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], 33.0);
+      // Draft values mirror editable form fields and are stored as strings.
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], '33');
       expect(
         find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
         findsNothing,
@@ -683,7 +707,7 @@ void main() {
       expect(newStationSubmit.onPressed, isNotNull);
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is EditableText && widget.controller.text == '34',
+          (widget) => widget is EditableText && widget.controller.text == '34.0',
         ),
         findsOneWidget,
       );

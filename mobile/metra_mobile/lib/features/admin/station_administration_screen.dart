@@ -110,6 +110,7 @@ class _StationAdministrationScreenState
   List<Map<String, dynamic>> _assignableRoles = const [];
   bool _assignmentBusy = false;
   bool _rolesLoaded = false;
+  int _scopeGeneration = 0;
   String? _assignmentMessage;
   bool _assignmentError = false;
 
@@ -129,7 +130,9 @@ class _StationAdministrationScreenState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.stationId != widget.stationId ||
         oldWidget.api != widget.api) {
+      _scopeGeneration++;
       _processingRequestIds.clear();
+      _assignmentBusy = false;
       _userFilterController.clear();
       _userFilterQuery = '';
       _assignUserId.clear();
@@ -182,7 +185,9 @@ class _StationAdministrationScreenState
       stationAdminRecordMatchesQuery(record, _userFilterQuery);
 
   Future<void> _decide(Map<String, dynamic> record, String decision) async {
+    final api = widget.api;
     final stationId = widget.stationId;
+    final scopeGeneration = _scopeGeneration;
     final requestId = _firstValue(record, ['id', 'request_id']);
     if (requestId == '—') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -247,7 +252,13 @@ class _StationAdministrationScreenState
         noteController.dispose();
       });
     }
-    if (!confirmed || !mounted || stationId != widget.stationId) return;
+    if (!confirmed ||
+        !mounted ||
+        stationId != widget.stationId ||
+        !identical(api, widget.api) ||
+        scopeGeneration != _scopeGeneration) {
+      return;
+    }
 
     final processingKey = '$stationId::$requestId';
     if (_processingRequestIds.contains(processingKey)) return;
@@ -255,32 +266,45 @@ class _StationAdministrationScreenState
 
     final note = noteController.text.trim();
     try {
-      await widget.api.decideStationRegistrationRequest(
+      await api.decideStationRegistrationRequest(
         stationId: stationId,
         requestId: requestId,
         decision: decision,
         note: note.isEmpty ? null : note,
       );
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       setState(_refresh);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إرسال قرار المراجعة إلى الخادم.')),
       );
     } on MetraApiException catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(MetraErrorPresenter.registrationDecisionMessage(error)),
         ),
       );
     } catch (error) {
-      if (mounted && stationId == widget.stationId) {
+      if (mounted &&
+          stationId == widget.stationId &&
+          identical(api, widget.api) &&
+          scopeGeneration == _scopeGeneration) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(MetraErrorPresenter.messageFor(error))),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && scopeGeneration == _scopeGeneration) {
         setState(() => _processingRequestIds.remove(processingKey));
       }
     }
@@ -288,15 +312,22 @@ class _StationAdministrationScreenState
 
   Future<void> _ensureAssignableRoles() async {
     if (_rolesLoaded || _assignmentBusy) return;
+    final api = widget.api;
     final stationId = widget.stationId;
+    final scopeGeneration = _scopeGeneration;
     setState(() {
       _assignmentBusy = true;
       _assignmentMessage = null;
       _assignmentError = false;
     });
     try {
-      final roles = await widget.api.getStationAssignableRoles(stationId);
-      if (!mounted || stationId != widget.stationId) return;
+      final roles = await api.getStationAssignableRoles(stationId);
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       setState(() {
         _assignableRoles = roles;
         _rolesLoaded = true;
@@ -306,7 +337,12 @@ class _StationAdministrationScreenState
         }
       });
     } catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
@@ -316,13 +352,17 @@ class _StationAdministrationScreenState
     } finally {
       // Busy is shared by the current screen instance; always release it even
       // when the station changes while this request is in flight.
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && scopeGeneration == _scopeGeneration) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 
   Future<void> _submitAssignmentRequest() async {
     if (_assignmentBusy) return;
+    final api = widget.api;
     final stationId = widget.stationId;
+    final scopeGeneration = _scopeGeneration;
     final userId = _assignUserId.text.trim();
     final role = _assignRoleCode?.trim() ?? '';
     final reason = _assignReason.text.trim();
@@ -339,13 +379,18 @@ class _StationAdministrationScreenState
       _assignmentError = false;
     });
     try {
-      await widget.api.requestStationAssignment(
+      await api.requestStationAssignment(
         stationId: stationId,
         userId: userId,
         roleCode: role,
         reason: reason,
       );
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       _assignUserId.clear();
       _assignReason.clear();
       setState(() {
@@ -355,13 +400,23 @@ class _StationAdministrationScreenState
       });
       setState(_refresh);
     } on MetraApiException catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.assignmentMessage(error);
       });
     } catch (error) {
-      if (!mounted || stationId != widget.stationId) return;
+      if (!mounted ||
+          stationId != widget.stationId ||
+          !identical(api, widget.api) ||
+          scopeGeneration != _scopeGeneration) {
+        return;
+      }
       setState(() {
         _assignmentError = true;
         _assignmentMessage = MetraErrorPresenter.messageFor(error);
@@ -369,7 +424,9 @@ class _StationAdministrationScreenState
     } finally {
       // Busy is shared by the current screen instance; always release it even
       // when the station changes while this request is in flight.
-      if (mounted) setState(() => _assignmentBusy = false);
+      if (mounted && scopeGeneration == _scopeGeneration) {
+        setState(() => _assignmentBusy = false);
+      }
     }
   }
 

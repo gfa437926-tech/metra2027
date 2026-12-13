@@ -5,8 +5,8 @@ param(
     [string]$DatabaseUser = 'metra_local_api'
 )
 $ErrorActionPreference = 'Stop'
-if ($HostName -notin @('127.0.0.1', 'localhost', '::1')) {
-    throw 'Refusing non-loopback PostgreSQL host.'
+if ($HostName -notin @('127.0.0.1', '::1')) {
+    throw 'Refusing PostgreSQL host; use the literal loopback IP 127.0.0.1 or ::1.'
 }
 $psql = Get-Command psql -ErrorAction SilentlyContinue
 if (-not $psql) { throw 'psql was not found. Install PostgreSQL for Windows and add its bin directory to PATH.' }
@@ -16,6 +16,11 @@ $sqlPaths = @(
 )
 foreach ($sqlPath in $sqlPaths) {
     if (-not (Test-Path -LiteralPath $sqlPath -PathType Leaf)) { throw "Verification SQL not found: $sqlPath" }
+}
+$pgEnvironmentNames = @('PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE', 'PGCONNECT_TIMEOUT', 'PGSSLMODE')
+$previousPgEnvironment = @{}
+foreach ($name in $pgEnvironmentNames) {
+    $previousPgEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $env:PGHOST = $HostName
 $env:PGPORT = [string]$Port
@@ -31,5 +36,13 @@ try {
     Write-Host 'METRA local baseline and authorization schema verified.' -ForegroundColor Green
 }
 finally {
-    Remove-Item Env:PGHOST, Env:PGPORT, Env:PGUSER, Env:PGDATABASE, Env:PGCONNECT_TIMEOUT, Env:PGSSLMODE -ErrorAction SilentlyContinue
+    foreach ($name in $pgEnvironmentNames) {
+        $previousValue = $previousPgEnvironment[$name]
+        if ($null -eq $previousValue) {
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+        }
+        else {
+            [Environment]::SetEnvironmentVariable($name, $previousValue, 'Process')
+        }
+    }
 }

@@ -66,6 +66,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     _stationId = widget.initialStationId;
     _localStationId = widget.initialStationId;
     _localStore = widget.localStore ?? LocalCatalogRecordStore.instance;
+    _localStore.addListener(_handleLocalStoreChanged);
     _localLoad = _localStore.ensureLoaded().then((_) {});
     if (widget.api != null) {
       _stationsFuture = widget.api!.getAllStationDirectory();
@@ -84,8 +85,13 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
     }
   }
 
+  void _handleLocalStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _localStore.removeListener(_handleLocalStoreChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -316,7 +322,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       'id': record.id,
       'stationId': record.stationId,
       'formType': record.formType,
-      'status': record.status,
+      'status': record.status.name,
       'updatedAt': record.updatedAt.toIso8601String(),
       'values': record.values,
     });

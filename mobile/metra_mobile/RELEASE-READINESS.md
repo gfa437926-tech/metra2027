@@ -69,14 +69,16 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 
 ## Verified in repository/CI
 
-- Flutter source, RTL application shell, authentication gate, station directory and account/station workspaces.
-- Hourly, daily and phenomenon observation flows use existing .NET validation/submission contracts.
-- Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
-- Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
-- Authenticated API calls have bounded token/send/read waits and do not follow redirects.
-- API and Supabase client configuration are validated before the authenticated application is opened.
-- Backend observation validators and submission domain validation have corresponding .NET tests.
-- Latest candidate commit `531dca954a121d53ce769ae15d5ae5e31e20313e`: Backend build and local PostgreSQL schema/smoke workflows passed (runs `48950498740` and `48950498842`). Flutter analyze passed; Web/Android smoke build and iOS unsigned validation passed in Client CI run `48950498757`. The serial Flutter test step was still running at the time this note was written and is not counted as passed.
+Verified candidate: `ea5c7c754bfef37e76275818d3c45fdf64e5374a` on PR #78, branch `fix/flutter-ci-regressions-2026-12-12` (2026-12-13). The PR remains a draft and is not merged. A subsequent PR head `e9db394af53bb3f5702c1cb6a67a52e68813f6d7` is undergoing a separate CI run; do not transfer the earlier run's result to that newer commit.
+
+- Client CI run `49098903320`: **success**. Flutter analyze and serial tests passed; Windows PostgreSQL script tests passed; Flutter Web build and local CanvasKit/bootstrap checks passed; Android Release smoke APK and local-loopback Debug APK builds passed with non-empty output and ZIP integrity checks; unsigned iOS build passed and its app bundle/Info.plist checks passed.
+- Windows CI rejected remote host values and the `localhost` alias before PostgreSQL access, and exercised all four local PostgreSQL scripts with a temporary fake `psql` command to verify that pre-existing process values for `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGCONNECT_TIMEOUT`, and `PGSSLMODE` are restored after each script.
+- Backend build and API/domain tests, run `49098903317`: **success**.
+- Local PostgreSQL schema/smoke workflow, run `49098903333`: **success**.
+- Artifacts published for that exact candidate: Web `16670630097`; Android Release smoke APK `16670630077`; unsigned iOS app `16670220810`; Android native runner source `16670072142`; Android local Debug APK `16669897850`; iOS native runner source `16669498081`. GitHub lists these artifacts as unexpired at the time of verification (expiration 2026-12-27).
+- Android Release uses template signing only; the Debug APK is a local-loopback trial build. Neither is a production-signed release. iOS output is unsigned and is not a signed IPA.
+- The newer PR head `e9db394af53bb3f5702c1cb6a67a52e68813f6d7` has successful Backend run `49099367239` and PostgreSQL schema run `49099367205`; Client CI run `49099367234` is still running. These results are tracked separately from the verified `ea5c7c75` artifacts.
+- CI success does not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial. It also does not prove production signing, deployment, or store acceptance.
 
 ## Additional hardening in the current PR
 
@@ -109,3 +111,45 @@ The following are release blockers, not assumed completed:
 ## Change control
 
 No production database, schema, RLS, RPC, migration, secret, or cloud deployment change is authorized by this readiness document. Those actions require separate approval. No PR is merged automatically.
+
+## Latest verified CI candidate — 2026-12-13
+
+This section supersedes earlier candidate/run/artifact references above for the latest verified candidate only.
+
+- Candidate commit: `73d7f56b18986c63798bc87cb3ce5b8c6220d42b`.
+- Client CI run `49113839840`: **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web build passed; Android Release smoke APK and local-loopback Debug APK both built and passed output verification; unsigned iOS build passed; Windows local PostgreSQL setup-script checks passed.
+- Backend build and tests run `49113839853`: **success**.
+- Local PostgreSQL schema workflow run `49113839849`: **success**.
+- Artifacts for this exact candidate: Android Release smoke APK `16676281539`; Android local Debug APK `16676121909`; Flutter Web smoke build `16675544039`; Android native runner source `16675973046`; unsigned iOS app `16675679545`; iOS native runner source `16676003174`.
+- Artifact expiry reported by GitHub: 2026-12-27. Download from the run's Actions artifacts; do not use an artifact from a different commit as a substitute.
+- The Release APK uses template signing only. The Debug APK is intended for local loopback trial and is not production-signed. The iOS output is unsigned. None is a store-ready release.
+- The PR remains open and draft. CI has not performed a real Windows workstation end-to-end test with the operator's PostgreSQL installation, .NET API, and Android emulator. Database persistence, local login, station permissions, and operational flows still require that acceptance test.
+
+
+## Latest verified CI candidate — 2026-12-13 (updated)
+
+This section supersedes earlier candidate/run/artifact references above for the latest verified candidate only.
+
+- Candidate commit: `df46a9a012b0833ea60064b8f3e86880dde6d435` on PR #78, branch `fix/flutter-ci-regressions-2026-12-12`.
+- Client CI run `49115031689`: **success**. Flutter dependency policy and lockfile checks passed; Flutter analyze passed; **396 Flutter tests passed**; Flutter Web build and local renderer/bootstrap checks passed; Android manifest policy tests passed; Android Release smoke APK and local-loopback Debug APK both built and passed output verification; unsigned iOS build and bundle checks passed; Windows local PostgreSQL setup-script tests passed.
+- Backend build and tests run `49115031670`: **success**. .NET API build succeeded and **349 API/domain tests passed**; production container image build passed.
+- Local PostgreSQL schema workflow run `49115031664`: **success**. The isolated schema smoke created a temporary database, applied the core baseline twice for idempotency, installed the two-stage registration workflow, seeded the reviewed role/permission catalogue, verified authorization/operational contracts, and exercised registration review in a rolled-back transaction.
+- Artifacts for this exact candidate: Android Release smoke APK `16676367651`; Android local Debug APK `16676423026`; Flutter Web smoke build `16677175857`; Android native runner source `16676407719`; unsigned iOS app `16676338774`; iOS native runner source `16676975895`.
+- Artifact expiry reported by GitHub: 2026-12-27. Download only from [Client CI run 49115031689](https://github.com/gfa437926-tech/metra2027/actions/runs/49115031689); do not substitute artifacts from a different commit.
+- The Android Release APK uses template signing only. The Debug APK is for local loopback trial and is not production-signed. The iOS output is unsigned. None is a store-ready release.
+- The PR remains open and draft. CI has not performed a real Windows workstation end-to-end test with the operator's PostgreSQL installation, .NET API, and Android emulator. Database persistence, local login, station permissions, and operational flows still require that acceptance test.
+
+## Latest verified PR head — 2026-12-13 (current)
+
+This section supersedes every earlier candidate, run, and artifact reference in this document.
+
+- Verified application/code candidate: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549`. PR #78 remains open as a draft and has not been merged. Two subsequent commits update only these readiness/deployment documents; no application, API, SQL, or workflow source changed after the verified code candidate.
+- Client CI run [49116880831](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831): **success**. Flutter analyze passed; **396 Flutter tests passed**; Flutter Web smoke build passed; Android Release smoke APK and local-loopback Debug APK builds and ZIP checks passed; unsigned iOS build passed; Windows local PostgreSQL script checks passed.
+- Backend CI run [49116880916](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880916): **success**. The .NET API build and test job passed.
+- Local PostgreSQL schema CI run [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840): **success**.
+- Exact-head artifacts (GitHub expiry: 2026-12-27): Android local Debug APK `16677198068`; Android Release smoke APK `16676674629`; Flutter Web smoke build `16677208068`; Android native runner `16677262631`; unsigned iOS app `16677068219`; iOS native runner `16677147970`. Download only from the matching Client CI run.
+- The Debug APK is a local-loopback trial build. The Release APK uses template signing only. The iOS app is unsigned. None is a production-signed/store-ready release.
+- Android Debug APK SHA-256: `8ccde4754c07d31994160c71adf431a927a19a35b90915f8c99b70687784e693`.
+- The Android runner source is generated in CI and remains separate from the Flutter source tree; it is not committed under `mobile/metra_mobile/android/`.
+- CI has not performed a real Windows workstation end-to-end trial against the operator's PostgreSQL installation, local .NET API, and Android emulator. Actual login, persistence, station permissions, and operational workflows still require that integrated trial.
+- Local mode remains a development baseline: one configured bootstrap identity, and only the documented Npgsql-backed workflows. Station catalogue review and other explicitly unavailable modules remain fail-closed/UI-only. No production signing, deployment, or NITC acceptance is implied.
