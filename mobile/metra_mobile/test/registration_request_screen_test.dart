@@ -90,6 +90,40 @@ void main() {
   );
 
   testWidgets(
+    'registration status reloads when authenticated API client changes',
+    (tester) async {
+      MetraApiClient statusApi(String status) => MetraApiClient(
+            baseUrl: 'https://api.example.test',
+            accessTokenProvider: () async => 'access-token',
+            client: MockClient((request) async {
+              if (request.url.path == '/api/v1/account/registration-status') {
+                return jsonOk({'status': status});
+              }
+              return http.Response('not found', 404);
+            }),
+          );
+
+      final firstApi = statusApi('pending');
+      final secondApi = statusApi('approved');
+      Widget buildStatus(MetraApiClient api) => MaterialApp(
+            home: Scaffold(body: RegistrationStatusScreen(api: api)),
+          );
+
+      await tester.pumpWidget(buildStatus(firstApi));
+      await tester.pumpAndSettle();
+      expect(find.text('بانتظار الموافقة'), findsOneWidget);
+
+      await tester.pumpWidget(buildStatus(secondApi));
+      await tester.pumpAndSettle();
+      expect(find.text('معتمد'), findsOneWidget);
+      expect(find.text('بانتظار الموافقة'), findsNothing);
+
+      firstApi.close();
+      secondApi.close();
+    },
+  );
+
+  testWidgets(
     'registration form fails closed when the station directory cannot load',
     (tester) async {
       final api = MetraApiClient(
