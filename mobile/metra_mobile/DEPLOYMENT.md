@@ -35,7 +35,7 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the successful Client CI run for the candidate you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The verified Android runner source for candidate `df46a9a012b0833ea60064b8f3e86880dde6d435` is artifact `16676407719` from Client CI run `49115031689`. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. It expires on 2026-12-27; download it from the [Client CI run](https://github.com/gfa437926-tech/metra2027/actions/runs/49115031689), and confirm the candidate SHA before copying it. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
+Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the successful Client CI run for the candidate you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The verified Android runner source for the current candidate `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` is artifact `16677262631` from Client CI run `49116880831`. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. It expires on 2026-12-27; download it from the [matching Client CI run](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831), and confirm the candidate SHA before copying it. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
 
 ```powershell
 cd mobile/metra_mobile
@@ -63,3 +63,13 @@ The ADB reverse tunnel forwards the emulator's loopback port to the Windows host
 ## Bundled runtime dependencies
 
 Dart/Flutter dependencies are resolved at build time and bundled/compiled into the app. Web CanvasKit/bootstrap resources are built locally with `--no-web-resources-cdn`. No remote executable code/plugin loading is intended. API, auth, data, and map tile network requests still require connectivity.
+
+
+## Current verified local-trial build — 2026-12-13
+
+- PR #78 head: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` (open draft; not merged).
+- Client CI: [49116880831](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831) — success; Flutter analyze, 396 tests, Web/Android smoke builds, unsigned iOS build, and Windows PostgreSQL script checks passed.
+- Backend CI: [49116880916](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880916) — success.
+- PostgreSQL schema CI: [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840) — success.
+- Android local Debug APK artifact: `16677198068`; SHA-256: `8ccde4754c07d31994160c71adf431a927a19a35b90915f8c99b70687784e693`.
+- The APK was built and its ZIP structure verified in CI; this is not evidence of a successful install/login/database round trip on the operator's workstation.
