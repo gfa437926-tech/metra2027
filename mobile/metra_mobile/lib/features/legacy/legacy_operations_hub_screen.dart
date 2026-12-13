@@ -20,7 +20,7 @@ import '../../core/catalog_integration/local_catalog_record_store.dart';
 import '../observations/catalog_observation_screen.dart';
 
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
-class LegacyOperationsHubScreen extends StatelessWidget {
+class LegacyOperationsHubScreen extends StatefulWidget {
   const LegacyOperationsHubScreen({super.key, this.stationId, this.api});
 
   final String? stationId;
@@ -57,25 +57,135 @@ class LegacyOperationsHubScreen extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)), SizedBox(width: 10), Expanded(child: Text('مركز واجهات METRA القديم', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))]),
-        const SizedBox(height: 8),
-        Text('تم حصر 27 وجهة عمل وواجهة تشغيلية في مركز METRA، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.'),
-      ]))),
-      const SizedBox(height: 12),
-      for (final module in _modules)
-        Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10), child: ListTile(
-          leading: CircleAvatar(child: Icon(module.icon)),
-          title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(module.subtitle),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => _LegacyOperationsModuleScreen(module: module, stationId: stationId, api: api))),
-        )),
-    ]),
-  );
+  State<LegacyOperationsHubScreen> createState() =>
+      _LegacyOperationsHubScreenState();
+}
+
+class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  List<_LegacyModule> get _filteredModules {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return LegacyOperationsHubScreen._modules;
+    return LegacyOperationsHubScreen._modules.where((module) {
+      final searchable = <String>[
+        module.title,
+        module.subtitle,
+        ...module.sections,
+      ].join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList(growable: false);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final modules = _filteredModules;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.account_tree_outlined, color: Color(0xFF087CF0)),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'مركز واجهات METRA القديم',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'تم حصر 27 وجهة عمل وواجهة تشغيلية في مركز METRA، مع إتاحة تسجيل الظواهر الجوية كوظيفة رصد إضافية. النماذج المحلية تعمل دون خادم، أما التقارير والإدارة فتنتظر عقوداً موثقة.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('legacy-module-search'),
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'ابحث في الواجهات والوحدات',
+              hintText: 'اسم الواجهة أو نوع التقرير أو الوظيفة',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'مسح البحث',
+                onPressed: _searchController.clear,
+                icon: const Icon(Icons.clear),
+              ),
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('الوحدات المطابقة'),
+            trailing: Text(
+              '${modules.length} / ${LegacyOperationsHubScreen._modules.length}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          if (modules.isEmpty)
+            const Card(
+              elevation: 0,
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(Icons.search_off_outlined, size: 32),
+                    SizedBox(height: 8),
+                    Text('لا توجد واجهات تطابق عبارة البحث.'),
+                  ],
+                ),
+              ),
+            ),
+          for (final module in modules)
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: CircleAvatar(child: Icon(module.icon)),
+                title: Text(
+                  module.title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(module.subtitle),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => _LegacyOperationsModuleScreen(
+                      module: module,
+                      stationId: widget.stationId,
+                      api: widget.api,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LegacyModule {
