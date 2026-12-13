@@ -531,16 +531,21 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
 
   bool get _it => module.workspace == 'it_manager';
   bool get _telecom => module.workspace == 'telecom_manager';
+  bool get _workshop => module.workspace == 'workshop_manager';
 
   List<String> get _statuses => _it
       ? const ['قيد الانتظار', 'قيد المعالجة', 'تم الحل', 'مغلق']
       : _telecom
           ? const ['معلق', 'قيد المراجعة', 'تم الإصلاح', 'ملغي']
-          : const ['قيد المعالجة', 'في انتظار المراجعة', 'قيد التنفيذ', 'تم الإصلاح', 'ملغي'];
+          : _workshop
+              ? const ['طلب صيانة', 'قيد الفحص', 'بانتظار قطعة', 'قيد الإصلاح', 'اختبار بعد الإصلاح', 'أعيد للخدمة', 'خارج الخدمة']
+              : const ['قيد المعالجة', 'في انتظار المراجعة', 'قيد التنفيذ', 'تم الإصلاح', 'ملغي'];
 
   List<String> get _priorities => _it
       ? const ['منخفضة', 'متوسطة', 'عالية', 'حرجة']
-      : const ['غير عاجل', 'عاجل'];
+      : _workshop
+          ? const ['مجدول', 'عادي', 'عاجل', 'حرج — يؤثر على الرصد']
+          : const ['غير عاجل', 'عاجل'];
 
   @override
   Widget build(BuildContext context) {
@@ -609,10 +614,10 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
             children: [
               _metric(context, 'إجمالي البلاغات', '—', Icons.assignment_outlined),
               _metric(context, 'قيد المعالجة', '—', Icons.pending_actions_outlined),
-              _metric(context, _it ? 'متوسط زمن الحل' : 'تم الإصلاح', '—', Icons.timer_outlined),
-              _metric(context, _it ? 'نسبة الحل' : 'عاجل', '—', Icons.task_alt_outlined),
-              _metric(context, 'عدد المبلغين', '—', Icons.people_outline),
-              _metric(context, 'المحطات المتأثرة', '—', Icons.location_on_outlined),
+              _metric(context, _it ? 'متوسط زمن الحل' : _workshop ? 'أعمال الصيانة المكتملة' : 'تم الإصلاح', '—', Icons.timer_outlined),
+              _metric(context, _it ? 'نسبة الحل' : _workshop ? 'أجهزة خارج الخدمة' : 'عاجل', '—', Icons.task_alt_outlined),
+              _metric(context, _workshop ? 'قطع الغيار المطلوبة' : 'عدد المبلغين', '—', Icons.people_outline),
+              _metric(context, _workshop ? 'أعمال الصيانة الوقائية' : 'المحطات المتأثرة', '—', Icons.location_on_outlined),
             ],
           ),
           const SizedBox(height: 12),
@@ -659,7 +664,13 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
         children: [
           TextField(
             decoration: InputDecoration(
-              labelText: _it ? 'البحث في البلاغات التقنية' : 'البحث في البلاغات',
+              labelText: _it
+                  ? 'البحث في بلاغات تقنية المعلومات'
+                  : _workshop
+                      ? 'البحث برقم الجهاز أو أمر الصيانة'
+                      : _telecom
+                          ? 'البحث في بلاغات الاتصالات'
+                          : 'البحث في البلاغات',
               prefixIcon: const Icon(Icons.search),
               border: const OutlineInputBorder(),
             ),
@@ -677,7 +688,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             decoration: const InputDecoration(
-              labelText: 'الأهمية / الشدة',
+              labelText: _workshop ? 'أولوية الصيانة وتأثيرها على الرصد' : 'الأهمية / الشدة',
               border: OutlineInputBorder(),
             ),
             items: _priorities.map((value) =>
@@ -765,7 +776,9 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
                     ? const ['هاتف', 'كمبيوتر', 'طابعة', 'لابتوب', 'شبكة سلكية', 'واي فاي', 'برج اتصالات', 'قمر صناعي', 'فاكس']
                     : _it
                         ? const ['برمجيات', 'بيانات', 'حسابات وصلاحيات', 'شبكة', 'أجهزة', 'حقل أو نموذج']
-                        : const ['مستشعر حرارة', 'مستشعر رطوبة', 'بارومتر', 'أنيمومتر', 'مقياس مطر', 'مرسل لاسلكي', 'مودم اتصالات', 'لوحة شمسية'])
+                        : _workshop
+                            ? const ['محطة رصد آلي', 'مستشعر حرارة', 'مستشعر رطوبة', 'بارومتر', 'أنيمومتر', 'مقياس مطر', 'مقياس تبخر', 'مسجل بيانات', 'مرسل لاسلكي', 'مودم اتصالات', 'لوحة شمسية', 'مولد كهربائي', 'بطارية', 'جهاز قياس يدوي']
+                            : const ['مستشعر حرارة', 'مستشعر رطوبة', 'بارومتر', 'أنيمومتر', 'مقياس مطر', 'مرسل لاسلكي', 'مودم اتصالات', 'لوحة شمسية'])
                 .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                 .toList(),
             onChanged: null,
@@ -783,7 +796,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           const SizedBox(height: 12),
           TextField(
             decoration: const InputDecoration(
-              labelText: 'بيانات الجهاز / JSON أو الرقم التسلسلي',
+              labelText: _workshop ? 'رقم الأصل / الرقم التسلسلي وموقع الجهاز' : 'بيانات الجهاز / JSON أو الرقم التسلسلي',
               border: OutlineInputBorder(),
             ),
             minLines: 2,
@@ -802,6 +815,47 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (!_it) ...[
+            if (_workshop) ...[
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'رقم أمر الصيانة / مرجع الإحالة',
+                  border: OutlineInputBorder(),
+                ),
+                enabled: false,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: 'نوع الصيانة',
+                  border: OutlineInputBorder(),
+                ),
+                items: const ['وقائية', 'تصحيحية', 'طارئة', 'معايرة وفحص']
+                    .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+                    .toList(),
+                onChanged: null,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'قطع الغيار والمواد المطلوبة',
+                  border: OutlineInputBorder(),
+                ),
+                minLines: 2,
+                maxLines: 3,
+                enabled: false,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'نتيجة الاختبار بعد الإصلاح / المعايرة',
+                  border: OutlineInputBorder(),
+                ),
+                minLines: 2,
+                maxLines: 3,
+                enabled: false,
+              ),
+              const SizedBox(height: 12),
+            ],
             const Text('نسبة تقدم الإصلاح'),
             const Slider(value: 0, onChanged: null),
             TextField(
