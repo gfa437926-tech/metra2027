@@ -304,7 +304,10 @@ void main() {
 
     await tester.ensureVisible(find.text('جميع الواجهات والوحدات'));
     await tester.tap(find.text('جميع الواجهات والوحدات'));
-    await tester.pumpAndSettle();
+    // Other IndexedStack pages may retain indeterminate loading indicators;
+    // pump the route transition directly instead of waiting for global settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('مركز واجهات METRA القديم'), findsOneWidget);
     expect(find.text('مقارنة مراكز التنبؤ والمحطات'), findsOneWidget);
