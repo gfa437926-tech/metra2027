@@ -93,7 +93,11 @@ void main() {
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pump();
       final submit = find.widgetWithText(FilledButton, 'إرسال طلب التسجيل');
-      await tester.ensureVisible(submit);
+      await tester.scrollUntilVisible(
+        submit,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(submit);
       await tester.pumpAndSettle();
