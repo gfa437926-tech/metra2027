@@ -295,11 +295,29 @@ class _LegacyNetworkManagerScreen extends StatefulWidget {
 
 class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen> {
   late Future<List<StationDirectoryItem>> _stations;
+  String? _selectedStationId;
 
   @override
   void initState() {
     super.initState();
+    _selectedStationId = widget.stationId;
     _stations = widget.api.getAllStationDirectory();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LegacyNetworkManagerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stationId != widget.stationId) {
+      _selectedStationId = widget.stationId;
+    }
+    if (oldWidget.api != widget.api) {
+      _stations = widget.api.getAllStationDirectory();
+    }
+  }
+
+  void _selectStation(String id) {
+    setState(() => _selectedStationId = id);
+    widget.onStationSelected?.call(id);
   }
 
   void _refresh() => setState(() => _stations = widget.api.getAllStationDirectory());
@@ -411,8 +429,8 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
             ),
             StationDirectoryScreen(
               api: widget.api,
-              selectedStationId: widget.stationId,
-              onStationSelected: widget.onStationSelected,
+              selectedStationId: _selectedStationId,
+              onStationSelected: _selectStation,
             ),
             ListView(
               padding: const EdgeInsets.all(16),
