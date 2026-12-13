@@ -333,6 +333,10 @@ void main() {
     await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 2'));
     expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
 
+    await _scrollUntilVisible(
+      tester,
+      find.byKey(const ValueKey('local-report-filter-عمق القياس')),
+    );
     await tester.tap(find.byKey(
       const ValueKey('local-report-filter-عمق القياس'),
     ));
