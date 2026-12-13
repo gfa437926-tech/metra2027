@@ -450,9 +450,6 @@ void main() {
     expect(find.text('وقائية'), findsOneWidget);
     expect(find.text('قطع الغيار والمواد المطلوبة'), findsOneWidget);
     expect(find.text('نتيجة الاختبار بعد الإصلاح / المعايرة'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إدارة البلاغات').first);
   });
 
 
