@@ -172,7 +172,26 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
                   module.title,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: Text(module.subtitle),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(module.subtitle),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Chip(
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        label: Text(
+                          module.scopeLabel,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                isThreeLine: true,
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
@@ -202,6 +221,32 @@ class _LegacyModule {
   final String? serverForm;
   final String? reportType;
   final String? workspace;
+
+  /// Explicitly communicates where each module gets its data and whether it
+  /// is actually operational. A visible screen is not evidence of a backend.
+  String get scopeLabel {
+    if (formType != null || workspace == 'local_records') {
+      return 'محلي على الجهاز — بلا مزامنة';
+    }
+    if (serverForm != null) return 'مرتبط بعقود الرصد الخادمية';
+    if (reportType != null) return 'تقارير تتطلب API الخادم';
+    if (const {
+      'station_admin',
+      'station_directory',
+      'authority_access',
+      'forecast_centre',
+    }.contains(workspace)) {
+      return 'قراءة/إدارة عبر API والصلاحيات';
+    }
+    if (const {
+      'it_manager',
+      'telecom_manager',
+      'workshop_manager',
+    }.contains(workspace)) {
+      return 'واجهة فقط — بانتظار عقود الخادم';
+    }
+    return 'واجهة فقط — غير مفعّلة تشغيلياً';
+  }
 }
 
 
