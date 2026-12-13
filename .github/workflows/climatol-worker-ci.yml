@@ -24,7 +24,7 @@ jobs:
       - name: Install pinned CLIMATOL runtime
         run: |
           install.packages(c("jsonlite", "digest", "climatol"), repos="https://cloud.r-project.org")
-          stopifnot(as.character(packageVersion("climatol")) == "4.5-0")
+          stopifnot(as.character(packageVersion("climatol")) == "4.5.0")
         shell: Rscript {0}
       - name: Validate worker manifest guards
         run: Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worker/run_climatol.R
