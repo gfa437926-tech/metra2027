@@ -226,12 +226,15 @@ void main() {
     await tester.tap(find.text('إدارة تقنية المعلومات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('إجمالي البلاغات'), findsOneWidget);
-    expect(find.text('المؤشرات'), findsOneWidget);
-    expect(find.text('قائمة البلاغات'), findsOneWidget);
-    expect(find.text('إدارة البلاغ'), findsOneWidget);
-    expect(find.text('متوسط زمن الحل'), findsOneWidget);
-    expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
+    expect(find.text('نظرة عامة'), findsOneWidget);
+    expect(find.text('نطاق القسم'), findsOneWidget);
+    expect(find.text('دورة المعالجة'), findsOneWidget);
+    expect(find.text('الضوابط'), findsOneWidget);
+    expect(find.text('الأجهزة ومحطات العمل'), findsOneWidget);
+    await tester.tap(find.text('دورة المعالجة'));
+    await tester.pumpAndSettle();
+    expect(find.text('استلام البلاغ وتحديد الخدمة المتأثرة'), findsOneWidget);
+    expect(find.textContaining('لا توجد أرقام تجريبية'), findsOneWidget);
   });
   testWidgets('opens department workspace tabs and preserves the API contract gate',
       (tester) async {
@@ -442,17 +445,13 @@ void main() {
     await tester.tap(find.text('إدارة الاتصالات'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قائمة البلاغات'), findsOneWidget);
-    await tester.tap(find.text('قائمة البلاغات'));
+    expect(find.text('نطاق القسم'), findsOneWidget);
+    expect(find.text('روابط المحطات'), findsNothing);
+    expect(find.text('وسائط الاتصال'), findsOneWidget);
+    await tester.tap(find.text('دورة المعالجة'));
     await tester.pumpAndSettle();
-    expect(find.text('حالة البلاغ'), findsOneWidget);
-    expect(find.text('الأهمية / الشدة'), findsOneWidget);
-    expect(find.text('قائمة البلاغات غير متاحة'), findsOneWidget);
-
-    await tester.tap(find.text('إدارة البلاغ'));
-    await tester.pumpAndSettle();
-    expect(find.text('نوع الجهاز أو المشكلة'), findsOneWidget);
-    expect(find.text('إرفاق صور أو ملفات داعمة'), findsOneWidget);
+    expect(find.text('استلام بلاغ الاتصال وربطه بالمحطة والرابط'), findsOneWidget);
+    expect(find.textContaining('لا توجد أرقام تجريبية'), findsOneWidget);
   });
 
   testWidgets('shows workshop repair progress and assignment fields',
@@ -468,25 +467,18 @@ void main() {
     await _scrollUntilVisible(tester, find.text('إدارة الورش والصيانة'));
     await tester.tap(find.text('إدارة الورش والصيانة'));
     await tester.pumpAndSettle();
-    expect(find.text('خطة الصيانة الوقائية والاستحقاقات القادمة'), findsOneWidget);
-    expect(find.text('الأجهزة خارج الخدمة وتأثيرها على الرصد'), findsOneWidget);
-    expect(find.text('قطع الغيار والمواد المطلوبة والمتاحة'), findsOneWidget);
-    await tester.tap(find.text('إدارة البلاغ'));
+    expect(find.text('نظرة عامة'), findsOneWidget);
+    expect(find.text('الصيانة الوقائية'), findsOneWidget);
+    expect(find.text('المعايرة'), findsOneWidget);
+    expect(find.text('قطع الغيار'), findsOneWidget);
+    expect(find.text('جاهزية أجهزة الرصد'), findsOneWidget);
+    await tester.tap(find.text('دورة المعالجة'));
     await tester.pumpAndSettle();
-
-    expect(find.text('نسبة تقدم الإصلاح'), findsOneWidget);
-    expect(find.text('الفني المسؤول'), findsOneWidget);
-    expect(find.text('تاريخ الإصلاح المتوقع'), findsOneWidget);
-    expect(find.text('رقم أمر الصيانة / مرجع الإحالة'), findsOneWidget);
-    // The maintenance type selector is intentionally disabled until a
-    // server-backed maintenance contract and authorization are available.
-    // Its options must not be exposed as selectable controls in this state.
-    expect(find.text('نوع الصيانة'), findsOneWidget);
-    expect(find.text('قطع الغيار والمواد المطلوبة'), findsOneWidget);
-    expect(find.text('تسجيل / تحديث أمر صيانة'), findsOneWidget);
-    expect(find.text('حالة أمر الصيانة'), findsOneWidget);
-    expect(find.text('تاريخ آخر معايرة / فحص دوري'), findsOneWidget);
-    expect(find.text('نتيجة الاختبار بعد الإصلاح / المعايرة'), findsOneWidget);
+    expect(find.text('استلام طلب الصيانة وتحديد الأصل'), findsOneWidget);
+    expect(find.text('اختبار ما بعد الإصلاح والتحقق الفني'), findsOneWidget);
+    await tester.tap(find.text('الضوابط'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا يُعلن الجهاز معاداً للخدمة'), findsOneWidget);
   });
 
 
