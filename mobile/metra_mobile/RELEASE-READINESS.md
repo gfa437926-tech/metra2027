@@ -69,18 +69,15 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 
 ## Verified in repository/CI
 
-Latest verified candidate: `8d249066a156f49812d1c4f5a5d25612bf806e59` on PR #78, branch `fix/flutter-ci-regressions-2026-12-12` (2026-12-13).
+Latest candidate under validation: `ea5c7c754bfef37e76275818d3c45fdf64e5374a` on PR #78, branch `fix/flutter-ci-regressions-2026-12-12` (2026-12-13). The PR remains a draft and is not merged.
 
-- Client CI run `49097478362`: **success**. The Flutter analyze/test job passed, including serial Flutter tests with bounded test/process timeouts.
-- Flutter Web release smoke build and the self-contained CanvasKit/bootstrap verification passed.
-- Android release smoke APK build passed (template signing only); the local-loopback Android Debug trial APK build also passed.
-- Android application ID and manifest hardening checks passed. Release cleartext traffic remains disabled; the Debug manifest enables the local HTTP build path while application configuration restricts it to loopback.
-- Windows local PostgreSQL PowerShell script parsing, SQL path validation, and rejection of non-loopback database hosts passed on a Windows runner.
-- iOS release build validation passed with `--no-codesign`; the generated app is unsigned.
-- Backend build and API/domain test workflow run `49097478259`: **success**.
-- Local PostgreSQL schema/smoke workflow run `49097478266`: **success**.
-- Published CI artifacts for this candidate include Android Debug APK (83,683,799 bytes), Android Release smoke APK (26,733,129 bytes), Flutter Web build (14,374,355 bytes), unsigned iOS app (8,241,838 bytes), and separate Android/iOS native runner source bundles. These are CI artifacts, not production-signed releases. The artifacts are currently scheduled to expire on 2026-12-27.
-- These checks establish reproducible CI validation only. They do not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial.
+- Client CI run `49098903320`: **in progress** at the last recorded check. Flutter analyze/tests passed; the Windows local PostgreSQL script job passed; Android Release smoke APK build passed and the local-loopback Debug APK build was still running; iOS unsigned build was still running.
+- Windows CI validated PowerShell syntax and SQL path resolution, rejected remote host values and the `localhost` alias before PostgreSQL access, and exercised all four local PostgreSQL scripts with a temporary fake `psql` command to verify that pre-existing process values for `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGCONNECT_TIMEOUT`, and `PGSSLMODE` are restored after each script.
+- Backend build and API/domain tests, run `49098903317`: **success**.
+- Local PostgreSQL schema/smoke workflow, run `49098903333`: **success**.
+- Android Release smoke output is checked for non-zero size and ZIP integrity; Debug APK receives the same checks when its build completes. These are smoke artifacts, not production-signed releases.
+- iOS validation checks the generated unsigned app bundle and its `Info.plist`; it does not produce a signed IPA.
+- CI success does not prove that PostgreSQL is installed/configured on the operator's Windows workstation or that the app has passed a real Windows/API/database end-to-end trial. Artifact availability and integrity must be confirmed after the relevant upload steps finish.
 
 ## Additional hardening in the current PR
 
