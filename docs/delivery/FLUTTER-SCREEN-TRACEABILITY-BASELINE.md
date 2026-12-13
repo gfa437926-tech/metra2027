@@ -142,3 +142,14 @@ The Flutter operations hub now has a dedicated **FTN transfer fault intake** ent
 The module reuses the existing `CatalogFormType.faultTelecom` local catalogue path. This is not a newly invented server endpoint and does not create a central FTN incident. Central submission, FTN queue reads, retry/reprocess actions, and delivery acknowledgements remain unavailable until approved server contracts and permissions are implemented.
 
 The operations hub inventory is now **36 modules**. The widget inventory test asserts the dedicated FTN entry and updated total. This count is navigation inventory only, not a claim that all modules have live backend integrations.
+
+
+### Dedicated FTN communications workspace (2026-12-13)
+
+The FTN manager route now opens a dedicated four-tab workspace rather than the generic department shell:
+- Overview and transfer lifecycle.
+- Send/receive queues and file-reference filters.
+- Link readiness and diagnostic fields.
+- Authorization, retry/reprocess safeguards, and audit requirements.
+
+All queue values are explicitly unavailable and all operational actions remain absent/disabled until a reviewed API contract, monitoring source, and server-side authorization checks exist. The screen does not run network probes, resend files, or fabricate transfer states.
