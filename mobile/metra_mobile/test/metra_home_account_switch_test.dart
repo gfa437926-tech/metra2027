@@ -325,8 +325,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('مركز واجهات METRA القديم'), findsOneWidget);
+    final moduleSearch = find.byKey(const ValueKey('legacy-module-search'));
+    expect(moduleSearch, findsOneWidget);
+    await tester.enterText(moduleSearch, 'مقارنة مراكز التنبؤ والمحطات');
+    await tester.pump();
     expect(find.text('مقارنة مراكز التنبؤ والمحطات'), findsOneWidget);
+    expect(find.text('الوحدات المطابقة'), findsOneWidget);
+    await tester.enterText(moduleSearch, 'مراجعة وصول السلطات');
+    await tester.pump();
     expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+    await tester.enterText(moduleSearch, 'السجلات المحلية');
+    await tester.pump();
     expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
