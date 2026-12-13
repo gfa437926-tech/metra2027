@@ -648,8 +648,15 @@ void main() {
     await tester.tap(find.byTooltip('مسح البحث'));
     await tester.pump();
 
+    // Clearing restores the full catalogue; the matching module may be below
+    // the viewport, so verify the count and scroll it into view before lookup.
+    expect(find.text('27 / 27'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('مراجعة وصول السلطات'),
+      280,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
-    expect(find.text('الرصد الزراعي'), findsOneWidget);
   });
 
 }
