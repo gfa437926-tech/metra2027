@@ -13,6 +13,7 @@ import '../forecast_centres/forecast_centre_screen.dart';
 import '../authorities/authority_access_screen.dart';
 import '../workspaces/department_workspace_screen.dart';
 import '../workspaces/ftn_communications_workspace_screen.dart';
+import '../workspaces/specialized_department_workspaces.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -980,9 +981,23 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
             .toList(growable: false),
       );
     }
-    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
-        .contains(module.workspace)) {
-      return _LegacyManagerWorkspaceScreen(module: module);
+    if (module.workspace == 'it_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.informationTechnology,
+        title: module.title,
+      );
+    }
+    if (module.workspace == 'telecom_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.communications,
+        title: module.title,
+      );
+    }
+    if (module.workspace == 'workshop_manager') {
+      return SpecializedDepartmentWorkspaceScreen(
+        kind: SpecializedDepartmentKind.workshop,
+        title: module.title,
+      );
     }
     if (module.workspace == 'local_records') {
       if (!(stationId?.trim().isNotEmpty ?? false)) {
