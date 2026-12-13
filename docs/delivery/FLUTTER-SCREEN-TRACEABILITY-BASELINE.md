@@ -118,3 +118,18 @@ The latest source revision in this addendum adds the network division chief and 
 - Branch: `fix/flutter-ci-regressions-2026-12-12`.
 - Database and authorization changes: none.
 - Operational acceptance: pending local PostgreSQL + API + Flutter trial, with an existing authorized account and approved station.
+
+
+### Workshop and maintenance manager UI expansion (2026-12-13)
+
+The existing `workshop_manager` workspace has been expanded with maintenance-specific workflow fields:
+- Equipment/asset identity and station location.
+- Maintenance order/reference.
+- Preventive, corrective, emergency, and calibration/inspection maintenance types.
+- Spare parts and materials required.
+- Post-repair / calibration test result.
+- Maintenance lifecycle statuses: request, inspection, waiting for part, repair, post-repair test, returned to service, out of service.
+- Priority choices include scheduled, normal, urgent, and critical impact on observations.
+- Dashboard labels distinguish completed maintenance work, equipment out of service, spare-part needs, and preventive maintenance.
+
+All controls that would read or change central incident/maintenance records remain disabled until an approved API contract and server-enforced permissions exist. These fields are UI readiness only; no central maintenance records are created, edited, or represented as live.
