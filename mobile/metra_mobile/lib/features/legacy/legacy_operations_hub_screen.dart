@@ -254,7 +254,7 @@ class _LegacyModule {
       return 'محلي على الجهاز — بلا مزامنة';
     }
     if (serverForm != null) return 'مرتبط بعقود الرصد الخادمية';
-    if (reportType != null) return 'تقارير تتطلب API الخادم';
+    if (reportType != null) return 'سجلات محلية — الأرشيف المركزي غير متاح';
     if (workspace == 'station_admin' || workspace == 'authority_access') {
       return 'إدارة عبر API وصلاحيات الخادم';
     }
