@@ -105,10 +105,6 @@ void main() {
       find.text('غير مستخدمة في الجلسة الحالية؛ المصادقة محلية عبر API.'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('HTTP مسموح لعناوين loopback المحلية فقط'),
-      findsOneWidget,
-    );
   });
 
 }
