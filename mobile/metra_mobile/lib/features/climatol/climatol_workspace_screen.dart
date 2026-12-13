@@ -97,11 +97,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
   }
 
   void _applyRefsAndNotes() {
-    final refs = _refStations.text
-        .split(RegExp(r'[\s,;]+'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final refs = _selectedReferenceStationIds.toList()..sort();
     setState(
       () => _draft = _draft.copyWith(
         referenceStationIds: refs,
