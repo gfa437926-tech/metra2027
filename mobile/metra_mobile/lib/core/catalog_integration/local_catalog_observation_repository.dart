@@ -211,11 +211,10 @@ class LocalCatalogObservationRepository
               : field.choicesByDependency[
                     values[field.visibleWhenField]?.toString()] ??
                   const <String>[];
-          if (allowedChoices.isNotEmpty && !allowedChoices.contains(text)) {
+          if (allowedChoices.isEmpty) {
+            errors[field.id] = 'لا توجد قائمة خيارات معتمدة لهذا الحقل؛ لا يمكن قبول قيمة حرة.';
+          } else if (!allowedChoices.contains(text)) {
             errors[field.id] = 'قيمة غير معتمدة في القائمة';
-          } else if (field.choicesByDependency.isNotEmpty &&
-              allowedChoices.isEmpty) {
-            errors[field.id] = 'لا توجد قائمة معتمدة لهذا الاختيار';
           }
         }
         continue;
