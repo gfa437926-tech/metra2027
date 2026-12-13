@@ -116,8 +116,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     super.initState();
     for (final field in widget.fields) {
       final initial = widget.initialValues[field.id];
-      if (field.kind == MetraFieldKind.choice &&
-          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+      if (field.kind == MetraFieldKind.choice) {
         final candidate = initial?.toString();
         final available = _effectiveChoices(field);
         _choices[field.id] =
@@ -152,9 +151,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       // A dependent choice is displayed while its parent is selected, but
       // its old value is invalidated whenever that parent changes. Do not
       // persist a null placeholder as if the user had supplied an answer.
-      if (field.kind == MetraFieldKind.choice &&
-          field.choicesByDependency.isNotEmpty &&
-          value == null) {
+      if (field.kind == MetraFieldKind.choice && value == null) {
         continue;
       }
       values[field.id] = value;
@@ -283,8 +280,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     if (field.kind == MetraFieldKind.boolean) {
       return _booleans[field.id] ?? false;
     }
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+    if (field.kind == MetraFieldKind.choice) {
       return _choices[field.id];
     }
     final value = _controllers[field.id]!.text.trim();
@@ -360,13 +356,15 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       );
     }
     final effectiveChoices = _effectiveChoices(field);
-    if (field.kind == MetraFieldKind.choice &&
-        (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+    if (field.kind == MetraFieldKind.choice) {
       return DropdownButtonFormField<String>(
         initialValue: _choices[field.id],
         decoration: InputDecoration(
           labelText: field.label,
           border: const OutlineInputBorder(),
+          helperText: effectiveChoices.isEmpty
+              ? 'لا توجد خيارات معتمدة لهذا الحقل حالياً'
+              : null,
         ),
         items: effectiveChoices
             .map((c) => DropdownMenuItem(
@@ -374,7 +372,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               child: Text(field.choiceLabels[c] ?? c),
             ))
             .toList(),
-        onChanged: (v) {
+        onChanged: effectiveChoices.isEmpty
+            ? null
+            : (v) {
           setState(() {
             _choices[field.id] = v;
             // Dependent selections are invalidated when their source changes.
@@ -386,9 +386,15 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           });
           _notifyValuesChanged();
         },
-        validator: (v) => field.required && (v == null || v.isEmpty)
-            ? 'هذا الحقل مطلوب'
-            : null,
+        validator: (v) {
+          if (field.required && (v == null || v.isEmpty)) {
+            return 'هذا الحقل مطلوب';
+          }
+          if (v != null && !effectiveChoices.contains(v)) {
+            return 'قيمة غير معتمدة في القائمة';
+          }
+          return null;
+        },
       );
     }
     return TextFormField(
