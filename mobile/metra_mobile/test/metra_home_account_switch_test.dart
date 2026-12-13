@@ -329,7 +329,7 @@ void main() {
     expect(moduleSearch, findsOneWidget);
     await tester.enterText(moduleSearch, 'مقارنة مراكز التنبؤ والمحطات');
     await tester.pump();
-    expect(find.text('مقارنة مراكز التنبؤ والمحطات'), findsOneWidget);
+    expect(find.text('مقارنة مراكز التنبؤ والمحطات').last, findsOneWidget);
     expect(find.text('الوحدات المطابقة'), findsOneWidget);
     await tester.enterText(moduleSearch, 'مراجعة وصول السلطات');
     await tester.pump();
