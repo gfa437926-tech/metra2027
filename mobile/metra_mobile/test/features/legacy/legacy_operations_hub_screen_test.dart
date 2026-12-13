@@ -625,9 +625,16 @@ void main() {
     final ftnCategory = find.byType(DropdownButtonFormField<String>).first;
     await tester.tap(ftnCategory);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('قمر صناعي').last);
+    await tester.tap(find.text('FTN / نقل ملفات').last);
     await tester.pumpAndSettle();
-    expect(find.text('القمر الصناعي — نوع النظام'), findsOneWidget);
+    expect(find.text('FTN — رمز المحطة / رابط الاتصال'), findsOneWidget);
+    expect(find.text('FTN — اتجاه النقل'), findsOneWidget);
+    expect(find.text('FTN — نوع الملف / النشرة'), findsOneWidget);
+    expect(find.text('FTN — مرجع الرسالة / اسم الملف'), findsOneWidget);
+    expect(find.text('FTN — وقت آخر نقل ناجح UTC'), findsOneWidget);
+    expect(find.text('FTN — نوع مشكلة النقل'), findsOneWidget);
+    expect(find.text('FTN — رمز الخطأ / رسالة النظام'), findsOneWidget);
+    expect(find.text('FTN — أثر المشكلة على وصول النشرات'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
