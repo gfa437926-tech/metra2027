@@ -54,8 +54,8 @@ main <- function(args) {
   for (pkg in c("jsonlite", "digest", "climatol"))
     if (!requireNamespace(pkg, quietly=TRUE))
       stop(paste0("required_R_package_missing_", pkg), call. = FALSE)
-  if (as.character(utils::packageVersion("climatol")) != "4.5-0")
-    stop("unsupported_climatol_package_version_expected_4.5-0", call. = FALSE)
+  if (as.character(utils::packageVersion("climatol")) != "4.5.0")
+    stop("unsupported_climatol_package_version_expected_4.5.0", call. = FALSE)
 
   manifest_path <- normalizePath(args[[1]], winslash="/", mustWork=TRUE)
   input_dir <- normalizePath(args[[2]], winslash="/", mustWork=TRUE)
