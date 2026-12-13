@@ -371,7 +371,7 @@ void main() {
       ),
     );
 
-    await _scrollUntilVisible(tester, find.text('لوحة المدير العام').first);
+    await _scrollUntilVisible(tester, find.text('لوحة المدير العام'));
 
     await tester.tap(find.text('لوحة المدير العام').first);
     await tester.pumpAndSettle();
