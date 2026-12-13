@@ -271,7 +271,10 @@ class _LegacyModule {
     if (workspace == 'forecast_centre') {
       return 'مقارنة جغرافية من دليل API فقط';
     }
-    if (workspace?.startsWith('department_') == true) {\n      return 'واجهة القسم — البيانات والإجراءات تنتظر عقود API والصلاحيات';\n    }\n    if (const {
+    if (workspace?.startsWith('department_') == true) {
+      return 'واجهة القسم — البيانات والإجراءات تنتظر عقود API والصلاحيات';
+    }
+    if (const {
       'it_manager',
       'telecom_manager',
       'workshop_manager',
@@ -847,7 +850,20 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (module.workspace?.startsWith('department_') == true) {\n      return DepartmentWorkspaceScreen(\n        title: module.title,\n        subtitle: module.subtitle,\n        icon: module.icon,\n        sections: module.sections\n            .map((section) => DepartmentWorkspaceSection(\n                  title: section,\n                  description: 'يتطلب بيانات موثقة وصلاحية خادمية قبل إتاحة التنفيذ.',\n                ))\n            .toList(growable: false),\n      );\n    }\n    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
+    if (module.workspace?.startsWith('department_') == true) {
+      return DepartmentWorkspaceScreen(
+        title: module.title,
+        subtitle: module.subtitle,
+        icon: module.icon,
+        sections: module.sections
+            .map((section) => DepartmentWorkspaceSection(
+                  title: section,
+                  description: 'يتطلب بيانات موثقة وصلاحية خادمية قبل إتاحة التنفيذ.',
+                ))
+            .toList(growable: false),
+      );
+    }
+    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
         .contains(module.workspace)) {
       return _LegacyManagerWorkspaceScreen(module: module);
     }
