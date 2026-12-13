@@ -124,6 +124,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    // Replacing the API client returns the workspace to the dashboard.
+    expect(find.text('جودة الرصد تبدأ من بيانات موثوقة'), findsOneWidget);
+    await tester.tap(find.text('نماذج الرصد'));
+    await tester.pump();
     expect(
       find.textContaining('اختر محطة أولاً من دليل المحطات'),
       findsOneWidget,
