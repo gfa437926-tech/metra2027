@@ -4,6 +4,8 @@
 from pathlib import Path
 import sys
 
+TOOLS_NS = "http://schemas.android.com/tools"
+
 
 def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
     marker = f'android:{name}="'
@@ -31,6 +33,40 @@ def _application_tag(content: str) -> tuple[int, int]:
     if application_end < 0:
         raise SystemExit("AndroidManifest.xml has an unterminated <application> element")
     return application_start, application_end
+
+
+def _set_tools_namespace(content: str) -> str:
+    manifest_start = content.find("<manifest")
+    if manifest_start < 0:
+        raise SystemExit("AndroidManifest.xml has no <manifest> element")
+    manifest_end = content.find(">", manifest_start)
+    if manifest_end < 0:
+        raise SystemExit("AndroidManifest.xml has an unterminated <manifest> element")
+    tag = content[manifest_start:manifest_end]
+    if "xmlns:tools=" not in tag:
+        tag += f' xmlns:tools="{TOOLS_NS}"'
+        content = content[:manifest_start] + tag + content[manifest_end:]
+    return content
+
+
+def _set_tools_replace(tag: str, value: str) -> str:
+    marker = 'tools:replace="'
+    if marker in tag:
+        prefix, remainder = tag.split(marker, 1)
+        existing, separator, suffix = remainder.partition('"')
+        if not separator:
+            raise SystemExit("Malformed tools:replace attribute")
+        entries = [item.strip() for item in existing.split(",") if item.strip()]
+        if value not in entries:
+            entries.append(value)
+        return prefix + marker + ",".join(entries) + '"' + suffix
+
+    trimmed = tag.rstrip()
+    closing = ""
+    if trimmed.endswith("/"):
+        trimmed = trimmed[:-1].rstrip()
+        closing = " /"
+    return trimmed + f' tools:replace="{value}"' + closing
 
 
 def harden_manifest(path: Path) -> None:
@@ -68,28 +104,29 @@ def harden_manifest(path: Path) -> None:
 def allow_debug_loopback_http(path: Path) -> None:
     """Allow HTTP in debug builds; ApiConfig separately restricts local mode to loopback."""
     content = path.read_text(encoding="utf-8")
-    manifest_start = content.find("<manifest")
-    if manifest_start < 0:
-        raise SystemExit("Debug AndroidManifest.xml has no <manifest> element")
-    manifest_end = content.find(">", manifest_start)
-    if manifest_end < 0:
-        raise SystemExit("Debug AndroidManifest.xml has an unterminated <manifest> element")
+    content = _set_tools_namespace(content)
 
     application_start = content.find("<application")
     if application_start < 0:
         closing_manifest = content.rfind("</manifest>")
         if closing_manifest < 0:
             raise SystemExit("Debug AndroidManifest.xml has no closing </manifest> element")
-        application = '\n    <application android:usesCleartextTraffic="true" />\n'
+        application = (
+            '\n    <application android:usesCleartextTraffic="true" '
+            'tools:replace="android:usesCleartextTraffic" />\n'
+        )
         content = content[:closing_manifest] + application + content[closing_manifest:]
     else:
         application_start, application_end = _application_tag(content)
         tag = content[application_start:application_end]
         tag = _set_boolean_attribute(tag, "usesCleartextTraffic", "true")
+        tag = _set_tools_replace(tag, "android:usesCleartextTraffic")
         content = content[:application_start] + tag + content[application_end:]
 
     if 'android:usesCleartextTraffic="true"' not in content:
         raise SystemExit("Failed to enable debug-only cleartext traffic")
+    if 'tools:replace="android:usesCleartextTraffic"' not in content:
+        raise SystemExit("Failed to declare the debug manifest merge override")
     path.write_text(content, encoding="utf-8")
 
 
