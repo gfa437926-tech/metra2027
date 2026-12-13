@@ -19,6 +19,7 @@ bad <- valid; bad$schemaVersion <- 2L; expect_error(bad, "unsupported_manifest_s
 # JSON schemaVersion is an integer, not a coercible string or a vector.
 bad <- valid; bad$schemaVersion <- "1"; expect_error(bad, "unsupported_manifest_schema_version")
 bad <- valid; bad$schemaVersion <- c(1L, 1L); expect_error(bad, "unsupported_manifest_schema_version")
+bad <- valid; bad$unexpected <- TRUE; expect_error(bad, "unsupported_manifest_field")
 # Reject out-of-range values before integer conversion can overflow.
 bad <- valid; bad$startYear <- 1e20; expect_error(bad, "invalid_year_range")
 cat("CLIMATOL worker manifest validation: PASS\n")
