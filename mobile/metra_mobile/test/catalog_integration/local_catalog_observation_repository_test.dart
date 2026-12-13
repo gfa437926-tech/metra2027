@@ -556,4 +556,25 @@ void main() {
     );
   });
 
+
+  test('rainfall local time rejects out-of-range clock values', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.rainfall,
+      stationId: 'station-a',
+      values: const {
+        'observationDate': '2026-12-12',
+        'localTime': '25:61',
+        'rainAmount': '000.0',
+        'snowDepth': '000',
+        'responsibilityAgreement': true,
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['localTime'],
+      contains('وقتاً صالحاً'),
+    );
+  });
+
 }
