@@ -138,9 +138,27 @@ class _CatalogObservationScreenState extends State<CatalogObservationScreen> {
 
   Future<void> _discardDraft() async {
     if (!_canDraft) return;
+    final store = ObservationDraftStore.instance;
+    final stationId = widget.stationId!.trim();
+    final formType = _draftFormType!;
+    final accountKey = store.activeAccountKey;
+    final generation = _formGeneration;
+    final draftAtConfirmation = store.get(stationId, formType);
     final confirmed = await ObservationDraftUi.confirmDiscard(context);
     if (!confirmed || !mounted) return;
-    ObservationDraftStore.instance.clear(widget.stationId!, _draftFormType!);
+
+    // The confirmation belongs to the exact account/station/form/draft that
+    // opened it. A station switch, account switch, or newer field edit while
+    // the dialog is open must never delete the newly visible draft.
+    if (stationId != widget.stationId?.trim() ||
+        formType != _draftFormType ||
+        accountKey != store.activeAccountKey ||
+        generation != _formGeneration ||
+        !identical(store.get(stationId, formType), draftAtConfirmation)) {
+      return;
+    }
+
+    store.clear(stationId, formType);
     setState(() {
       _draft = null;
       _formGeneration++;
