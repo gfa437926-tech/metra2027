@@ -158,7 +158,9 @@ void main() {
     expect(find.text('مرتبط بعقود الرصد الخادمية'), findsWidgets);
     expect(find.text('تقارير تتطلب API الخادم'), findsWidgets);
     expect(find.text('واجهة فقط — بانتظار عقود الخادم'), findsWidgets);
-    expect(find.text('قراءة/إدارة عبر API والصلاحيات'), findsWidgets);
+    expect(find.text('إدارة عبر API وصلاحيات الخادم'), findsWidgets);
+    expect(find.text('قراءة دليل المحطات عبر API'), findsOneWidget);
+    expect(find.text('مقارنة جغرافية من دليل API فقط'), findsOneWidget);
   });
 
   testWidgets('opens a module and clearly disables unverified data actions',
