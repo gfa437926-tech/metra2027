@@ -88,6 +88,49 @@ void main() {
     expect(LocalNotificationStore.instance.activeAccountKey, isNull);
   });
 
+  testWidgets('API client replacement clears the selected station context', (tester) async {
+    final firstApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'first-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    final secondApi = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'second-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(firstApi.close);
+    addTearDown(secondApi.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: firstApi, userId: 'account-a'),
+    ));
+    await tester.pump();
+    final directory = tester.widget<StationDirectoryScreen>(
+      find.byType(StationDirectoryScreen, skipOffstage: false),
+    );
+    directory.onStationSelected!(
+      '11111111-1111-4111-8111-111111111111',
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('الرصد').last);
+    await tester.pump();
+    expect(find.textContaining('نماذج محلية'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: secondApi, userId: 'account-a'),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      find.textContaining('اختر محطة أولاً من دليل المحطات'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('تعذر تحديد الحساب النشط'), findsNothing);
+  });
+
   testWidgets('account switch clears the previously selected station context',
       (tester) async {
     // Give the desktop navigation rail enough height for every destination.
