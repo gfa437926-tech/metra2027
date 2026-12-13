@@ -32,7 +32,9 @@ Future<void> _scrollUntilFound(WidgetTester tester, Finder finder) async {
   );
   final activeScrollables = scrollables.evaluate().where((element) {
     final state = (element as StatefulElement).state;
-    return state is ScrollableState && state.position.hasContentDimensions &&
+    return state is ScrollableState &&
+        state.position.axisDirection == AxisDirection.down &&
+        state.position.hasContentDimensions &&
         state.position.maxScrollExtent > 0;
   }).toList(growable: false);
   if (activeScrollables.isEmpty) {
