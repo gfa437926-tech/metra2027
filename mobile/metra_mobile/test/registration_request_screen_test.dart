@@ -124,6 +124,48 @@ void main() {
   );
 
   testWidgets(
+    'registration submission stays disabled when the server returns no roles',
+    (tester) async {
+      final api = MetraApiClient(
+        baseUrl: 'https://api.example.test',
+        accessTokenProvider: () async => 'access-token',
+        client: MockClient((request) async {
+          if (request.url.path == '/api/v1/registration-roles') {
+            return jsonOk([]);
+          }
+          if (request.url.path == '/api/v1/stations') {
+            return jsonOk([
+              {
+                'id': stationId,
+                'name_ar': 'محطة دمشق',
+                'station_type': 'automatic',
+                'operational_status': 'active',
+                'approval_status': 'approved',
+                'is_demo': false,
+              },
+            ]);
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: RegistrationRequestScreen(api: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('لا توجد أدوار تسجيل متاحة'), findsOneWidget);
+      final submit = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'إرسال طلب التسجيل'),
+      );
+      expect(submit.onPressed, isNull);
+      api.close();
+    },
+  );
+
+  testWidgets(
     'registration form fails closed when the station directory cannot load',
     (tester) async {
       final api = MetraApiClient(
