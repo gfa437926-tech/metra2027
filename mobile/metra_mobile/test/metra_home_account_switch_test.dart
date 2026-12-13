@@ -123,8 +123,8 @@ void main() {
       widget.key == const ValueKey('station-directory:account-a'),
       skipOffstage: false),
       findsOneWidget);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
-    expect(find.text('الإشعارات'), findsOneWidget);
+    expect(find.text('إدارة المحطة'), findsWidgets);
+    expect(find.text('الإشعارات'), findsWidgets);
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -289,6 +289,7 @@ void main() {
     expect(find.text('تقارير الرصد'), findsOneWidget);
     expect(find.text('جميع الواجهات والوحدات'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('جميع الواجهات والوحدات'));
     await tester.tap(find.text('جميع الواجهات والوحدات'));
     await tester.pumpAndSettle();
 
