@@ -153,3 +153,10 @@ The FTN manager route now opens a dedicated four-tab workspace rather than the g
 - Authorization, retry/reprocess safeguards, and audit requirements.
 
 All queue values are explicitly unavailable and all operational actions remain absent/disabled until a reviewed API contract, monitoring source, and server-side authorization checks exist. The screen does not run network probes, resend files, or fabricate transfer states.
+
+
+### FTN-specific fault form fields (2026-12-13)
+
+The local communications fault catalogue now includes a conditional **FTN / نقل ملفات** category with dedicated fields for station/link code, transfer direction, file/bulletin type, message/file reference, last successful transfer UTC, failure type, system error code/message, and operational impact on bulletin delivery. The existing Wi-Fi brand field is retained. The catalogue integrity test continues to enforce unique field IDs and valid conditional dependencies.
+
+These values are stored only through the existing device-local catalogue workflow. This does not add or imply a central incident endpoint, FTN queue API, or remote retry operation.
