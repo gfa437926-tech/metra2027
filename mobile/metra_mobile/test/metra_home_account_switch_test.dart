@@ -243,7 +243,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     final directory = tester.widget<StationDirectoryScreen>(
-      find.byType(StationDirectoryScreen),
+      find.byType(StationDirectoryScreen, skipOffstage: false),
     );
     directory.onStationSelected!(
       '11111111-1111-4111-8111-111111111111',
