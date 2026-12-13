@@ -466,9 +466,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('أرشفة محلية'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
 
@@ -479,9 +477,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('استعادة'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(store.getById(record.id)?.status.name, 'localSaved');
   });
@@ -497,9 +493,7 @@ void main() {
       values: const {'depth_5cm': 18.2},
     );
     await tester.pump();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -520,9 +514,7 @@ void main() {
     expect(store.getById(record.id), isNotNull);
     await tester.tap(find.text('حذف محلياً'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(store.getById(record.id), isNull);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
