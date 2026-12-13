@@ -113,6 +113,60 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  windows-local-postgres-scripts:
+    name: Windows local PostgreSQL setup scripts
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse Windows setup scripts and verify local SQL paths
+        shell: pwsh
+        run: |
+          $scripts = @(
+            'scripts/local-postgres/create-database.ps1',
+            'scripts/local-postgres/setup-runtime-role.ps1',
+            'scripts/local-postgres/verify-database.ps1'
+          )
+          foreach ($script in $scripts) {
+            $path = Join-Path $PWD $script
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Missing Windows setup script: $path"
+            }
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $path, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              throw "PowerShell syntax errors in $script: $($errors | Out-String)"
+            }
+          }
+          $sql = Join-Path $PWD 'database/local/000_create_metra_local.sql'
+          if (-not (Test-Path -LiteralPath $sql -PathType Leaf)) {
+            throw "Windows database bootstrap SQL path did not resolve: $sql"
+          }
+      - name: Verify remote hosts are rejected before PostgreSQL access
+        shell: pwsh
+        run: |
+          $checks = @(
+            @{ Path = 'scripts/local-postgres/create-database.ps1'; Host = 'db.example.com' },
+            @{ Path = 'scripts/local-postgres/setup-runtime-role.ps1'; Host = '10.0.0.8' },
+            @{ Path = 'scripts/local-postgres/verify-database.ps1'; Host = 'localhost' }
+          )
+          foreach ($check in $checks) {
+            $rejected = $false
+            try {
+              & (Join-Path $PWD $check.Path) -HostName $check.Host -WhatIf
+            }
+            catch {
+              if ($_.Exception.Message -notmatch 'Refusing') { throw }
+              $rejected = $true
+            }
+            if (-not $rejected) {
+              throw "The local-only host guard did not reject $($check.Host) in $($check.Path)."
+            }
+          }
+
   ios:
     name: Flutter iOS build (unsigned validation)
     runs-on: macos-latest
