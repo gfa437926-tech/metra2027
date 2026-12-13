@@ -99,15 +99,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('عامل CLIMATOL الأولي موجود — غير مربوط بالتطبيق'), findsOneWidget);
-      await _scrollUntilFound(
-        tester,
-        find.text('إرسال مهمة التجانس إلى المحرك'),
-      );
-      final engineButton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'إرسال مهمة التجانس إلى المحرك'),
-      );
-      expect(engineButton.onPressed, isNull);
 
+      // The reference-station section appears before the run control in the
+      // same ListView, so exercise it first while scrolling forward.
       await _scrollUntilFound(tester, find.text('محطة مرجعية معتمدة'));
       expect(find.text('محطة مرجعية معتمدة'), findsOneWidget);
       expect(find.text('المحطة الحالية'), findsNothing);
@@ -118,8 +112,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile).first);
       await tester.pump();
-
       expect(find.text('مرجعية: $approvedReferenceId'), findsOneWidget);
+
+      await _scrollUntilFound(
+        tester,
+        find.text('إرسال مهمة التجانس إلى المحرك'),
+      );
+      final engineButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'إرسال مهمة التجانس إلى المحرك'),
+      );
+      expect(engineButton.onPressed, isNull);
     },
   );
 }
