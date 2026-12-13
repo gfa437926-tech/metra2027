@@ -396,7 +396,12 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                         ),
                       ),
                     FilledButton.icon(
-                      onPressed: _submitting ? null : _submit,
+                      onPressed: _submitting ||
+                              _loadingStations ||
+                              _stationError != null ||
+                              _stations.isEmpty
+                          ? null
+                          : _submit,
                       icon: _submitting
                           ? const SizedBox(
                               width: 18,
