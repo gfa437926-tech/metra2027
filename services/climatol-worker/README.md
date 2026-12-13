@@ -53,6 +53,17 @@ Rscript services/climatol-worker/run_climatol.R .\job-manifest.json .\private-jo
 
 The output directory must be empty and separate from the input directory. The worker copies both input files, runs climatol::homogen(test="snht") in the output directory, and writes metra-worker-result.json with output file names, byte lengths, SHA-256 hashes, engine version, warnings, and review flags.
 
+## Windows local setup
+
+From the repository root in PowerShell:
+
+```powershell
+.\services\climatol-worker\scripts\install-runtime.ps1
+.\services\climatol-worker\scripts\run-worker.ps1 -Manifest .\job-manifest.json -InputDirectory .\private-job-input -OutputDirectory .\private-job-output
+```
+
+The Windows runner enforces an empty output folder and a configurable process timeout (60 minutes by default). Standard output/error logs are written beside the output folder, not inside it.
+
 A successful worker run is not an approved operational result. It does not publish corrected observations, replace source data, create a METRA job record, or approve any break/correction. Human review and a server-side, permission-checked API are required before any result can be adopted.
 
 ## Tests
