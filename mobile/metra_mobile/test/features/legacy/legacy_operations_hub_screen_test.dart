@@ -467,6 +467,15 @@ void main() {
     await _scrollUntilVisible(tester, find.text('السجلات المحلية'));
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('السجلات المحلية'), findsOneWidget);
+    expect(LocalCatalogRecordStore.instance.isLoaded, isTrue);
+    expect(
+      LocalCatalogRecordStore.instance.lastPersistError,
+      isNull,
+      reason: LocalCatalogRecordStore.instance.lastPersistError,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
     await _scrollUntilVisible(tester, find.text('تخزين محلي خاص بالحساب والمحطة'));
     expect(find.text('تخزين محلي خاص بالحساب والمحطة'), findsOneWidget);
