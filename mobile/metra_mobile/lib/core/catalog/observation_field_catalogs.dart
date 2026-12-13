@@ -1047,6 +1047,13 @@ class ObservationFieldCatalogs {
       visibleWhenField: 'deviceCategory',
       visibleWhenValues: ['واي فاي']),
     MetraObservationField(
+      catalogId: 'FLD-FAULT_TELECOM-021',
+      id: 'wifiBrand',
+      label: 'الواي فاي — العلامة التجارية',
+      kind: MetraFieldKind.text,
+      visibleWhenField: 'deviceCategory',
+      visibleWhenValues: ['واي فاي']),
+    MetraObservationField(
       catalogId: 'FLD-FAULT_TELECOM-022',
       id: 'ftnStationLinkCode',
       label: 'FTN — رمز المحطة / رابط الاتصال',
