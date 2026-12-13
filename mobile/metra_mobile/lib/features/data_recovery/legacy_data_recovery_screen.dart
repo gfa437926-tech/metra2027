@@ -211,7 +211,7 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
                         color: Color(0xFF9A6700),
                       ),
                       title: const Text(
-                        'بيانات حجرية على هذا الجهاز فقط',
+                        'بيانات محلية غير منسوبة على هذا الجهاز فقط',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle: Text(
@@ -257,7 +257,7 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
                   if (records.isEmpty)
                     const Card(
                       child: ListTile(
-                        title: Text('لا توجد سجلات حجرية'),
+                        title: Text('لا توجد سجلات غير منسوبة'),
                         subtitle: Text('كل السجلات المحلية منسوبة أو غير موجودة.'),
                       ),
                     )
@@ -292,7 +292,7 @@ class _LegacyDataRecoveryScreenState extends State<LegacyDataRecoveryScreen> {
                   if (drafts.isEmpty)
                     const Card(
                       child: ListTile(
-                        title: Text('لا توجد مسودات حجرية'),
+                        title: Text('لا توجد مسودات غير منسوبة'),
                       ),
                     )
                   else
