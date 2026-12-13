@@ -445,6 +445,14 @@ void main() {
     expect(find.text('نسبة تقدم الإصلاح'), findsOneWidget);
     expect(find.text('الفني المسؤول'), findsOneWidget);
     expect(find.text('تاريخ الإصلاح المتوقع'), findsOneWidget);
+    expect(find.text('رقم أمر الصيانة / مرجع الإحالة'), findsOneWidget);
+    expect(find.text('نوع الصيانة'), findsOneWidget);
+    expect(find.text('وقائية'), findsOneWidget);
+    expect(find.text('قطع الغيار والمواد المطلوبة'), findsOneWidget);
+    expect(find.text('نتيجة الاختبار بعد الإصلاح / المعايرة'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إدارة البلاغات').first);
   });
 
 
