@@ -122,7 +122,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-android-runner-org-metra2027-mobile
-          path: mobile/metra_mobile/android/
+          path: |
+            mobile/metra_mobile/android/app/build.gradle.kts
+            mobile/metra_mobile/android/app/src/**
+            mobile/metra_mobile/android/build.gradle.kts
+            mobile/metra_mobile/android/gradle.properties
+            mobile/metra_mobile/android/gradle/**
+            mobile/metra_mobile/android/gradlew
+            mobile/metra_mobile/android/gradlew.bat
+            mobile/metra_mobile/android/settings.gradle.kts
           if-no-files-found: warn
           retention-days: 14
       - name: Upload Android release smoke APK
@@ -255,7 +263,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: metra-mobile-ios-runner-org-metra2027-mobile
-          path: mobile/metra_mobile/ios/
+          path: |
+            mobile/metra_mobile/ios/Flutter/AppFrameworkInfo.plist
+            mobile/metra_mobile/ios/Flutter/Debug.xcconfig
+            mobile/metra_mobile/ios/Flutter/Release.xcconfig
+            mobile/metra_mobile/ios/Runner/**
+            mobile/metra_mobile/ios/Runner.xcodeproj/**
+            mobile/metra_mobile/ios/Runner.xcworkspace/**
+            mobile/metra_mobile/ios/RunnerTests/**
           if-no-files-found: warn
           retention-days: 14
       - name: Upload available unsigned iOS validation artifact
