@@ -21,15 +21,15 @@ try {
     }
 
     $checks = @(
-        @{ Name = 'create-database'; Path = (Join-Path $scriptRoot 'create-database.ps1'); Args = @('-HostName', '127.0.0.1', '-WhatIf') },
-        @{ Name = 'setup-runtime-role'; Path = (Join-Path $scriptRoot 'setup-runtime-role.ps1'); Args = @('-HostName', '127.0.0.1', '-WhatIf') },
-        @{ Name = 'verify-database'; Path = (Join-Path $scriptRoot 'verify-database.ps1'); Args = @('-HostName', '127.0.0.1') },
-        @{ Name = 'verify-local-trial'; Path = (Join-Path $scriptRoot 'verify-local-trial.ps1'); Args = @('-HostName', '127.0.0.1', '-BootstrapUserId', '11111111-1111-4111-8111-111111111111', '-StationId', '22222222-2222-4222-8222-222222222222') }
+        @{ Name = 'create-database'; Path = (Join-Path $scriptRoot 'create-database.ps1'); Args = @{ HostName = '127.0.0.1'; WhatIf = $true } },
+        @{ Name = 'setup-runtime-role'; Path = (Join-Path $scriptRoot 'setup-runtime-role.ps1'); Args = @{ HostName = '127.0.0.1'; WhatIf = $true } },
+        @{ Name = 'verify-database'; Path = (Join-Path $scriptRoot 'verify-database.ps1'); Args = @{ HostName = '127.0.0.1' } },
+        @{ Name = 'verify-local-trial'; Path = (Join-Path $scriptRoot 'verify-local-trial.ps1'); Args = @{ HostName = '127.0.0.1'; BootstrapUserId = '11111111-1111-4111-8111-111111111111'; StationId = '22222222-2222-4222-8222-222222222222' } }
     )
 
     foreach ($check in $checks) {
-        $arguments = $check.Args
-        & $check.Path @arguments
+        $argumentMap = $check.Args
+        & $check.Path @argumentMap
         if ($LASTEXITCODE -ne 0) {
             throw "$($check.Name) returned a non-zero native exit code."
         }
