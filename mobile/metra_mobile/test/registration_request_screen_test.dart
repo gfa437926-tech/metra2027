@@ -76,6 +76,7 @@ void main() {
       await tester.pump();
       final submit = find.widgetWithText(FilledButton, 'إرسال طلب التسجيل');
       await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
       await tester.tap(submit);
       await tester.pumpAndSettle();
 
