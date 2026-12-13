@@ -24,9 +24,12 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   final _father = TextEditingController();
   final _last = TextEditingController();
   final _phone = TextEditingController();
-  final _stationId = TextEditingController();
 
   List<Map<String, dynamic>> _roles = const [];
+  List<StationDirectoryItem> _stations = const [];
+  String? _selectedStationId;
+  String? _stationError;
+  bool _loadingStations = true;
   String? _roleCode;
   bool _loadingRoles = true;
   bool _submitting = false;
@@ -38,6 +41,7 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
   void initState() {
     super.initState();
     _loadRoles();
+    _loadStations();
   }
 
   @override
@@ -46,7 +50,6 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     _father.dispose();
     _last.dispose();
     _phone.dispose();
-    _stationId.dispose();
     super.dispose();
   }
 
@@ -78,9 +81,50 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     }
   }
 
+  Future<void> _loadStations() async {
+    setState(() {
+      _loadingStations = true;
+      _stationError = null;
+    });
+    try {
+      final stations = await widget.api.getAllStationDirectory();
+      if (!mounted) return;
+      setState(() {
+        _stations = stations;
+        _loadingStations = false;
+        if (_selectedStationId != null &&
+            !stations.any((station) => station.id == _selectedStationId)) {
+          _selectedStationId = null;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingStations = false;
+        _stationError = MetraErrorPresenter.messageFor(error);
+        _selectedStationId = null;
+      });
+    }
+  }
+
+  String _stationLabel(StationDirectoryItem station) {
+    final type = switch (station.stationType) {
+      'classic' => 'كلاسيكية',
+      'automatic' => 'آلية',
+      'synoptic' => 'سينوبتيكية',
+      _ => station.stationType,
+    };
+    final code = station.localCode.trim();
+    return code.isEmpty
+        ? '${station.nameArabic} · $type'
+        : '${station.nameArabic} · $code · $type';
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
+    final stationId = _selectedStationId;
+    if (stationId == null || stationId.isEmpty) return;
     if (!_terms) {
       setState(() => _error = 'يجب الموافقة على شروط الاستخدام المعتمدة.');
       return;
@@ -96,14 +140,14 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
     });
     try {
       final key =
-          'reg-${DateTime.now().toUtc().millisecondsSinceEpoch}-${_stationId.text.trim()}';
+          'reg-${DateTime.now().toUtc().millisecondsSinceEpoch}-$stationId';
       await widget.api.submitRegistrationRequest(
         firstName: _first.text.trim(),
         fatherName: _father.text.trim(),
         lastName: _last.text.trim(),
         phone: _phone.text.trim(),
         roleCode: _roleCode!,
-        stationId: _stationId.text.trim(),
+        stationId: stationId,
         idempotencyKey: key.length > 128 ? key.substring(0, 128) : key,
       );
       if (!mounted) return;
@@ -194,15 +238,65 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                       validator: RegistrationFieldRules.phone,
                     ),
                     const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _stationId,
-                      decoration: const InputDecoration(
-                        labelText: 'معرف المحطة (UUID)',
-                        border: OutlineInputBorder(),
-                        helperText: 'استخدم المعرف من دليل المحطات بعد اعتماده',
+                    if (_loadingStations)
+                      MetraAsyncStatePanel.loading(
+                        message: 'جاري تحميل المحطات من الدليل…',
+                      )
+                    else if (_stationError != null)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.cloud_off_outlined),
+                          title: const Text('تعذر تحميل دليل المحطات'),
+                          subtitle: Text(_stationError!),
+                          trailing: IconButton(
+                            tooltip: 'إعادة المحاولة',
+                            onPressed: _loadStations,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                        ),
+                      )
+                    else if (_stations.isEmpty)
+                      const Card(
+                        child: ListTile(
+                          leading: Icon(Icons.location_off_outlined),
+                          title: Text('لا توجد محطات متاحة للاختيار'),
+                          subtitle: Text(
+                            'لا يمكن إرسال طلب تسجيل دون اختيار محطة موجودة في دليل الخادم.',
+                          ),
+                        ),
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(_selectedStationId),
+                        initialValue: _selectedStationId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'المحطة المطلوبة',
+                          border: OutlineInputBorder(),
+                          helperText: 'اختر محطة من دليل METRA المعتمد',
+                        ),
+                        items: [
+                          for (final station in _stations)
+                            DropdownMenuItem<String>(
+                              value: station.id,
+                              child: Text(
+                                _stationLabel(station),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _submitting
+                            ? null
+                            : (value) => setState(() {
+                                  _selectedStationId = value;
+                                  _error = null;
+                                  _success = null;
+                                }),
+                        validator: (value) =>
+                            value == null || value.isEmpty
+                                ? 'اختر محطة من الدليل.'
+                                : null,
                       ),
-                      validator: RegistrationFieldRules.stationId,
-                    ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: _roleCode,
@@ -261,9 +355,21 @@ class _RegistrationRequestScreenState extends State<RegistrationRequestScreen> {
                         _submitting ? 'جاري الإرسال…' : 'إرسال طلب التسجيل',
                       ),
                     ),
-                    TextButton(
-                      onPressed: _loadingRoles ? null : _loadRoles,
-                      child: const Text('تحديث قائمة الأدوار'),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: _loadingRoles ? null : _loadRoles,
+                          child: const Text('تحديث قائمة الأدوار'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _loadingStations || _submitting
+                              ? null
+                              : _loadStations,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('تحديث المحطات'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
