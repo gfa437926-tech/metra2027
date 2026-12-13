@@ -88,7 +88,7 @@ This addendum supersedes older "not found" statements above where current source
 
 ### Current Flutter interface inventory
 
-The operations directory in `mobile/metra_mobile/lib/features/legacy/legacy_operations_hub_screen.dart` currently registers **35 modules**:
+The operations directory in `mobile/metra_mobile/lib/features/legacy/legacy_operations_hub_screen.dart` currently registers **36 modules**:
 
 | Area | Flutter interfaces |
 |---|---|
@@ -174,12 +174,12 @@ These values are stored only through the existing device-local catalogue workflo
 | FTN transfer faults | Dedicated FTN category in telecom fault catalogue | Device-local capture with FTN-specific conditional fields |
 | IT faults | IT fault catalogue | Device-local capture |
 | General manager | StationAdministrationScreen (users, registration requests, observation queue, audit) | Uses existing API methods and server authorization |
-| Station chief / general auditor | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; central data/actions gated |
-| Network division chief | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; no invented monitoring source |
-| Observation manager / climate manager / system manager | DepartmentWorkspaceScreen role-specific sections | UI workflow shell; central data/actions gated |
+| Station chief / general auditor | RoleDepartmentWorkspaceScreen with role-specific responsibilities, workflow and governance | UI workflow shell; central data/actions gated |
+| Network division chief | RoleDepartmentWorkspaceScreen with network-specific workflow and governance | UI workflow shell; no invented monitoring source |
+| Observation manager / climate manager / system manager | RoleDepartmentWorkspaceScreen with role-specific responsibilities, workflow and governance | UI workflow shell; central data/actions gated |
 | FTN manager | FtnCommunicationsWorkspaceScreen (overview, queues, links, governance) | Dedicated UI; queue/diagnostics/retry remain gated |
 | Network department | Existing station directory/network manager | Existing station-directory API |
-| Communications / IT / workshop | Existing manager workspaces | Detailed UI shells and local form preparation; central incident API unavailable |
+| Communications / IT / workshop | SpecializedDepartmentWorkspaceScreen with four department tabs | Department-specific workflow shells; central incident API unavailable |
 | Observation, climate, agriculture, rainfall, soil, phenomena, climate analysis reports | ObservationReportsScreen | Device-local reports for rainfall/soil/agriculture/hourly climate; central report queries remain unavailable where no approved contract exists |
 | Station directory | Station directory screen | Existing station-directory API |
 | Forecast-centre comparison | ForecastCentreScreen | Existing forecast-centre catalogue/distance source |
@@ -203,3 +203,9 @@ These screens are department-specific workflow maps, not live incident managemen
 The auditor, station chief, observation division manager, climate division manager, system/authority manager, network chief, and observation-equipment fault workspaces now have role-specific responsibility areas, workflow stages, and governance controls. Each uses a four-tab layout (home, role responsibilities, workflow, governance) and explicitly distinguishes its target workflow from live server data.
 
 No live review queue, station KPI, climate result, system permission, network health metric, or equipment repair status is fabricated. Central decisions, access changes, assignment, approvals, and exports remain server-authorized operations and are unavailable until the relevant API contract and permission checks are reviewed and implemented.
+
+### Inventory correction and routing verification (2026-12-13)
+
+The current operations hub source registers **36 modules** (not 35). Widget inventory tests assert all 36 module titles. The seven leadership/assurance roles are routed to RoleDepartmentWorkspaceScreen; IT, communications, and workshop managers are routed to SpecializedDepartmentWorkspaceScreen; FTN management uses its dedicated workspace. The general manager route opens StationAdministrationScreen, while the network/stations route opens the API-backed station directory manager.
+
+This is a routing and interface-coverage confirmation only. It does not upgrade any UI-only module into a server-backed workflow or imply local Windows end-to-end acceptance.
