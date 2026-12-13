@@ -14,6 +14,7 @@ import '../authorities/authority_access_screen.dart';
 import '../workspaces/department_workspace_screen.dart';
 import '../workspaces/ftn_communications_workspace_screen.dart';
 import '../workspaces/specialized_department_workspaces.dart';
+import '../workspaces/role_department_workspaces.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -967,6 +968,26 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (module.workspace == 'department_ftn_manager') {
       return const FtnCommunicationsWorkspaceScreen();
+    }
+    final roleKind = switch (module.workspace) {
+      'department_auditor' => RoleDepartmentKind.auditor,
+      'department_station_chief' => RoleDepartmentKind.stationChief,
+      'department_observation_manager' => RoleDepartmentKind.observationManager,
+      'department_climate_manager' => RoleDepartmentKind.climateManager,
+      'department_system_manager' => RoleDepartmentKind.systemManager,
+      'department_network_chief' => RoleDepartmentKind.networkChief,
+      'department_observation_equipment_faults' =>
+        RoleDepartmentKind.observationEquipmentFaults,
+      _ => null,
+    };
+    if (roleKind != null) {
+      return RoleDepartmentWorkspaceScreen(
+        kind: roleKind,
+        title: module.title,
+        subtitle: module.subtitle,
+        icon: module.icon,
+        sections: module.sections,
+      );
     }
     if (module.workspace?.startsWith('department_') == true) {
       return DepartmentWorkspaceScreen(
