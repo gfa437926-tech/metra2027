@@ -737,6 +737,7 @@ void main() {
       formType: 'rainfall',
       values: const {'rainAmount': '7'},
     );
+    expect(await store.flush(), isTrue);
     await tester.pump();
     expect(find.text('عدد السجلات المطابقة: 1'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والبحث.'), findsNothing);
