@@ -439,6 +439,9 @@ void main() {
     await _scrollUntilVisible(tester, find.text('إدارة الورش والصيانة'));
     await tester.tap(find.text('إدارة الورش والصيانة'));
     await tester.pumpAndSettle();
+    expect(find.text('خطة الصيانة الوقائية والاستحقاقات القادمة'), findsOneWidget);
+    expect(find.text('الأجهزة خارج الخدمة وتأثيرها على الرصد'), findsOneWidget);
+    expect(find.text('قطع الغيار والمواد المطلوبة والمتاحة'), findsOneWidget);
     await tester.tap(find.text('إدارة البلاغ'));
     await tester.pumpAndSettle();
 
