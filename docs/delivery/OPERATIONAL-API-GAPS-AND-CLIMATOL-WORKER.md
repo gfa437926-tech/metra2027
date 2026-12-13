@@ -22,7 +22,7 @@ Adding routes or tables without these contracts would create an invented persist
 
 The baseline Flutter CLIMATOL screen only builds a local JSON draft and QC checklist. It has no API submission, no R worker, and no output/result lifecycle.
 
-This branch adds services/climatol-worker: a CLI worker pinned to CRAN climatol 4.5.0, with strict manifest validation, native .dat/.est staging into a fresh output directory, execution through climatol::homogen(test="snht"), and SHA-256 output inventory. It never edits source files or publishes corrections.
+This branch adds services/climatol-worker: a CLI worker pinned to CRAN climatol 4.5-0, with strict manifest validation, native .dat/.est staging into a fresh output directory, execution through climatol::homogen(test="snht"), and SHA-256 output inventory. It never edits source files or publishes corrections.
 
 It is a worker foundation, not a production integration. METRA export mapping, station metadata mapping, API job lifecycle, worker hosting, queue, cancellation/resource controls, review workflow, and scientific validation remain outstanding.
 
