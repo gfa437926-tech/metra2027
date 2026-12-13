@@ -8,8 +8,11 @@ allowed_variables <- c("TX", "TN", "TM", "RR", "RH", "SLP", "FF", "SS")
 validate_manifest <- function(x) {
   required <- c("schemaVersion", "jobId", "stationId", "variableCode",
                 "frequency", "startYear", "endYear")
-  if (!is.list(x) || !all(required %in% names(x)))
+  if (!is.list(x) || is.null(names(x)) || anyDuplicated(names(x)) ||
+      !all(required %in% names(x)))
     stop("manifest_missing_required_fields", call. = FALSE)
+  if (any(!names(x) %in% required))
+    stop("unsupported_manifest_field", call. = FALSE)
   if (!is.numeric(x$schemaVersion) || length(x$schemaVersion) != 1L ||
       !is.finite(x$schemaVersion) || x$schemaVersion != 1)
     stop("unsupported_manifest_schema_version", call. = FALSE)
