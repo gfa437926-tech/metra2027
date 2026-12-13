@@ -11,7 +11,7 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 - The client does not contain production API credentials. Configuration is supplied at build time.
 - Local catalogue records and local notifications remain device-local features. They are not server synchronization, push delivery, or an operational server archive. The local station-catalogue review provider is not implemented and fails closed.
 - Local authentication currently supports one configured bootstrap identity; it is not a multi-user local signup/login system.
-- CLIMATOL currently provides job setup/QC preparation only. It does not claim to run the R homogenization engine.
+- CLIMATOL now has a separately validated Windows worker foundation that invokes the pinned R `climatol` engine on a narrow, validated manifest and preserves source inputs. This worker is not yet integrated with Flutter job submission, an API queue, durable result retrieval, reviewer acceptance, or production export. It is not evidence that METRA operational datasets have passed scientific acceptance.
 - Forecast-only screens are excluded from the METRA observation workflow and main navigation; METRA is for observation collection, validation, review, reporting and archiving.
 - Server-side permissions and validation remain authoritative. The client fails closed when identity or configuration is missing.
 
@@ -153,3 +153,18 @@ This section supersedes every earlier candidate, run, and artifact reference in 
 - The Android runner source is generated in CI and remains separate from the Flutter source tree; it is not committed under `mobile/metra_mobile/android/`.
 - CI has not performed a real Windows workstation end-to-end trial against the operator's PostgreSQL installation, local .NET API, and Android emulator. Actual login, persistence, station permissions, and operational workflows still require that integrated trial.
 - Local mode remains a development baseline: one configured bootstrap identity, and only the documented Npgsql-backed workflows. Station catalogue review and other explicitly unavailable modules remain fail-closed/UI-only. No production signing, deployment, or NITC acceptance is implied.
+
+
+## Latest verified PR #81 candidate — 2026-12-13
+
+This section supersedes earlier PR #78/PR #81 candidate, run, and artifact references above for the current delivery branch.
+
+- Current PR: [#81](https://github.com/gfa437926-tech/metra2027/pull/81), branch `feature/climatol-worker-foundation-2026-12-13`, base `fix/flutter-ci-regressions-2026-12-12`. PR remains open and draft; it has not been merged.
+- Candidate commit: `21a786f00f67d865fe9b50e30f46422a1ef8dbc9`.
+- Client CI [49139508967](https://github.com/gfa437926-tech/metra2027/actions/runs/49139508967): **success**. Windows local PostgreSQL setup-script checks, Flutter analyze/tests, Flutter Web/Android build, and unsigned iOS validation jobs all succeeded.
+- CLIMATOL worker CI [49139508963](https://github.com/gfa437926-tech/metra2027/actions/runs/49139508963): **success**. Windows smoke and worker contract/validation jobs succeeded.
+- Exact-head Client CI artifacts (GitHub reported unexpired at verification): Android local Debug APK `16686971701`; Android Release smoke APK `16686503475`; Flutter Web smoke build `16686403836`; unsigned iOS app `16687495307`; Android runner source `16686473594`; iOS runner source `16686609867`; Flutter test diagnostics `16686487918`. Download only from Client CI run `49139508967`.
+- Android Release smoke uses template signing only. Android Debug is a local-loopback development build. iOS output is unsigned. None is a production-signed/store-ready release.
+- The CLIMATOL worker validates a constrained manifest, stages and hashes input copies, runs the pinned R homogenization engine, records outputs/metadata, and verifies source inputs remain unchanged. CI success validates the worker fixture and contract, not the scientific acceptance of METRA datasets or end-to-end integration with the Flutter/API workflow.
+- CI does not establish that PostgreSQL is installed/configured on the operator's Windows workstation, nor does it prove a real Android-emulator/API/database login and persistence round trip.
+- Remaining release gates include committing/reviewing native runner projects, real local PostgreSQL end-to-end acceptance, closing the documented local-provider and multi-user-auth gaps, integrating CLIMATOL job orchestration and reviewed result lifecycle, production signing, staging acceptance, deployment/monitoring/backup, and NITC hosting acceptance.
