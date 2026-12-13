@@ -29,3 +29,34 @@ jobs:
         run: Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worker/run_climatol.R
       - name: Execute CLIMATOL against its documented package fixture
         run: Rscript services/climatol-worker/tests/smoke_climatol_engine.R services/climatol-worker/run_climatol.R
+
+  windows-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "release"
+      - name: Install pinned CLIMATOL runtime
+        run: |
+          install.packages(c("jsonlite", "digest", "climatol"), repos="https://cloud.r-project.org")
+          stopifnot(as.character(packageVersion("climatol")) == "4.5.0")
+        shell: Rscript {0}
+      - name: Validate Windows runner scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "services/climatol-worker/scripts/install-runtime.ps1",
+            "services/climatol-worker/scripts/run-worker.ps1"
+          )
+          foreach ($file in $files) {
+            [scriptblock]::Create((Get-Content -LiteralPath $file -Raw)) | Out-Null
+          }
+      - name: Validate manifest and execute CLIMATOL engine fixture
+        shell: pwsh
+        run: |
+          Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worker/run_climatol.R
+          if ($LASTEXITCODE -ne 0) { throw "Manifest tests failed." }
+          Rscript services/climatol-worker/tests/smoke_climatol_engine.R services/climatol-worker/run_climatol.R
+          if ($LASTEXITCODE -ne 0) { throw "CLIMATOL engine smoke test failed." }
