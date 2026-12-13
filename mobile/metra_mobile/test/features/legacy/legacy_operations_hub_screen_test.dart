@@ -590,6 +590,19 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('بلاغ أعطال FTN ونقل الملفات').first);
+    await tester.tap(find.text('بلاغ أعطال FTN ونقل الملفات').first);
+    await tester.pumpAndSettle();
+    expect(find.text('فئة جهاز الاتصالات'), findsOneWidget);
+    final ftnCategory = find.byType(DropdownButtonFormField<String>).first;
+    await tester.tap(ftnCategory);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مودم اتصالات').last);
+    await tester.pumpAndSettle();
+    expect(find.text('المودم — نوع الاتصال'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('بلاغات تقنية المعلومات').first);
     await tester.tap(find.text('بلاغات تقنية المعلومات').first);
     await tester.pumpAndSettle();
