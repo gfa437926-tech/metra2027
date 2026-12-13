@@ -248,7 +248,9 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     ),
                     title: const Text('اتصال واجهة البرمجة (API)'),
                     subtitle: Text(
-                      apiOk ? 'مُعد عبر METRA_API_BASE_URL (HTTPS فقط)' : 'غير مُعد — مرّر --dart-define=METRA_API_BASE_URL=https://…',
+                      apiOk
+                          ? 'مُعد عبر METRA_API_BASE_URL؛ HTTP مسموح لعناوين loopback المحلية فقط'
+                          : 'غير مُعد — مرّر --dart-define=METRA_API_BASE_URL=https://…',
                     ),
                   ),
                   const Divider(height: 1),
@@ -263,9 +265,11 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                     ),
                     title: const Text('مصادقة Supabase'),
                     subtitle: Text(
-                      supabaseOk
-                          ? 'مُعدة بمفتاح النشر العام فقط (لا Service Role في العميل)'
-                          : 'غير مُعدة — يتطلب METRA_SUPABASE_URL وPUBLISHABLE_KEY',
+                      widget.localAuthMode
+                          ? 'غير مستخدمة في الجلسة الحالية؛ المصادقة محلية عبر API.'
+                          : supabaseOk
+                              ? 'مُعدة بمفتاح النشر العام فقط (لا Service Role في العميل)'
+                              : 'غير مُعدة — يتطلب METRA_SUPABASE_URL وPUBLISHABLE_KEY',
                     ),
                   ),
                   const Divider(height: 1),
