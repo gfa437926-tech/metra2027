@@ -369,7 +369,7 @@ void main() {
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'access-token',
       client: MockClient((request) async => http.Response.bytes(
-        utf8.encode([station]),
+        utf8.encode(jsonEncode([station])),
         200,
         headers: const {'content-type': 'application/json; charset=utf-8'},
       )),
