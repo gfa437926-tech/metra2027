@@ -13,7 +13,14 @@ def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
         if not separator:
             raise SystemExit(f"Malformed android:{name} attribute")
         return prefix + marker + value + '"' + suffix
-    return tag + f' android:{name}="{value}"'
+
+    # Preserve self-closing tags while inserting the attribute before the slash.
+    trimmed = tag.rstrip()
+    closing = ""
+    if trimmed.endswith("/"):
+        trimmed = trimmed[:-1].rstrip()
+        closing = " /"
+    return trimmed + f' android:{name}="{value}"' + closing
 
 
 def _application_tag(content: str) -> tuple[int, int]:
