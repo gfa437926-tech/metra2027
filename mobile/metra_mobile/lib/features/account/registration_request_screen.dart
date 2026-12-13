@@ -473,6 +473,14 @@ class _RegistrationStatusScreenState extends State<RegistrationStatusScreen> {
     _future = widget.api.getMyRegistrationStatus();
   }
 
+  @override
+  void didUpdateWidget(covariant RegistrationStatusScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) {
+      _future = widget.api.getMyRegistrationStatus();
+    }
+  }
+
   void _reload() {
     setState(() {
       _future = widget.api.getMyRegistrationStatus();
