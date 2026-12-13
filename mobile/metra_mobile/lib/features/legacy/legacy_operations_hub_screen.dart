@@ -12,6 +12,7 @@ import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../authorities/authority_access_screen.dart';
 import '../workspaces/department_workspace_screen.dart';
+import '../workspaces/ftn_communications_workspace_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -963,6 +964,9 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (module.workspace == 'department_ftn_manager') {
+      return const FtnCommunicationsWorkspaceScreen();
+    }
     if (module.workspace?.startsWith('department_') == true) {
       return DepartmentWorkspaceScreen(
         title: module.title,
