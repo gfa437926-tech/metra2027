@@ -77,9 +77,14 @@ void main() {
 
   const stationId = '11111111-1111-4111-8111-111111111111';
 
-  setUp(() {
+  setUp(() async {
+    // Isolate the draft and retry-identity adapters per test zone. Pending
+    // writes from a previous test must not participate in concurrent submits.
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    ObservationDraftStore.resetForTesting();
+    await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('test-account');
-    ObservationDraftStore.instance.clearAll();
     ObservationSubmissionIdentityStore.instance.resetForTesting();
   });
 
@@ -1298,7 +1303,11 @@ void main() {
       ),
     ]);
 
-    expect(outcomes.every((outcome) => outcome.succeeded), isTrue);
+    expect(
+      outcomes.every((outcome) => outcome.succeeded),
+      isTrue,
+      reason: outcomes.map((outcome) => outcome.messageAr).join(' | '),
+    );
     expect(submitCalls, 2);
     expect(submitKeys, hasLength(2));
     expect(submitKeys.first, isNotEmpty);
