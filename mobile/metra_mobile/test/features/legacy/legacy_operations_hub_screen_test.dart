@@ -36,27 +36,24 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   } else {
     const interval = Duration(milliseconds: 50);
     var elapsed = Duration.zero;
-    final verticalScrollable = find.byWidgetPredicate(
-      (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
-      skipOffstage: false,
-    );
+    List<Scrollable> activeVerticalScrollables() => tester
+        .widgetList<Scrollable>(find.byType(Scrollable))
+        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+        .toList(growable: false);
     while (finder.evaluate().isEmpty &&
-        verticalScrollable.evaluate().isEmpty &&
+        activeVerticalScrollables().isEmpty &&
         elapsed < const Duration(seconds: 5)) {
       await tester.pump(interval);
       elapsed += interval;
     }
-    if (verticalScrollable.evaluate().isEmpty) {
+    if (activeVerticalScrollables().isEmpty) {
       throw TestFailure(
         'Target was not built and the active screen has no vertical scrollable: $finder',
       );
     }
     var attempts = 0;
     while (finder.evaluate().isEmpty && attempts < 40) {
-      final candidates = tester
-          .widgetList<Scrollable>(find.byType(Scrollable))
-          .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
-          .toList(growable: false);
+      final candidates = activeVerticalScrollables();
       if (candidates.isEmpty) break;
       await tester.drag(
         find.byWidget(candidates.last),
