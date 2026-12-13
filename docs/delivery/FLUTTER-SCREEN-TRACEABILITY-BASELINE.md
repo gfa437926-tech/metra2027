@@ -209,3 +209,7 @@ No live review queue, station KPI, climate result, system permission, network he
 The current operations hub source registers **36 modules** (not 35). Widget inventory tests assert all 36 module titles. The seven leadership/assurance roles are routed to RoleDepartmentWorkspaceScreen; IT, communications, and workshop managers are routed to SpecializedDepartmentWorkspaceScreen; FTN management uses its dedicated workspace. The general manager route opens StationAdministrationScreen, while the network/stations route opens the API-backed station directory manager.
 
 This is a routing and interface-coverage confirmation only. It does not upgrade any UI-only module into a server-backed workflow or imply local Windows end-to-end acceptance.
+
+### General director executive workspace (2026-12-13)
+
+The `لوحة المدير العام` module now routes to `GeneralDirectorWorkspaceScreen`, a dedicated cross-sector executive view with four tabs: executive overview, sector responsibilities, indicators/reports, and governance. It is intentionally separate from `StationAdministrationScreen`, which is station-scoped and must not be presented as a national/general director dashboard. Executive totals, alerts, rankings, assignments, approvals, and exports remain gated until an approved multi-station API contract and server authorization are available. The widget test verifies this routing and the honest unavailable state.
