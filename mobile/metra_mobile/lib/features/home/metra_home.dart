@@ -46,6 +46,7 @@ class MetraHome extends StatefulWidget {
 }
 class _MetraHomeState extends State<MetraHome> {
   int _index = 0;
+  int _apiGeneration = 0;
   String? _selectedStationId;
 
   @override
@@ -65,12 +66,22 @@ class _MetraHomeState extends State<MetraHome> {
   @override
   void didUpdateWidget(covariant MetraHome oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) {
+    final accountChanged = oldWidget.userId != widget.userId;
+    final apiChanged = oldWidget.api != widget.api;
+    if (accountChanged) {
       _applyAccountScope(widget.userId);
-      // A station selected in the previous account must never remain active
-      // in the new account's workspace, even if the station id is unchanged.
+    }
+    if (accountChanged || apiChanged) {
+      // A station selection and any open observation workflow belong to the
+      // authenticated API context that loaded them. Never carry them into a
+      // replacement account or API session.
       _selectedStationId = null;
       _index = 0;
+    }
+    if (apiChanged) {
+      // Force API-backed observation forms to dispose their pending futures
+      // and controllers rather than retaining a prior client's state.
+      _apiGeneration++;
     }
   }
 
@@ -120,7 +131,7 @@ class _MetraHomeState extends State<MetraHome> {
             message: 'اختر محطة أولاً من دليل المحطات لفتح نماذج الرصد والسجلات المحلية ومراجعة الرصدات المعتمدة.',
           )
         : _ObservationWorkspace(
-            key: ValueKey('observation:${widget.userId ?? "signed-out"}:$_selectedStationId'),
+            key: ValueKey('observation:${widget.userId ?? "signed-out"}:$_selectedStationId:$_apiGeneration'),
             api: widget.api,
             stationId: _selectedStationId!,
             accountKey: widget.userId,
