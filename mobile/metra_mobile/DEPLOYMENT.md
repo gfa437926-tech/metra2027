@@ -67,7 +67,7 @@ Dart/Flutter dependencies are resolved at build time and bundled/compiled into t
 
 ## Current verified local-trial build — 2026-12-13
 
-- PR #78 head: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` (open draft; not merged).
+- Verified application/code candidate on PR #78: `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` (the PR remains an open draft; subsequent commits update documentation only).
 - Client CI: [49116880831](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831) — success; Flutter analyze, 396 tests, Web/Android smoke builds, unsigned iOS build, and Windows PostgreSQL script checks passed.
 - Backend CI: [49116880916](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880916) — success.
 - PostgreSQL schema CI: [49116880840](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880840) — success.
