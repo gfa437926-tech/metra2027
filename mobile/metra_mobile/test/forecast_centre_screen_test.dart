@@ -112,10 +112,12 @@ void main() {
     // the result cards are brought into view. Assert the visible distance
     // first, then return to the top before checking the catalogue warning.
     expect(find.text('111.2 كم'), findsOneWidget);
-    // ListView uses lazy children: an off-screen heading is not in the
-    // element tree, so ensureVisible cannot discover it. Scroll back to the
-    // start of the list before asserting the catalogue warning.
-    await _pumpUntilFound(tester, find.text('المقارنة الجغرافية'));
+    // The result cards are below the station selector in the lazy list.
+    // Drag back to the top explicitly: scrollUntilVisible only searches
+    // forward and cannot discover a child that is above the current offset.
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
@@ -240,7 +242,11 @@ void main() {
     await _pumpUntilFound(tester, find.text('المقارنة الجغرافية'));
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('تحديث الدليل'));
+    // The refresh action is above the comparison cards and may have been
+    // disposed by ListView's lazy child builder while scrolling down.
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('تحديث الدليل'), findsOneWidget);
     await tester.tap(find.text('تحديث الدليل'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
