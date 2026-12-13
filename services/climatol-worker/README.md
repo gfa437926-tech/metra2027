@@ -51,7 +51,7 @@ stationId is traceability metadata; the actual .dat/.est may contain multiple ne
 Rscript services/climatol-worker/run_climatol.R .\job-manifest.json .\private-job-input .\private-job-output
 ```
 
-The output directory must be empty and separate from the input directory. The worker copies both input files, runs climatol::homogen(test="snht") in the output directory, and writes metra-worker-result.json with output file names, byte lengths, SHA-256 hashes, engine version, warnings, and review flags.
+The output directory must be empty and separate from the input directory. The worker copies both input files, runs climatol::homogen(test="snht") in the output directory, and writes metra-worker-result.json with output file names, byte lengths and SHA-256 hashes, plus SHA-256 provenance for each original input. It verifies that staged input hashes match the originals and that the original files remain unchanged throughout execution. The manifest also records engine version, warnings, and review flags.
 
 ## Windows local setup
 
@@ -73,7 +73,7 @@ Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worke
 Rscript services/climatol-worker/tests/smoke_climatol_engine.R services/climatol-worker/run_climatol.R
 ```
 
-CI also executes the engine on the package's published Temp.dat/Temp.est example fixture (mapped to TM) and verifies the .rda/.txt outputs, immutable input hashes, and fail-closed behavior when requested frequency disagrees with the engine's output metadata. This is an engine smoke test only, not METRA station-data validation or a scientific acceptance test. Full qualification requires representative authorized station datasets, known reference results, meteorological review, and performance/resource limits in the production worker host.
+CI also executes the engine on the package's published Temp.dat/Temp.est example fixture (mapped to TM) and verifies the .rda/.txt outputs, original input provenance hashes, staged-copy integrity, source immutability, and fail-closed behavior when requested frequency disagrees with the engine's output metadata. This is an engine smoke test only, not METRA station-data validation or a scientific acceptance test. Full qualification requires representative authorized station datasets, known reference results, meteorological review, and performance/resource limits in the production worker host.
 
 ## Safety and licensing
 
