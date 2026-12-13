@@ -7,7 +7,6 @@ import '../observations/hourly_observation_screen.dart';
 import '../observations/observation_review_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
 import '../reports/observation_reports_screen.dart';
-import '../admin/station_administration_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../authorities/authority_access_screen.dart';
