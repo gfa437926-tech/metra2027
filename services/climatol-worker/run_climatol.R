@@ -82,8 +82,19 @@ main <- function(args) {
   normalized_inputs <- normalizePath(source_files, winslash="/", mustWork=TRUE)
   if (any(!startsWith(normalized_inputs, paste0(input_dir, "/"))))
     stop("input_file_resolves_outside_input_directory", call. = FALSE)
+  source_records <- lapply(normalized_inputs, function(path) {
+    info <- file.info(path)
+    list(name=basename(path), bytes=unname(info$size),
+      sha256=digest::digest(file=path, algo="sha256", serialize=FALSE))
+  })
   if (!all(file.copy(normalized_inputs, output_dir, overwrite=FALSE, copy.mode=FALSE)))
     stop("cannot_stage_immutable_input_files", call. = FALSE)
+  staged_inputs <- file.path(output_dir, expected)
+  staged_hashes <- vapply(staged_inputs, function(path)
+    digest::digest(file=path, algo="sha256", serialize=FALSE), character(1))
+  if (!identical(unname(staged_hashes),
+      unname(vapply(source_records, function(item) item$sha256, character(1)))))
+    stop("staged_input_hash_mismatch", call. = FALSE)
 
   old_wd <- getwd()
   on.exit(setwd(old_wd), add=TRUE)
@@ -139,6 +150,13 @@ main <- function(args) {
     stop("climatol_frequency_mismatch", call. = FALSE)
   }
 
+  final_source_hashes <- vapply(normalized_inputs, function(path)
+    digest::digest(file=path, algo="sha256", serialize=FALSE), character(1))
+  if (!identical(unname(final_source_hashes),
+      unname(vapply(source_records, function(item) item$sha256, character(1))))) {
+    stop("original_source_files_changed_during_execution", call. = FALSE)
+  }
+
   output_files <- list.files(output_dir, full.names=TRUE, recursive=FALSE)
   output_files <- output_files[!dir.exists(output_files) & basename(output_files) != "metra-worker-result.json"]
   records <- lapply(output_files, function(path) {
@@ -153,7 +171,7 @@ main <- function(args) {
     status="completed", startedAtUtc=started,
     completedAtUtc=format(Sys.time(), tz="UTC", usetz=TRUE),
     warnings=unique(warnings_seen), outputs=records,
-    sourceFilesCopiedUnmodified=expected, automaticPublication=FALSE,
+    sourceFiles=source_records, sourceFilesCopiedUnmodified=expected, automaticPublication=FALSE,
     originalSeriesModified=FALSE, requiresHumanReview=TRUE),
     file.path(output_dir, "metra-worker-result.json"))
   invisible(0L)
