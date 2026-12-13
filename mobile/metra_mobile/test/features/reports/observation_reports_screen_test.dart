@@ -273,6 +273,10 @@ void main() {
     await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 2'));
     expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
 
+    await _scrollUntilVisible(
+      tester,
+      find.byKey(const ValueKey('local-report-filter-حالة البيانات')),
+    );
     await tester.tap(find.byKey(
       const ValueKey('local-report-filter-حالة البيانات'),
     ));
@@ -323,6 +327,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(tester, find.text('عدد السجلات المطابقة: 2'));
     expect(find.text('عدد السجلات المطابقة: 2'), findsOneWidget);
 
     await tester.tap(find.byKey(
@@ -382,6 +387,22 @@ void main() {
   testWidgets('copies filtered station-scoped local records as CSV', (
     tester,
   ) async {
+    var clipboardText = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardText = (call.arguments as Map)['text'] as String? ?? '';
+        return null;
+      }
+      if (call.method == 'Clipboard.getData') {
+        return {'text': clipboardText};
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
     SharedPreferences.setMockInitialValues({});
     final store = LocalCatalogRecordStore.forTesting();
     store.setActiveAccountKey('reports-csv-account');
