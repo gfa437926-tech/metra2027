@@ -21,10 +21,16 @@ import '../observations/catalog_observation_screen.dart';
 
 /// Legacy METRA workspaces. Data actions remain disabled until verified APIs exist.
 class LegacyOperationsHubScreen extends StatefulWidget {
-  const LegacyOperationsHubScreen({super.key, this.stationId, this.api});
+  const LegacyOperationsHubScreen({
+    super.key,
+    this.stationId,
+    this.api,
+    this.onStationSelected,
+  });
 
   final String? stationId;
   final MetraApiClient? api;
+  final ValueChanged<String>? onStationSelected;
 
   static const _modules = <_LegacyModule>[
     _LegacyModule(title: 'الرصد الساعي', subtitle: 'نموذج الرصد الساعي المعتمد وإرساله للتحقق الخادمي', icon: Icons.schedule_outlined, source: 'pages/hourly/hourly_send/hourly_reports.html', serverForm: 'hourly', sections: ['وقت الرصد UTC', 'عناصر الرصد الساعي', 'التحقق والإرسال إلى الخادم', 'المسودة وحالة الإرسال']),
@@ -63,6 +69,21 @@ class LegacyOperationsHubScreen extends StatefulWidget {
 
 class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
   final TextEditingController _searchController = TextEditingController();
+  String? _activeStationId;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeStationId = widget.stationId;
+  }
+
+  @override
+  void didUpdateWidget(covariant LegacyOperationsHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.stationId != widget.stationId) {
+      _activeStationId = widget.stationId;
+    }
+  }
 
   List<_LegacyModule> get _filteredModules {
     final query = _searchController.text.trim().toLowerCase();
@@ -197,8 +218,12 @@ class _LegacyOperationsHubScreenState extends State<LegacyOperationsHubScreen> {
                   MaterialPageRoute<void>(
                     builder: (_) => _LegacyOperationsModuleScreen(
                       module: module,
-                      stationId: widget.stationId,
+                      stationId: _activeStationId,
                       api: widget.api,
+                      onStationSelected: (id) {
+                        setState(() => _activeStationId = id);
+                        widget.onStationSelected?.call(id);
+                      },
                     ),
                   ),
                 ),
@@ -255,9 +280,14 @@ class _LegacyModule {
 /// Network manager workspace using only the approved station-directory API.
 /// Observation, ticket, and communication analytics remain visibly unavailable.
 class _LegacyNetworkManagerScreen extends StatefulWidget {
-  const _LegacyNetworkManagerScreen({required this.api, this.stationId});
+  const _LegacyNetworkManagerScreen({
+    required this.api,
+    this.stationId,
+    this.onStationSelected,
+  });
   final MetraApiClient api;
   final String? stationId;
+  final ValueChanged<String>? onStationSelected;
 
   @override
   State<_LegacyNetworkManagerScreen> createState() => _LegacyNetworkManagerScreenState();
@@ -379,7 +409,11 @@ class _LegacyNetworkManagerScreenState extends State<_LegacyNetworkManagerScreen
                 );
               },
             ),
-            StationDirectoryScreen(api: widget.api, selectedStationId: widget.stationId),
+            StationDirectoryScreen(
+              api: widget.api,
+              selectedStationId: widget.stationId,
+              onStationSelected: widget.onStationSelected,
+            ),
             ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -765,10 +799,16 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
 }
 
 class _LegacyOperationsModuleScreen extends StatelessWidget {
-  const _LegacyOperationsModuleScreen({required this.module, this.api, this.stationId});
+  const _LegacyOperationsModuleScreen({
+    required this.module,
+    this.api,
+    this.stationId,
+    this.onStationSelected,
+  });
   final _LegacyModule module;
   final MetraApiClient? api;
   final String? stationId;
+  final ValueChanged<String>? onStationSelected;
 
   Widget _unavailable(BuildContext context, String message) => Scaffold(
     appBar: AppBar(title: Text(module.title)),
@@ -794,7 +834,11 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
     }
     if (module.workspace == 'station_directory') {
       if (api == null) return _unavailable(context, 'تعذر فتح إدارة الشبكة: لا يوجد عميل API موثوق.');
-      return _LegacyNetworkManagerScreen(api: api!, stationId: stationId);
+      return _LegacyNetworkManagerScreen(
+        api: api!,
+        stationId: stationId,
+        onStationSelected: onStationSelected,
+      );
     }
     if (module.workspace == 'forecast_centre') {
       if (api == null) {
