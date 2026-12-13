@@ -22,7 +22,7 @@ Set these environment variables on the API process (PowerShell example):
 
 ```powershell
 $env:METRA_BACKEND_MODE = "local"
-$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>"
+$env:ConnectionStrings__MetraLocal = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>"
 $env:Authentication__Local__SigningKey = "<random-secret-at-least-32-bytes>"
 $env:Authentication__Local__BootstrapPassword = "<local-password-at-least-16-characters>"
 $env:Authentication__Local__BootstrapUserId = "<existing-active-account-guid>"
@@ -35,7 +35,7 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the successful Client CI run for the candidate you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The verified Android runner source for the current candidate `e631c6f0fd5b9b8fb09ced795d8ae8112d6b7549` is artifact `16677262631` from Client CI run `49116880831`. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. It expires on 2026-12-27; download it from the [matching Client CI run](https://github.com/gfa437926-tech/metra2027/actions/runs/49116880831), and confirm the candidate SHA before copying it. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
+Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the latest successful Client CI run for the exact commit you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Confirm that the artifact's workflow run SHA matches the source commit before copying; artifacts from older commits must not be substituted. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The artifact contains the generated `app/` directory and Gradle runner files at its ZIP root. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
 
 ```powershell
 cd mobile/metra_mobile
