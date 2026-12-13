@@ -48,5 +48,28 @@ stopifnot(file.exists(file.path(output, paste0(base, ".rda"))))
 stopifnot(file.exists(file.path(output, paste0(base, ".txt"))))
 stopifnot(identical(before, digest::digest(file=dat_path, algo="sha256", serialize=FALSE)))
 stopifnot(identical(before_est, digest::digest(file=est_path, algo="sha256", serialize=FALSE)))
-cat("CLIMATOL engine smoke run: PASS (public package fixture; not METRA production data)\n")
+
+# A monthly engine result must never be accepted as a requested daily run.
+mismatch_output <- file.path(root, "mismatch-output")
+dir.create(mismatch_output)
+manifest$frequency <- "daily"
+mismatch_manifest <- file.path(root, "mismatch-manifest.json")
+jsonlite::write_json(manifest, mismatch_manifest, auto_unbox=TRUE, pretty=TRUE)
+mismatch_error <- tryCatch({
+  main(c(mismatch_manifest, input, mismatch_output))
+  NA_character_
+}, error=function(e) conditionMessage(e))
+stopifnot(identical(mismatch_error, "climatol_frequency_mismatch"))
+mismatch_result <- jsonlite::fromJSON(
+  file.path(mismatch_output, "metra-worker-result.json"),
+  simplifyVector=FALSE
+)
+stopifnot(identical(mismatch_result$status, "failed"))
+stopifnot(identical(mismatch_result$errorCode, "climatol_frequency_mismatch"))
+stopifnot(identical(mismatch_result$requestedFrequency, "daily"))
+stopifnot(identical(mismatch_result$detectedFrequency, "monthly"))
+stopifnot(identical(before, digest::digest(file=dat_path, algo="sha256", serialize=FALSE)))
+stopifnot(identical(before_est, digest::digest(file=est_path, algo="sha256", serialize=FALSE)))
+
+cat("CLIMATOL engine smoke run: PASS (monthly fixture, fail-closed mismatch, immutable source; not METRA production data)\\n")
 unlink(root, recursive=TRUE)
