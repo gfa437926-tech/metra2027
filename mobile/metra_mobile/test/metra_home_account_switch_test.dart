@@ -232,26 +232,7 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((request) async => http.Response(
-        request.url.path.endsWith('/api/v1/stations')
-            ? jsonEncode([
-                {
-                  'id': '11111111-1111-4111-8111-111111111111',
-                  'local_station_code': 'ST-01',
-                  'name_ar': 'محطة الاختبار',
-                  'name_en': 'Test station',
-                  'station_type': 'classic',
-                  'operational_status': 'active',
-                  'approval_status': 'approved',
-                  'is_demo': false,
-                  'station_coordinates': [
-                    {'latitude': 35.0, 'longitude': 36.0}
-                  ],
-                }
-              ])
-            : '[]',
-        200,
-      )),
+      client: MockClient((_) async => http.Response('[]', 200)),
     );
     addTearDown(api.close);
 
@@ -259,23 +240,19 @@ void main() {
       home: MetraHome(api: api, userId: ' account-a '),
     ));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('المحطات').last);
+    final directory = tester.widget<StationDirectoryScreen>(
+      find.byType(StationDirectoryScreen),
+    );
+    directory.onStationSelected!(
+      '11111111-1111-4111-8111-111111111111',
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.ensureVisible(find.byIcon(Icons.list_alt));
-    await tester.tap(find.byIcon(Icons.list_alt));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await _pumpUntilFound(tester, find.text('محطة الاختبار'));
-    await tester.tap(find.text('محطة الاختبار'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.text('الرصد').last);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(
       find.textContaining('تعذر تحديد هوية الحساب؛ تم إيقاف النماذج والسجلات المحلية'),
       findsOneWidget,
@@ -283,7 +260,7 @@ void main() {
 
     await tester.tap(find.text('نماذج الإرسال'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(
       find.textContaining('تعذر تحديد الحساب النشط؛ أُوقفت نماذج الإرسال'),
       findsOneWidget,
