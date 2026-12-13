@@ -341,7 +341,7 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                         const SizedBox(height: 4),
                         Text(
                           widget.onLocalSignIn != null
-                              ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                              ? 'هذا الدخول مخصص لحساب محلي واحد مهيأ مسبقاً ونشط في قاعدة metra_local. لا ينشئ التطبيق حساباً جديداً.'
                               : 'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 12, color: Colors.black54),
