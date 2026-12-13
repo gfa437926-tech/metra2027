@@ -85,4 +85,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(signedOut, isTrue);
   });
+
+  testWidgets('local auth mode does not imply Supabase is used', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SystemSettingsScreen(
+            userEmail: 'local@metra.example',
+            onSignOut: null,
+            localAuthMode: true,
+          ),
+        ),
+      ),
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('غير مستخدمة في الجلسة الحالية؛ المصادقة محلية عبر API.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('HTTP مسموح لعناوين loopback المحلية فقط'),
+      findsOneWidget,
+    );
+  });
+
 }
