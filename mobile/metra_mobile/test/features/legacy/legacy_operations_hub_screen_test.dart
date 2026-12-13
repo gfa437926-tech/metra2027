@@ -141,6 +141,26 @@ void main() {
     expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
+  testWidgets('module directory labels server, device-local and disabled scopes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: LegacyOperationsHubScreen()),
+      ),
+    );
+
+    expect(find.text('محلي على الجهاز — بلا مزامنة'), findsWidgets);
+    expect(find.text('مرتبط بعقود الرصد الخادمية'), findsWidgets);
+    expect(find.text('تقارير تتطلب API الخادم'), findsWidgets);
+    expect(find.text('واجهة فقط — بانتظار عقود الخادم'), findsWidgets);
+    expect(find.text('قراءة/إدارة عبر API والصلاحيات'), findsWidgets);
+  });
+
   testWidgets('opens a module and clearly disables unverified data actions',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
