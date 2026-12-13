@@ -534,4 +534,26 @@ void main() {
     expect(result.validationErrors.containsKey('soilTemp5cm'), isTrue);
   });
 
+
+  test('agricultural report date rejects impossible calendar dates', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.agricultural,
+      stationId: 'station-a',
+      values: const {
+        'reportDate': '2026-02-30',
+        'dew': 'موجود',
+        'fog': 'موجود',
+        'hail': 'موجود',
+        'sandstorm': 'موجود',
+        'responsibilityAgreement': true,
+      },
+    );
+
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(
+      result.validationErrors['reportDate'],
+      contains('تاريخاً تقويمياً صالحاً'),
+    );
+  });
+
 }
