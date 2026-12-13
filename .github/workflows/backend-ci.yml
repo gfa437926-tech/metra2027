@@ -35,6 +35,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Verify local development API binds only to loopback
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          settings = json.loads(Path("backend/Metra.Api/Properties/launchSettings.json").read_text())
+          url = settings["profiles"]["Metra.Api"]["applicationUrl"]
+          if url != "http://127.0.0.1:5000":
+              raise SystemExit(f"Local API must bind to 127.0.0.1 only, got: {url}")
+          PY
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
