@@ -181,7 +181,8 @@ jobs:
             'scripts/local-postgres/create-database.ps1',
             'scripts/local-postgres/setup-runtime-role.ps1',
             'scripts/local-postgres/verify-database.ps1',
-            'scripts/local-postgres/verify-local-trial.ps1'
+            'scripts/local-postgres/verify-local-trial.ps1',
+            'scripts/local-postgres/test-script-environment.ps1'
           )
           foreach ($script in $scripts) {
             $path = Join-Path $PWD $script
@@ -232,6 +233,9 @@ jobs:
               throw "The local-only host guard did not reject $($check.Host) in $($check.Path)."
             }
           }
+      - name: Verify local PostgreSQL scripts restore caller environment
+        shell: pwsh
+        run: ./scripts/local-postgres/test-script-environment.ps1
 
   ios:
     name: Flutter iOS build (unsigned validation)
