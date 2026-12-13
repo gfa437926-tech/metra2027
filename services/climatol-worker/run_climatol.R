@@ -120,6 +120,25 @@ main <- function(args) {
       file.path(output_dir, "metra-worker-result.json"))
     stop("climatol_expected_outputs_missing", call. = FALSE)
   }
+  # Read the engine's own temporal-frequency metadata; never trust the request field alone.
+  engine_env <- new.env(parent=baseenv())
+  loaded_names <- load(file.path(output_dir, paste0(base, ".rda")), envir=engine_env)
+  if (!("nm" %in% loaded_names) || !is.numeric(engine_env$nm) ||
+      length(engine_env$nm) != 1L) {
+    stop("climatol_frequency_metadata_missing", call. = FALSE)
+  }
+  detected_frequency <- if (engine_env$nm == 0) "daily" else if (engine_env$nm == 12) "monthly" else NA_character_
+  if (is.na(detected_frequency) || !identical(detected_frequency, job$frequency)) {
+    write_json_atomic(list(schemaVersion=1L, jobId=job$jobId,
+      stationId=job$stationId, status="failed",
+      errorCode="climatol_frequency_mismatch",
+      requestedFrequency=job$frequency, detectedFrequency=detected_frequency,
+      startedAtUtc=started,
+      completedAtUtc=format(Sys.time(), tz="UTC", usetz=TRUE)),
+      file.path(output_dir, "metra-worker-result.json"))
+    stop("climatol_frequency_mismatch", call. = FALSE)
+  }
+
   output_files <- list.files(output_dir, full.names=TRUE, recursive=FALSE)
   output_files <- output_files[basename(output_files) != "metra-worker-result.json"]
   records <- lapply(output_files, function(path) {
@@ -129,7 +148,7 @@ main <- function(args) {
   })
   write_json_atomic(list(schemaVersion=1L, jobId=job$jobId,
     stationId=job$stationId, variableCode=job$variableCode,
-    frequency=job$frequency, startYear=job$startYear, endYear=job$endYear,
+    frequency=detected_frequency, requestedFrequency=job$frequency, startYear=job$startYear, endYear=job$endYear,
     climatolVersion=as.character(utils::packageVersion("climatol")),
     status="completed", startedAtUtc=started,
     completedAtUtc=format(Sys.time(), tz="UTC", usetz=TRUE),
