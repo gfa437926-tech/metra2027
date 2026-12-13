@@ -5,14 +5,14 @@ param(
     [string]$DatabaseUser = 'metra_local_api'
 )
 $ErrorActionPreference = 'Stop'
-if ($HostName -notin @('127.0.0.1', 'localhost', '::1')) {
-    throw 'Refusing non-loopback PostgreSQL host.'
+if ($HostName -notin @('127.0.0.1', '::1')) {
+    throw 'Refusing PostgreSQL host; use the literal loopback IP 127.0.0.1 or ::1.'
 }
 $psql = Get-Command psql -ErrorAction SilentlyContinue
 if (-not $psql) { throw 'psql was not found. Install PostgreSQL for Windows and add its bin directory to PATH.' }
 $sqlPaths = @(
-    [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\database\local\001_verify_metra_local_schema.sql')),
-    [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\database\local\003_verify_operational_baseline.sql'))
+    [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..\\database\\local\\001_verify_metra_local_schema.sql')),
+    [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\\..\\database\\local\\003_verify_operational_baseline.sql'))
 )
 foreach ($sqlPath in $sqlPaths) {
     if (-not (Test-Path -LiteralPath $sqlPath -PathType Leaf)) { throw "Verification SQL not found: $sqlPath" }
