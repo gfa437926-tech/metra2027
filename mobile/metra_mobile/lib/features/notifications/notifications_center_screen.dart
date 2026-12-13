@@ -194,6 +194,8 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   }
 
   Future<void> _confirmClearAll() async {
+    final store = LocalNotificationStore.instance;
+    final accountAtConfirmation = store.activeAccountKey;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -213,8 +215,13 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
         ],
       ),
     );
-    if (confirmed == true) {
-      LocalNotificationStore.instance.clearAll();
+    // The confirmation is scoped to the account shown when it opened. If the
+    // active account changed while the dialog was visible, fail closed rather
+    // than clearing the newly active account's notification feed.
+    if (confirmed == true &&
+        mounted &&
+        store.activeAccountKey == accountAtConfirmation) {
+      store.clearAll();
     }
   }
 
