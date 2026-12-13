@@ -28,3 +28,5 @@ jobs:
         shell: Rscript {0}
       - name: Validate worker manifest guards
         run: Rscript services/climatol-worker/tests/validate_worker.R services/climatol-worker/run_climatol.R
+      - name: Execute CLIMATOL against its documented package fixture
+        run: Rscript services/climatol-worker/tests/smoke_climatol_engine.R services/climatol-worker/run_climatol.R
