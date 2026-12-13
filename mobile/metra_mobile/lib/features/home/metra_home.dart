@@ -224,7 +224,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
                   Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
-                  Tab(icon: Icon(Icons.science_outlined), text: 'CLIMATOL'),
+                  Tab(icon: Icon(Icons.science_outlined), text: 'إعداد CLIMATOL / QC'),
                 ],
               ),
             ),
