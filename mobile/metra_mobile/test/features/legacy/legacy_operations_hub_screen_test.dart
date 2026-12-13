@@ -123,6 +123,7 @@ void main() {
     expect(find.text('رصد التربة'), findsOneWidget);
     expect(find.text('بلاغ أعطال الأجهزة'), findsOneWidget);
     expect(find.text('بلاغ أعطال الاتصالات'), findsOneWidget);
+    expect(find.text('بلاغ أعطال FTN ونقل الملفات'), findsOneWidget);
     expect(find.text('بلاغات تقنية المعلومات'), findsOneWidget);
     expect(find.text('لوحة المدير العام'), findsOneWidget);
     expect(find.text('إدارة الشبكة والمحطات'), findsOneWidget);
@@ -809,7 +810,7 @@ void main() {
 
     // Clearing restores the full catalogue; the matching module may be below
     // the viewport, so verify the count and scroll it into view before lookup.
-    expect(find.text('35 / 35'), findsOneWidget);
+    expect(find.text('36 / 36'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('مراجعة وصول السلطات'),
       280,
