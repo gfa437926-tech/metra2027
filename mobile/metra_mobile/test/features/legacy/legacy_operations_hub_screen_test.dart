@@ -51,11 +51,25 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
         'Target was not built and the active screen has no vertical scrollable: $finder',
       );
     }
-    await tester.scrollUntilVisible(
-      finder,
-      300,
-      scrollable: verticalScrollable.last,
-    );
+    var attempts = 0;
+    while (finder.evaluate().isEmpty && attempts < 40) {
+      final candidates = tester
+          .widgetList<Scrollable>(find.byType(Scrollable))
+          .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+          .toList(growable: false);
+      if (candidates.isEmpty) break;
+      await tester.drag(
+        find.byWidget(candidates.last),
+        const Offset(0, -300),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      attempts++;
+    }
+    if (finder.evaluate().isEmpty) {
+      throw TestFailure('Target was not built after scrolling the active screen: $finder');
+    }
+    await tester.ensureVisible(finder.first);
   }
   await tester.pumpAndSettle();
 }
@@ -370,8 +384,19 @@ void main() {
     await tester.tap(find.text('بلاغ أعطال الأجهزة').first);
     await tester.pumpAndSettle();
     expect(find.text('نوع البلاغ'), findsOneWidget);
+    final equipmentMode = find.byType(DropdownButtonFormField<String>).first;
+    await tester.tap(equipmentMode);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل جهاز').last);
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تاريخ ووقت عطل الجهاز'));
     expect(find.text('تاريخ ووقت عطل الجهاز'), findsOneWidget);
+
+    await tester.ensureVisible(equipmentMode);
+    await tester.tap(equipmentMode);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل قياس يدوي').last);
+    await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('تاريخ ووقت مشكلة القياس اليدوي'));
     expect(find.text('تاريخ ووقت مشكلة القياس اليدوي'), findsOneWidget);
 
@@ -381,13 +406,28 @@ void main() {
     await tester.tap(find.text('بلاغ أعطال الاتصالات').first);
     await tester.pumpAndSettle();
     expect(find.text('فئة جهاز الاتصالات'), findsOneWidget);
+    final telecomCategory = find.byType(DropdownButtonFormField<String>).first;
+    await tester.tap(telecomCategory);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('هاتف').last);
+    await tester.pumpAndSettle();
     expect(find.text('الهاتف — النوع'), findsOneWidget);
+    await tester.ensureVisible(telecomCategory);
+    await tester.tap(telecomCategory);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('برج اتصالات').last);
+    await tester.pumpAndSettle();
     expect(find.text('البرج — الارتفاع بالمتر'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _scrollUntilVisible(tester, find.text('بلاغات تقنية المعلومات').first);
     await tester.tap(find.text('بلاغات تقنية المعلومات').first);
+    await tester.pumpAndSettle();
+    final bulletinType = find.byType(DropdownButtonFormField<String>).first;
+    await tester.tap(bulletinType);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ساعي سينوب').last);
     await tester.pumpAndSettle();
     expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
     expect(find.text('تصفية حالة'), findsNothing);
