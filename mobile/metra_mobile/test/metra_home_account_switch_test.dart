@@ -267,4 +267,35 @@ void main() {
     );
   });
 
+
+  testWidgets('home dashboard exposes shortcuts and opens the complete module hub',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(api: api, userId: 'account-a'),
+    ));
+    await tester.pump();
+
+    expect(find.text('الوصول السريع'), findsOneWidget);
+    expect(find.text('دليل المحطات'), findsOneWidget);
+    expect(find.text('نماذج الرصد'), findsOneWidget);
+    expect(find.text('مركز الإشعارات'), findsOneWidget);
+    expect(find.text('تقارير الرصد'), findsOneWidget);
+    expect(find.text('جميع الواجهات والوحدات'), findsOneWidget);
+
+    await tester.tap(find.text('جميع الواجهات والوحدات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مركز واجهات METRA القديم'), findsOneWidget);
+    expect(find.text('مقارنة مراكز التنبؤ والمحطات'), findsOneWidget);
+    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+    expect(find.text('السجلات المحلية'), findsOneWidget);
+  });
+
 }
