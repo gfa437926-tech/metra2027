@@ -689,7 +689,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: _workshop ? 'أولوية الصيانة وتأثيرها على الرصد' : 'الأهمية / الشدة',
               border: OutlineInputBorder(),
             ),
@@ -790,7 +790,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: _workshop ? 'وصف العطل والأثر على عمل المحطة' : 'وصف العطل / المشكلة',
               border: OutlineInputBorder(),
             ),
@@ -800,7 +800,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: _workshop ? 'رقم الأصل / الرقم التسلسلي وموقع الجهاز' : 'بيانات الجهاز / JSON أو الرقم التسلسلي',
               border: OutlineInputBorder(),
             ),
@@ -810,7 +810,7 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: _workshop ? 'حالة أمر الصيانة' : 'تحديث حالة البلاغ',
               border: OutlineInputBorder(),
             ),
