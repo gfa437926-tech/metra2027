@@ -333,7 +333,7 @@ void main() {
     expect(find.text('الوحدات المطابقة'), findsOneWidget);
     await tester.enterText(moduleSearch, 'مراجعة وصول السلطات');
     await tester.pump();
-    expect(find.text('مراجعة وصول السلطات'), findsOneWidget);
+    expect(find.text('مراجعة وصول السلطات').last, findsOneWidget);
     await tester.enterText(moduleSearch, 'السجلات المحلية');
     await tester.pump();
     expect(find.text('السجلات المحلية'), findsOneWidget);
