@@ -723,6 +723,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _scrollUntilVisible(
+      tester,
+      find.text('السجلات المحلية على هذا الجهاز'),
+    );
+    expect(
+      find.text('لا توجد سجلات محلية بمحطة محددة لهذا الحساب.'),
+      findsOneWidget,
+    );
 
     store.upsert(
       stationId: 'station-reactive',
