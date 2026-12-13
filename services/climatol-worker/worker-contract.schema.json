@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "METRA CLIMATOL worker input manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "jobId",
+    "stationId",
+    "variableCode",
+    "frequency",
+    "startYear",
+    "endYear"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "stationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "variableCode": {
+      "type": "string",
+      "enum": [
+        "TX",
+        "TN",
+        "TM",
+        "RR",
+        "RH",
+        "SLP",
+        "FF",
+        "SS"
+      ]
+    },
+    "frequency": {
+      "type": "string",
+      "enum": [
+        "daily",
+        "monthly"
+      ]
+    },
+    "startYear": {
+      "type": "integer",
+      "minimum": 1800,
+      "maximum": 2200
+    },
+    "endYear": {
+      "type": "integer",
+      "minimum": 1800,
+      "maximum": 2200
+    }
+  },
+  "description": "Internal CLI worker manifest only; not a public METRA API contract. Requires matching <variableCode>_<startYear>-<endYear>.dat and .est files."
+}
