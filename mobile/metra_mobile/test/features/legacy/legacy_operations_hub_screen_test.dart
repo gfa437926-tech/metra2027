@@ -406,6 +406,7 @@ void main() {
     await tester.tap(find.text('محطة اختبار'));
     await tester.pumpAndSettle();
     expect(selectedStationId, '11111111-1111-4111-8111-111111111111');
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
     // The hub retains the selected station after returning from the network
     // workspace, so the next station-admin module receives that exact ID.
