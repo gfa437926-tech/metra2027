@@ -35,11 +35,10 @@ Use a dedicated non-superuser PostgreSQL role. The bootstrap user GUID must alre
 
 Run the Flutter client in a non-release build.
 
-Windows is the development host in this workflow; the repository does not currently contain a Windows desktop runner or a checked-in Android platform runner. Generate the Android runner in the existing Flutter project (this does not create a second Flutter project), then apply the manifest policy:
+Windows is the development host in this workflow. The Android runner is generated and tested in CI, but is not checked into this repository. To avoid creating or regenerating platform scaffolding locally, download the `metra-mobile-android-runner-org-metra2027-mobile` artifact from the successful Client CI run for the candidate you intend to test, extract it, and copy its `app/` and Gradle runner files into the existing `mobile/metra_mobile/android/` directory. Do not create a second Flutter project and do not run `flutter create` as part of this setup. The verified artifact for candidate `ea5c7c754bfef37e76275818d3c45fdf64e5374a` is artifact `16670072142` from run `49098903320`; confirm the artifact belongs to the commit you are using before copying it. After extraction, verify the application ID is `org.metra2027.mobile` and run the checked-in manifest policy helper:
 
 ```powershell
 cd mobile/metra_mobile
-flutter create --platforms=android --org org.metra2027 --project-name mobile .
 python tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml android/app/src/debug/AndroidManifest.xml
 ```
 
