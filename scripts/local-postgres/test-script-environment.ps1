@@ -13,10 +13,8 @@ foreach ($name in $names) {
 }
 try {
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
-    Set-Content -LiteralPath $fakePsql -Encoding ASCII -Value "@echo off`r
-echo t`r
-exit /b 0`r
-"
+    $fakePsqlLines = @('@echo off', 'echo t', 'exit /b 0')
+    Set-Content -LiteralPath $fakePsql -Encoding ASCII -Value ($fakePsqlLines -join "`r`n")
     $env:PATH = $tempRoot + [System.IO.Path]::PathSeparator + $originalPath
     foreach ($name in $names) {
         [Environment]::SetEnvironmentVariable($name, "METRA_TEST_$name", 'Process')
