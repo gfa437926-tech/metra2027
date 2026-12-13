@@ -110,12 +110,7 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pump();
 
-    // The comparison heading scrolls out of the lazy list viewport when
-    // the result cards are brought into view. Assert the visible distance
-    // first, then return to the top before checking the catalogue warning.
-    expect(find.text('111.2 كم'), findsOneWidget);
-    // Bring the actual comparison heading into view. A fixed reverse drag
-    // can leave the list offset nonzero when result cards grow in height.
+    // The computed distance is based only on the station-directory coordinates.
     expect(find.text('111.2 كم'), findsOneWidget);
   });
 
