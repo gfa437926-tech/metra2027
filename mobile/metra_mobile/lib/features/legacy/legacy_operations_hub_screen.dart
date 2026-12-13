@@ -230,13 +230,14 @@ class _LegacyModule {
     }
     if (serverForm != null) return 'مرتبط بعقود الرصد الخادمية';
     if (reportType != null) return 'تقارير تتطلب API الخادم';
-    if (const {
-      'station_admin',
-      'station_directory',
-      'authority_access',
-      'forecast_centre',
-    }.contains(workspace)) {
-      return 'قراءة/إدارة عبر API والصلاحيات';
+    if (workspace == 'station_admin' || workspace == 'authority_access') {
+      return 'إدارة عبر API وصلاحيات الخادم';
+    }
+    if (workspace == 'station_directory') {
+      return 'قراءة دليل المحطات عبر API';
+    }
+    if (workspace == 'forecast_centre') {
+      return 'مقارنة جغرافية من دليل API فقط';
     }
     if (const {
       'it_manager',
