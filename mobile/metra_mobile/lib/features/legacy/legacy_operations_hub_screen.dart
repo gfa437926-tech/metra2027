@@ -11,6 +11,7 @@ import '../admin/station_administration_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
 import '../authorities/authority_access_screen.dart';
+import '../workspaces/department_workspace_screen.dart';
 
 import '../../core/catalog/observation_field_catalogs.dart';
 import '../../core/catalog_integration/catalog_form_type.dart';
@@ -50,6 +51,12 @@ class LegacyOperationsHubScreen extends StatefulWidget {
     _LegacyModule(title: 'إدارة تقنية المعلومات', subtitle: 'تحليل البلاغات التقنية وحالات المعالجة', icon: Icons.computer_outlined, source: 'managers/it-maneger.html', workspace: 'it_manager', sections: ['إجمالي البلاغات', 'متوسط زمن الحل', 'نسبة الحل', 'عدد المبلغين', 'البلاغات حسب الحالة والأهمية', 'التوزيع الشهري', 'التوزيع حسب نوع النشرة', 'المحطات الأكثر إبلاغاً']),
     _LegacyModule(title: 'إدارة الاتصالات', subtitle: 'متابعة بلاغات الاتصالات وجودة المعالجة', icon: Icons.settings_input_antenna_outlined, source: 'managers/telecom-manager.html', workspace: 'telecom_manager', sections: ['بلاغات الاتصالات', 'حالة البلاغات', 'الأولوية ومدة المعالجة', 'توزيع البلاغات حسب المحطة', 'سجل الإجراءات']),
     _LegacyModule(title: 'إدارة الورش والصيانة', subtitle: 'متابعة أعطال الأجهزة وأعمال الصيانة', icon: Icons.build_circle_outlined, source: 'managers/workshop-manager.html', workspace: 'workshop_manager', sections: ['بلاغات أعطال المعدات', 'حالة أعمال الصيانة', 'توزيع الأعطال حسب المحطة', 'الأجهزة المتكررة الأعطال', 'سجل الصيانة']),
+    _LegacyModule(title: 'واجهة المدقق العام', subtitle: 'مراجعة سلامة السجلات والقرارات وأدلة التدقيق دون تعديل المصدر', icon: Icons.fact_check_outlined, source: 'طلب المستخدم: واجهة المدقق', workspace: 'department_auditor', sections: ['قائمة المراجعات المطلوبة', 'مطابقة السجلات والحقول', 'تتبع قرارات الاعتماد والإرجاع', 'سجل الإجراءات والأدلة', 'تقارير الامتثال والتصدير']),
+    _LegacyModule(title: 'واجهة رئيس المحطة', subtitle: 'إشراف المحطة على الرصدين والمناوبات وجودة الإرسال', icon: Icons.home_work_outlined, source: 'طلب المستخدم: واجهة رئيس المحطة', workspace: 'department_station_chief', sections: ['ملخص حالة المحطة', 'الرصدات الساعية واليومية', 'مراجعة اكتمال المناوبات', 'ملاحظات الراصدين', 'الأعطال والبلاغات المفتوحة', 'سجل المحطة']),
+    _LegacyModule(title: 'إدارة شعبة الرصد', subtitle: 'متابعة جودة الرصدات الواردة واعتماد سير العمل', icon: Icons.assignment_turned_in_outlined, source: 'طلب المستخدم: مدير/رئيس شعبة الرصد', workspace: 'department_observation_manager', sections: ['طابور الرصدات الواردة', 'مؤشرات اكتمال النشرات', 'الرصدات المعادة للتصحيح', 'توزيع العمل على المحطات', 'تقارير جودة الرصد', 'سجل قرارات المراجعة']),
+    _LegacyModule(title: 'إدارة شعبة المناخ', subtitle: 'الإشراف على السلاسل المناخية والتحليل وعمليات CLIMATOL', icon: Icons.cloud_outlined, source: 'طلب المستخدم: مدير/رئيس شعبة المناخ', workspace: 'department_climate_manager', sections: ['السلاسل المناخية المتاحة', 'فحوص الجودة والتجانس', 'مهام CLIMATOL وحالاتها', 'مراجعة النتائج والتشخيصات', 'تقارير المناخ الشهرية والسنوية', 'سجل اعتماد النتائج']),
+    _LegacyModule(title: 'إدارة النظام والصلاحيات', subtitle: 'مراقبة الحسابات والسلطات والإعدادات وسجل التدقيق', icon: Icons.admin_panel_settings_outlined, source: 'طلب المستخدم: مدير النظام', workspace: 'department_system_manager', sections: ['طلبات التسجيل وحالاتها', 'مراجعة عضويات السلطات', 'توزيع الأدوار ونطاق المحطات', 'إعدادات النظام المعتمدة', 'سجل الدخول والإجراءات', 'حالة الخدمات والنسخ الاحتياطية']),
+    _LegacyModule(title: 'إدارة الاتصالات وFTN', subtitle: 'متابعة روابط الاتصالات ونقل الملفات والتنبيهات الفنية', icon: Icons.settings_input_antenna_outlined, source: 'طلب المستخدم: مسؤول الاتصالات وFTN', workspace: 'department_ftn_manager', sections: ['حالة روابط الاتصالات', 'طوابير نقل ملفات FTN', 'الملفات المتأخرة أو المرفوضة', 'بلاغات الاتصالات حسب المحطة', 'مؤشرات نجاح النقل', 'سجل إجراءات المعالجة']),
     _LegacyModule(title: 'تقارير الرصد الساعي', subtitle: 'البحث في النشرات الساعية المعتمدة', icon: Icons.schedule_outlined, source: 'view-data/pages/hourly_reports.html', reportType: 'الرصد الساعي', sections: ['المحطة والفترة الزمنية', 'وقت الرصد UTC', 'عناصر الرصد الساعي', 'حالة الاعتماد', 'تفاصيل السجل']),
     _LegacyModule(title: 'تقارير الرصد اليومي', subtitle: 'عرض النشرات اليومية وفتراتها', icon: Icons.calendar_month_outlined, source: 'view-data/pages/daily_reports.html', reportType: 'الرصد اليومي', sections: ['المحطة وتاريخ التقرير', 'فترة 24 ساعة أو 06/18 UTC', 'الحرارة والهطول', 'الظواهر والثلوج', 'حالة الاعتماد']),
     _LegacyModule(title: 'تقارير المناخ الساعي', subtitle: 'استعراض بيانات الرصد المناخي الساعي', icon: Icons.cloud_outlined, source: 'view-data/pages/climate_hourly_reports.html', reportType: 'المناخ الساعي', sections: ['المحطة والتاريخ والساعة UTC', 'الحرارة والرطوبة', 'ضغط البخار ونقطة الندى', 'الرياح والغيوم', 'حالة الاعتماد']),
@@ -264,7 +271,7 @@ class _LegacyModule {
     if (workspace == 'forecast_centre') {
       return 'مقارنة جغرافية من دليل API فقط';
     }
-    if (const {
+    if (workspace?.startsWith('department_') == true) {\n      return 'واجهة القسم — البيانات والإجراءات تنتظر عقود API والصلاحيات';\n    }\n    if (const {
       'it_manager',
       'telecom_manager',
       'workshop_manager',
@@ -840,7 +847,7 @@ class _LegacyOperationsModuleScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
+    if (module.workspace?.startsWith('department_') == true) {\n      return DepartmentWorkspaceScreen(\n        title: module.title,\n        subtitle: module.subtitle,\n        icon: module.icon,\n        sections: module.sections\n            .map((section) => DepartmentWorkspaceSection(\n                  title: section,\n                  description: 'يتطلب بيانات موثقة وصلاحية خادمية قبل إتاحة التنفيذ.',\n                ))\n            .toList(growable: false),\n      );\n    }\n    if (const {'it_manager', 'telecom_manager', 'workshop_manager'}
         .contains(module.workspace)) {
       return _LegacyManagerWorkspaceScreen(module: module);
     }
