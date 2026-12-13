@@ -135,6 +135,8 @@ void main() {
     expect(find.text('إدارة شعبة المناخ'), findsOneWidget);
     expect(find.text('إدارة النظام والصلاحيات'), findsOneWidget);
     expect(find.text('إدارة الاتصالات وFTN'), findsOneWidget);
+    expect(find.text('واجهة رئيس شعبة الشبكة'), findsOneWidget);
+    expect(find.text('إدارة أعطال أجهزة الرصد'), findsOneWidget);
     expect(find.text('تقارير الرصد الساعي'), findsOneWidget);
     expect(find.text('تقارير الرصد اليومي'), findsOneWidget);
     expect(find.text('تقارير المناخ الساعي'), findsOneWidget);
@@ -253,6 +255,32 @@ void main() {
     await tester.tap(find.text('مسارات العمل'));
     await tester.pumpAndSettle();
     expect(find.text('مطابقة السجلات والحقول'), findsOneWidget);
+  });
+
+  testWidgets('opens network chief and observation equipment fault workspaces',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
+    );
+
+    await tester.tap(find.text('واجهة رئيس شعبة الشبكة'));
+    await tester.pumpAndSettle();
+    expect(find.text('جاهزية شبكة المحطات وروابط الاتصال'), findsOneWidget);
+    expect(find.text('الصلاحيات والتدقيق'), findsOneWidget);
+    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إدارة أعطال أجهزة الرصد'));
+    await tester.pumpAndSettle();
+    expect(find.text('نوع الجهاز ورقمه التعريفي'), findsOneWidget);
+    expect(find.text('توثيق إعادة الجهاز للخدمة'), findsOneWidget);
+    expect(find.textContaining('لا يتم إنشاء أو تعديل سجلات أو صلاحيات'), findsOneWidget);
   });
 
   testWidgets('opens a legacy catalogue form for the selected station',
@@ -770,7 +798,7 @@ void main() {
 
     // Clearing restores the full catalogue; the matching module may be below
     // the viewport, so verify the count and scroll it into view before lookup.
-    expect(find.text('33 / 33'), findsOneWidget);
+    expect(find.text('35 / 35'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('مراجعة وصول السلطات'),
       280,
