@@ -299,4 +299,37 @@ void main() {
     expect(find.text('السجلات المحلية'), findsOneWidget);
   });
 
+
+  testWidgets('settings account route preserves local authentication mode',
+      (tester) async {
+    final api = MetraApiClient(
+      baseUrl: 'http://127.0.0.1:5000',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(
+        api: api,
+        userId: 'local-account',
+        localAuthMode: true,
+      ),
+    ));
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.ensureVisible(find.text('الحساب الشخصي وكلمة المرور'));
+    await tester.tap(find.text('الحساب الشخصي وكلمة المرور'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('إدارة كلمة مرور الدخول المحلي'), findsOneWidget);
+    expect(
+      find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم المحلي الآمنة'),
+      findsOneWidget,
+    );
+    expect(find.text('تغيير كلمة المرور'), findsNothing);
+  });
+
 }
