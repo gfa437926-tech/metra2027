@@ -486,19 +486,19 @@ class _HomeOverview extends StatelessWidget {
                   _ActionCard(
                     icon: Icons.fact_check_outlined,
                     title: 'نماذج الرصد',
-                    description: 'النماذج المحلية وإرسال الرصدات.',
+                    description: 'افصل بين حفظ الجهاز وإرسال الرصد الساعي واليومي والظواهر للخادم.',
                     onTap: () => onOpenDestination(2),
                   ),
                   _ActionCard(
                     icon: Icons.notifications_outlined,
                     title: 'مركز الإشعارات',
-                    description: 'التنبيهات والإشعارات المحفوظة.',
+                    description: 'إشعارات محلية على الجهاز فقط؛ لا يوجد دفع خادمي.',
                     onTap: () => onOpenDestination(3),
                   ),
                   _ActionCard(
                     icon: Icons.analytics_outlined,
                     title: 'تقارير الرصد',
-                    description: 'البحث والتصفية والتصدير المحلي.',
+                    description: 'عرض وتصدير السجلات المحلية؛ الأرشيف المركزي غير متصل.',
                     onTap: () => onOpenDestination(4),
                   ),
                   _ActionCard(
