@@ -10,6 +10,9 @@ import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 import 'package:metra_mobile/core/notifications/local_notification_store.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
+import 'package:metra_mobile/features/notifications/notifications_center_screen.dart';
+import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
+import 'package:metra_mobile/features/settings/system_settings_screen.dart';
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   Duration timeout = const Duration(seconds: 15),
@@ -169,6 +172,18 @@ void main() {
       widget.key == const ValueKey('station-directory:account-b'),
       skipOffstage: false),
       findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is NotificationsCenterScreen &&
+      widget.key == const ValueKey('notifications:account-b'),
+      skipOffstage: false), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is ObservationReportsScreen &&
+      widget.key == const ValueKey('reports:account-b'),
+      skipOffstage: false), findsOneWidget);
+    expect(find.byWidgetPredicate((widget) =>
+      widget is SystemSettingsScreen &&
+      widget.key == const ValueKey('settings:account-b'),
+      skipOffstage: false), findsOneWidget);
     await tester.tap(find.text('الرصد').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
