@@ -42,6 +42,8 @@ void main() {
           values[field.id] = true;
         } else if (field.id == 'observationDate') {
           values[field.id] = '2026-11-17';
+        } else if (field.id == 'localTime') {
+          values[field.id] = '12:30';
         } else if (field.id == 'rainAmount') {
           values[field.id] = '001.0';
         } else if (field.id == 'snowDepth') {
