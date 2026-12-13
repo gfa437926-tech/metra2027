@@ -85,7 +85,9 @@ jobs:
         timeout-minutes: 15
         run: flutter build web --release --no-web-resources-cdn
       - name: Verify Web renderer and bootstrap are bundled locally
-        run: python3 tool/check_web_bundle_self_contained.py build/web
+        run: |
+          test -s build/web/index.html
+          python3 tool/check_web_bundle_self_contained.py build/web
       - name: Test Android manifest hardening helper
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner with approved application ID
@@ -113,10 +115,18 @@ jobs:
           done
           echo "Android release build failed after three attempts."
           exit 1
+      - name: Verify Android release APK output
+        run: |
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          unzip -tq build/app/outputs/flutter-apk/app-release.apk
       - name: Build local-loopback Android debug trial APK
         if: ${{ !cancelled() }}
         timeout-minutes: 20
         run: flutter build apk --debug --dart-define=METRA_BACKEND_MODE=local --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+      - name: Verify Android local Debug APK output
+        run: |
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          unzip -tq build/app/outputs/flutter-apk/app-debug.apk
       - name: Upload Android native runner source
         if: always()
         uses: actions/upload-artifact@v4
@@ -258,6 +268,10 @@ jobs:
       - name: Build unsigned iOS application
         timeout-minutes: 25
         run: flutter build ios --release --no-codesign
+      - name: Verify unsigned iOS application output
+        run: |
+          test -d build/ios/iphoneos/Runner.app
+          test -s build/ios/iphoneos/Runner.app/Info.plist
       - name: Upload iOS native runner source
         if: always()
         uses: actions/upload-artifact@v4
