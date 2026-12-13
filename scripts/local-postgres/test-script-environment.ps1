@@ -3,7 +3,6 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $scriptRoot = $PSScriptRoot
-$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..\..'))
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('metra-psql-test-' + [guid]::NewGuid().ToString('N'))
 $fakePsql = Join-Path $tempRoot 'psql.cmd'
 $originalPath = $env:PATH
@@ -31,7 +30,8 @@ exit /b 0`r
     )
 
     foreach ($check in $checks) {
-        & $check.Path @($check.Args)
+        $arguments = $check.Args
+        & $check.Path @arguments
         if ($LASTEXITCODE -ne 0) {
             throw "$($check.Name) returned a non-zero native exit code."
         }
