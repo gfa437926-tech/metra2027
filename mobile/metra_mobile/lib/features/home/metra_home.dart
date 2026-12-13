@@ -90,7 +90,21 @@ class _MetraHomeState extends State<MetraHome> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _HomeOverview(onOpenStations: () => setState(() => _index = 1)),
+      _HomeOverview(
+        onOpenStations: () => setState(() => _index = 1),
+        onOpenDestination: (index) => setState(() => _index = index),
+        onOpenAllModules: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('جميع واجهات ووحدات METRA')),
+              body: LegacyOperationsHubScreen(
+                api: widget.api,
+                stationId: _selectedStationId,
+              ),
+            ),
+          ),
+        ),
+      ),
       StationDirectoryScreen(
         key: ValueKey('station-directory:${widget.userId ?? "signed-out"}'),
         api: widget.api,
@@ -389,24 +403,127 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
 }
 
 class _HomeOverview extends StatelessWidget {
-  const _HomeOverview({required this.onOpenStations});
+  const _HomeOverview({
+    required this.onOpenStations,
+    required this.onOpenDestination,
+    required this.onOpenAllModules,
+  });
+
   final VoidCallback onOpenStations;
+  final ValueChanged<int> onOpenDestination;
+  final VoidCallback onOpenAllModules;
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(20), children: [
-    Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF061746), Color(0xFF0754B5)])),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.cloud_outlined, color: Colors.white, size: 38), SizedBox(height: 16),
-        Text('جودة الرصد تبدأ من بيانات موثوقة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-        SizedBox(height: 8), Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
-      ])),
-    const SizedBox(height: 18),
-    const _StatusCard(icon: Icons.cloud_off_outlined, title: 'مصادر القياس المباشر غير متصلة',
-      description: 'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.'),
-    const SizedBox(height: 12),
-    _ActionCard(icon: Icons.map_outlined, title: 'استعراض المحطات',
-      description: 'عرض المحطات الكلاسيكية والآلية من الدليل المعتمد.', onTap: onOpenStations),
-  ]);
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF061746), Color(0xFF0754B5)],
+              ),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.cloud_outlined, color: Colors.white, size: 38),
+                SizedBox(height: 16),
+                Text(
+                  'جودة الرصد تبدأ من بيانات موثوقة',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          const _StatusCard(
+            icon: Icons.cloud_off_outlined,
+            title: 'مصادر القياس المباشر غير متصلة',
+            description:
+                'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.',
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'الوصول السريع',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: _navy,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 900
+                  ? 3
+                  : constraints.maxWidth >= 560
+                      ? 2
+                      : 1;
+              return GridView.count(
+                crossAxisCount: columns,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: columns == 1 ? 3.4 : 1.9,
+                children: [
+                  _ActionCard(
+                    icon: Icons.map_outlined,
+                    title: 'دليل المحطات',
+                    description: 'المحطات الكلاسيكية والآلية.',
+                    onTap: onOpenStations,
+                  ),
+                  _ActionCard(
+                    icon: Icons.fact_check_outlined,
+                    title: 'نماذج الرصد',
+                    description: 'النماذج المحلية وإرسال الرصدات.',
+                    onTap: () => onOpenDestination(2),
+                  ),
+                  _ActionCard(
+                    icon: Icons.notifications_outlined,
+                    title: 'مركز الإشعارات',
+                    description: 'التنبيهات والإشعارات المحفوظة.',
+                    onTap: () => onOpenDestination(3),
+                  ),
+                  _ActionCard(
+                    icon: Icons.analytics_outlined,
+                    title: 'تقارير الرصد',
+                    description: 'البحث والتصفية والتصدير المحلي.',
+                    onTap: () => onOpenDestination(4),
+                  ),
+                  _ActionCard(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: 'إدارة المحطة',
+                    description: 'أدوات الإدارة وفق صلاحيات الخادم.',
+                    onTap: () => onOpenDestination(5),
+                  ),
+                  _ActionCard(
+                    icon: Icons.settings_outlined,
+                    title: 'إعدادات النظام',
+                    description: 'الحساب والاتصال وإعدادات التطبيق.',
+                    onTap: () => onOpenDestination(6),
+                  ),
+                  _ActionCard(
+                    icon: Icons.apps_outlined,
+                    title: 'جميع الواجهات والوحدات',
+                    description: 'فتح مركز الوحدات التشغيلية والتقارير والإدارة.',
+                    onTap: onOpenAllModules,
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      );
 }
 class _InformationPage extends StatelessWidget {
   const _InformationPage({required this.icon, required this.title, required this.message});
