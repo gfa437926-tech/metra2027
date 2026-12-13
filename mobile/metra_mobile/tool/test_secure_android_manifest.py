@@ -24,6 +24,7 @@ class SecureAndroidManifestTests(unittest.TestCase):
             harden_manifest(manifest)
             result = manifest.read_text(encoding="utf-8")
             self.assertIn('android:name=".App"', result)
+            self.assertIn('android:label="METRA"', result)
             self.assertIn('android:allowBackup="false"', result)
             self.assertIn('android:usesCleartextTraffic="false"', result)
             self.assertIn(
@@ -35,6 +36,7 @@ class SecureAndroidManifestTests(unittest.TestCase):
             root = ET.fromstring(result)
             application = root.find("application")
             self.assertIsNotNone(application)
+            self.assertEqual(application.attrib[ANDROID + "label"], "METRA")
             self.assertEqual(application.attrib[ANDROID + "allowBackup"], "false")
             self.assertEqual(application.attrib[ANDROID + "usesCleartextTraffic"], "false")
             internet = [
