@@ -17,6 +17,20 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isNotEmpty) {
     await tester.ensureVisible(finder.first);
   } else {
+    final verticalScrollables = tester
+        .widgetList<Scrollable>(find.byType(Scrollable))
+        .where((scrollable) => scrollable.axisDirection == AxisDirection.down)
+        .toList(growable: false);
+    for (final scrollable in verticalScrollables) {
+      final state = tester.state<ScrollableState>(find.byWidget(scrollable));
+      if (state.position.hasPixels) state.position.jumpTo(0);
+    }
+    await tester.pumpAndSettle();
+    if (finder.evaluate().isNotEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pumpAndSettle();
+      return;
+    }
     var attempts = 0;
     while (finder.evaluate().isEmpty && attempts < 40) {
       final verticalScrollables = tester
