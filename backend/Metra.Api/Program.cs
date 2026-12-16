@@ -9,8 +9,9 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Token issuance, refresh, revocation, and account lifecycle are not implemented yet.
-const bool LocalAuthenticationProviderImplemented = false;
+// Login, access-token issuance, refresh rotation, and logout exist. Full identity
+// provisioning and recovery are still incomplete, so readiness stays fail-closed.
+const bool LocalIdentityLifecycleReady = false;
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(sp =>
@@ -125,7 +126,7 @@ app.MapGet("/api/v1/ready", async (
     LocalJwtValidationOptions localJwt,
     CancellationToken cancellationToken) =>
 {
-    var configured = LocalAuthenticationProviderImplemented &&
+    var configured = LocalIdentityLifecycleReady &&
         string.Equals(builder.Configuration["Authentication:Provider"], "MetraLocal", StringComparison.OrdinalIgnoreCase) &&
         localJwt.IsConfigured &&
         authorization.IsConfigured &&
