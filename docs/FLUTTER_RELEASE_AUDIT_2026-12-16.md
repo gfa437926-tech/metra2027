@@ -84,3 +84,50 @@ Every operation also depends on an active account, approved authority membership
 ## Safety / merge policy
 
 This audit branch is intentionally separate. No branch was merged, no production/legacy database was modified, and no credentials or secrets were added.
+
+
+## Addendum — second-pass branch and authentication verification (2026-12-16)
+
+### Flutter canonical branch discovery
+
+A separate branch, `work/flutter-canonical-consolidation` at `3ef8b8fff7c450794f8396596182c73ea777ff91`, contains a root-level `flutter-app/` project with committed `android/` and `ios/` runner directories, a broad feature-module tree (including AFTN, AI, CLIMATOL, electronic auditor, matching, reports, roles, specialist, and operations), and a substantial Flutter test suite.
+
+This branch is not a safe release base for the PostgreSQL implementation:
+- Its `flutter-app/pubspec.yaml` still depends on `supabase_flutter`.
+- Its deployment and build-pilot documents still require Supabase settings.
+- Its README says operational station selection, live weather, alerts and reports are not yet end-to-end connected.
+- Its latest available Client CI run on that branch is old (2026-11-11) and failed; it is not evidence of a passing current Android release.
+- It does not contain the `database/local` PostgreSQL baseline.
+
+The Flutter/PostgreSQL migration branch instead contains the newer METRA-local auth client in `mobile/metra_mobile/`, but its README confirms the Android/iOS runner directories are absent. The two Flutter trees must not be blindly copied over one another: first reconcile package dependencies, navigation, feature APIs, auth/session contracts, platform configuration, and tests.
+
+### Updated CI verification on the audit commit
+
+Audit commit: `ac6c9f1bca854d0402f911508ed52b081cad99f2`.
+
+- Backend workflow run `49880460400`: **success**. Completed local PostgreSQL SQL contract verifiers, disposable PostgreSQL baseline application, .NET build/tests, and production container image build.
+- Client workflow run `49880460455`: Flutter analyze and Flutter tests **success**.
+- The same existing Client CI workflow also ran its Angular build successfully. Angular is not part of the requested deliverable and is not counted as METRA Flutter progress; this is simply an existing workflow job that remains in the repository.
+- These runs validate source/CI only. They do not create an Android APK, install the app on a physical device, or connect to the user's local Windows PostgreSQL instance.
+
+### Local authentication code — refined status
+
+The PostgreSQL branch does contain real local auth endpoint implementations:
+- `POST /api/v1/auth/login`: PBKDF2 credential verification, generic unauthorized response, active-account check, five-failure/15-minute lockout, refresh session creation and audit event.
+- `POST /api/v1/auth/refresh`: locks the refresh session row, validates session/account state, rotates refresh credentials transactionally, and rejects/revokes on replay or expiry.
+- `POST /api/v1/auth/logout`: requires a valid access token and revokes the matching refresh session.
+- Flutter `MetraLocalAuthService` calls these endpoints and uses the secure session store.
+
+However, `Program.cs` still defines `LocalIdentityLifecycleReady = false`, so `GET /api/v1/ready` deliberately returns 503 regardless of the other configured services. This is an explicit release blocker, not a test failure. The code/docs still identify first-administrator bootstrap, account provisioning/activation, password recovery and verified delivery as unfinished. Also, the Flutter login client only supports sign-in for provisioned accounts; it does not create identities or activate roles.
+
+### Next implementation decision
+
+The safer canonical integration target is the local-PostgreSQL branch's backend and auth contracts plus a reviewed port of the root-level Flutter feature modules/platform runner from `work/flutter-canonical-consolidation` into the single chosen Flutter app path. Before any code merge, prepare a file-level port plan and resolve:
+1. Supabase-only dependencies and auth/session storage in the canonical Flutter app.
+2. Local METRA auth endpoint DTOs and secure storage behavior.
+3. Feature modules that currently depend on unavailable Supabase/API contracts.
+4. Role-workspace visibility versus the server's allow-list and station-scoped permissions.
+5. Android application ID, Gradle/plugin versions, manifest permissions, signing and CI build configuration.
+6. Existing duplicate `mobile/metra_mobile` source path; designate exactly one Flutter source of truth and retire the duplicate only after successful migration.
+
+No branch merge, native runner overwrite, production database change, or secret/configuration change was performed in this second pass.
