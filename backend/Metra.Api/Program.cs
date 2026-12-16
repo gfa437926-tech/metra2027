@@ -9,9 +9,8 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var authority = builder.Configuration["Authentication:Authority"];
-var audience = builder.Configuration["Authentication:Audience"] ?? "metra-api";
-// The standalone METRA identity provider is not implemented yet. Keep readiness closed.
+var localJwt = LocalJwtValidationOptions.Create(builder.Configuration);
+// Token issuance, refresh, revocation, and account lifecycle are not implemented yet.
 const bool LocalAuthenticationProviderImplemented = false;
 
 builder.Services.AddProblemDetails();
@@ -33,16 +32,14 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = authority;
-        options.Audience = audience;
-        options.RequireHttpsMetadata = true;
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = authority,
+            ValidIssuer = LocalJwtValidationOptions.Issuer,
             ValidateAudience = true,
-            ValidAudience = audience,
+            ValidAudience = localJwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(localJwt.SigningKey),
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             NameClaimType = "sub",
@@ -124,7 +121,7 @@ app.MapGet("/api/v1/ready", async (
 {
     var configured = LocalAuthenticationProviderImplemented &&
         string.Equals(builder.Configuration["Authentication:Provider"], "MetraLocal", StringComparison.OrdinalIgnoreCase) &&
-        !string.IsNullOrWhiteSpace(builder.Configuration["Authentication:SigningKey"]) &&
+        localJwt.IsConfigured &&
         authorization.IsConfigured &&
         submission.IsConfigured &&
         decision.IsConfigured &&
