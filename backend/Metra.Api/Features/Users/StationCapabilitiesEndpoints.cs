@@ -24,7 +24,7 @@ public static class StationCapabilitiesEndpoints
             ["registrations.system.approve"] = new("registrations.system.approve", OwnerAuthorityScope: true),
             ["users.station.view"] = new("users.station.view"),
             ["users.station.manage"] = new("users.station.manage"),
-            ["stations.catalogue.review"] = new("stations.catalogue.review"),
+            ["stations.catalogue.review"] = new("stations.catalogue.review", OwnerAuthorityScope: true),
         };
 
     public static IEndpointRouteBuilder MapStationCapabilitiesEndpoints(this IEndpointRouteBuilder endpoints)
