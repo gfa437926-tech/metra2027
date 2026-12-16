@@ -108,28 +108,41 @@ public sealed class LocalAuthenticationPostgresIntegrationTests
 
     private WebApplicationFactory<Program> CreateFactory()
     {
-        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        // Program creates LocalJwtValidationOptions immediately after CreateBuilder.
+        // Set process environment first so the singleton sees the same values as a real deployment.
+        var settings = new Dictionary<string, string?>
         {
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Authentication:Provider"] = "MetraLocal",
-                    ["Authentication:SigningKey"] = SigningKey,
-                    ["Authentication:Audience"] = "metra-api",
-                    ["ConnectionStrings:MetraLocal"] = _connectionString
-                }));
-            builder.ConfigureLogging(logging =>
-            {
-                logging.AddConsole();
-                logging.SetMinimumLevel(LogLevel.Debug);
-            });
-        });
+            ["Authentication__Provider"] = "MetraLocal",
+            ["Authentication__SigningKey"] = SigningKey,
+            ["Authentication__Audience"] = "metra-api",
+            ["ConnectionStrings__MetraLocal"] = _connectionString
+        };
+        var previous = settings.Keys.ToDictionary(
+            key => key, Environment.GetEnvironmentVariable);
+        try
+        {
+            foreach (var setting in settings)
+                Environment.SetEnvironmentVariable(setting.Key, setting.Value);
 
-        var configuration = factory.Services.GetRequiredService<IConfiguration>();
-        Assert.Equal("MetraLocal", configuration["Authentication:Provider"]);
-        Assert.True(LocalJwtValidationOptions.Create(configuration).IsConfigured);
-        Assert.True(LocalPostgresConnectionOptions.TryCreate(configuration, out _));
-        return factory;
+            var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+                builder.ConfigureLogging(logging =>
+                {
+                    logging.AddConsole();
+                    logging.SetMinimumLevel(LogLevel.Debug);
+                }));
+
+            // Force host startup while the test-only environment is installed.
+            var configuration = factory.Services.GetRequiredService<IConfiguration>();
+            Assert.Equal("MetraLocal", configuration["Authentication:Provider"]);
+            Assert.True(LocalJwtValidationOptions.Create(configuration).IsConfigured);
+            Assert.True(LocalPostgresConnectionOptions.TryCreate(configuration, out _));
+            return factory;
+        }
+        finally
+        {
+            foreach (var setting in previous)
+                Environment.SetEnvironmentVariable(setting.Key, setting.Value);
+        }
     }
 
     private async Task<(Guid UserId, string Email, string Password)> CreateUserAsync(
