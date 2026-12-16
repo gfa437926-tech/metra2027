@@ -156,7 +156,7 @@ void main() {
 
   test('API client refreshes once after an unauthorized response and retries', () async {
     final current = _jwt(DateTime.now().toUtc().add(const Duration(minutes: 10)));
-    final fresh = _jwt(DateTime.now().toUtc().add(const Duration(minutes: 10)));
+    final fresh = _jwt(DateTime.now().toUtc().add(const Duration(minutes: 20)));
     await store.save(MetraAuthTokens(
       accessToken: current,
       refreshToken: 'refresh-before-401',
