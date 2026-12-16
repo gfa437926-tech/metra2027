@@ -27,9 +27,11 @@ List<StationDirectoryItem> filterStationDirectory(
 
 
 class StationDirectoryScreen extends StatefulWidget {
-  const StationDirectoryScreen({super.key, required this.api, this.selectedStationId, this.onStationSelected, this.onStationItemSelected});
+  const StationDirectoryScreen({super.key, required this.api, this.selectedStationId, this.onStationSelected, this.onStationItemSelected, this.allowedStationIds});
   final MetraApiClient api;
   final String? selectedStationId;
+  /// When supplied, only these server-approved station assignments are selectable.
+  final Set<String>? allowedStationIds;
   final ValueChanged<String>? onStationSelected;
   final ValueChanged<StationDirectoryItem>? onStationItemSelected;
   @override
@@ -44,6 +46,13 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   void initState() { super.initState(); _load(); }
   void _load() { _stations = widget.api.getAllStationDirectory(stationType: _type); }
   void _openStation(StationDirectoryItem station) {
+    final allowed = widget.allowedStationIds;
+    if (allowed != null && !allowed.contains(station.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذه المحطة خارج نطاق تعيين حسابك المعتمد.')),
+      );
+      return;
+    }
     widget.onStationSelected?.call(station.id);
     widget.onStationItemSelected?.call(station);
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -175,16 +184,20 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
       station.approvalStatus == 'pending' ? 'بانتظار الاعتماد' : station.approvalStatus;
     final operation = station.operationalStatus == 'unverified' ? 'غير متحقق منها' : station.operationalStatus;
     final coords = station.hasValidCoordinates ? 'إحداثيات صالحة' : station.hasCoordinates ? 'إحداثيات غير صالحة — لن تظهر على الخريطة' : 'لا توجد إحداثيات موثقة';
+    final isInScope = widget.allowedStationIds == null || widget.allowedStationIds!.contains(station.id);
     return Card(elevation: 0, child: ListTile(
       selected: station.id == widget.selectedStationId,
+      enabled: isInScope,
       onTap: () => _openStation(station),
       leading: CircleAvatar(backgroundColor: classic ? const Color(0xFFEAF2FF) : const Color(0xFFE7F8F2),
         child: Icon(classic ? Icons.cell_tower : Icons.sensors,
           color: classic ? const Color(0xFF2463B5) : const Color(0xFF16835D))),
       title: Text(station.nameArabic, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('$type • ${station.localCode}\\n$approval • $operation\\n$coords'),
+      subtitle: Text('$type • ${station.localCode}\\n$approval • $operation\\n$coords${isInScope ? '' : '\\nخارج نطاق التعيين'}'),
       isThreeLine: true,
-      trailing: widget.onStationSelected == null ? null : Icon(station.id == widget.selectedStationId ? Icons.check_circle : Icons.chevron_left)));
+      trailing: widget.onStationSelected == null
+          ? null
+          : Icon(!isInScope ? Icons.lock_outline : station.id == widget.selectedStationId ? Icons.check_circle : Icons.chevron_left)));
   }
   Widget _empty(IconData icon, String title, String detail, [Widget? action]) =>
     Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
