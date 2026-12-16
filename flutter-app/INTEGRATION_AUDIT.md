@@ -214,3 +214,45 @@ The historical CI snapshot above is superseded by the following latest evidence:
 - The APK remains an unconfigured Debug shell. It is not a signed Release build, and no physical-device login or end-to-end authenticated CRUD against the intended target database has been demonstrated.
 
 Release acceptance remains **NOT READY** until every supported role has a tested server-derived capability/navigation journey, authenticated positive and negative API tests, and durable database read/write/audit verification against the confirmed target. The connected active Supabase project `INSERT` has not been confirmed as the intended target; no production schema, RLS, RPC, grant, migration or data was changed. The inactive `metra2027-angular` project was not restored or modified.
+
+
+## Release and integration refresh — 2026-12-17 (supersedes earlier packaging status)
+
+### Exact Flutter CI result
+
+Client CI run [49928808885](https://github.com/gfa437926-tech/metra2027/actions/runs/49928808885) completed successfully on branch `work/flutter-canonical-consolidation`, commit `a0755d7376cc74e3030bc1dfb39ac44647274094`:
+- `flutter pub get`: passed.
+- `flutter analyze`: passed.
+- `flutter test --concurrency=1`: passed.
+- Android NDK and Gradle preparation: passed.
+- Android Debug APK build and upload: passed.
+- Android Pilot Release APK build and upload: passed.
+- Angular build: skipped intentionally.
+
+Exact artifacts downloaded from this run and checked locally:
+- Pilot Release APK: artifact `17059308455`; extracted file size 49,332,103 bytes; SHA-256 `1b9a77c9153afa0ab88cdcc55eb989205c895e7b24097f841c457e85ff7d6cbb`.
+- Debug APK: artifact `17059112250`; extracted file size 162,050,340 bytes; SHA-256 `b86920ed5095b89a3685cd4eccf28d738e918a3c568d9b1fba8995dfa88f9911`.
+- Both APKs are recognized as Android packages and pass ZIP archive integrity checks.
+- The Pilot Release build uses the Gradle debug signing configuration for pilot/internal installation. It is not production/store signed. No physical-device install, authenticated smoke test, or production signing verification is claimed.
+
+### Canonical Flutter / local PostgreSQL branch boundary
+
+The canonical Android deliverable in this branch is built from `flutter-app/`. The open draft PR [#82](https://github.com/gfa437926-tech/metra2027/pull/82) is not a valid integration candidate for this canonical app as currently authored:
+- Its Flutter client changes target `mobile/metra_mobile/`, the secondary/incomplete Flutter tree, not `flutter-app/`.
+- Its changed-file list also includes `angular-app/src/app/app.component.ts`, outside the requested Flutter-only deliverable.
+- Its local authentication uses the separate local JWT issuer and local PostgreSQL services; the canonical Flutter branch currently uses Supabase authentication and Supabase-backed operational services.
+- Combining these branches without porting and validating the complete local auth/session/provider contract against `flutter-app/` would create an inconsistent client/backend boundary.
+
+Therefore PR #82 remains unmerged and must not be treated as evidence that the APK produced by this branch is backed by the local `metra_local` PostgreSQL database. No branch was merged and no database was changed.
+
+### Final acceptance remains open
+
+The two APK artifacts prove successful CI packaging only. They do not close the following release gates:
+1. Complete local PostgreSQL authentication lifecycle and Flutter provider/session integration in the canonical `flutter-app/`.
+2. Actual per-role login-to-screen-to-API-to-database positive and negative tests for every supported role and station/authority scope.
+3. Full observation lifecycle persistence, review, resubmission, audit and rollback tests against the selected target database.
+4. Live inventory and migration reconciliation for the explicitly selected target database; the user's Windows `metra_local` instance has not been accessed.
+5. Production signing and installation/authenticated smoke testing on a physical Android device.
+6. Complete, permission-backed delivery of currently blocked specialist workspaces (CLIMATOL, AFTN, electronic audit, AI/image analysis and record-image matching).
+
+The correct delivery status is: **Flutter CI and Android pilot artifacts passed; integrated production acceptance is not yet complete.**
