@@ -66,6 +66,30 @@ class StationCapabilities {
   }
 }
 
+class AuthorityCapabilities {
+  const AuthorityCapabilities({required this.authorityId, required this.values});
+  final String authorityId;
+  final Map<String, bool> values;
+
+  bool allows(String permissionCode) => values[permissionCode] == true;
+
+  factory AuthorityCapabilities.fromJson(Map<String, dynamic> json) {
+    final authorityId = json['authorityId'];
+    final raw = json['capabilities'];
+    if (authorityId is! String || raw is! Map) {
+      throw const FormatException('invalid_authority_capabilities');
+    }
+    final values = <String, bool>{};
+    for (final entry in raw.entries) {
+      if (entry.key is! String || entry.value is! bool) {
+        throw const FormatException('invalid_authority_capabilities');
+      }
+      values[entry.key as String] = entry.value as bool;
+    }
+    return AuthorityCapabilities(authorityId: authorityId, values: values);
+  }
+}
+
 class StationDirectoryItem {
   const StationDirectoryItem({required this.id, required this.localCode,
     required this.nameArabic, required this.nameEnglish, required this.stationType,
@@ -648,6 +672,21 @@ class MetraApiClient {
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/assignments/${Uri.encodeComponent(assignmentId)}/revoke',
       body: {'reason': reason},
     );
+  }
+
+  Future<AuthorityCapabilities> getAuthorityCapabilities(String authorityId) async {
+    if (authorityId.trim().isEmpty) {
+      throw const MetraApiException(400, 'invalid_authority_id');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/capabilities',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) {
+      throw const FormatException('invalid_authority_capabilities');
+    }
+    return AuthorityCapabilities.fromJson(Map<String, dynamic>.from(decoded));
   }
 
   Future<List<Map<String, dynamic>>> getAuthorities() async {
