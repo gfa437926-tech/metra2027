@@ -118,3 +118,27 @@ Do not label the app complete or issue a final APK until:
 - Every exposed form has validation, draft, submit, server persistence, error recovery, and audit behavior appropriate to its workflow.
 - Local Windows PostgreSQL smoke tests pass against the intended development DB.
 - CI, integration tests, device E2E, and artifact checks pass on the same release commit.
+
+
+## 9. Second Flutter branch role catalogue mismatch
+
+The root-level Flutter branch `work/flutter-canonical-consolidation` contains a display/navigation catalogue in `flutter-app/lib/features/roles/role_workspace_catalog.dart`. It lists these client role codes:
+
+`station_head`, `observation_dept_head`, `communications_head`, `networks_head`, `system_manager`, `forecaster`, `aftn_recipient`, `climatol_officer`, `register_uploader`, `electronic_auditor`, `audit_approver`, `ai_analyst`, `model_manager`, `model_approver`, `aftn_sender`.
+
+The PostgreSQL branch's server allow-list instead documents:
+
+`observer`, `station_head`, `station_auditor`, `chief_auditor`, `network_director`, `statistics_director`, `aftn_operator`, `system_admin`.
+
+These codes are not interchangeable. Do not map them by Arabic title or guess. Some client workspaces describe future capabilities that the current server intentionally denies or has no endpoint for (AI, CLIMATOL, electronic auditor, AFTN sender/receiver, model manager). The catalogue screen is also a presentation inventory, not evidence of a server-derived authenticated role or a working route; repository search did not find a production navigation registration for `RoleWorkspacesScreen`.
+
+### Required role reconciliation
+
+1. Establish one canonical role code catalogue in PostgreSQL, with immutable role IDs and explicit permission grants.
+2. For each proposed Flutter workspace role, map to an existing canonical role only when institutional policy explicitly authorizes equivalence; otherwise keep it as a proposed role awaiting migration approval.
+3. Return the authenticated user's canonical role memberships and station scopes from a server endpoint; Flutter must not infer roles from local profile fields or hard-code them.
+4. Build navigation from server-returned allowed capabilities, but still enforce every operation in API authorization.
+5. Add tests proving each canonical role sees only its authorized workspace and cannot invoke unauthorized endpoints directly.
+6. Do not mark AFTN, CLIMATOL, AI, recorder audit, image matching or model governance operational until both server contracts and persistence are implemented and tested.
+
+This mismatch is a blocking integration issue between the two Flutter code lines and the PostgreSQL security policy.
