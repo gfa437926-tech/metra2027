@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../api_config.dart';
+import '../auth/metra_secure_session_store.dart';
 
 const metraApiBaseUrl = ApiConfig.baseUrl;
 
@@ -87,6 +88,16 @@ class StationDirectoryItem {
 
 /// API wrapper. Supply a current METRA API bearer token from the auth layer.
 class MetraApiClient {
+  factory MetraApiClient.withSessionStore({
+    required MetraSecureSessionStore sessionStore,
+    String baseUrl = metraApiBaseUrl,
+    http.Client? client,
+  }) => MetraApiClient(
+    baseUrl: baseUrl,
+    accessTokenProvider: sessionStore.readAccessToken,
+    client: client,
+  );
+
   MetraApiClient({required this.accessTokenProvider,
     String baseUrl = metraApiBaseUrl, http.Client? client})
       : _baseUri = Uri.tryParse(baseUrl.trim()), _client = client ?? http.Client();
