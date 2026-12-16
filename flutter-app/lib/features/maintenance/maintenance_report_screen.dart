@@ -754,7 +754,7 @@ class _MaintenanceReportScreenState extends State<MaintenanceReportScreen> {
         )),
         const Padding(
           padding: EdgeInsets.only(top: 10),
-          child: Text('هذه المسودات محفوظة على الجهاز فقط. لم يتم إرسالها إلى Supabase أو أي خادم.',
+          child: Text('هذه المسودات محفوظة على الجهاز فقط. لم يتم إرسالها إلى خادم METRA.',
             style: TextStyle(color: Colors.black54)),
         ),
       ],
