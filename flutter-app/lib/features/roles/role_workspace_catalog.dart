@@ -1,5 +1,6 @@
-/// Documentation-only mirror of the PostgreSQL server allow-list.
-/// This catalogue never grants access. The API must authorize every request.
+/// Documentation-only mirror of the actual PostgreSQL seed allow-list.
+/// Observation permission codes appear in policy prose but are intentionally
+/// NOT seeded in the checked-in database. This catalogue never grants access.
 class RoleWorkspaceDefinition {
   const RoleWorkspaceDefinition({
     required this.code,
@@ -22,76 +23,61 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
     code: 'observer',
     titleAr: 'الراصد',
-    summaryAr: 'إدخال الرصد وتعديل المسودات الخاصة به وإرسالها للمراجعة ضمن المحطة المعتمدة.',
-    serverPermissions: [
-      'observation.create',
-      'observation.edit_own_draft',
-      'observation.submit',
-    ],
-    availableNow: [
-      'نماذج الرصد اليومية والساعية والظواهر في واجهة Flutter',
-      'التحقق من المدخلات وإرسال معرّف منع التكرار إلى API',
-    ],
+    summaryAr: 'إدخال الرصد ضمن محطة معتمدة بعد منح الصلاحيات صراحة في قاعدة البيانات.',
+    serverPermissions: [],
+    availableNow: [],
     blockedUntilContract: [
-      'أي اعتماد أو تعديل لسجل مستخدم آخر',
-      'العمل دون حساب ومحطة وتعيين وصلاحية معتمدة من الخادم',
+      'observation.create و observation.edit_own_draft و observation.submit غير مزروعة في قاعدة البيانات حالياً',
+      'لا يمكن تشغيل إدخال الرصد حتى اعتماد mapping رسمي للدور واختباره في PostgreSQL',
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'station_head',
     titleAr: 'رئيس المحطة',
-    summaryAr: 'مراجعة الرصد وإرجاعه، واعتماد طلبات التسجيل الأولية، وإدارة مستخدمي المحطة ضمن نطاقها.',
+    summaryAr: 'إدارة مستخدمي المحطة وطلبات التسجيل الأولية ضمن نطاق المحطة.',
     serverPermissions: [
-      'observation.review',
-      'observation.return_for_correction',
       'registrations.station.approve',
       'users.station.view',
       'users.station.manage',
     ],
     availableNow: [
-      'طابور مراجعة النشرات وإرجاعها بسبب موثق',
-      'واجهات طلبات التسجيل وتعيينات المحطة وسجل التدقيق',
+      'واجهات طلبات التسجيل الأولية',
+      'واجهات مستخدمي المحطة والتعيينات ضمن النطاق',
     ],
     blockedUntilContract: [
-      'اعتماد نهائي لا يخص مرحلة رئيس المحطة',
+      'observation.review و observation.return_for_correction غير مزروعتين في قاعدة البيانات حالياً',
+      'لا تفتح طوابير الرصد قبل اعتماد mapping رسمي للصلاحيات',
       'إدارة مستخدمين خارج المحطة أو تجاوز موافقات الشخصين',
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'station_auditor',
     titleAr: 'مدقق المحطة',
-    summaryAr: 'مراجعة النشرات وإرجاعها للتصحيح داخل نطاق المحطة المعتمدة؛ لا يُمنح اعتماداً نهائياً تلقائياً.',
-    serverPermissions: [
-      'observation.review',
-      'observation.return_for_correction',
-    ],
-    availableNow: [
-      'عرض طابور المراجعة عند سماح API',
-      'إرجاع النشرة مع سبب التصحيح',
-    ],
+    summaryAr: 'مراجعة النشرات وإرجاعها بعد اعتماد mapping للصلاحيات في PostgreSQL.',
+    serverPermissions: [],
+    availableNow: [],
     blockedUntilContract: [
-      'زر الاعتماد النهائي ما لم يمنحه الخادم صراحة',
+      'observation.review و observation.return_for_correction غير مزروعتين في قاعدة البيانات حالياً',
+      'لا تفتح شاشة مراجعة الرصد قبل اعتماد mapping رسمي واختبارات PostgreSQL',
       'قراءة أو تعديل بيانات محطة أخرى',
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'chief_auditor',
     titleAr: 'المدقق العام',
-    summaryAr: 'اعتماد النشرات أو إرجاعها وفق الصلاحية النهائية المحددة من الخادم.',
-    serverPermissions: [
-      'observation.approve',
-      'observation.return_for_correction',
-    ],
+    summaryAr: 'اعتماد النشرات أو إرجاعها بعد اعتماد صلاحيات القرار النهائي في PostgreSQL.',
+    serverPermissions: [],
     availableNow: [],
     blockedUntilContract: [
-      'رحلة Flutter مستقلة للمدقق العام وربط قرار الاعتماد بصلاحية observation.approve',
+      'observation.approve و observation.return_for_correction غير مزروعتين في قاعدة البيانات حالياً',
+      'رحلة Flutter مستقلة بعد اعتماد mapping رسمي واختبارات PostgreSQL',
       'اختبارات السماح والمنع لكل محطة ولكل قرار',
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'network_director',
     titleAr: 'مدير الشبكة',
-    summaryAr: 'مراجعة دليل المحطات وتغييرات كتالوج المحطات فقط وفق صلاحية الخادم.',
+    summaryAr: 'مراجعة كتالوج المحطات فقط وفق صلاحية الخادم.',
     serverPermissions: [
       'stations.catalogue.review',
     ],
@@ -104,7 +90,7 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
     code: 'statistics_director',
     titleAr: 'مدير الإحصاء',
-    summaryAr: 'لا توجد صلاحيات رصد ممنوحة لهذا الدور في allow-list الحالي.',
+    summaryAr: 'لا توجد صلاحيات تشغيلية مزروعة لهذا الدور في allow-list الحالي.',
     serverPermissions: [],
     availableNow: [],
     blockedUntilContract: [
@@ -115,7 +101,7 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
     code: 'aftn_operator',
     titleAr: 'مشغل AFTN',
-    summaryAr: 'لا توجد صلاحية AFTN تشغيلية ممنوحة لهذا الدور في allow-list الحالي.',
+    summaryAr: 'لا توجد صلاحيات AFTN تشغيلية مزروعة لهذا الدور في allow-list الحالي.',
     serverPermissions: [],
     availableNow: [],
     blockedUntilContract: [
@@ -126,13 +112,18 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
     code: 'system_admin',
     titleAr: 'مدير النظام',
-    summaryAr: 'اعتماد المرحلة النظامية الثانية وإدارة مستخدمي المحطات ضمن النطاق؛ لا يوجد تجاوز شامل للصلاحيات.',
+    summaryAr: 'اعتماد المرحلة النظامية الثانية وإدارة مستخدمي المحطات ضمن النطاق؛ لا يوجد تجاوز شامل.',
     serverPermissions: [
       'registrations.system.approve',
       'users.station.view',
       'users.station.manage',
+      'authority.access.review',
+      'authority.access.revoke',
     ],
-    availableNow: [],
+    availableNow: [
+      'مسارات API لإدارة العضويات ومنح الصلاحيات وسجل التدقيق',
+      'مسارات إدارة مستخدمي المحطات ضمن النطاق',
+    ],
     blockedUntilContract: [
       'شاشة اعتماد المرحلة الثانية وربطها بصلاحية registrations.system.approve',
       'تهيئة أول مدير نظام بطريقة آمنة ومراجعة مستقلة',
