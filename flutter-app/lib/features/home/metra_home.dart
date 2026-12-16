@@ -11,6 +11,7 @@ import '../account/account_profile_screen.dart';
 import '../admin/registration_review_screen.dart';
 import '../admin/station_assignment_screen.dart';
 import '../admin/station_audit_log_screen.dart';
+import '../admin/authority_access_screen.dart';
 
 const _navy = Color(0xFF061B4A);
 const _blue = Color(0xFF087CF0);
@@ -180,6 +181,11 @@ class _MetraHomeState extends State<MetraHome> {
             ),
           ));
         },
+        onAuthorityAccess: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AuthorityAccessScreen(api: widget.api),
+          ));
+        },
         onSettings: () => setState(() => _index = 6),
       ),
     ];
@@ -229,6 +235,7 @@ class _MoreMenuPage extends StatelessWidget {
     required this.onStationAssignments,
     required this.onStationAuditLog,
     required this.onCatalogueReview,
+    required this.onAuthorityAccess,
     required this.onSettings,
   });
 
@@ -242,6 +249,7 @@ class _MoreMenuPage extends StatelessWidget {
   final VoidCallback onStationAssignments;
   final VoidCallback onStationAuditLog;
   final VoidCallback onCatalogueReview;
+  final VoidCallback onAuthorityAccess;
   final VoidCallback onSettings;
 
   @override
@@ -349,6 +357,13 @@ class _MoreMenuPage extends StatelessWidget {
               message: 'لا توجد صلاحيات رصد أو مراجعة فعالة لهذا الحساب على المحطة المحددة.',
             ),
         ],
+        const SizedBox(height: 10),
+        _ActionCard(
+          icon: Icons.admin_panel_settings_outlined,
+          title: 'إدارة عضويات وصلاحيات الجهة',
+          description: 'تُعرض قوائم المراجعة والتدقيق فقط بعد التحقق من صلاحيات الجهة من الخادم.',
+          onTap: onAuthorityAccess,
+        ),
         const SizedBox(height: 10),
         _ActionCard(
           icon: Icons.settings_outlined,
