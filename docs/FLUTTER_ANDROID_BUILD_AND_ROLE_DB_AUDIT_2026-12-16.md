@@ -106,3 +106,24 @@ The APK and CI build remain successful. Role-specific screen visibility is **not
 - Downloaded and re-extracted APK: Android package, 162,201,660 bytes.
 - SHA-256 of this final artifact: `9eaceed907922936c511b4b7564c64aa867857c0e5c1868adcb2203579730546`.
 - Branch HEAD at the time of this update: `c1cd64bdef9abc9f4cf33c6be9d29dc3f46113ca`.
+
+## 2026-12-16 follow-up: station-scoped capability response
+
+The fixed navigation gap has been partially addressed in the Flutter consolidation branch:
+
+- Added authenticated `GET /api/v1/stations/{stationId}/capabilities`.
+- The API resolves a fixed allow-list of nine already-documented permission codes through the existing trusted station authorization service. Eight use the station permission RPC; `registrations.system.approve` uses the existing owner-authority scoped RPC.
+- The endpoint derives the subject only from the validated JWT `sub` claim, takes station scope only from the route, and returns explicit boolean decisions. If the authorization dependency is not configured, it returns 503. It never infers a role or grants a permission from a client-supplied role.
+- Flutter now parses the response strictly and treats unknown/missing permissions as false. Observation review navigation requires one of review/approve/return permission; observation entry requires `observation.create`. A failed capability lookup hides those workspaces.
+- Uncontracted modules (AI, Climatol, AFTN, electronic auditor, record matching, specialist unit shells, reports, and authority administration) are no longer presented in the generic More menu as operational features. The operations page is also held behind an explicit not-yet-mapped state. Account settings, station directory and read-only forecasting catalogue remain separate.
+- Added API integration tests for authorized station, cross-station denial, and dependency-unavailable fail-closed behavior; added Flutter API parsing and malformed-response tests.
+
+Verification:
+- Client CI run `49898714763`: `flutter analyze` passed and `flutter test` passed. Android APK build was still running at the time of this update.
+- Backend CI run `49898849437`: .NET API build, all SQL contract checks, container build, liveness/readiness smoke tests, and all 451 API/domain tests passed, including the new station-capability endpoint tests.
+- The separate disposable PostgreSQL RLS isolation job could not initialize its PostgreSQL service container because Docker Hub rejected the image pull with rate limiting. Its SQL/RLS tests did not run in that job. This is an infrastructure failure, not a passing database isolation result.
+- A follow-up commit removes a compiler warning in the test authentication scheme. The backend workflow is re-running on that commit.
+
+Remaining authorization limitation:
+- The current capability endpoint only covers the nine existing documented station permission codes. It does not yet model authority-wide capabilities, reports, maintenance, AFTN, AI, Climatol, image uploads, OCR, or audit-case decisions. Those modules remain hidden/unavailable rather than receiving speculative permissions.
+- This endpoint is a navigation hint and does not replace authorization checks on each protected operation.
