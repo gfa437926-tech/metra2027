@@ -8,6 +8,8 @@ import '../observations/observation_submit_screen.dart';
 import '../forecasting/forecasting_center_screen.dart';
 import '../account/account_profile_screen.dart';
 import '../admin/registration_review_screen.dart';
+import '../admin/station_assignment_screen.dart';
+import '../admin/station_audit_log_screen.dart';
 
 const _navy = Color(0xFF061B4A);
 const _blue = Color(0xFF087CF0);
@@ -155,6 +157,20 @@ class _MetraHomeState extends State<MetraHome> {
             ),
           ));
         },
+        onStationAssignments: () {
+          final stationId = _selectedStationId;
+          if (stationId == null) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => StationAssignmentScreen(api: widget.api, stationId: stationId),
+          ));
+        },
+        onStationAuditLog: () {
+          final stationId = _selectedStationId;
+          if (stationId == null) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => StationAuditLogScreen(api: widget.api, stationId: stationId),
+          ));
+        },
         onSettings: () => setState(() => _index = 6),
       ),
     ];
@@ -201,6 +217,8 @@ class _MoreMenuPage extends StatelessWidget {
     required this.onDailyEntry,
     required this.onReturnedObservations,
     required this.onRegistrationReview,
+    required this.onStationAssignments,
+    required this.onStationAuditLog,
     required this.onSettings,
   });
 
@@ -211,6 +229,8 @@ class _MoreMenuPage extends StatelessWidget {
   final VoidCallback onDailyEntry;
   final VoidCallback onReturnedObservations;
   final VoidCallback onRegistrationReview;
+  final VoidCallback onStationAssignments;
+  final VoidCallback onStationAuditLog;
   final VoidCallback onSettings;
 
   @override
@@ -224,6 +244,8 @@ class _MoreMenuPage extends StatelessWidget {
         capabilities?.allows('registrations.station.approve') == true;
     final canReviewSystemRegistration =
         capabilities?.allows('registrations.system.approve') == true;
+    final canManageStationUsers = capabilities?.allows('users.station.manage') == true;
+    final canViewStationUsers = capabilities?.allows('users.station.view') == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -273,6 +295,20 @@ class _MoreMenuPage extends StatelessWidget {
                       : 'مراجعة الطلبات في مرحلة الاعتماد النظامي فقط.',
               onTap: onRegistrationReview,
             ),
+          if (canManageStationUsers)
+            _ActionCard(
+              icon: Icons.manage_accounts_outlined,
+              title: 'إدارة تعيينات المحطة',
+              description: 'عرض المستخدمين وطلبات تعيين الراصدين ومدققي المحطة ومراجعتها وإلغاؤها ضمن نطاق المحطة.',
+              onTap: onStationAssignments,
+            ),
+          if (canViewStationUsers)
+            _ActionCard(
+              icon: Icons.history_outlined,
+              title: 'سجل تدقيق المحطة',
+              description: 'قراءة أحداث المحطة والتعيينات ضمن النطاق المخوّل.',
+              onTap: onStationAuditLog,
+            ),
           if (canCreate) ...[
             if (canReview || canApprove || canReturn)
               const SizedBox(height: 10),
@@ -284,7 +320,8 @@ class _MoreMenuPage extends StatelessWidget {
             ),
           ],
           if (!canReview && !canApprove && !canReturn && !canCreate && !canSubmit &&
-              !canReviewStationRegistration && !canReviewSystemRegistration)
+              !canReviewStationRegistration && !canReviewSystemRegistration &&
+              !canManageStationUsers && !canViewStationUsers)
             const _InformationPage(
               icon: Icons.lock_outline,
               title: 'لا توجد وظائف رصد متاحة',
