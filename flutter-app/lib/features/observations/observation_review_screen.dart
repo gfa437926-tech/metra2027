@@ -15,7 +15,7 @@ class ObservationReviewScreen extends StatefulWidget {
 
   final MetraApiClient api;
   final String stationId;
-  final StationCapabilities capabilities;
+  final StationCapabilities? capabilities;
 
   @override
   State<ObservationReviewScreen> createState() =>
@@ -30,12 +30,12 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
   String? _typeFilter;
 
   bool get _canReviewQueue =>
-      widget.capabilities.allows('observation.review') ||
-      widget.capabilities.allows('observation.approve') ||
-      widget.capabilities.allows('observation.return_for_correction');
+      widget.capabilities?.allows('observation.review') == true ||
+      widget.capabilities?.allows('observation.approve') == true ||
+      widget.capabilities?.allows('observation.return_for_correction') == true;
 
   bool get _canSubmit =>
-      widget.capabilities.allows('observation.submit');
+      widget.capabilities?.allows('observation.submit') == true;
 
   @override
   void initState() {
@@ -128,8 +128,8 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
                       itemBuilder: (item) => _ReviewActions(
                         item: item,
                         onDecide: _decide,
-                        canApprove: widget.capabilities.allows('observation.approve'),
-                        canReturn: widget.capabilities.allows('observation.return_for_correction'),
+                        canApprove: widget.capabilities?.allows('observation.approve') == true,
+                        canReturn: widget.capabilities?.allows('observation.return_for_correction') == true,
                       ),
                     ),
                   if (_canSubmit)
