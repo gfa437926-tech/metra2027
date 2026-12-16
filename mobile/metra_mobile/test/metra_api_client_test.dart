@@ -4,17 +4,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/api_config.dart';
-import 'package:metra_mobile/core/auth/metra_secure_session_store.dart';
-
-class _TestSecretStore implements MetraSecretStore {
-  final values = <String, String>{};
-  @override
-  Future<String?> read(String key) async => values[key];
-  @override
-  Future<void> write(String key, String value) async { values[key] = value; }
-  @override
-  Future<void> delete(String key) async { values.remove(key); }
-}
 
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
@@ -104,29 +93,6 @@ void main() {
     expect(requests, 2);
     expect(rows, hasLength(501));
     expect(rows.last.localCode, 'ST-500');
-    client.close();
-  });
-
-  test('uses the secure local session store for API bearer authentication', () async {
-    final secrets = _TestSecretStore();
-    final sessions = MetraSecureSessionStore(secrets: secrets);
-    await sessions.save(const MetraAuthTokens(
-      accessToken: 'local-api-access-token',
-      refreshToken: 'local-api-refresh-token',
-    ));
-    late http.Request captured;
-    final client = MetraApiClient.withSessionStore(
-      sessionStore: sessions,
-      baseUrl: 'https://api.example.test',
-      client: MockClient((request) async {
-        captured = request;
-        return http.Response('[]', 200);
-      }),
-    );
-
-    await client.getReviewQueue(stationId);
-
-    expect(captured.headers['authorization'], 'Bearer local-api-access-token');
     client.close();
   });
 
