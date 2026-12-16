@@ -63,7 +63,7 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: StationCatalogueReviewScreen(api: api),
+      home: StationCatalogueReviewScreen(api: api, stationId: stationId),
     ));
     await tester.pumpAndSettle();
 
