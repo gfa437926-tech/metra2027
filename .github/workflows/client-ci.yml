@@ -83,6 +83,16 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Generate compatible Gradle wrapper support files
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --org com.metra --project-name metra_mobile /tmp/metra_android_wrapper
+          mkdir -p android/gradle/wrapper
+          cp /tmp/metra_android_wrapper/android/gradlew android/gradlew
+          cp /tmp/metra_android_wrapper/android/gradlew.bat android/gradlew.bat
+          cp /tmp/metra_android_wrapper/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          cp /tmp/metra_android_wrapper/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
+          chmod +x android/gradlew
       - name: Build Android debug APK
         run: flutter build apk --debug
       - name: Upload Android debug APK
