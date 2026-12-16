@@ -123,6 +123,24 @@ class MetraApiClient {
         .toList(growable: false);
   }
 
+  Future<List<Map<String, dynamic>>> getStationRegistrationRequests(
+    String stationId, {int limit = 50}) async {
+    if (stationId.trim().isEmpty || limit < 1 || limit > 100) {
+      throw const MetraApiException(400, 'invalid_registration_queue_query');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/registration-requests?limit=$limit',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) {
+      throw const FormatException('invalid_registration_queue');
+    }
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
   Future<void> decideStationRegistrationRequest({
     required String stationId,
     required String requestId,
