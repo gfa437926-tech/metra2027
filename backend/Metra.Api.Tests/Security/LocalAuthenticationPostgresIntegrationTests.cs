@@ -6,6 +6,7 @@ using Metra.Api.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
@@ -104,8 +105,9 @@ public sealed class LocalAuthenticationPostgresIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.Status);
     }
 
-    private WebApplicationFactory<Program> CreateFactory() =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+    private WebApplicationFactory<Program> CreateFactory()
+    {
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
@@ -114,6 +116,13 @@ public sealed class LocalAuthenticationPostgresIntegrationTests
                     ["Authentication:Audience"] = "metra-api",
                     ["ConnectionStrings:MetraLocal"] = _connectionString
                 })));
+
+        var configuration = factory.Services.GetRequiredService<IConfiguration>();
+        Assert.Equal("MetraLocal", configuration["Authentication:Provider"]);
+        Assert.True(LocalJwtValidationOptions.Create(configuration).IsConfigured);
+        Assert.True(LocalPostgresConnectionOptions.TryCreate(configuration, out _));
+        return factory;
+    }
 
     private async Task<(Guid UserId, string Email, string Password)> CreateUserAsync(
         string suffix, string accountState = "active", bool credentialEnabled = true)
