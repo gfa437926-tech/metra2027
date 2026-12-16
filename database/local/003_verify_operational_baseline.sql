@@ -87,6 +87,25 @@ BEGIN
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid='public.metra_auth_audit_events'::regclass
+      AND tgname='metra_auth_audit_no_update'
+      AND NOT tgisinternal
+  ) THEN
+    missing := array_append(missing,'append-only authentication audit trigger');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.metra_auth_credentials'::regclass
+      AND conname='metra_auth_credentials_normalized_email_check'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.metra_auth_sessions'::regclass
+      AND conname='metra_auth_sessions_refresh_token_hash_check'
+  ) THEN
+    missing := array_append(missing,'local authentication credential/session constraints');
+  END IF;
   IF cardinality(missing)>0 THEN
     RAISE EXCEPTION 'METRA local baseline incomplete: %',array_to_string(missing,', ')
       USING ERRCODE='55000';
