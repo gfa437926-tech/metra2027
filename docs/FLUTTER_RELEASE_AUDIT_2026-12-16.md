@@ -131,3 +131,12 @@ The safer canonical integration target is the local-PostgreSQL branch's backend 
 6. Existing duplicate `mobile/metra_mobile` source path; designate exactly one Flutter source of truth and retire the duplicate only after successful migration.
 
 No branch merge, native runner overwrite, production database change, or secret/configuration change was performed in this second pass.
+
+
+### Exact test counts from workflow logs
+
+- Flutter test runner: **39 tests passed**; Flutter analyze exited successfully.
+- .NET test runner: **279 passed, 0 failed, 0 skipped**.
+- PostgreSQL service image in CI reported **PostgreSQL 17.12**; migration and smoke scripts completed successfully, including `metra_local_registration_review_smoke_passed`.
+- The CI database is a temporary service container that is destroyed at job completion. It is not a connection to the user's Windows workstation or any production database.
+- Neither workflow in this audit commit ran `flutter build apk`; therefore the test results do not establish an installable Android artifact.
