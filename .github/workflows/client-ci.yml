@@ -2,7 +2,7 @@ name: Client CI
 
 on:
   push:
-    branches: [main, work/flutter-canonical-consolidation]
+    branches: [main, work/flutter-canonical-consolidation, integration/flutter-local-postgresql-2026-12-16]
     paths:
       - "angular-app/**"
       - "flutter-app/**"
@@ -10,7 +10,7 @@ on:
       - ".github/workflows/client-ci.yml"
       - ".github/workflows/deploy-pages.yml"
   pull_request:
-    branches: [main]
+    branches: [main, work/flutter-canonical-consolidation]
     paths:
       - "angular-app/**"
       - "flutter-app/**"
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   angular:
-    if: github.ref != 'refs/heads/work/flutter-canonical-consolidation'
+    if: github.ref != 'refs/heads/work/flutter-canonical-consolidation' && github.ref != 'refs/heads/integration/flutter-local-postgresql-2026-12-16' && github.base_ref != 'work/flutter-canonical-consolidation' && github.head_ref != 'integration/flutter-local-postgresql-2026-12-16'
     name: Angular build
     runs-on: ubuntu-24.04
     defaults:
