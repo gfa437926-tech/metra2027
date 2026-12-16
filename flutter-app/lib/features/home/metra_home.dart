@@ -66,14 +66,14 @@ class _MetraHomeState extends State<MetraHome> {
     }
     final capabilities = _stationCapabilities;
     if (capabilities == null) {
-      return _InformationPage(
+      return const _InformationPage(
         icon: Icons.lock_outline,
         title: 'تعذر التحقق من الصلاحيات',
         message: 'لم يتمكن التطبيق من جلب صلاحيات المحطة من الخادم. أُخفيت الوظيفة احترازياً؛ أعد اختيار المحطة أو تحقق من الاتصال.',
       );
     }
     if (!anyPermissionCodes.any(capabilities.allows)) {
-      return _InformationPage(
+      return const _InformationPage(
         icon: Icons.lock_outline,
         title: 'لا توجد صلاحية لهذه الوظيفة',
         message: 'لم يمنح الخادم حسابك أياً من الصلاحيات المطلوبة لهذه الوظيفة على المحطة المحددة.',
