@@ -8,7 +8,8 @@ void main() {
     expect(codes.contains('forecaster'), isTrue);
     expect(codes.contains('aftn_recipient'), isTrue);
     expect(codes.contains('climatol_officer'), isTrue);
-    expect(codes.contains('system_manager'), isTrue);
+    expect(codes.contains('system_admin'), isTrue);
+    expect(codes.contains('system_manager'), isFalse);
     expect(codes.contains('communications_head'), isTrue);
     expect(codes.contains('networks_head'), isTrue);
     expect(codes.contains('observation_dept_head'), isTrue);
@@ -21,3 +22,37 @@ void main() {
     expect(codes.contains('aftn_sender'), isTrue);
   });
 }
+
+
+  test('unregistered workspace aliases are never advertised as operational', () {
+    const serverRoles = {
+      'observer',
+      'station_head',
+      'station_auditor',
+      'chief_auditor',
+      'network_director',
+      'statistics_director',
+      'aftn_operator',
+      'system_admin',
+    };
+    for (final workspace in kRoleWorkspaces) {
+      if (!serverRoles.contains(workspace.code)) {
+        expect(
+          workspace.availableNow,
+          isEmpty,
+          reason: '${workspace.code} is not a server-authorized role',
+        );
+        expect(workspace.blockedUntilContract, isNotEmpty);
+      }
+    }
+  });
+
+  test('station head workspace lists only verified station-scoped capabilities', () {
+    final stationHead = kRoleWorkspaces.singleWhere((r) => r.code == 'station_head');
+    expect(stationHead.availableNow, contains('مراجعة النشرات والإرجاع ضمن المحطة المخوّلة'));
+    expect(stationHead.availableNow, contains('إدارة تعيينات الراصدين ومدققي المحطة'));
+    expect(stationHead.availableNow, isNot(contains('أعطال المعدات وبلاغات الدعم')));
+    expect(stationHead.blockedUntilContract, contains(
+      'أعطال المعدات وبلاغات الدعم: لم يُثبت ربط أذوناتها بهذا الدور في مصفوفة الدور الحالية',
+    ));
+  });
