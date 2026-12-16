@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Metra.Api.Features.Stations;
+using Metra.Api.Features.Observations;
 using Metra.Api.Features.Users;
 using Metra.Api.Infrastructure;
 using System.Text.Json;
