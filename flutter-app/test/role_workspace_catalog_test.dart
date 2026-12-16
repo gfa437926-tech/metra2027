@@ -87,4 +87,11 @@ void main() {
     expect(statistics.availableNow, isEmpty);
     expect(aftn.availableNow, isEmpty);
   });
+  test('role workspace codes and Arabic titles are unique', () {
+    final codes = kRoleWorkspaces.map((role) => role.code).toSet();
+    final titles = kRoleWorkspaces.map((role) => role.titleAr).toSet();
+    expect(codes.length, kRoleWorkspaces.length);
+    expect(titles.length, kRoleWorkspaces.length);
+  });
+
 }
