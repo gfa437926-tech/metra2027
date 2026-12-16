@@ -83,7 +83,9 @@ void main() {
               'note': 'تم التحقق من النسخة الورقية',
               'confirmedAtUtc': '2026-11-11T06:00:00Z',
             },
-          ]), 200);
+          ]), 200, headers: <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          });
         }
         if (request.method == 'POST' &&
             request.url.path.contains('/archive-confirmations')) {
@@ -291,7 +293,9 @@ void main() {
               'status': 'returned',
               'review_note': 'يلزم التصحيح',
             },
-          ]), 200);
+          ]), 200, headers: <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          });
         }
         return http.Response('forbidden', 403);
       }),
