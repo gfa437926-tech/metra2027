@@ -1,40 +1,33 @@
 # بناء نسخة تجريبية قابلة للتثبيت — METRA Flutter
 
 ## Android (APK تجريبي)
-على جهاز فيه Flutter SDK و Android SDK:
+
+ملفات Android الأصلية موجودة بالفعل في المستودع. لا تشغّل `flutter create` ولا تعِد توليد ملفات المنصة.
 
 ```bash
 cd flutter-app
 flutter pub get
-flutter create . --platforms=android,ios   # إن لزم لاستكمال ملفات Gradle/Xcode القياسية
+flutter analyze
+flutter test
 flutter build apk --debug
-# الناتج: build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-للتجربة الداخلية مع توقيع debug (مثبت على أجهزة الاختبار فقط):
+الناتج المحلي المعتاد: `build/app/outputs/flutter-apk/app-debug.apk`.
 
-```bash
-flutter build apk --release
-```
-
-> إصدار المتاجر يتطلب keystore خاصاً وليس توقيع debug.
+نسخة debug مخصصة للاختبار وليست إصدار متجر. إصدار الإنتاج يتطلب keystore وتوقيعاً آمناً خارج المستودع، ثم اختبار تثبيت وتشغيل على جهاز Android فعلي.
 
 ## iOS
-يتطلب macOS + Xcode:
+
+يتطلب macOS وXcode:
 
 ```bash
 cd flutter-app
 flutter pub get
 flutter build ios --debug --no-codesign
-# أو فتح ios/Runner.xcworkspace في Xcode للتوقيع والتثبيت على جهاز
 ```
 
 ## الإعداد قبل التشغيل
-لا تضع service_role في التطبيق. استخدم فقط:
-- عنوان API (`…/api/v1`)
-- Supabase URL
-- anon key
 
-## حدود هذه البيئة السحابية
-لا يمكن إنتاج APK/IPA موقّع هنا بسبب غياب Android SDK كامل وقتل عملية Flutter tool على الذاكرة.
-المنصات أُضيفت في المستودع؛ البناء النهائي يتم على جهاز المطوّر أو CI مخصص للموبايل.
+يلزم API متاح ومهيأ ومصدر مصادقة متوافق مع الخادم. الفرع Flutter الحالي يستخدم Supabase؛ فرع PostgreSQL المحلي يستخدم JWT محلياً مختلفاً. لا تعتبر النسخة قابلة للتشغيل مع PostgreSQL المحلي قبل توحيد عقد المصادقة وإكمال دورة الهوية المحلية. راجع `INTEGRATION_AUDIT.md`.
+
+لا تضع service-role أو مفاتيح توقيع JWT أو كلمات مرور قاعدة البيانات داخل التطبيق أو المستودع.
