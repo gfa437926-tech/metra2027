@@ -5,7 +5,7 @@ BEGIN
   IF current_database() <> 'metra_local' THEN
     RAISE EXCEPTION 'refusing_account_access_context_outside_metra_local';
   END IF;
-END
+END;
 $guard$;
 
 CREATE OR REPLACE FUNCTION public.get_metra_account_access_context(p_user_id uuid)
@@ -120,5 +120,5 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'metra_local_api') THEN
     GRANT EXECUTE ON FUNCTION public.get_metra_account_access_context(uuid) TO metra_local_api;
   END IF;
-END
+END;
 $grant$;
