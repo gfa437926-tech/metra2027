@@ -135,3 +135,20 @@ No database, migration, RLS, RPC, grant, schema or production data changes were 
 ## Latest verified artifact and backend database test detail
 
 The Android debug APK for `27bf558...` is available from run [49915481789](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789). The backend workflow uses PostgreSQL 17 as a disposable CI service and runs only the operations/RLS migration and station-isolation harness in that database. It does not connect to user-owned PostgreSQL or provision the complete METRA operational schema.
+
+
+## Database deployment and role-seed gap found during continued review (2026-12-17)
+
+The repository has two separate SQL sets:
+- `supabase/migrations/`: operational observation, review, faults/support and Npgsql operations migrations. `database/scripts/apply_new_metra_migrations.sh` applies only this directory.
+- `database/migrations/003` through `029`: station/authority permission RPCs, registration, station directory, assignments, audit and authority-access lifecycle. The apply script does not apply this second directory.
+
+The operations deployment note says the Supabase migration set was applied to an isolated local test database; hosted apply still requires the operator-supplied connection string. The SQL review package explicitly says live applied status/order must be verified against the target project. Therefore the CI PostgreSQL 17 RLS job is not proof that the numbered `database/migrations/003..029` set is deployed to the hosted project.
+
+The checked-in `database/seeds/001_role_catalogue.sql` inserts eight base roles only. The Flutter role workspace catalog lists 21 role codes. The inspected seed file does not seed the `metra_role_permissions` role-to-permission allow-list. The station permission RPC requires both a role permission mapping and a current individual approved permission grant, as well as active account, membership, assignment and station scope. A role catalogue row by itself cannot activate a role's capabilities.
+
+Consequences:
+- Do not infer that all 21 Flutter catalog roles are seeded or operational in the deployed database.
+- Do not enable observer/auditor/specialist capabilities by client-side assumptions.
+- A deployment checklist must explicitly reconcile the 21 client catalog roles, server role catalogue rows, role-permission mappings, individual grants and active station/authority assignments.
+- The migration application order and live state of both SQL sets remain unverified. No SQL was applied and no database was changed during this review.
