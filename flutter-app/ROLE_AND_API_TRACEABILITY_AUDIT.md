@@ -78,6 +78,12 @@ The Flutter test suite contains catalog assertions and screen-level tests, but n
 - No connection to the user's local PostgreSQL 17 database or production database was made during this audit. No live table counts, EXPLAIN plans, function inventory, row persistence or production queries are claimed.
 - Manual archive may use an in-memory implementation when MetraOps is not configured; that mode is not durable across API restarts.
 
+## Additional Flutter authorization regression coverage
+
+A new widget test file, `flutter-app/test/metra_home_authorization_test.dart`, exercises the actual home navigation path: open station directory, select a station, load server capabilities, then open the More workspace. It asserts that (a) no operational action appears when every station capability is false, (b) a network-director-like capability set exposes only station catalogue review, and (c) a 503 capability-service failure keeps actions hidden. These tests were added to CI but their final run must complete successfully before being counted as passing.
+
+The home navigation and station comparison screen labels were also corrected from forecasting terminology to `بيانات المحطات` / `دليل المحطات والمقارنة`, because the current screen reads the approved station catalogue, coordinates and elevation and performs geographic comparisons; it does not provide a forecast product. The underlying legacy API route prefix remains `/api/v1/forecasting/` pending an approved server contract migration.
+
 ## Required acceptance work before calling the app complete
 
 1. Generate a machine-checked request/response contract matrix for every Flutter API call, including method, route, DTO, status codes, validation and server authorization policy.
