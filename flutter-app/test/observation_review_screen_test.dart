@@ -109,7 +109,7 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: ObservationReviewScreen(api: api, stationId: stationId),
+      home: ObservationReviewScreen(api: api, stationId: stationId, capabilities: capabilities())
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('مُرجَعة لي'));
