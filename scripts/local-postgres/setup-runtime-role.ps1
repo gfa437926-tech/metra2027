@@ -28,6 +28,10 @@ $role$;
 ALTER ROLE metra_local_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
 GRANT CONNECT ON DATABASE metra_local TO metra_local_api;
 GRANT USAGE ON SCHEMA public TO metra_local_api;
+GRANT SELECT, INSERT, UPDATE ON public.metra_auth_credentials TO metra_local_api;
+GRANT SELECT, INSERT, UPDATE ON public.metra_auth_sessions TO metra_local_api;
+GRANT SELECT, INSERT ON public.metra_auth_audit_events TO metra_local_api;
+GRANT USAGE, SELECT ON SEQUENCE public.metra_auth_audit_events_id_seq TO metra_local_api;
 GRANT SELECT ON TABLE
     public.countries,
     public.meteorological_authorities,
