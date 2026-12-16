@@ -228,6 +228,45 @@ public static class AuthorityAccessEndpoints
             return ReadResult(result, "authority_permission_options_unavailable");
         }).WithTags("Authority access").WithName("GetAuthorityPermissionOptions");
 
+        endpoints.MapGet("/api/v1/authorities/{authorityId:guid}/capabilities", async (
+            Guid authorityId, HttpContext http, IAuthorityAccessService service, CancellationToken ct) =>
+        {
+            if (!TryActor(http, out var actor)) return Results.Unauthorized();
+            if (authorityId == Guid.Empty)
+                return Results.BadRequest(new { error = "invalid_authority_id" });
+            if (!service.IsConfigured) return Unavailable();
+
+            var review = await service.CallAsync("metra_user_has_authority_permission", new
+            {
+                p_user_id = actor,
+                p_authority_id = authorityId,
+                p_permission_code = "authority.access.review"
+            }, ct);
+            var revoke = await service.CallAsync("metra_user_has_authority_permission", new
+            {
+                p_user_id = actor,
+                p_authority_id = authorityId,
+                p_permission_code = "authority.access.revoke"
+            }, ct);
+            if (!review.IsConfigured || !review.Succeeded ||
+                !revoke.IsConfigured || !revoke.Succeeded)
+                return Unavailable();
+
+            static bool IsAllowed(JsonElement? value) =>
+                value is { ValueKind: JsonValueKind.True };
+
+            return Results.Ok(new
+            {
+                authorityId,
+                capabilities = new Dictionary<string, bool>(StringComparer.Ordinal)
+                {
+                    ["authority.access.review"] = IsAllowed(review.Data),
+                    ["authority.access.revoke"] = IsAllowed(revoke.Data)
+                },
+                source = "server_authorization"
+            });
+        }).WithTags("Authority access").WithName("GetAuthorityAccessCapabilities");
+
         return endpoints;
     }
 
