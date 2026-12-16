@@ -31,4 +31,6 @@ if grep -Fq "Supabase" "$program"; then
 fi
 grep -Fq 'public const string Issuer = "metra-local"' "$jwt_options"
 grep -Fq 'MinimumSigningKeyBytes = 32' "$jwt_options"
+grep -Fq 'LocalPostgresObservationConnection.GetConnectionString(configuration)' backend/Metra.Api/Infrastructure/LocalPostgresObservationServices.cs
+grep -Fq 'candidate.Host?.Trim() ?? string.Empty' backend/Metra.Api/Infrastructure/LocalPostgresConnectionOptions.cs
 echo "Local PostgreSQL identity persistence and API wiring contract verified."
