@@ -202,20 +202,14 @@ class _StationCatalogueReviewReasonDialog extends StatefulWidget {
 
 class _StationCatalogueReviewReasonDialogState
     extends State<_StationCatalogueReviewReasonDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  String _reasonText = '';
 
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.title),
         content: TextField(
-          controller: _controller,
           autofocus: true,
+          onChanged: (value) => _reasonText = value,
           minLines: 2,
           maxLines: 4,
           maxLength: 2000,
@@ -231,7 +225,7 @@ class _StationCatalogueReviewReasonDialogState
           ),
           FilledButton(
             onPressed: () {
-              final value = _controller.text.trim();
+              final value = _reasonText.trim();
               if (value.length >= 5) Navigator.pop(context, value);
             },
             child: const Text('تأكيد'),
