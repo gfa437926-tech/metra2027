@@ -13,7 +13,7 @@ public static class ObservationValidationEndpoints
         {
             var error = ObservationValidationRequestGuard.GetError(request?.Values);
             if (error is not null) return Results.BadRequest(new { error });
-            var issues = DailyObservationValidator.Validate(request!.Values!);
+            var issues = DailyObservationValidator.Validate(request!.Values!, DailyObservationValidator.RequiredFields);
             return Results.Ok(new ValidationResponse(issues.Count == 0, issues));
         }).WithName("ValidateDailyObservation");
 

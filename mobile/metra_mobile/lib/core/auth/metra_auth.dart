@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -34,7 +35,36 @@ class MetraSecureSessionStorage extends LocalStorage {
   Future<void> removePersistedSession() => _storage.delete(key: _sessionKey);
 }
 
-bool get isMetraSupabaseConfigured => metraSupabaseUrl.startsWith('https://') && metraSupabasePublishableKey.isNotEmpty;
+bool isSupabasePublishableKey(String value) {
+  final key = value.trim();
+  if (key.startsWith('sb_publishable_')) {
+    return key.length > 'sb_publishable_'.length;
+  }
+  // Backward compatibility for Supabase's legacy anon JWT keys. A service
+  // role JWT must never be embedded in a client application.
+  final parts = key.split('.');
+  if (parts.length != 3) return false;
+  try {
+    final payload = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    return payload is Map && payload['role'] == 'anon';
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Only explicit Supabase mode may initialize Supabase authentication.
+/// Local and NITC require their own authentication providers; until those
+/// providers are implemented, both modes must fail closed even when stale
+/// Supabase credentials are present in the build environment.
+bool isSupabaseAuthEnabledForMode(String backendMode) =>
+    backendMode == 'supabase';
+
+bool get isMetraSupabaseConfigured =>
+    isSupabaseAuthEnabledForMode(ApiConfig.backendMode) &&
+    ApiConfig.isValidUrl(metraSupabaseUrl) &&
+    isSupabasePublishableKey(metraSupabasePublishableKey);
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
 
 class MetraAuthGate extends StatefulWidget {
@@ -61,8 +91,12 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
   void dispose() { _subscription?.cancel(); _api.close(); super.dispose(); }
   @override
   Widget build(BuildContext context) => _signedIn
-      ? MetraHome(api: _api, userEmail: _supabase.auth.currentUser?.email,
-          onSignOut: () => _supabase.auth.signOut())
+      ? MetraHome(
+          api: _api,
+          userId: _supabase.auth.currentUser?.id,
+          userEmail: _supabase.auth.currentUser?.email,
+          onSignOut: () => _supabase.auth.signOut(),
+        )
       : const MetraLoginScreen();
 }
 
@@ -234,11 +268,21 @@ class MetraConfigurationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final missing = <String>[];
-    if (!isMetraSupabaseConfigured) {
+    final remoteAuthMode = isSupabaseAuthEnabledForMode(ApiConfig.backendMode);
+    if (!remoteAuthMode) {
+      missing.add(
+        'وضع الخادم "${ApiConfig.backendMode}" غير مدعوم تشغيلياً في هذا الإصدار؛ '
+        'المصادقة والتخزين المحليان لم يُنفذا بعد.',
+      );
+    } else if (!isMetraSupabaseConfigured) {
       missing.add('METRA_SUPABASE_URL و METRA_SUPABASE_PUBLISHABLE_KEY');
     }
     if (!isMetraApiConfigured) {
-      missing.add('METRA_API_BASE_URL (عنوان API منشور يعمل عبر HTTPS)');
+      missing.add(
+        ApiConfig.isLocalMode
+            ? 'METRA_API_BASE_URL (عنوان loopback المحلي)'
+            : 'METRA_API_BASE_URL (عنوان API منشور يعمل عبر HTTPS)',
+      );
     }
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -265,7 +309,11 @@ class MetraConfigurationScreen extends StatelessWidget {
                       Text('الإعدادات الناقصة أو غير الصالحة:\n• ${missing.join('\n• ')}',
                         textAlign: TextAlign.center),
                       const SizedBox(height: 16),
-                      const Text('استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.',
+                      Text(
+                        remoteAuthMode
+                            ? 'استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.'
+                            : 'لا تُدخل مفاتيح Supabase لتجاوز هذا التنبيه. الوضع المحلي سيظل مغلقاً حتى توفير خادم محلي بمصادقة وتخزين دائمين واختبارات صلاحيات.',
+                        
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
                     ],

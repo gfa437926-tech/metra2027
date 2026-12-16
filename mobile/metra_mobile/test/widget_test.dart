@@ -3,13 +3,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/auth/metra_auth.dart';
+import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
+import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:metra_mobile/core/notifications/local_notification_store.dart';
+import 'package:metra_mobile/features/home/metra_home.dart';
 import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 import 'package:metra_mobile/features/forecast_centres/forecast_centre_screen.dart';
 import 'package:metra_mobile/core/widgets/metra_adaptive_navigation.dart';
 
 void main() {
+  testWidgets('local data stores follow the authenticated account identity', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async => http.Response('[]', 200)),
+    );
+    addTearDown(api.close);
+    addTearDown(() {
+      ObservationDraftStore.instance.setActiveAccountKey(null);
+      LocalCatalogRecordStore.instance.setActiveAccountKey(null);
+      LocalNotificationStore.instance.setActiveAccountKey(null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: MetraHome(api: api, userId: 'account-a')),
+    );
+    expect(ObservationDraftStore.instance.activeAccountKey, 'account-a');
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, 'account-a');
+    expect(LocalNotificationStore.instance.activeAccountKey, 'account-a');
+
+    await tester.pumpWidget(
+      MaterialApp(home: MetraHome(api: api, userId: 'account-b')),
+    );
+    await tester.pump();
+    expect(ObservationDraftStore.instance.activeAccountKey, 'account-b');
+    expect(LocalCatalogRecordStore.instance.activeAccountKey, 'account-b');
+    expect(LocalNotificationStore.instance.activeAccountKey, 'account-b');
+  });
+
   testWidgets('configuration screen explains missing secure environment values', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
@@ -68,7 +105,7 @@ void main() {
     expect(find.text('1150.0 م'), findsOneWidget);
     expect(find.text('surveyed'), findsOneWidget);
     expect(find.textContaining('لا تمثل قياسات جوية لحظية'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('إغلاق تفاصيل المحطة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('محطة آلية'));
     expect(selected, '22222222-2222-4222-8222-222222222222');
@@ -150,14 +187,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مراكز التنبؤ الجوي'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    await tester.tap(find.text('محطة الساحل'));
+    final stationChoices = find.byType(CheckboxListTile);
+    expect(stationChoices, findsNWidgets(2));
+    await tester.ensureVisible(stationChoices.at(0));
+    await tester.tap(stationChoices.at(0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('محطة الجبل'));
+    await tester.ensureVisible(stationChoices.at(1));
+    await tester.tap(stationChoices.at(1));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(stationChoices.at(0)).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(stationChoices.at(1)).value,
+      isTrue,
+    );
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
+    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('1200.0 م'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('1200.0 م'), findsOneWidget);
     expect(find.text('المسافة من المرجع'), findsWidgets);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
     api.close();
   });
 

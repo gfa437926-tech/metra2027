@@ -10,6 +10,16 @@ namespace Metra.Api.Domain.Observations;
 /// </summary>
 public static class DailyObservationValidator
 {
+    // Server-owned required-field set mirrors the currently shipped daily form.
+    public static IReadOnlySet<string> RequiredFields { get; } =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "currentDate", "minTemp", "maxTemp", "precipitation",
+            "snowThickness", "evaporation", "sunshineDuration",
+            "sunshinePercentage", "maxGustSpeed", "maxGustDirection",
+            "maxGustTime", "maxHumidity", "maxHumidityTime", "minHumidity",
+            "minHumidityTime", "responsibilityAgreement"
+        };
     private static readonly IReadOnlyDictionary<string, FieldRule> Rules =
         new Dictionary<string, FieldRule>(StringComparer.Ordinal)
         {
@@ -79,6 +89,24 @@ public static class DailyObservationValidator
                 if (!values.ContainsKey(field))
                     issues.Add(new(field, $"حقل {GetLabel(field)} مطلوب."));
             }
+        }
+
+        if (requiredFields?.Contains("currentDate") == true)
+        {
+            var dateText = GetValue(values, "currentDate");
+            if (!string.IsNullOrWhiteSpace(dateText) &&
+                !DateOnly.TryParseExact(dateText, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                issues.Add(new("currentDate", "التاريخ يجب أن يكون بالتنسيق yyyy-MM-dd."));
+            }
+        }
+
+        if (requiredFields?.Contains("responsibilityAgreement") == true)
+        {
+            var agreement = GetValue(values, "responsibilityAgreement");
+            if (!bool.TryParse(agreement, out var accepted) || !accepted)
+                issues.Add(new("responsibilityAgreement", "يجب الإقرار بصحة بيانات الرصد."));
         }
 
         var min = GetValue(values, "minTemp");

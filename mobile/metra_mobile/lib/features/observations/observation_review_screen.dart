@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 
@@ -13,6 +15,7 @@ class ObservationReviewScreen extends StatefulWidget {
 
 class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
   late Future<List<ObservationQueueItem>> _queue;
+  final Set<String> _pendingObservationIds = <String>{};
 
   @override
   void initState() {
@@ -20,9 +23,26 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
     _queue = widget.api.getReviewQueue(widget.stationId);
   }
 
+  @override
+  void didUpdateWidget(covariant ObservationReviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api || oldWidget.stationId != widget.stationId) {
+      _pendingObservationIds.clear();
+      _queue = widget.api.getReviewQueue(widget.stationId);
+    }
+  }
+
   Future<void> _refresh() async {
-    setState(() => _queue = widget.api.getReviewQueue(widget.stationId));
-    await _queue;
+    if (!mounted) return;
+    final nextQueue = widget.api.getReviewQueue(widget.stationId);
+    setState(() => _queue = nextQueue);
+    // FutureBuilder owns the error presentation; refresh gestures should not
+    // leak an unhandled asynchronous error to the framework.
+    try {
+      await nextQueue;
+    } catch (_) {
+      // The FutureBuilder renders the failed state and its retry action.
+    }
   }
 
   @override
@@ -64,6 +84,7 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final item = rows[index];
+              final isPending = _pendingObservationIds.contains(item.id);
               return Card(child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(children: [
@@ -73,17 +94,36 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
                     subtitle: Text('${item.observedAt.toLocal()} • ${item.status}',
                       maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
+                  if (item.payload.isNotEmpty)
+                    ExpansionTile(
+                      title: const Text('تفاصيل الرصد'),
+                      leading: const Icon(Icons.subject_outlined),
+                      children: item.payload.entries.map((entry) => ListTile(
+                        dense: true,
+                        title: Text(entry.key, textDirection: TextDirection.ltr),
+                        subtitle: Text(
+                          _displayPayloadValue(entry.value),
+                          textDirection: TextDirection.rtl,
+                          maxLines: 5,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )).toList(growable: false),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: Row(children: [
                       Expanded(child: OutlinedButton.icon(
-                        onPressed: () => _decide(item, 'return_for_correction'),
+                        onPressed: isPending
+                            ? null
+                            : () => _decide(item, 'return_for_correction'),
                         icon: const Icon(Icons.replay),
                         label: const Text('إرجاع للتصحيح'),
                       )),
                       const SizedBox(width: 8),
                       Expanded(child: FilledButton.icon(
-                        onPressed: () => _decide(item, 'approve'),
+                        onPressed: isPending
+                            ? null
+                            : () => _decide(item, 'approve'),
                         icon: const Icon(Icons.check),
                         label: const Text('اعتماد'),
                       )),
@@ -98,6 +138,11 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
   );
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
+    if (_pendingObservationIds.contains(item.id)) return;
+    // Bind the confirmation flow to the station/API that produced this row.
+    // The parent may switch station while the confirmation dialog is open.
+    final requestApi = widget.api;
+    final requestStationId = widget.stationId;
     String? note;
     if (decision == 'return_for_correction') {
       final controller = TextEditingController();
@@ -152,20 +197,29 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
       if (confirmed != true) return;
     }
 
+    if (!mounted ||
+        widget.api != requestApi ||
+        widget.stationId != requestStationId ||
+        _pendingObservationIds.contains(item.id)) {
+      return;
+    }
+    setState(() => _pendingObservationIds.add(item.id));
     try {
-      await widget.api.decideObservation(
-        stationId: widget.stationId,
+      await requestApi.decideObservation(
+        stationId: requestStationId,
         observationId: item.id,
         decision: decision,
         note: note,
       );
-      if (!mounted) return;
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إرسال قرار المراجعة')),
       );
       await _refresh();
     } on MetraApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
       final message = error.statusCode == 403
           ? 'ليست لديك صلاحية تنفيذ هذا القرار'
           : error.statusCode == 409
@@ -174,7 +228,24 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
+    } catch (_) {
+      if (!mounted || widget.api != requestApi ||
+          widget.stationId != requestStationId) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حدث خطأ غير متوقع أثناء إرسال القرار')),
+      );
+    } finally {
+      if (mounted && widget.api == requestApi &&
+          widget.stationId == requestStationId) {
+        setState(() => _pendingObservationIds.remove(item.id));
+      }
     }
+  }
+
+  String _displayPayloadValue(Object? value) {
+    if (value == null) return '—';
+    if (value is Map || value is List) return jsonEncode(value);
+    return value.toString();
   }
 
   String _typeLabel(String type) => switch (type) {

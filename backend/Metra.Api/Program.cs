@@ -8,17 +8,31 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var supabaseUrl = builder.Configuration["Supabase:Url"]
-    ?? "https://tbdnklyxjvbrilvnwgmq.supabase.co";
+// Backend mode is an explicit isolation boundary. The legacy default remains
+// Supabase for existing deployments. Local/unknown modes fail closed until a
+// real local/NITC persistence and authentication providers are registered.
+var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
+
+// Never silently select a remote database project. A missing URL must leave
+// Supabase-backed services unconfigured and readiness closed (503).
+var supabaseUrl = builder.Configuration["Supabase:Url"];
 var authority = builder.Configuration["Authentication:Authority"]
-    ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
+    ?? (Uri.TryCreate(supabaseUrl, UriKind.Absolute, out var configuredSupabaseUri) &&
+        configuredSupabaseUri.Scheme == Uri.UriSchemeHttps
+            ? $"{configuredSupabaseUri.ToString().TrimEnd('/')}/auth/v1"
+            : null);
 var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
 
 builder.Services.AddProblemDetails();
 // Bound every server-side Supabase request. A stalled dependency must not
 // hold an API request or authorization decision open for HttpClient's 100s default.
 static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
-    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
+    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8))
+        // Supabase service-role credentials must never be forwarded to a redirect target.
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
 
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));

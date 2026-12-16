@@ -12,13 +12,24 @@ This runbook describes one codebase with separate configuration for local develo
 ## Environment matrix
 | Environment | API host | Client API base | Database target | Purpose |
 |---|---|---|---|---|
-| Local developer | ASP.NET Core localhost | localhost API URL | isolated development project/schema | development |
+| Local developer | ASP.NET Core localhost | localhost API URL | Windows PostgreSQL (planned; provider not yet implemented) | development |
 | LAN integration | private server behind firewall | private HTTPS or temporary LAN URL | isolated development project/schema | web/mobile device testing |
 | Government data center | authority-managed IIS or approved container platform | official HTTPS API hostname | authority-approved production DB/project | production |
 | Cloud/VPS option | approved container host | provider HTTPS hostname | isolated cloud test or approved production project | optional hosting |
 | CI/test | ephemeral runner | test-only URL | test-only database/project | automated tests |
 
 Never point development, CI, or cloud previews at production. Create distinct development, test, and production Supabase projects or authority-approved isolated DB instances. The legacy project is not an environment target.
+
+## Backend mode implementation status
+
+The repository currently has a fail-closed mode boundary, not three complete interchangeable database providers:
+
+- `METRA_BACKEND_MODE=supabase` is the only implemented persistence/authentication path. It uses the configured Supabase PostgREST services and Supabase JWT issuer.
+- `METRA_BACKEND_MODE=local` currently disables Supabase URL, service-role key and JWT authority. A direct Npgsql/PostgreSQL provider, local identity/token issuer, authorization store and schema compatibility layer are not yet implemented. API readiness must remain 503 in this mode; do not treat a successful API process start as a usable local backend.
+- `METRA_BACKEND_MODE=nitc` is also fail-closed. NITC must not silently reuse Supabase credentials or services. Its approved PostgreSQL connection, authentication integration and deployment-specific authorization provider must be implemented and tested separately.
+- Unknown mode values fail closed in the same way.
+
+For the immediate Windows trial target, PostgreSQL is to be installed directly on Windows (no Docker dependency). Before enabling local mode, complete a read-only schema/contract assessment against the repository's approved new-database definitions, implement the local provider and authentication path, and obtain explicit approval for any required schema/RLS/RPC/migration change. No legacy database is a target. Until these gates pass, the local trial is not a runnable end-to-end configuration.
 
 ## API server configuration
 ASP.NET Core reads appsettings.json, appsettings.{Environment}.json, and environment variables. Environment variables use double underscore separators.

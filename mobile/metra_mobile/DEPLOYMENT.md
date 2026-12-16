@@ -2,9 +2,10 @@
 
 The standalone Flutter app reads its API base URL from the compile-time
 environment variable `METRA_API_BASE_URL` through `String.fromEnvironment`.
-The value must be the HTTPS API origin (scheme and host, with an optional port),
-not the website URL and not a Supabase URL. The Flutter API client appends
-`/api/v1` to this origin automatically; do not include that path in the define.
+For deployed environments, the value must be the HTTPS API origin (scheme and
+host, with an optional port), not the website URL and not a Supabase URL. The
+Flutter API client appends `/api/v1` to this origin automatically; do not include
+that path in the define.
 
 ## Run against a deployed API
 
@@ -20,13 +21,20 @@ or credentials. Use a separate endpoint for development, test, and production.
 
 ## Local and LAN development
 
-The current Flutter URL validator intentionally accepts HTTPS only. For local
-development, use an HTTPS reverse proxy or configure a dedicated development
-build policy; do not weaken the production validator or ship a plaintext
-endpoint. Android emulator `localhost` is the emulator itself, not the host PC;
-a physical device needs the reachable LAN address of the API host and firewall
-access. Keep the API's CORS policy restricted to the actual web origins; CORS
-does not replace API authentication.
+A non-release build explicitly configured with
+`--dart-define=METRA_BACKEND_MODE=local` may use HTTP only for loopback hosts:
+`localhost`, `127.0.0.1`, `::1`, or Android emulator host alias `10.0.2.2`.
+Public/LAN HTTP remains rejected. This is a URL-validation allowance only: the
+.NET API's `local` backend provider, local identity, and PostgreSQL persistence
+are not implemented, so this flag does not make a local PostgreSQL deployment
+operational and API readiness remains fail-closed. Do not use this mode for
+release builds.
+
+For a Windows-hosted API, desktop Flutter can use `http://127.0.0.1:<port>`.
+Android emulator uses `http://10.0.2.2:<port>`; Android physical devices need
+an HTTPS endpoint or a separately approved secure development setup (LAN HTTP
+is intentionally rejected). Keep the API's CORS policy restricted to the actual
+web origins; CORS does not replace API authentication.
 
 ## Release checklist
 
