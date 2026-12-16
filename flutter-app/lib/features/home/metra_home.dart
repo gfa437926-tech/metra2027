@@ -174,7 +174,10 @@ class _MetraHomeState extends State<MetraHome> {
         },
         onCatalogueReview: () {
           Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => StationCatalogueReviewScreen(api: widget.api),
+            builder: (_) => StationCatalogueReviewScreen(
+              api: widget.api,
+              stationId: _selectedStationId ?? '',
+            ),
           ));
         },
         onSettings: () => setState(() => _index = 6),
