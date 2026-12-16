@@ -85,7 +85,7 @@ class StationDirectoryItem {
 }
 
 
-/// API wrapper. Supply a current Supabase access token from the auth layer.
+/// API wrapper. Supply a current METRA API bearer token from the auth layer.
 class MetraApiClient {
   MetraApiClient({required this.accessTokenProvider,
     String baseUrl = metraApiBaseUrl, http.Client? client})
