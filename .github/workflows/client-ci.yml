@@ -93,8 +93,29 @@ jobs:
           cp /tmp/metra_android_wrapper/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
           cp /tmp/metra_android_wrapper/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
           chmod +x android/gradlew
-      - name: Build Android debug APK
-        run: flutter build apk --debug
+      - name: Cache Android Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('flutter-app/android/**/*.gradle*', 'flutter-app/android/gradle/wrapper/gradle-wrapper.properties', 'flutter-app/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Build Android debug APK (retry transient Maven rate limits)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Android build attempt $attempt failed; waiting before retry."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
