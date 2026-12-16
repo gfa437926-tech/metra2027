@@ -52,7 +52,7 @@ The following API services have PostgreSQL implementations registered on the mig
 - observation draft/submission, review decision, and submitted queue;
 - station audit read model.
 
-Station assignment, registration, authority-access, station-user directory, and station-catalogue review now have local PostgreSQL service implementations registered in the API. Standalone multi-user authentication remains unimplemented, so API readiness deliberately remains closed.
+Station assignment, registration, authority-access, and station-user directory also have local PostgreSQL service implementations registered in the API. Standalone multi-user authentication remains unimplemented, so API readiness deliberately remains closed.
 
 ## SQL file order
 
