@@ -10,11 +10,14 @@ flutter pub get
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter build apk --release
 ```
 
-الناتج المحلي المعتاد: `build/app/outputs/flutter-apk/app-debug.apk`.
+النواتج المحلية:
+- `build/app/outputs/flutter-apk/app-debug.apk`
+- `build/app/outputs/flutter-apk/app-release.apk`
 
-نسخة debug مخصصة للاختبار وليست إصدار متجر. إصدار الإنتاج يتطلب keystore وتوقيعاً آمناً خارج المستودع، ثم اختبار تثبيت وتشغيل على جهاز Android فعلي.
+أضيف إلى CI بناء APK بنمط `release` ورفعه كأثر منفصل باسم `metra-flutter-android-pilot-release-config-shell`. إعداد Gradle الحالي يوقّع نمط release بمفتاح debug لأغراض التثبيت التجريبي الداخلي فقط؛ لذلك هذه **حزمة Pilot Release غير صالحة للنشر في المتجر** وليست إصدار إنتاج موقّعاً بمفتاح المؤسسة. لا تضع keystore أو كلمات مروره في المستودع أو CI logs. إصدار الإنتاج يتطلب إعداد أسرار توقيع محمية خارج المستودع، ثم اختبار تثبيت وتشغيل على جهاز Android فعلي.
 
 ## iOS
 
