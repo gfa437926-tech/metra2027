@@ -167,6 +167,7 @@ app.MapStationAuditEndpoints();
 app.MapStationAssignmentEndpoints();
 app.MapManualArchiveEndpoints();
 app.MapAuthorityAccessEndpoints();
+app.MapStationCapabilitiesEndpoints();
 
 app.MapGet("/api/v1/health", () => Results.Ok(new
 {
