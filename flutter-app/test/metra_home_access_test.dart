@@ -18,7 +18,21 @@ MetraApiClient _api() => MetraApiClient(
       accessTokenProvider: () async => 'access-context-test-token',
       client: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/v1/stations') {
-          return _json([]);
+          return _json([
+            {
+              'id': 'station-1',
+              'local_station_code': 'ST-01',
+              'name_ar': 'محطة الاختبار',
+              'name_en': 'Test station',
+              'station_type': 'classic',
+              'operational_status': 'active',
+              'approval_status': 'approved',
+              'is_demo': false,
+              'station_coordinates': [
+                {'latitude': 24.7, 'longitude': 46.7}
+              ],
+            },
+          ]);
         }
         if (request.method == 'GET' &&
             request.url.path == '/api/v1/account/registration-status') {
@@ -86,6 +100,19 @@ void main() {
         },
       ),
     ));
+    await tester.pumpAndSettle();
+
+    // Station-scoped administration must not open until the user selects one
+    // of the server-returned stations inside their assignment scope.
+    await tester.tap(find.text('المحطات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('القائمة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('محطة الاختبار'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإدارة'));
     await tester.pumpAndSettle();
 
     expect(find.text('الإدارة'), findsOneWidget);
