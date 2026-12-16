@@ -89,7 +89,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
-    WHERE tgrelid='public.metra_auth_audit_events'::regclass
+    WHERE tgrelid=to_regclass('public.metra_auth_audit_events')
       AND tgname='metra_auth_audit_no_update'
       AND NOT tgisinternal
   ) THEN
@@ -97,11 +97,11 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid='public.metra_auth_credentials'::regclass
+    WHERE conrelid=to_regclass('public.metra_auth_credentials')
       AND conname='metra_auth_credentials_normalized_email_check'
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid='public.metra_auth_sessions'::regclass
+    WHERE conrelid=to_regclass('public.metra_auth_sessions')
       AND conname='metra_auth_sessions_refresh_token_hash_check'
   ) THEN
     missing := array_append(missing,'local authentication credential/session constraints');
