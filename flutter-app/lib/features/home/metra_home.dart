@@ -4,6 +4,7 @@ import '../../core/widgets/metra_adaptive_navigation.dart';
 import '../observations/observation_review_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../stations/station_selection.dart';
+import '../stations/station_catalogue_review_screen.dart';
 import '../observations/observation_submit_screen.dart';
 import '../forecasting/forecasting_center_screen.dart';
 import '../account/account_profile_screen.dart';
@@ -171,6 +172,11 @@ class _MetraHomeState extends State<MetraHome> {
             builder: (_) => StationAuditLogScreen(api: widget.api, stationId: stationId),
           ));
         },
+        onCatalogueReview: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => StationCatalogueReviewScreen(api: widget.api),
+          ));
+        },
         onSettings: () => setState(() => _index = 6),
       ),
     ];
@@ -219,6 +225,7 @@ class _MoreMenuPage extends StatelessWidget {
     required this.onRegistrationReview,
     required this.onStationAssignments,
     required this.onStationAuditLog,
+    required this.onCatalogueReview,
     required this.onSettings,
   });
 
@@ -231,6 +238,7 @@ class _MoreMenuPage extends StatelessWidget {
   final VoidCallback onRegistrationReview;
   final VoidCallback onStationAssignments;
   final VoidCallback onStationAuditLog;
+  final VoidCallback onCatalogueReview;
   final VoidCallback onSettings;
 
   @override
@@ -248,6 +256,7 @@ class _MoreMenuPage extends StatelessWidget {
         capabilities?.allows('users.station.manage') == true &&
         capabilities?.allows('users.station.view') == true;
     final canViewStationUsers = capabilities?.allows('users.station.view') == true;
+    final canReviewCatalogue = capabilities?.allows('stations.catalogue.review') == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -297,6 +306,13 @@ class _MoreMenuPage extends StatelessWidget {
                       : 'مراجعة الطلبات في مرحلة الاعتماد النظامي فقط.',
               onTap: onRegistrationReview,
             ),
+          if (canReviewCatalogue)
+            _ActionCard(
+              icon: Icons.fact_check_outlined,
+              title: 'مراجعة دليل المحطات',
+              description: 'مراجعة المحطات المعلّقة واعتمادها أو رفضها أو طلب تعديلها وفق نطاق الجهة.',
+              onTap: onCatalogueReview,
+            ),
           if (canManageStationUsers)
             _ActionCard(
               icon: Icons.manage_accounts_outlined,
@@ -323,7 +339,7 @@ class _MoreMenuPage extends StatelessWidget {
           ],
           if (!canReview && !canApprove && !canReturn && !canCreate && !canSubmit &&
               !canReviewStationRegistration && !canReviewSystemRegistration &&
-              !canManageStationUsers && !canViewStationUsers)
+              !canManageStationUsers && !canViewStationUsers && !canReviewCatalogue)
             const _InformationPage(
               icon: Icons.lock_outline,
               title: 'لا توجد وظائف رصد متاحة',
