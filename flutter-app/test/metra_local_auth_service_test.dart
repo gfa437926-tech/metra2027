@@ -181,7 +181,7 @@ void main() {
       return http.Response('[]', 200);
     }));
 
-    expect(await api.getAuthorityCatalogue(), isEmpty);
+    expect(await api.getAuthorities(), isEmpty);
     expect(apiCalls, 2);
     expect((await store.read())?.refreshToken, 'refresh-after-401');
     api.close();
