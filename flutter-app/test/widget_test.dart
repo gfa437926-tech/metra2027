@@ -85,11 +85,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: MetraHome(api: api)));
     await tester.pumpAndSettle();
 
-    expect(find.text('التنبؤ'), findsOneWidget);
+    expect(find.text('بيانات المحطات'), findsOneWidget);
     await tester.tap(find.text('التنبؤ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('مركز التنبؤ الجوي'), findsOneWidget);
+    expect(find.text('دليل المحطات والمقارنة'), findsOneWidget);
     expect(find.textContaining('قيم الرصد اللحظية وتفاصيل النشرات'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(5));
     api.close();
