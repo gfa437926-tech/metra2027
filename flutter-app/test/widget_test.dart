@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('بيانات المحطات'), findsOneWidget);
-    await tester.tap(find.text('التنبؤ'));
+    await tester.tap(find.text('بيانات المحطات'));
     await tester.pumpAndSettle();
 
     expect(find.text('دليل المحطات والمقارنة'), findsOneWidget);
