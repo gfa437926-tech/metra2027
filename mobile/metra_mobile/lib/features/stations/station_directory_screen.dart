@@ -170,12 +170,160 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
                   'هذه بيانات دليل المحطات. لا تمثل قياسات جوية لحظية أو حالة اتصال أجهزة الرصد.',
                   style: TextStyle(color: Color(0xFF64748B), height: 1.5),
                 ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      _showStationUsers(station);
+                    },
+                    icon: const Icon(Icons.groups_outlined),
+                    label: const Text('عرض مستخدمي المحطة'),
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _showStationUsers(StationDirectoryItem station) {
+    final users = widget.api.getStationUsers(station.id);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * 0.78,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.groups_outlined),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'مستخدمو ${station.nameArabic}',
+                          style: Theme.of(sheetContext).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: users,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError) {
+                        final error = snapshot.error;
+                        final message = error is MetraApiException &&
+                                error.statusCode == 403
+                            ? 'لا يملك حسابك صلاحية عرض مستخدمي هذه المحطة.'
+                            : error is MetraApiException &&
+                                    error.statusCode == 401
+                                ? 'انتهت الجلسة. سجّل الدخول مجدداً.'
+                                : 'تعذر تحميل قائمة المستخدمين. حاول مجدداً.';
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.lock_outline, size: 40),
+                                const SizedBox(height: 12),
+                                Text(message, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(sheetContext).pop();
+                                    _showStationUsers(station);
+                                  },
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('إعادة المحاولة'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+                      final rows = snapshot.data ?? const [];
+                      if (rows.isEmpty) {
+                        return const Center(
+                          child: Text('لا يوجد مستخدمون مسجلون لهذه المحطة.'),
+                        );
+                      }
+                      return ListView.separated(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: rows.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) =>
+                            _stationUserCard(rows[index]),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stationUserCard(Map<String, dynamic> user) {
+    final name = [
+      user['first_name'],
+      user['father_name'],
+      user['last_name'],
+    ].whereType<String>().map((value) => value.trim())
+        .where((value) => value.isNotEmpty).join(' ');
+    final role = user['role_name_ar'] ?? user['assignment_role_code'] ?? '';
+    final assignment = _userStatus(user['assignment_status']);
+    final account = _userStatus(user['account_state']);
+    final phone = user['phone'] is String ? (user['phone'] as String).trim() : '';
+    final details = [
+      if (role.toString().isNotEmpty) role.toString(),
+      if (assignment.isNotEmpty) 'التكليف: $assignment',
+      if (account.isNotEmpty) 'الحساب: $account',
+      if (phone.isNotEmpty) phone,
+    ].join(' • ');
+    return Card(
+      elevation: 0,
+      child: ListTile(
+        leading: const CircleAvatar(
+          child: Icon(Icons.person_outline),
+        ),
+        title: Text(name.isEmpty ? 'مستخدم' : name),
+        subtitle: details.isEmpty ? null : Text(details),
+        isThreeLine: details.contains(' • '),
+      ),
+    );
+  }
+
+  String _userStatus(dynamic value) {
+    if (value is! String || value.isEmpty) return '';
+    return switch (value) {
+      'approved' => 'معتمد',
+      'pending' => 'بانتظار الموافقة',
+      'rejected' => 'مرفوض',
+      'revoked' => 'ملغى',
+      'active' => 'فعال',
+      'suspended' => 'موقوف',
+      'disabled' => 'معطل',
+      _ => value,
+    };
   }
 
   Widget _detailRow(String label, String value) => Padding(
