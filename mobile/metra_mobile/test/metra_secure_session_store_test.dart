@@ -66,7 +66,7 @@ void main() {
 
     await expectLater(
       sessions.save(MetraAuthTokens(
-        accessToken: 'a' * 8193,
+        accessToken: List.filled(8193, 'a').join(),
         refreshToken: 'refresh',
       )),
       throwsA(isA<FormatException>()),
