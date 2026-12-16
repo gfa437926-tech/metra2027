@@ -136,7 +136,7 @@ public sealed class StationCapabilitiesEndpointTests
         UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        public const string Scheme = "MetraCapabilitiesTest";
+        public new const string Scheme = "MetraCapabilitiesTest";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
