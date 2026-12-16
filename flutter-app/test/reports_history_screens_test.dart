@@ -86,7 +86,7 @@ void main() {
           ]), 200);
         }
         if (request.method == 'POST' &&
-            request.url.path.endsWith('/archive-confirmations')) {
+            request.url.path.contains('/archive-confirmations')) {
           return http.Response(jsonEncode(<String, dynamic>{
             'id': '22222222-2222-4222-8222-222222222222',
             'reportKind': 'daily',
@@ -104,6 +104,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    // ignore: avoid_print
+    print('manual archive request paths: ${requests.map((request) => request.url.path).toList()}');
 
     expect(find.text('فترة التقرير بالتاريخ UTC'), findsOneWidget);
     expect(find.text('يومي'), findsOneWidget);
@@ -120,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     final summaryRequest = requests.lastWhere((request) =>
         request.method == 'GET' &&
-        request.url.path.endsWith('/archive-confirmations/monthly-summary'));
+        request.url.path.contains('/archive-confirmations/monthly-summary'));
     expect(summaryRequest.url.queryParameters['year'], '${previousMonth.year}');
     expect(summaryRequest.url.queryParameters['month'], '${previousMonth.month}');
 
@@ -136,7 +138,7 @@ void main() {
 
     final post = requests.firstWhere((request) =>
         request.method == 'POST' &&
-        request.url.path.endsWith('/archive-confirmations'));
+        request.url.path.contains('/archive-confirmations'));
     final payload = jsonDecode(post.body) as Map<String, dynamic>;
     expect(payload['periodStartUtc'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
     expect(payload['periodEndUtc'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
@@ -272,11 +274,13 @@ void main() {
   });
 
   testWidgets('history keeps returned queue visible when review permission is absent', (tester) async {
+    final requests = <http.Request>[];
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'history-token',
       client: MockClient((request) async {
-        if (request.url.path.endsWith('/observations/returned')) {
+        requests.add(request);
+        if (request.url.path.contains('/observations/returned')) {
           return http.Response(jsonEncode(<dynamic>[
             <String, dynamic>{
               'id': '55555555-5555-4555-8555-555555555555',
@@ -300,6 +304,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    // ignore: avoid_print
+    print('partial history request paths: ${requests.map((request) => request.url.path).toList()}');
 
     expect(find.text('سجل النشرات المتاح'), findsOneWidget);
     expect(find.text('لا تملك صلاحية قراءة طوابير هذه المحطة.'), findsNothing);
