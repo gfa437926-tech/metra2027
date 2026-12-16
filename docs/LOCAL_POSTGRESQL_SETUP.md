@@ -13,7 +13,7 @@ Set the connection string in the API process environment. Do not place credentia
 PowerShell (current terminal only):
 
 ```powershell
-$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app;Password=<YOUR_LOCAL_PASSWORD>"
+$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<YOUR_LOCAL_PASSWORD>"
 ```
 
 Alternatively use the .NET configuration key `ConnectionStrings:MetraLocal` in a private, untracked local configuration source.
