@@ -64,6 +64,60 @@ void main() {
     client.close();
   });
 
+  test('station catalogue review posts the exact pending-state decision contract', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'catalogue-review-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'status': 'committed'}), 200);
+      }),
+    );
+
+    final result = await client.reviewStationCatalogue(
+      stationId: stationId,
+      decision: 'changes_requested',
+      reason: 'يرجى استكمال بيانات الإحداثيات',
+    );
+
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(captured.method, 'POST');
+    expect(captured.url.path, '/api/v1/stations/$stationId/review');
+    expect(captured.headers['authorization'], 'Bearer catalogue-review-token');
+    expect(body['expectedStatus'], 'pending');
+    expect(body['decision'], 'changes_requested');
+    expect(body['reason'], 'يرجى استكمال بيانات الإحداثيات');
+    expect(result['status'], 'committed');
+    client.close();
+  });
+
+  test('station catalogue review rejects invalid decisions and short reasons locally', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'catalogue-review-token',
+      client: MockClient((_) async => http.Response('{}', 200)),
+    );
+
+    await expectLater(
+      client.reviewStationCatalogue(
+        stationId: stationId,
+        decision: 'approve',
+        reason: 'سبب صحيح',
+      ),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_station_review_decision')),
+    );
+    await expectLater(
+      client.reviewStationCatalogue(
+        stationId: stationId,
+        decision: 'approved',
+        reason: 'قصير',
+      ),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_station_review_reason')),
+    );
+    client.close();
+  });
+
   test('review queue authenticates and parses API rows', () async {
     late http.Request captured;
     final client = MetraApiClient(baseUrl: 'https://api.example.test',
