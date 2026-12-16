@@ -2,25 +2,34 @@
 
 Audit date: 2026-12-17  
 Flutter branch: `work/flutter-canonical-consolidation`  
-Current audited head: `f27df1876fe29dc98423e65288035f80c1626159`  
-Last fully successful Flutter CI commit: `d7149116cf2153842edf750705cfcb08860a64b9`  
+Current audited head: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`  
+Last fully successful Flutter CI commit: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`  
 Separate local PostgreSQL backend branch inspected: `migration/remove-supabase-postgresql` at `f5b02124458f1de49fee99656987c55092a5431a`
 
 ## CI status (refreshed 2026-12-17)
 
-Current branch head at this audit refresh: `b9c6533451b2da24f43d6df1c746d27f86567809`.
+Current branch head: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`.
 
-Run [49914720499](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499) for code/documentation head `3992004faec32d47079164bfe39e435a9192e11e` has now completed successfully:
-- `flutter pub get`, `flutter analyze`, and `flutter test`: passed.
+Flutter Android Client CI run [49915481789](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789) completed successfully on this exact head:
+- `flutter pub get`: passed.
+- `flutter analyze`: passed.
+- `flutter test`: passed.
 - Android debug APK build and artifact upload: passed.
-- Angular: skipped as intended.
-- Artifact: `metra-flutter-android-debug-config-shell`, 81,130,595 bytes.
-- SHA-256: `aa3a290768a45647cac971f4bec75f315b7e735f890b9083050a54f95bdefd50`.
-- [Artifact/run page](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499).
+- Angular build: skipped intentionally.
+- Artifact: `metra-flutter-android-debug-config-shell`, 81,130,600 bytes.
+- SHA-256: `1d616b674639e1abd10e58e27ed89f3f51199a64bc69b6c4d59b64513cb85c96`.
+- [Artifact and run details](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789).
 
-A new run [49915411225](https://github.com/gfa437926-tech/metra2027/actions/runs/49915411225) was triggered by this audit refresh on head `b9c6533451b2da24f43d6df1c746d27f86567809`. At the latest read, its Flutter job had completed checkout and was still setting up Flutter; subsequent analyze/test/build/upload steps were pending. Angular was skipped. Do not call the newest head fully verified until that run completes.
+Backend CI run [49907784265](https://github.com/gfa437926-tech/metra2027/actions/runs/49907784265) completed successfully on backend commit `58ce170e708d0724b54bb9faf1f2b30d6ec14bb4`. Comparing that commit with current head `27bf558...` shows the intervening commits changed only Flutter files and audit/build documentation; no backend, database migration, or database test files changed. The backend CI therefore covers the unchanged backend/database code currently on this branch. Its successful steps included:
+- .NET 10 restore with high/critical NuGet advisory failures enabled.
+- Static SQL contract checks for station/authority permissions, catalogue review, registration, user directory, assignments, audit, authority access, operations transitions and station isolation.
+- Release API build and domain/API test suite.
+- Production container build and smoke test: liveness passed; readiness correctly returned 503 without server credentials.
+- A separate disposable PostgreSQL 17 job applied the operations schema/security migrations to a throwaway test DB, checked least-privilege grants, and passed the real station-isolation harness.
 
-The artifact above is a debug/configuration-dependent APK, not a production-signed release and not a physical-device acceptance result.
+This disposable PostgreSQL result is meaningful database integration evidence for the operations/RLS subset only. It does not prove every METRA table, RPC, Supabase object, registration/observation workflow, or the user's own local PostgreSQL instance is deployed and populated.
+
+The Android artifact is a debug/configuration-dependent APK, not a production-signed release and not a physical-device acceptance result.
 
 ## Flutter project source of truth
 
@@ -84,7 +93,7 @@ Prioritize observation draft/create/submit/review/return/resubmit; registration 
 
 ## Required next sequence
 
-1. Finish/diagnose current Android debug CI build and obtain the artifact.
+1. Keep the verified Android debug artifact associated with the exact CI commit; next build a signed release and perform a real-device acceptance test.
 2. Select the intended deployment target explicitly: current Supabase-backed API or local PostgreSQL API. Do not mix their auth contracts.
 3. For local PostgreSQL, finish secure identity lifecycle and matching Flutter local-auth/session handling before switching providers.
 4. Inventory every mapped endpoint and compare it with Flutter API client calls and response models.
@@ -114,10 +123,15 @@ Prioritize observation draft/create/submit/review/return/resubmit; registration 
 Do not label the Flutter Android deliverable final until all of the following are green and evidenced on the same commit:
 1. Flutter dependency resolution, static analysis, all unit/widget tests.
 2. Android APK build and artifact upload, with artifact checksum recorded.
-3. Backend build and full test suite for the same backend commit.
+3. Backend build and test suite for the unchanged backend/database tree, plus any newly changed backend commit.
 4. Authenticated API readiness against the configured target.
 5. Per-role and cross-station/cross-authority integration tests.
 6. Database object inventory and parameterized read/write verification against the actual target database.
 7. Release signing configuration and installation/smoke test on a real Android device.
 
 No database, migration, RLS, RPC, grant, schema or production data changes were made by this refresh.
+
+
+## Latest verified artifact and backend database test detail
+
+The Android debug APK for `27bf558...` is available from run [49915481789](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789). The backend workflow uses PostgreSQL 17 as a disposable CI service and runs only the operations/RLS migration and station-isolation harness in that database. It does not connect to user-owned PostgreSQL or provision the complete METRA operational schema.
