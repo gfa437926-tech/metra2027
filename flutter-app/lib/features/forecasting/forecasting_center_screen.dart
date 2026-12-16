@@ -231,7 +231,7 @@ class _ForecastingCenterScreenState extends State<ForecastingCenterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مركز التنبؤ الجوي'),
+        title: const Text('دليل المحطات والمقارنة'),
         actions: <Widget>[
           IconButton(onPressed: _reload, tooltip: 'تحديث الدليل',
               icon: const Icon(Icons.refresh)),
