@@ -92,7 +92,14 @@ class MetraLocalAuthService {
       final token = await accessToken();
       if (token == null) return null;
       final userId = _subjectFromJwt(token);
-      return MetraAuthSession(userId: userId ?? 'authenticated-user', email: _email);
+      if (userId == null || userId.isEmpty) {
+        // Never invent an identity when restoring a persisted credential.
+        // The API remains authoritative; without a stable subject, fail closed.
+        await _sessionStore.clear();
+        _email = null;
+        return null;
+      }
+      return MetraAuthSession(userId: userId, email: _email);
     } on MetraAuthException {
       await _sessionStore.clear();
       return null;
