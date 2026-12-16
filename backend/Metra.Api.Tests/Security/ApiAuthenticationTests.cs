@@ -39,6 +39,36 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
+    public async Task Local_login_endpoint_fails_closed_when_provider_is_not_configured()
+    {
+        using var response = await _client.PostAsync(
+            "/api/v1/auth/login",
+            new StringContent("{\"email\":\"operator@example.test\",\"password\":\"Metra-Local!2026\"}", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Local_refresh_endpoint_rejects_malformed_refresh_tokens()
+    {
+        using var response = await _client.PostAsync(
+            "/api/v1/auth/refresh",
+            new StringContent("{\"refreshToken\":\"not-a-refresh-token\"}", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Local_logout_endpoint_requires_a_valid_access_token()
+    {
+        using var response = await _client.PostAsync(
+            "/api/v1/auth/logout",
+            new StringContent("{\"refreshToken\":\"not-a-refresh-token\"}", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Health_endpoint_is_anonymous()
     {
         using var response = await _client.GetAsync("/api/v1/health");
