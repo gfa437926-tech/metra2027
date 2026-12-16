@@ -10,10 +10,12 @@ class ObservationReviewScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.stationId,
+    required this.capabilities,
   });
 
   final MetraApiClient api;
   final String stationId;
+  final StationCapabilities capabilities;
 
   @override
   State<ObservationReviewScreen> createState() =>
@@ -27,12 +29,27 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
   late Future<List<ObservationQueueItem>> _returned;
   String? _typeFilter;
 
+  bool get _canReviewQueue =>
+      widget.capabilities.allows('observation.review') ||
+      widget.capabilities.allows('observation.approve') ||
+      widget.capabilities.allows('observation.return_for_correction');
+
+  bool get _canSubmit =>
+      widget.capabilities.allows('observation.submit');
+
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
-    _queue = widget.api.getReviewQueue(widget.stationId);
-    _returned = widget.api.getReturnedObservations(widget.stationId);
+    _tabs = TabController(
+      length: _canReviewQueue && _canSubmit ? 2 : 1,
+      vsync: this,
+    );
+    _queue = _canReviewQueue
+        ? widget.api.getReviewQueue(widget.stationId)
+        : Future.value(const <ObservationQueueItem>[]);
+    _returned = _canSubmit
+        ? widget.api.getReturnedObservations(widget.stationId)
+        : Future.value(const <ObservationQueueItem>[]);
   }
 
   @override
@@ -58,9 +75,9 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
           title: const Text('مراجعة النشرات'),
           bottom: TabBar(
             controller: _tabs,
-            tabs: const [
-              Tab(text: 'طابور المراجعة'),
-              Tab(text: 'مُرجَعة لإعادة التقديم'),
+            tabs: [
+              if (_canReviewQueue) const Tab(text: 'طابور المراجعة'),
+              if (_canSubmit) const Tab(text: 'مُرجَعة لي'),
             ],
           ),
           actions: [
@@ -102,26 +119,30 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
               child: TabBarView(
                 controller: _tabs,
                 children: [
-                  _QueueBody(
-                    future: _queue,
-                    typeFilter: _typeFilter,
-                    onRefresh: _refreshReview,
-                    emptyText: 'لا توجد نشرات بانتظار المراجعة',
-                    itemBuilder: (item) => _ReviewActions(
-                      item: item,
-                      onDecide: _decide,
+                  if (_canReviewQueue)
+                    _QueueBody(
+                      future: _queue,
+                      typeFilter: _typeFilter,
+                      onRefresh: _refreshReview,
+                      emptyText: 'لا توجد نشرات بانتظار المراجعة',
+                      itemBuilder: (item) => _ReviewActions(
+                        item: item,
+                        onDecide: _decide,
+                        canApprove: widget.capabilities.allows('observation.approve'),
+                        canReturn: widget.capabilities.allows('observation.return_for_correction'),
+                      ),
                     ),
-                  ),
-                  _QueueBody(
-                    future: _returned,
-                    typeFilter: _typeFilter,
-                    onRefresh: _refreshReturned,
-                    emptyText: 'لا توجد نشرات مُرجَعة لك في هذه المحطة',
-                    itemBuilder: (item) => _ReturnedActions(
-                      item: item,
-                      onResubmit: _resubmit,
+                  if (_canSubmit)
+                    _QueueBody(
+                      future: _returned,
+                      typeFilter: _typeFilter,
+                      onRefresh: _refreshReturned,
+                      emptyText: 'لا توجد نشرات مُرجَعة لك في هذه المحطة',
+                      itemBuilder: (item) => _ReturnedActions(
+                        item: item,
+                        onResubmit: _resubmit,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -130,6 +151,10 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
       );
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
+    if (decision == 'approve' &&
+        !widget.capabilities.allows('observation.approve')) return;
+    if (decision == 'return_for_correction' &&
+        !widget.capabilities.allows('observation.return_for_correction')) return;
     String? note;
     if (decision == 'return_for_correction') {
       final controller = TextEditingController();
@@ -204,6 +229,7 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
   }
 
   Future<void> _resubmit(ObservationQueueItem item) async {
+    if (!_canSubmit) return;
     final edited = await showReturnedObservationEditor(
       context: context,
       item: item,
@@ -354,16 +380,26 @@ class _QueueBody extends StatelessWidget {
 }
 
 class _ReviewActions extends StatelessWidget {
-  const _ReviewActions({required this.item, required this.onDecide});
+  const _ReviewActions({
+    required this.item,
+    required this.onDecide,
+    required this.canApprove,
+    required this.canReturn,
+  });
 
   final ObservationQueueItem item;
   final Future<void> Function(ObservationQueueItem item, String decision) onDecide;
+  final bool canApprove;
+  final bool canReturn;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: Row(
-          children: [
+  Widget build(BuildContext context) {
+    if (!canApprove && !canReturn) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(
+        children: [
+          if (canReturn)
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => onDecide(item, 'return_for_correction'),
@@ -371,7 +407,8 @@ class _ReviewActions extends StatelessWidget {
                 label: const Text('إرجاع للتصحيح'),
               ),
             ),
-            const SizedBox(width: 8),
+          if (canReturn && canApprove) const SizedBox(width: 8),
+          if (canApprove)
             Expanded(
               child: FilledButton.icon(
                 onPressed: () => onDecide(item, 'approve'),
@@ -379,9 +416,10 @@ class _ReviewActions extends StatelessWidget {
                 label: const Text('اعتماد'),
               ),
             ),
-          ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 }
 
 class _ReturnedActions extends StatelessWidget {
