@@ -245,8 +245,13 @@ The role workspace catalogue now includes all eight documented backend role code
 ### Latest Flutter verification in progress
 
 - Run `49907989544` passed Flutter analyze but reported 109 tests passed and one screen assertion failed because the denied-capability message correctly appeared in both membership and permission tabs. The test was corrected to assert both instances.
-- Follow-up Flutter run `49908321299` is in progress. Its Flutter analyze step has passed; the test step and Android APK build/upload have not yet completed at the time of this report update.
-- Do not treat the older APK artifact as containing the latest authority-screen and home-visibility changes until the follow-up run uploads its artifact.
+- Follow-up Flutter run `49908321299` completed successfully on commit `5513d2dcd99a78719013c3d6ed0315bc6f3e89c3`.
+- Flutter analyze: passed — `No issues found!`.
+- Flutter tests: **110 passed**.
+- Android debug APK build and artifact upload: passed.
+- Artifact: `metra-flutter-android-debug-config-shell`, ID `17051155136`.
+- Extracted APK: `app-debug.apk`, 162,050,032 bytes; SHA-256 `c106ab5c7ac6fe622f14a805fa4ae17ee73d794cc19a0973443e0038698521b3`.
+- This artifact includes the authority capability UI and role-based home visibility changes. It remains an unconfigured DEBUG build, not a signed release and not device-tested.
 
 ### Remaining release and database boundaries
 
