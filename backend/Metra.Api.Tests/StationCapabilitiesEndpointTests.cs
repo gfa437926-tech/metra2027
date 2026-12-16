@@ -37,8 +37,8 @@ public sealed class StationCapabilitiesEndpointTests
         Assert.Contains("\"observation.review\":false", body);
         Assert.Contains("\"registrations.system.approve\":true", body);
         Assert.Contains(stationId.ToString(), body);
-        Assert.Equal(9, authorization.StationPermissionCalls);
-        Assert.Equal(1, authorization.OwnerPermissionCalls);
+        Assert.Equal(8, authorization.StationPermissionCalls);
+        Assert.Equal(2, authorization.OwnerPermissionCalls);
         Assert.All(authorization.CheckedStationIds, id => Assert.Equal(stationId, id));
     }
 
@@ -126,7 +126,8 @@ public sealed class StationCapabilitiesEndpointTests
             Interlocked.Increment(ref _ownerPermissionCalls);
             CheckedStationIds.Add(stationId);
             return Task.FromResult(IsConfigured && userId == allowedUserId &&
-                stationId == allowedStationId && permissionCode == "registrations.system.approve");
+                stationId == allowedStationId &&
+                permissionCode is "registrations.system.approve" or "stations.catalogue.review");
         }
     }
 
