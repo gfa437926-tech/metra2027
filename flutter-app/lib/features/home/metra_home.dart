@@ -91,6 +91,8 @@ class _MetraHomeState extends State<MetraHome> {
   Widget build(BuildContext context) {
     final pages = [
       _HomeOverview(
+        capabilities: _stationCapabilities,
+        capabilitiesLoading: _capabilitiesLoading,
         selectedStationId: _selectedStationId,
         selectedStationLabel: _selectedStationLabel,
         onOpenStations: () => setState(() => _index = 1),
@@ -388,6 +390,8 @@ class _HomeOverview extends StatelessWidget {
     required this.onOpenEntry,
     required this.onOpenReview,
     required this.onOpenOps,
+    required this.capabilities,
+    required this.capabilitiesLoading,
     this.selectedStationId,
     this.selectedStationLabel,
   });
@@ -396,11 +400,20 @@ class _HomeOverview extends StatelessWidget {
   final VoidCallback onOpenEntry;
   final VoidCallback onOpenReview;
   final VoidCallback onOpenOps;
+  final StationCapabilities? capabilities;
+  final bool capabilitiesLoading;
   final String? selectedStationId;
   final String? selectedStationLabel;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) {
+    final canCreate = capabilities?.allows('observation.create') == true;
+    final canReview = [
+      'observation.review',
+      'observation.approve',
+      'observation.return_for_correction',
+    ].any((permission) => capabilities?.allows(permission) == true);
+    return ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
@@ -455,8 +468,8 @@ class _HomeOverview extends StatelessWidget {
               ),
               subtitle: Text(
                 selectedStationId == null
-                    ? 'اختر محطة من الدليل لتفعيل الإدخال والمراجعة والصيانة والتقارير.'
-                    : '${selectedStationLabel ?? selectedStationId} — يمكنك المتابعة للإدخال أو المراجعة أو العمليات.',
+                    ? 'اختر محطة من الدليل للتحقق من الصلاحيات والوظائف المتاحة.'
+                    : '${selectedStationLabel ?? selectedStationId} — تُعرض الوظائف وفق الصلاحيات التي يؤكدها الخادم.',
               ),
               trailing: TextButton(
                 onPressed: onOpenStations,
@@ -465,24 +478,40 @@ class _HomeOverview extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _QuickNavCard(
-            icon: Icons.edit_note_outlined,
-            title: 'إدخال نشرة ساعية',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenEntry,
-          ),
-          _QuickNavCard(
-            icon: Icons.fact_check_outlined,
-            title: 'مراجعة النشرات',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenReview,
-          ),
-          _QuickNavCard(
-            icon: Icons.build_outlined,
-            title: 'الصيانة والدعم',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenOps,
-          ),
+          if (selectedStationId != null && capabilitiesLoading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (selectedStationId != null && !capabilitiesLoading && capabilities == null)
+            const _InformationPage(
+              icon: Icons.lock_outline,
+              title: 'تعذر التحقق من صلاحيات المحطة',
+              message: 'أُخفيت وظائف الإدخال والمراجعة حتى نجاح التحقق من الخادم.',
+            ),
+          if (selectedStationId != null && canCreate)
+            _QuickNavCard(
+              icon: Icons.edit_note_outlined,
+              title: 'إدخال نشرة ساعية',
+              enabled: true,
+              onTap: onOpenEntry,
+            ),
+          if (selectedStationId != null && canReview)
+            _QuickNavCard(
+              icon: Icons.fact_check_outlined,
+              title: 'مراجعة النشرات',
+              enabled: true,
+              onTap: onOpenReview,
+            ),
+          if (selectedStationId != null &&
+              !capabilitiesLoading &&
+              capabilities != null &&
+              !canCreate &&
+              !canReview)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('لا توجد وظائف رصد أو مراجعة متاحة لهذا الحساب على المحطة المحددة.'),
+            ),
           _QuickNavCard(
             icon: Icons.public,
             title: 'مركز التنبؤ الجوي',
