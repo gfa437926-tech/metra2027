@@ -117,3 +117,16 @@ The active connected project's recorded migration list contained only eight `fie
 ## Safety
 
 No migration, schema, RLS, RPC, permission grant, production data, or branch merge was changed as part of this audit.
+
+
+## Superseding verification update — 2026-12-17
+
+This section supersedes any earlier statement in this file that the Android build was still running or that no APK artifact was available.
+
+- Current branch HEAD: `527bae70c9347c2599fbdf0cd198d6275ce61dce`.
+- The only commit after the application/CI source commit `5f00ac38cb05bc77ee5819d32778d0341b4c1cff` is a documentation-only change to `docs/FLUTTER_ANDROID_BUILD_AND_ROLE_DB_AUDIT_2026-12-16.md`; no Flutter, backend, migration or database source changed in that final step.
+- Client CI run [49923394232](https://github.com/gfa437926-tech/metra2027/actions/runs/49923394232) completed successfully on the application source commit: dependency resolution, analyzer, all **115 Flutter tests**, Android debug APK build, and artifact upload passed. The Angular job was skipped by design.
+- The APK artifact is `metra-flutter-android-debug-config-shell` (artifact ID `17057301478`). It is a debug configuration shell, not a signed production release; deployment URL/key values were not embedded. No physical-device installation or live authenticated login was verified.
+- Backend CI run [49907784265](https://github.com/gfa437926-tech/metra2027/actions/runs/49907784265) passed the API/domain test suite (451 tests), SQL contract checks, container smoke checks, and isolated PostgreSQL operations/RLS station-isolation tests. This is not proof that every domain migration or the user's local PostgreSQL instance is deployed and working.
+
+The role and database limitations described above remain release blockers: the Flutter role catalogue has 21 workspace codes, but only a subset has server-backed operational permissions and complete navigation journeys. No production database schema, RLS, RPC, grant, migration or row was changed. The connected active Supabase project named `INSERT` remains unconfirmed as the intended METRA2027 target; its previously recorded RLS/security findings must not be silently treated as an approved production target.
