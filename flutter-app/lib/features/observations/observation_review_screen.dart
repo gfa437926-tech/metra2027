@@ -84,9 +84,9 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
             IconButton(
               tooltip: 'تحديث',
               onPressed: () async {
-                if (_tabs.index == 0) {
+                if (_canReviewQueue && _tabs.index == 0) {
                   await _refreshReview();
-                } else {
+                } else if (_canSubmit) {
                   await _refreshReturned();
                 }
               },
