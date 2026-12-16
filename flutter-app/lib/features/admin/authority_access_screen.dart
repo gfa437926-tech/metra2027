@@ -2,8 +2,16 @@ import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 
 class AuthorityAccessScreen extends StatefulWidget {
-  const AuthorityAccessScreen({super.key, required this.api});
+  const AuthorityAccessScreen({
+    super.key,
+    required this.api,
+    this.allowedAuthorityIds,
+    this.initialAuthorityId,
+  });
   final MetraApiClient api;
+  /// When supplied, the authority picker is restricted to server-returned scopes.
+  final Set<String>? allowedAuthorityIds;
+  final String? initialAuthorityId;
   @override
   State<AuthorityAccessScreen> createState() => _AuthorityAccessScreenState();
 }
@@ -32,9 +40,19 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     try {
       final rows = await widget.api.getAuthorities();
       if (!mounted) return;
+      final allowed = widget.allowedAuthorityIds;
+      final scopedRows = allowed == null
+          ? rows
+          : rows.where((row) => allowed.contains(row['id']?.toString())).toList();
       setState(() {
-        _authorities = rows;
-        _authorityId = rows.isEmpty ? null : rows.first['id']?.toString();
+        _authorities = scopedRows;
+        _authorityId = scopedRows.any(
+          (row) => row['id']?.toString() == widget.initialAuthorityId,
+        )
+            ? widget.initialAuthorityId
+            : scopedRows.isEmpty
+                ? null
+                : scopedRows.first['id']?.toString();
         _loading = false;
       });
       _refreshQueues();
