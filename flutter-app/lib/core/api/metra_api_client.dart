@@ -825,6 +825,13 @@ class MetraApiClient {
     return Map<String, dynamic>.from(decoded);
   }
 
+  Future<Map<String, dynamic>> getMyAccessContext() async {
+    final response = await _send('GET', '/api/v1/account/access-context');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) throw const FormatException('invalid_account_access_context');
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<Map<String, dynamic>> submitRegistrationRequest({
     required String firstName,
     required String fatherName,
