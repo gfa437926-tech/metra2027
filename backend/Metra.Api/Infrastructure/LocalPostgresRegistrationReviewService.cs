@@ -23,8 +23,8 @@ public sealed class LocalPostgresRegistrationReviewService : IRegistrationReview
         CancellationToken cancellationToken) =>
         ReadArrayAsync(
             expectedStatus == "pending_system_approval"
-                ? "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_system_registration_queue(@station_id, @expected_status, @limit, @actor_user_id) item"
-                : "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_registration_queue(@station_id, @expected_status, @limit) item",
+                ? "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_system_registration_queue(@station_id, @expected_status, @limit, @actor_user_id) AS rows(item)"
+                : "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_registration_queue(@station_id, @expected_status, @limit) AS rows(item)",
             stationId, limit, actorUserId, expectedStatus, cancellationToken);
 
     public Task<JsonElement?> GetAuditForStationAsync(
@@ -32,8 +32,8 @@ public sealed class LocalPostgresRegistrationReviewService : IRegistrationReview
         CancellationToken cancellationToken) =>
         ReadArrayAsync(
             systemStage
-                ? "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_system_registration_audit(@station_id, @limit, @actor_user_id) item"
-                : "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_registration_audit(@station_id, @limit) item",
+                ? "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_system_registration_audit(@station_id, @limit, @actor_user_id) AS rows(item)"
+                : "SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)::text FROM public.get_station_registration_audit(@station_id, @limit) AS rows(item)",
             stationId, limit, actorUserId, null, cancellationToken);
 
     public async Task<RegistrationDecisionOutcome> DecideAsync(
