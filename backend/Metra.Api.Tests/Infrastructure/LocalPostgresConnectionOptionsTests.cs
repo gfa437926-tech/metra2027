@@ -7,9 +7,9 @@ namespace Metra.Api.Tests.Infrastructure;
 public sealed class LocalPostgresConnectionOptionsTests
 {
     [Theory]
-    [InlineData("Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app;Password=local-test-password")]
-    [InlineData("Host=localhost;Port=5432;Database=metra_local;Username=metra_app;Password=local-test-password")]
-    [InlineData("Host=::1;Port=5432;Database=metra_local;Username=metra_app;Password=local-test-password")]
+    [InlineData("Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-password")]
+    [InlineData("Host=localhost;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-password")]
+    [InlineData("Host=::1;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-password")]
     public void Accepts_only_the_dedicated_local_database(string connectionString)
     {
         var configuration = new ConfigurationBuilder()
@@ -26,9 +26,9 @@ public sealed class LocalPostgresConnectionOptionsTests
     }
 
     [Theory]
-    [InlineData("Host=db.example.com;Port=5432;Database=metra_local;Username=metra_app;Password=secret")]
-    [InlineData("Host=127.0.0.1;Port=5432;Database=postgres;Username=metra_app;Password=secret")]
-    [InlineData("Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app")]
+    [InlineData("Host=db.example.com;Port=5432;Database=metra_local;Username=metra_local_api;Password=secret")]
+    [InlineData("Host=127.0.0.1;Port=5432;Database=postgres;Username=metra_local_api;Password=secret")]
+    [InlineData("Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api")]
     [InlineData("")]
     public void Rejects_non_local_wrong_database_or_incomplete_connection(string connectionString)
     {
@@ -50,7 +50,7 @@ public sealed class LocalPostgresConnectionOptionsTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["METRA_POSTGRES_CONNECTION_STRING"] =
-                    "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app;Password=secret"
+                    "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=secret"
             })
             .Build();
 
