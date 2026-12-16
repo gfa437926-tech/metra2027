@@ -136,3 +136,8 @@ The API currently registers all of these interfaces to Supabase-backed
 implementations. A partial replacement must not be deployed as an operational
 configuration. Keep readiness fail-closed until all required implementations
 are registered and their integration tests pass.
+
+
+## Local identity lifecycle
+
+The active API branch now registers local PostgreSQL implementations for the migrated operational services. The local identity tables are storage only. Follow [LOCAL_IDENTITY_LIFECYCLE.md](LOCAL_IDENTITY_LIFECYCLE.md) for the required login, refresh, logout, provisioning, client-migration, and security acceptance gates. Do not interpret the schema or JWT validation setup as a complete authentication provider.
