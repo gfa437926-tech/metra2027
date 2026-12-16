@@ -98,7 +98,7 @@ void main() {
 
   test('expired access token refreshes and atomically replaces both tokens', () async {
     final expired = _jwt(DateTime.now().toUtc().subtract(const Duration(minutes: 1)));
-    final fresh = _jwt(DateTime.now().toUtc().add(const Duration(minutes: 10)));
+    final fresh = _jwt(DateTime.now().toUtc().add(const Duration(minutes: 20)));
     await store.save(const MetraAuthTokens(
       accessToken: 'placeholder',
       refreshToken: 'old-refresh-token',
@@ -146,6 +146,7 @@ void main() {
 
     final first = service.refreshAccessToken();
     final second = service.refreshAccessToken();
+    await Future<void>.delayed(Duration.zero);
     expect(calls, 1);
     response.complete(_tokens(access: fresh, refresh: 'rotated-refresh-token'));
     expect(await Future.wait([first, second]), [fresh, fresh]);
