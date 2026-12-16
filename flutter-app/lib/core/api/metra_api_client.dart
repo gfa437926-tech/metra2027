@@ -141,6 +141,36 @@ class MetraApiClient {
     return StationCapabilities.fromJson(Map<String, dynamic>.from(decoded));
   }
 
+  Future<Map<String, dynamic>> reviewStationCatalogue({
+    required String stationId,
+    required String decision,
+    required String reason,
+  }) async {
+    if (stationId.trim().isEmpty) {
+      throw const MetraApiException(400, 'invalid_station_id');
+    }
+    if (!const {'approved', 'rejected', 'changes_requested'}.contains(decision)) {
+      throw const MetraApiException(400, 'invalid_station_review_decision');
+    }
+    if (reason != reason.trim() || reason.trim().length < 5 || reason.length > 2000) {
+      throw const MetraApiException(400, 'invalid_station_review_reason');
+    }
+    final response = await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/review',
+      body: {
+        'expectedStatus': 'pending',
+        'decision': decision,
+        'reason': reason,
+      },
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) {
+      throw const FormatException('invalid_station_review_response');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
   Future<List<StationDirectoryItem>> getStationDirectory({
     int limit = 250, int offset = 0, String? stationType,
   }) async {
