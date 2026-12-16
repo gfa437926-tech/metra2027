@@ -29,6 +29,19 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
+      if (request.url.path.endsWith('/capabilities')) {
+        return http.Response(
+          jsonEncode({
+            'authorityId': '11111111-1111-4111-8111-111111111111',
+            'capabilities': {
+              'authority.access.review': false,
+              'authority.access.revoke': false,
+            },
+            'source': 'server_authorization',
+          }),
+          200,
+        );
+      }
       if (request.url.path.endsWith('/membership-roles')) {
         return http.Response.bytes(
           utf8.encode(jsonEncode([
@@ -60,6 +73,7 @@ void main() {
     await tester.tap(find.text('طلب عضوية لنفسي'));
     await tester.pumpAndSettle();
     expect(find.text('طلب عضوية جهة'), findsOneWidget);
+    expect(find.text('لا تملك صلاحية مراجعة طلبات هذه الجهة.'), findsOneWidget);
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'طلب انضمام للعمل في الجهة');
@@ -96,6 +110,19 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
+      if (request.url.path.endsWith('/capabilities')) {
+        return http.Response(
+          jsonEncode({
+            'authorityId': '11111111-1111-4111-8111-111111111111',
+            'capabilities': {
+              'authority.access.review': true,
+              'authority.access.revoke': true,
+            },
+            'source': 'server_authorization',
+          }),
+          200,
+        );
+      }
       if (request.url.path.endsWith('/access-audit')) {
         return http.Response('[]', 200);
       }
@@ -119,6 +146,7 @@ void main() {
     expect(find.text('الهيئة الوطنية للأرصاد'), findsOneWidget);
     expect(find.text('طلب عضوية لنفسي'), findsOneWidget);
     expect(find.text('طلب صلاحية'), findsOneWidget);
+    expect(requested.any((path) => path.endsWith('/capabilities')), isTrue);
     expect(requested.any((path) => path.contains('kind=membership&limit=50')), isTrue);
     expect(requested.any((path) => path.contains('kind=permission_grant&limit=50')), isTrue);
     expect(requested.any((path) => path.endsWith('/access-audit?limit=100')), isTrue);
