@@ -10,10 +10,12 @@ class RegistrationReviewScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.stationId,
+    this.allowSystemStage = false,
   });
 
   final MetraApiClient api;
   final String stationId;
+  final bool allowSystemStage;
 
   @override
   State<RegistrationReviewScreen> createState() => _RegistrationReviewScreenState();
@@ -157,17 +159,18 @@ class _RegistrationReviewScreenState extends State<RegistrationReviewScreen> {
                 ),
               ),
             ),
-            SwitchListTile(
-              title: const Text('مرحلة اعتماد النظام'),
-              subtitle: const Text('عند الإيقاف: مرحلة اعتماد المحطة'),
-              value: _systemStage,
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      setState(() => _systemStage = value);
-                      _reload();
-                    },
-            ),
+            if (widget.allowSystemStage)
+              SwitchListTile(
+                title: const Text('مرحلة اعتماد النظام'),
+                subtitle: const Text('عند الإيقاف: مرحلة اعتماد المحطة'),
+                value: _systemStage,
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        setState(() => _systemStage = value);
+                        _reload();
+                      },
+              ),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Color(0xFF8A1F2D))),
             FutureBuilder<List<Map<String, dynamic>>>(
