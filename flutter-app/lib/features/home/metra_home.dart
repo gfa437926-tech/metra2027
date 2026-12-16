@@ -216,7 +216,7 @@ class _MetraHomeState extends State<MetraHome> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
           NavigationDestination(icon: Icon(Icons.edit_note_outlined), selectedIcon: Icon(Icons.edit_note), label: 'إدخال'),
-          NavigationDestination(icon: Icon(Icons.cloud_outlined), selectedIcon: Icon(Icons.cloud), label: 'التنبؤ'),
+          NavigationDestination(icon: Icon(Icons.cloud_outlined), selectedIcon: Icon(Icons.cloud), label: 'بيانات المحطات'),
           NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'المزيد'),
         ],
         child: IndexedStack(index: _index, children: pages),
@@ -511,7 +511,7 @@ class _HomeOverview extends StatelessWidget {
             ),
           _QuickNavCard(
             icon: Icons.public,
-            title: 'مركز التنبؤ الجوي',
+            title: 'مقارنة المحطات وبياناتها',
             enabled: true,
             onTap: onOpenForecasting,
           ),
