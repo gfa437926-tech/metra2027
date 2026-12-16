@@ -1,463 +1,212 @@
 import 'package:flutter/material.dart';
+
 import '../../core/api/metra_api_client.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
+import '../account/account_profile_screen.dart';
+import '../admin/authority_access_screen.dart';
+import '../admin/registration_review_screen.dart';
+import '../admin/station_assignment_screen.dart';
+import '../admin/station_audit_log_screen.dart';
 import '../observations/observation_review_screen.dart';
+import '../observations/observation_submit_screen.dart';
+import '../roles/metra_workspace_access.dart';
 import '../stations/station_directory_screen.dart';
 import '../stations/station_selection.dart';
-import '../ops/station_ops_hub_screen.dart';
-import '../observations/observation_submit_screen.dart';
-import '../forecasting/forecasting_center_screen.dart';
-import '../account/account_profile_screen.dart';
-import '../auth/registration_screen.dart';
-import '../observations/phenomenon_capture_screen.dart';
-import '../specialist/specialist_unit_shell_screen.dart';
-import '../electronic_auditor/electronic_auditor_screen.dart';
-import '../observations/daily_observation_submit_screen.dart';
-import '../reports/station_reports_hub_screen.dart';
-import '../reports/observation_status_screen.dart';
-import '../roles/role_workspaces_screen.dart';
-import '../aftn/aftn_console_shell_screen.dart';
-import '../admin/authority_access_screen.dart';
-import '../ai/ai_workspace_screen.dart';
-import '../climatol/climatol_workspace_screen.dart';
 
 const _navy = Color(0xFF061B4A);
 const _blue = Color(0xFF087CF0);
 
 class MetraHome extends StatefulWidget {
-  const MetraHome({super.key, required this.api, this.onSignOut, this.userEmail});
+  const MetraHome({
+    super.key,
+    required this.api,
+    required this.accessContext,
+    this.onSignOut,
+    this.userEmail,
+  });
+
   final MetraApiClient api;
+  final Map<String, dynamic> accessContext;
   final Future<void> Function()? onSignOut;
   final String? userEmail;
+
   @override
   State<MetraHome> createState() => _MetraHomeState();
 }
+
 class _MetraHomeState extends State<MetraHome> {
   int _index = 0;
   String? _selectedStationId;
   String? _selectedStationLabel;
+
+  MetraWorkspaceAccess get _access =>
+      MetraWorkspaceAccess(widget.accessContext);
+
+  bool get _hasOperationsWorkspace =>
+      _access.canCreateObservations ||
+      _access.canReviewObservations ||
+      _access.canUseMaintenance ||
+      _access.canUseForecasting ||
+      _access.canViewReports ||
+      _access.canUseClimatol ||
+      _access.canUseAi ||
+      _access.canUseAftn;
+
+  bool get _hasAdminWorkspace =>
+      _access.canReviewStationRegistrations ||
+      _access.canReviewSystemRegistrations ||
+      _access.canManageStationUsers ||
+      _access.canViewStationAudit ||
+      _access.canReviewAuthorityAccess ||
+      _access.canReviewStationCatalogue;
+
+  void _selectStation(String id) {
+    if (!_access.canUseStation(id)) return;
+    setState(() => _selectedStationId = id);
+  }
+
+  void _selectStationItem(StationDirectoryItem station) {
+    if (!_access.canUseStation(station.id)) return;
+    setState(() {
+      _selectedStationId = station.id;
+      _selectedStationLabel = formatSelectedStationLabel(station);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _HomeOverview(
-        selectedStationId: _selectedStationId,
-        selectedStationLabel: _selectedStationLabel,
-        onOpenStations: () => setState(() => _index = 1),
-        onOpenForecasting: () => setState(() => _index = 5),
-        onOpenEntry: () => setState(() => _index = 3),
-        onOpenReview: () => setState(() => _index = 2),
-        onOpenOps: () => setState(() => _index = 4),
+    final access = _access;
+    final destinations = <_HomeDestination>[
+      _HomeDestination(
+        label: 'الرئيسية',
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: const Icon(Icons.home),
+        page: _HomeOverview(
+          access: access,
+          selectedStationId: _selectedStationId,
+          selectedStationLabel: _selectedStationLabel,
+          onOpenStations: () => setState(() => _index = 1),
+        ),
       ),
-      StationDirectoryScreen(
-        api: widget.api,
-        selectedStationId: _selectedStationId,
-        onStationSelected: (id) => setState(() => _selectedStationId = id),
-        onStationItemSelected: (station) => setState(() {
-          _selectedStationId = station.id;
-          _selectedStationLabel = formatSelectedStationLabel(station);
-        }),
+      _HomeDestination(
+        label: 'المحطات',
+        icon: const Icon(Icons.map_outlined),
+        selectedIcon: const Icon(Icons.map),
+        page: StationDirectoryScreen(
+          api: widget.api,
+          selectedStationId: _selectedStationId,
+          allowedStationIds: access.allowedStationIds,
+          onStationSelected: _selectStation,
+          onStationItemSelected: _selectStationItem,
+        ),
       ),
-
-      _selectedStationId == null
-        ? const _InformationPage(icon: Icons.fact_check_outlined, title: 'مراجعة الرصدات',
-            message: 'اختر محطة أولاً من دليل المحطات. سيطبّق الخادم صلاحيات حسابك على المحطة والعمليات المتاحة.')
-        : ObservationReviewScreen(api: widget.api, stationId: _selectedStationId!),
-      _selectedStationId == null
-        ? const _InformationPage(icon: Icons.edit_note_outlined, title: 'إدخال نشرة',
-            message: 'اختر محطة أولاً لإدخال نشرة ساعية عبر واجهة الخادم.')
-        : ObservationSubmitScreen(api: widget.api, stationId: _selectedStationId!),
-      _selectedStationId == null
-        ? const _InformationPage(icon: Icons.build_outlined, title: 'الصيانة والدعم',
-            message: 'اختر محطة أولاً لتسجيل أعطال المعدات أو بلاغات الدعم على الخادم.')
-        : StationOpsHubScreen(api: widget.api, stationId: _selectedStationId!),
-      ForecastingCenterScreen(api: widget.api),
-      MetraAccountProfileScreen(
-        email: widget.userEmail,
-        onSignOut: widget.onSignOut,
-        loadAccountStatus: widget.api.getMyRegistrationStatus,
-      ),
-      _MoreMenuPage(
-        onReview: () => setState(() => _index = 2),
-        onOperations: () => setState(() => _index = 4),
-        onSettings: () => setState(() => _index = 6),
-        onObservationStatus: () {
-          final stationId = _selectedStationId;
-          if (stationId == null) {
-            setState(() => _index = 1);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('اختر محطة من الدليل أولاً لعرض حالة النشرات.')),
-            );
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => ObservationStatusScreen(api: widget.api, stationId: stationId),
-          ));
-        },
-        onReportsHub: () {
-          final stationId = _selectedStationId;
-          if (stationId == null) {
-            setState(() => _index = 1);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('اختر محطة من الدليل أولاً لفتح تقارير المحطة.')),
-            );
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => StationReportsHubScreen(api: widget.api, stationId: stationId),
-          ));
-        },
-        onRegistration: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => MetraRegistrationScreen(api: widget.api, initiallyAuthenticated: true),
-        )),
-        onPhenomena: () {
-          final stationId = _selectedStationId;
-          if (stationId == null) {
-            setState(() => _index = 1);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('اختر محطة من الدليل أولاً لتسجيل الظاهرة.')),
-            );
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => PhenomenonCaptureScreen(api: widget.api, stationId: stationId),
-          ));
-        },
-        onDailyEntry: () {
-          final stationId = _selectedStationId;
-          if (stationId == null) {
-            setState(() => _index = 1);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('اختر محطة من الدليل أولاً لإدخال النشرة اليومية.')),
-            );
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => DailyObservationSubmitScreen(api: widget.api, stationId: stationId),
-          ));
-        },
-        onElectronicAuditor: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ElectronicAuditorScreen(api: widget.api),
-        )),
-        onRainfall: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => SpecialistUnitShellScreen(
+      if (_hasOperationsWorkspace)
+        _HomeDestination(
+          label: 'العمليات',
+          icon: const Icon(Icons.assignment_outlined),
+          selectedIcon: const Icon(Icons.assignment),
+          page: _OperationsMenuPage(
             api: widget.api,
-            title: 'الأمطار والهطول',
-            unitCode: 'rainfall',
-            description: 'إدخال ومراجعة وتحليل الهطول وفق النماذج المرجعية بعد اعتماد العقد وAPI.',
-            requiredBeforeBinding: [
-              'عقد حقول الأمطار المعتمد',
-              'Endpoints خادمية مع عزل المحطة',
-              'اختبارات قبول بدون بيانات وهمية',
-            ],
-            plannedFields: [
-              'كمية الهطول (مم)',
-              'نوع الهطول',
-              'فترة القياس (UTC)',
-              'ملاحظات الراصد',
-            ],
+            access: access,
+            stationId: _selectedStationId,
+            stationLabel: _selectedStationLabel,
+            onChooseStation: () => setState(() => _index = 1),
           ),
-        )),
-        onClimate: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => SpecialistUnitShellScreen(
+        ),
+      if (_hasAdminWorkspace)
+        _HomeDestination(
+          label: 'الإدارة',
+          icon: const Icon(Icons.admin_panel_settings_outlined),
+          selectedIcon: const Icon(Icons.admin_panel_settings),
+          page: _AdminMenuPage(
             api: widget.api,
-            title: 'البيانات المناخية',
-            unitCode: 'climate',
-            description: 'تقارير وتجميعات مناخية من مصدر معتمد فقط — لا سلاسل مختلقة.',
-            requiredBeforeBinding: [
-              'تعريف صيغ التجميع المناخي',
-              'API تقارير مناخية معتمدة',
-            ],
-            plannedFields: [
-              'المتغير المناخي المطلوب',
-              'بداية الفترة المرجعية UTC',
-              'نهاية الفترة المرجعية UTC',
-              'نوع الملخص المناخي',
-            ],
+            access: access,
+            stationId: _selectedStationId,
+            stationLabel: _selectedStationLabel,
+            onChooseStation: () => setState(() => _index = 1),
           ),
-        )),
-        onAgriculture: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => SpecialistUnitShellScreen(
-            api: widget.api,
-            title: 'الرصد الزراعي',
-            unitCode: 'agriculture',
-            description: 'حقول الرصد الزراعي من المراجع المعتمدة بعد ربط API.',
-            requiredBeforeBinding: ['عقد الحقول الزراعية', 'مسار حفظ خادمي'],
-            plannedFields: [
-              'حالة التربة السطحية',
-              'حالة المحصول',
-              'آفات/ملاحظات زراعية',
-              'وقت الرصد (UTC)',
-            ],
-          ),
-        )),
-        onSoil: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => SpecialistUnitShellScreen(
-            api: widget.api,
-            title: 'حرارة التربة',
-            unitCode: 'soil_temperature',
-            description: 'قياسات الأعماق والوحدات وفق المرجع — الهيكل فقط حالياً.',
-            requiredBeforeBinding: ['عقد حرارة التربة', 'API محطة-معزول'],
-            plannedFields: [
-              'العمق (سم)',
-              'درجة الحرارة',
-              'وقت القياس (UTC)',
-            ],
-          ),
-        )),
-        onAiWorkspace: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const AiWorkspaceScreen(),
-        )),
-        onClimatol: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ClimatolWorkspaceScreen(api: widget.api),
-        )),
-        onRoleWorkspaces: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const RoleWorkspacesScreen(),
-        )),
-        onAftn: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const AftnConsoleShellScreen(),
-        )),
-        onRecordMatching: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => ElectronicAuditorScreen(api: widget.api, initialTabIndex: 3),
-        )),
-        onAuthorityAccess: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => AuthorityAccessScreen(api: widget.api),
-        )),
+        ),
+      _HomeDestination(
+        label: 'الحساب',
+        icon: const Icon(Icons.account_circle_outlined),
+        selectedIcon: const Icon(Icons.account_circle),
+        page: MetraAccountProfileScreen(
+          email: widget.userEmail,
+          onSignOut: widget.onSignOut,
+          loadAccountStatus: widget.api.getMyRegistrationStatus,
+        ),
       ),
     ];
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(backgroundColor: _navy, foregroundColor: Colors.white,
-        title: const Text('METRA 2027'),
-        actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16),
-          child: Center(child: Text('منصة الأرصاد', style: TextStyle(color: Colors.white.withValues(alpha: .78), fontSize: 12))))]),
-      body: MetraAdaptiveNavigation(
-        selectedIndex: switch (_index) {
-          0 => 0,
-          1 => 1,
-          3 => 2,
-          5 => 3,
-          _ => 4,
-        },
-        onDestinationSelected: (value) => setState(() {
-          _index = switch (value) {
-            0 => 0,
-            1 => 1,
-            2 => 3,
-            3 => 5,
-            _ => 7,
-          };
-        }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
-          NavigationDestination(icon: Icon(Icons.edit_note_outlined), selectedIcon: Icon(Icons.edit_note), label: 'إدخال'),
-          NavigationDestination(icon: Icon(Icons.cloud_outlined), selectedIcon: Icon(Icons.cloud), label: 'التنبؤ'),
-          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'المزيد'),
-        ],
-        child: IndexedStack(index: _index, children: pages),
+
+    if (_index >= destinations.length) _index = 0;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          title: const Text('METRA 2027'),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 16),
+              child: Center(
+                child: Text(
+                  'منصة الرصد والأرصاد',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .78),
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: MetraAdaptiveNavigation(
+          selectedIndex: _index,
+          onDestinationSelected: (value) => setState(() => _index = value),
+          destinations: [
+            for (final destination in destinations)
+              NavigationDestination(
+                icon: destination.icon,
+                selectedIcon: destination.selectedIcon,
+                label: destination.label,
+              ),
+          ],
+          child: IndexedStack(
+            index: _index,
+            children: [for (final destination in destinations) destination.page],
+          ),
+        ),
       ),
-    ));
+    );
   }
 }
-class _MoreMenuPage extends StatelessWidget {
-  const _MoreMenuPage({
-    required this.onReview,
-    required this.onOperations,
-    required this.onSettings,
-    required this.onRegistration,
-    required this.onPhenomena,
-    required this.onDailyEntry,
-    required this.onElectronicAuditor,
-    required this.onObservationStatus,
-    required this.onReportsHub,
-    required this.onRainfall,
-    required this.onClimate,
-    required this.onAgriculture,
-    required this.onSoil,
-    required this.onAiWorkspace,
-    required this.onClimatol,
-    required this.onRoleWorkspaces,
-    required this.onAftn,
-    required this.onRecordMatching,
-    required this.onAuthorityAccess,
+
+class _HomeDestination {
+  const _HomeDestination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.page,
   });
 
-  final VoidCallback onReview;
-  final VoidCallback onOperations;
-  final VoidCallback onSettings;
-  final VoidCallback onRegistration;
-  final VoidCallback onPhenomena;
-  final VoidCallback onDailyEntry;
-  final VoidCallback onElectronicAuditor;
-  final VoidCallback onObservationStatus;
-  final VoidCallback onReportsHub;
-  final VoidCallback onRainfall;
-  final VoidCallback onClimate;
-  final VoidCallback onAgriculture;
-  final VoidCallback onSoil;
-  final VoidCallback onAiWorkspace;
-  final VoidCallback onClimatol;
-  final VoidCallback onRoleWorkspaces;
-  final VoidCallback onAftn;
-  final VoidCallback onRecordMatching;
-  final VoidCallback onAuthorityAccess;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      const Text('المزيد', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      _ActionCard(
-        icon: Icons.fact_check_outlined,
-        title: 'مراجعة الرصدات',
-        description: 'طوابير المراجعة والقرارات والسجلات المُعادة.',
-        onTap: onReview,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.build_outlined,
-        title: 'العمليات والصيانة',
-        description: 'الأعطال والدعم والتقارير وتعيينات المحطة.',
-        onTap: onOperations,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.cloud_queue_outlined,
-        title: 'تسجيل ظاهرة جوية',
-        description: 'بدء وإنهاء الظواهر مع تحقق الخادم وحفظها ضمن المحطة المحددة.',
-        onTap: onPhenomena,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.person_add_alt_1_outlined,
-        title: 'طلب الانضمام / حالة التسجيل',
-        description: 'استكمال بيانات طلب الانضمام ومتابعة الاعتماد المؤسسي.',
-        onTap: onRegistration,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.calendar_month_outlined,
-        title: 'إدخال النشرة اليومية',
-        description: 'نماذج 24h / 06UTC / 18UTC عبر واجهة الخادم بعد اختيار المحطة.',
-        onTap: onDailyEntry,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.insights_outlined,
-        title: 'حالة نشرات المحطة',
-        description: 'أعداد طابور المراجعة والإرجاع من API للمحطة المحددة (UTC).',
-        onTap: onObservationStatus,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.assessment_outlined,
-        title: 'تقارير المحطة',
-        description: 'مركز تقارير المحطة المرتبطة بالخادم بعد اختيار المحطة.',
-        onTap: onReportsHub,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.rule_folder_outlined,
-        title: 'التدقيق الإلكتروني',
-        description: 'هيكل لمنظومة تدقيق السجلات الورقية والمسجلات — بدون OCR حالياً.',
-        onTap: onElectronicAuditor,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.water_drop_outlined,
-        title: 'الأمطار والهطول',
-        description: 'وحدة متخصصة — بانتظار عقد API معتمد (بدون مجاميع وهمية).',
-        onTap: onRainfall,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.thermostat_outlined,
-        title: 'البيانات المناخية',
-        description: 'هيكل فقط حتى اعتماد عقود التجميع المناخي.',
-        onTap: onClimate,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.agriculture_outlined,
-        title: 'الرصد الزراعي',
-        description: 'هيكل فقط — لا حفظ تشغيلي دون API.',
-        onTap: onAgriculture,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.layers_outlined,
-        title: 'حرارة التربة',
-        description: 'هيكل فقط — لا قيم تجريبية.',
-        onTap: onSoil,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.psychology_outlined,
-        title: 'مساحة الذكاء الاصطناعي',
-        description: 'بوابة AI على الخادم مطلوبة — لا مفاتيح في التطبيق.',
-        onTap: onAiWorkspace,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.timeline,
-        title: 'تجانس Climatol',
-        description: 'تشغيل على عامل معزول بعد الاعتماد — الهيكل فقط.',
-        onTap: onClimatol,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.badge_outlined,
-        title: 'مكاتب الأدوار التشغيلية',
-        description: 'رئيس المحطة، الرصد، الاتصالات، الشبكات، مدير النظام، المتنبئ، AFTN، Climatol.',
-        onTap: onRoleWorkspaces,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.admin_panel_settings_outlined,
-        title: 'إدارة العضويات والصلاحيات',
-        description: 'طلبات العضوية ومنح الصلاحيات ومراجعتها وإلغاؤها مع سجل تدقيق خادمي.',
-        onTap: onAuthorityAccess,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.cell_tower_outlined,
-        title: 'وحدة AFTN',
-        description: 'مستقبل/مرسل AFTN — هيكل حتى اعتماد القناة الخادمية.',
-        onTap: onAftn,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.compare_outlined,
-        title: 'مطابقة السجلات',
-        description: 'ورقي ↔ ميكانيكي ↔ إلكتروني — بدون OCR حالياً.',
-        onTap: onRecordMatching,
-      ),
-      const SizedBox(height: 10),
-      _ActionCard(
-        icon: Icons.settings_outlined,
-        title: 'إعدادات الحساب',
-        description: 'بيانات الحساب والجلسة وتسجيل الخروج.',
-        onTap: onSettings,
-      ),
-    ],
-  );
+  final String label;
+  final Widget icon;
+  final Widget selectedIcon;
+  final Widget page;
 }
 
 class _HomeOverview extends StatelessWidget {
   const _HomeOverview({
+    required this.access,
     required this.onOpenStations,
-    required this.onOpenForecasting,
-    required this.onOpenEntry,
-    required this.onOpenReview,
-    required this.onOpenOps,
     this.selectedStationId,
     this.selectedStationLabel,
   });
+
+  final MetraWorkspaceAccess access;
   final VoidCallback onOpenStations;
-  final VoidCallback onOpenForecasting;
-  final VoidCallback onOpenEntry;
-  final VoidCallback onOpenReview;
-  final VoidCallback onOpenOps;
   final String? selectedStationId;
   final String? selectedStationLabel;
 
@@ -481,7 +230,7 @@ class _HomeOverview extends StatelessWidget {
                 Icon(Icons.cloud_outlined, color: Colors.white, size: 38),
                 SizedBox(height: 16),
                 Text(
-                  'ذكاء الأرصاد يبدأ من بيانات موثوقة',
+                  'METRA — منصة الرصد',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 22,
@@ -490,8 +239,8 @@ class _HomeOverview extends StatelessWidget {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  'إدخال ومراجعة واعتماد النشرات عبر الخادم مع عزل المحطات وصلاحيات الدور.',
-                  style: TextStyle(color: Colors.white70, height: 1.4),
+                  'تظهر مساحات العمل وفق الصلاحيات الفعلية التي أعادها خادم METRA. لا تمنح الواجهة أي صلاحية بذاتها.',
+                  style: TextStyle(color: Colors.white70, height: 1.5),
                 ),
               ],
             ),
@@ -512,13 +261,11 @@ class _HomeOverview extends StatelessWidget {
               ),
               title: Text(
                 selectedStationId == null
-                    ? 'لم تُحدد محطة العمل'
+                    ? 'لم تُحدد محطة ضمن تعيينات حسابك'
                     : 'محطة العمل محددة',
               ),
               subtitle: Text(
-                selectedStationId == null
-                    ? 'اختر محطة من الدليل لتفعيل الإدخال والمراجعة والصيانة والتقارير.'
-                    : '${selectedStationLabel ?? selectedStationId} — يمكنك المتابعة للإدخال أو المراجعة أو العمليات.',
+                selectedStationLabel ?? selectedStationId ?? '',
               ),
               trailing: TextButton(
                 onPressed: onOpenStations,
@@ -527,103 +274,285 @@ class _HomeOverview extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _QuickNavCard(
-            icon: Icons.edit_note_outlined,
-            title: 'إدخال نشرة ساعية',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenEntry,
-          ),
-          _QuickNavCard(
-            icon: Icons.fact_check_outlined,
-            title: 'مراجعة النشرات',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenReview,
-          ),
-          _QuickNavCard(
-            icon: Icons.build_outlined,
-            title: 'الصيانة والدعم',
-            enabled: selectedStationId != null,
-            onTap: selectedStationId == null ? onOpenStations : onOpenOps,
-          ),
-          _QuickNavCard(
-            icon: Icons.public,
-            title: 'مركز التنبؤ الجوي',
-            enabled: true,
-            onTap: onOpenForecasting,
-          ),
+          if (!access.canCreateObservations && !access.canReviewObservations)
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.lock_outline, color: Colors.orange),
+                title: Text('مساحات الرصد غير مفعلة لهذا الحساب'),
+                subtitle: Text(
+                  'قاعدة البيانات الحالية لا تحتوي على تعيينات صلاحيات الرصد. لن تظهر شاشات الإدخال أو المراجعة حتى تعتمد الصلاحيات وتُختبر في PostgreSQL.',
+                ),
+              ),
+            ),
+          if (!access.canManageStationUsers &&
+              !access.canViewStationAudit &&
+              !access.canReviewAuthorityAccess &&
+              !access.canReviewStationRegistrations &&
+              !access.canReviewSystemRegistrations &&
+              !access.canReviewStationCatalogue)
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('لا توجد مساحة إدارية فعالة'),
+                subtitle: Text(
+                  'تعرض هذه الصفحة المحطات وحالة الحساب فقط. تُفتح وظائف الإدارة عند وجود صلاحيات خادمية فعالة.',
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
+          Text(
+            'المحطات المعيّنة: ' + access.allowedStationIds.length.toString(),
+            style: const TextStyle(color: Colors.blueGrey, fontSize: 12),
+          ),
           const Text(
-            'التوقيت التشغيلي UTC فقط. لا تُعرض بيانات وهمية عند غياب الاستجابة.',
+            'التوقيت التشغيلي UTC. لا تُعرض بيانات وهمية عند غياب مصدر معتمد.',
             style: TextStyle(color: Colors.blueGrey, fontSize: 12),
           ),
         ],
       );
 }
 
-class _QuickNavCard extends StatelessWidget {
-  const _QuickNavCard({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    required this.enabled,
+class _OperationsMenuPage extends StatelessWidget {
+  const _OperationsMenuPage({
+    required this.api,
+    required this.access,
+    required this.onChooseStation,
+    this.stationId,
+    this.stationLabel,
   });
-  final IconData icon;
+
+  final MetraApiClient api;
+  final MetraWorkspaceAccess access;
+  final VoidCallback onChooseStation;
+  final String? stationId;
+  final String? stationLabel;
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final station = stationId;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('مساحات العمليات', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        if (station == null)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: const Text('اختر محطة معيّنة أولاً'),
+              subtitle: const Text('لا يمكن تنفيذ عمليات محطة خارج نطاق تعيينك.'),
+              trailing: TextButton(onPressed: onChooseStation, child: const Text('اختيار محطة')),
+            ),
+          )
+        else
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(stationLabel ?? station),
+            subtitle: const Text('محطة العمل الحالية ضمن نطاق الحساب'),
+          ),
+        if (access.canCreateObservations && station != null)
+          _ActionCard(
+            icon: Icons.edit_note_outlined,
+            title: 'إدخال نشرة ساعية',
+            description: 'إدخال وإرسال الرصد عبر عقد API المعتمد.',
+            onTap: () => _open(
+              context,
+              ObservationSubmitScreen(api: api, stationId: station),
+            ),
+          ),
+        if (access.canReviewObservations && station != null)
+          _ActionCard(
+            icon: Icons.fact_check_outlined,
+            title: 'مراجعة الرصدات',
+            description: 'طابور المراجعة والقرارات المسموحة للدور.',
+            onTap: () => _open(
+              context,
+              ObservationReviewScreen(api: api, stationId: station),
+            ),
+          ),
+        if (access.canUseForecasting)
+          const _UnavailableCapabilityCard(
+            title: 'مركز التنبؤ',
+            reason: 'لا يوجد عقد API وصلاحية تنبؤ فعالة في إصدار الخادم الحالي.',
+          ),
+        if (access.canViewReports)
+          const _UnavailableCapabilityCard(
+            title: 'التقارير',
+            reason: 'واجهة التقارير تحتاج عقد قراءة ومصدر بيانات معتمداً.',
+          ),
+        if (access.canUseMaintenance)
+          const _UnavailableCapabilityCard(
+            title: 'الصيانة والدعم',
+            reason: 'مسارات الأعطال والدعم غير موجودة في عقد API المحلي الحالي.',
+          ),
+        if (access.canUseClimatol)
+          const _UnavailableCapabilityCard(
+            title: 'CLIMATOL',
+            reason: 'يلزم عامل معالجة وعقد API ونتائج محفوظة قبل إتاحة التشغيل.',
+          ),
+        if (access.canUseAi)
+          const _UnavailableCapabilityCard(
+            title: 'الذكاء الاصطناعي',
+            reason: 'يلزم مسار تحليل خادمي موثق وحفظ النتائج وسجل تدقيق.',
+          ),
+        if (access.canUseAftn)
+          const _UnavailableCapabilityCard(
+            title: 'AFTN',
+            reason: 'يلزم عقد إرسال/استقبال خادمي وقناة موثقة وسجل تسليم.',
+          ),
+      ],
+    );
+  }
+}
+
+class _AdminMenuPage extends StatelessWidget {
+  const _AdminMenuPage({
+    required this.api,
+    required this.access,
+    required this.onChooseStation,
+    this.stationId,
+    this.stationLabel,
+  });
+
+  final MetraApiClient api;
+  final MetraWorkspaceAccess access;
+  final VoidCallback onChooseStation;
+  final String? stationId;
+  final String? stationLabel;
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final station = stationId;
+    final authorityId = access.primaryAuthorityId;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('مساحات الإدارة والتدقيق', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        if (station == null && (access.canReviewStationRegistrations || access.canManageStationUsers || access.canViewStationAudit))
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: const Text('لا توجد محطة معيّنة حالياً'),
+              subtitle: const Text('اختر محطة من تعييناتك المعتمدة قبل فتح إدارة المحطة.'),
+              trailing: TextButton(onPressed: onChooseStation, child: const Text('اختيار محطة')),
+            ),
+          ),
+        if (station != null)
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(stationLabel ?? station),
+            subtitle: const Text('نطاق الإدارة الحالي'),
+          ),
+        if (access.canReviewStationRegistrations && station != null)
+          _ActionCard(
+            icon: Icons.person_search_outlined,
+            title: 'مراجعة طلبات التسجيل — المرحلة الأولى',
+            description: 'اعتماد رئيس المحطة أو إرجاع الطلب حسب صلاحية الخادم.',
+            onTap: () => _open(
+              context,
+              RegistrationReviewScreen(api: api, stationId: station),
+            ),
+          ),
+        if (access.canManageStationUsers && station != null)
+          _ActionCard(
+            icon: Icons.manage_accounts_outlined,
+            title: 'إدارة تعيينات مستخدمي المحطة',
+            description: 'طلبات التعيين والموافقة الثنائية والإلغاء ضمن المحطة.',
+            onTap: () => _open(
+              context,
+              StationAssignmentScreen(api: api, stationId: station),
+            ),
+          ),
+        if (access.canViewStationAudit && station != null)
+          _ActionCard(
+            icon: Icons.history_outlined,
+            title: 'سجل تدقيق المحطة',
+            description: 'أحداث المحطة والتعيينات ضمن النطاق المسموح.',
+            onTap: () => _open(
+              context,
+              StationAuditLogScreen(api: api, stationId: station),
+            ),
+          ),
+        if (access.canReviewAuthorityAccess && authorityId != null)
+          _ActionCard(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'إدارة عضويات الجهة والصلاحيات',
+            description: 'مراجعة العضويات ومنح الصلاحيات وإلغاؤها للجهة المعتمدة.',
+            onTap: () => _open(
+              context,
+              AuthorityAccessScreen(
+                api: api,
+                allowedAuthorityIds: access.authorityIds,
+                initialAuthorityId: authorityId,
+              ),
+            ),
+          ),
+        if (access.canReviewSystemRegistrations)
+          const _UnavailableCapabilityCard(
+            title: 'الاعتماد النظامي النهائي',
+            reason: 'مسار الاعتماد النهائي يحتاج شاشة مخصصة مرتبطة بنطاق الجهة والمحطة.',
+          ),
+        if (access.canReviewStationCatalogue)
+          const _UnavailableCapabilityCard(
+            title: 'مراجعة كتالوج المحطات',
+            reason: 'صلاحية الخادم موجودة، لكن شاشة القرار المخصصة غير موصولة بعد.',
+          ),
+      ],
+    );
+  }
+}
+
+class _UnavailableCapabilityCard extends StatelessWidget {
+  const _UnavailableCapabilityCard({
+    required this.title,
+    required this.reason,
+  });
+
   final String title;
-  final VoidCallback onTap;
-  final bool enabled;
+  final String reason;
 
   @override
   Widget build(BuildContext context) => Card(
         child: ListTile(
-          leading: Icon(icon, color: enabled ? _blue : Colors.grey),
+          leading: const Icon(Icons.pending_outlined, color: Colors.orange),
           title: Text(title),
-          subtitle: Text(
-            enabled ? 'متاح للمحطة المحددة' : 'يتطلب اختيار محطة أولاً',
-          ),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: onTap,
+          subtitle: Text(reason),
         ),
       );
 }
 
-class _InformationPage extends StatelessWidget {
-  const _InformationPage({required this.icon, required this.title, required this.message});
-  final IconData icon;
-  final String title;
-  final String message;
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
 
-  @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: _StatusCard(icon: icon, title: title, description: message),
-      ),
-    ),
-  );
-}
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.icon, required this.title, required this.description});
   final IconData icon;
   final String title;
   final String description;
+  final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => Card(elevation: 0, color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: _blue, size: 30), const SizedBox(height: 12),
-      Text(title, style: const TextStyle(color: _navy, fontSize: 17, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8), Text(description, style: const TextStyle(color: Color(0xFF64748B), height: 1.6)),
-    ])));
-}
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.title, required this.description, required this.onTap});
-  final IconData icon; final String title; final String description; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Card(elevation: 0, color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      leading: Icon(icon, color: _blue, size: 28), title: Text(title, style: const TextStyle(color: _navy, fontWeight: FontWeight.bold)),
-      subtitle: Text(description), trailing: const Icon(Icons.chevron_left), onTap: onTap));
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          leading: Icon(icon, color: _blue, size: 28),
+          title: Text(title, style: const TextStyle(color: _navy, fontWeight: FontWeight.bold)),
+          subtitle: Text(description),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: onTap,
+        ),
+      );
 }
