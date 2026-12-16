@@ -1,45 +1,42 @@
-# Flutter runtime configuration
+# METRA Flutter deployment and runtime configuration
 
-The standalone Flutter app reads its API base URL from the compile-time
-environment variable `METRA_API_BASE_URL` through `String.fromEnvironment`.
-The value must be the HTTPS API origin (scheme and host, with an optional port),
-not the website URL and not a Supabase URL. The Flutter API client appends
-`/api/v1` to this origin automatically; do not include that path in the define.
+## API origin
 
-## Run against a deployed API
+Set `METRA_API_BASE_URL` to the HTTPS origin of the METRA API. Do not append `/api/v1`:
 
 ```powershell
 cd flutter-app
 flutter pub get
-flutter run --dart-define=METRA_API_BASE_URL=https://api.example.gov.sy
+flutter run --dart-define=METRA_API_BASE_URL=https://api.example.gov
 ```
 
-Replace the example with the approved environment endpoint. Do not commit real
-production hostnames if they are classified/internal, tokens, service-role keys,
-or credentials. Use a separate endpoint for development, test, and production.
+The application uses METRA-owned login, refresh and logout endpoints. Do not provide Supabase configuration, service-role keys, database passwords, JWT signing keys, or any server secret to Flutter.
 
-## Local and LAN development
+## Local PostgreSQL development
 
-The current Flutter URL validator intentionally accepts HTTPS only. For local
-development, use an HTTPS reverse proxy or configure a dedicated development
-build policy; do not weaken the production validator or ship a plaintext
-endpoint. Android emulator `localhost` is the emulator itself, not the host PC;
-a physical device needs the reachable LAN address of the API host and firewall
-access. Keep the API's CORS policy restricted to the actual web origins; CORS
-does not replace API authentication.
+PostgreSQL is accessed only by the .NET API. The Android app must call the API over a trusted HTTPS endpoint reachable from the test device. Do not expose PostgreSQL directly to the device and do not weaken the production HTTPS validator to work around emulator networking.
 
-## Release checklist
+The local PostgreSQL implementation is being integrated from the `migration/remove-supabase-postgresql` work line. Until that integration is complete, a successful Flutter build does not prove that the app is connected to the intended local database.
 
-- [ ] Confirm the API is reachable and `GET /api/v1/health` succeeds.
-- [ ] Confirm `GET /api/v1/ready` succeeds only after server-side Supabase and
-      authentication settings are configured.
-- [ ] Use the correct environment's HTTPS API base for the API origin (without `/api/v1`).
-- [ ] Never put the Supabase service-role key in Flutter compile-time defines.
-- [ ] Test login, authenticated API calls, logout, and expired-session behavior
-      on the target device before distributing a release.
+## Authentication lifecycle
 
-The app's API configuration is intentionally empty by default. A successful
-Flutter build does not mean the API is configured or deployed.
+The expected API lifecycle is:
+- `POST /api/v1/auth/login` — verify provisioned account credentials and issue server tokens.
+- `POST /api/v1/auth/refresh` — rotate refresh token; reject replay/expired/revoked sessions.
+- `POST /api/v1/auth/logout` — revoke the server refresh session.
+- `GET /api/v1/account/registration-status` — server-authoritative account state.
+- Station and operation endpoints independently enforce the role, authority, assignment, grant validity and station scope.
 
+First-administrator bootstrap, verified password recovery and final readiness activation must be complete before production use. A client-side route or hidden button is never an authorization boundary.
 
-See BUILD_PILOT.md for Android/iOS installable pilot steps.
+## Release gates
+
+- [ ] `GET /api/v1/ready` returns 200 after all real backend dependencies and identity lifecycle checks succeed.
+- [ ] Android/iOS target can reach the HTTPS API in the intended environment.
+- [ ] Login, token rotation, refresh replay rejection, logout and account-state gating pass on a device.
+- [ ] Each canonical role passes allowed and denied API tests for its station scope.
+- [ ] Every write is confirmed persisted in PostgreSQL and has the required audit record.
+- [ ] No direct database credentials or server secrets are embedded in the app.
+- [ ] A release-signed artifact is produced with a protected signing key; debug APKs are pilot-only.
+
+The app intentionally refuses to open operational workspaces when API configuration or account-state verification fails.
