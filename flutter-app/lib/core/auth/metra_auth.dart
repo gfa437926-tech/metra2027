@@ -115,7 +115,7 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
     }
     return MetraAccountStateGate(
       statusFuture: statusFuture,
-      activeChild: MetraHome(
+      activeChild: MetraAccessContextGate(
         api: _api,
         userEmail: _session?.email,
         onSignOut: _signOut,
@@ -128,6 +128,61 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
       onSignOut: _signOut,
     );
   }
+}
+
+class MetraAccessContextGate extends StatefulWidget {
+  const MetraAccessContextGate({
+    super.key,
+    required this.api,
+    required this.onSignOut,
+    this.userEmail,
+  });
+
+  final MetraApiClient api;
+  final Future<void> Function() onSignOut;
+  final String? userEmail;
+
+  @override
+  State<MetraAccessContextGate> createState() => _MetraAccessContextGateState();
+}
+
+class _MetraAccessContextGateState extends State<MetraAccessContextGate> {
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.getMyAccessContext();
+  }
+
+  void _retry() => setState(() => _future = widget.api.getMyAccessContext());
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(body: Center(child: CircularProgressIndicator())),
+            );
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return MetraAccountAccessStateScreen(
+              title: 'تعذر تحميل صلاحيات الحساب',
+              message: 'لم يتم التحقق من نطاق المحطات والصلاحيات من الخادم. تم إيقاف مساحات العمل احترازياً.',
+              onRetry: _retry,
+              onSignOut: widget.onSignOut,
+            );
+          }
+          return MetraHome(
+            api: widget.api,
+            accessContext: snapshot.data!,
+            userEmail: widget.userEmail,
+            onSignOut: widget.onSignOut,
+          );
+        },
+      );
 }
 
 class MetraLoginScreen extends StatefulWidget {
