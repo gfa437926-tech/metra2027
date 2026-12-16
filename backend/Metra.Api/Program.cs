@@ -9,19 +9,12 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var supabaseUrl = builder.Configuration["Supabase:Url"]
-    ?? "https://tbdnklyxjvbrilvnwgmq.supabase.co";
-var authority = builder.Configuration["Authentication:Authority"]
-    ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
-var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
+var authority = builder.Configuration["Authentication:Authority"];
+var audience = builder.Configuration["Authentication:Audience"] ?? "metra-api";
+// The standalone METRA identity provider is not implemented yet. Keep readiness closed.
+const bool LocalAuthenticationProviderImplemented = false;
 
 builder.Services.AddProblemDetails();
-// Bound every server-side Supabase request. A stalled dependency must not
-// hold an API request or authorization decision open for HttpClient's 100s default.
-static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
-    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
-
-
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
@@ -129,7 +122,10 @@ app.MapGet("/api/v1/ready", async (
     IAuthorityAccessService authorityAccess,
     CancellationToken cancellationToken) =>
 {
-    var configured = authorization.IsConfigured &&
+    var configured = LocalAuthenticationProviderImplemented &&
+        string.Equals(builder.Configuration["Authentication:Provider"], "MetraLocal", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(builder.Configuration["Authentication:SigningKey"]) &&
+        authorization.IsConfigured &&
         submission.IsConfigured &&
         decision.IsConfigured &&
         queue.IsConfigured &&
@@ -147,13 +143,12 @@ app.MapGet("/api/v1/ready", async (
             title: "API dependencies are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
-    // Verify the local PostgreSQL station-directory round trip. Remaining services
-    // still report unconfigured until their PostgreSQL replacements are registered.
+    // Verify a real local PostgreSQL round trip only after standalone authentication is implemented.
     var probe = await directory.GetStationsAsync(1, 0, null, cancellationToken);
     return probe is not null
         ? Results.Ok(new { status = "ready", service = "metra-api" })
         : Results.Problem(
-            title: "Local PostgreSQL station directory readiness probe failed",
+            title: "Local PostgreSQL readiness probe failed",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 })
 .AllowAnonymous()
