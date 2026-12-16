@@ -50,7 +50,8 @@ class _ManualArchiveScreenState extends State<ManualArchiveScreen> {
     _periodEndUtc = _periodStartUtc;
     _summaryYear = now.year;
     _summaryMonth = now.month;
-    _reload();
+    _rows = widget.api.listArchiveConfirmations(widget.stationId);
+    _loadSummary();
   }
 
   @override
