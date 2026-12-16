@@ -522,6 +522,7 @@ class _HomeOverview extends StatelessWidget {
           ),
         ],
       );
+  }
 }
 
 class _QuickNavCard extends StatelessWidget {
