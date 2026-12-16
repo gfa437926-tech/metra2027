@@ -78,6 +78,11 @@ void main() {
     expect(network.availableNow, contains('اعتماد المحطة أو رفضها أو طلب تعديلها مع توثيق السبب'));
     expect(network.availableNow, isNot(contains('إدخال نشرة')));
 
+    final systemAdmin = kRoleWorkspaces.singleWhere((r) => r.code == 'system_admin');
+    expect(systemAdmin.availableNow, contains(
+      'إدارة عضويات وصلاحيات الجهة ضمن الجهة المخوّلة عند تأكيد الخادم',
+    ));
+
     final statistics = kRoleWorkspaces.singleWhere((r) => r.code == 'statistics_director');
     final aftn = kRoleWorkspaces.singleWhere((r) => r.code == 'aftn_operator');
     expect(statistics.availableNow, isEmpty);
