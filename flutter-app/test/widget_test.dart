@@ -68,7 +68,7 @@ void main() {
     api.close();
   });
 
-  testWidgets('forecasting center is a persistent shared navigation destination', (tester) async {
+  testWidgets('forecasting center remains hidden without explicit server permission', (tester) async {
     tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -76,22 +76,32 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'navigation-test-token',
-      client: MockClient((_) async => http.Response(
-        '[]',
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      )),
+      client: MockClient((request) async {
+        if (request.url.path == '/api/v1/stations') {
+          return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        }
+        if (request.url.path == '/api/v1/account/registration-status') {
+          return http.Response('{"account_state":"active"}', 200,
+              headers: {'content-type': 'application/json'});
+        }
+        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      }),
     );
-    await tester.pumpWidget(MaterialApp(home: MetraHome(api: api)));
+    await tester.pumpWidget(MaterialApp(
+      home: MetraHome(
+        api: api,
+        accessContext: {
+          'account_state': 'active',
+          'authority_scopes': [],
+          'station_scopes': [],
+        },
+      ),
+    ));
     await tester.pumpAndSettle();
 
-    expect(find.text('التنبؤ'), findsOneWidget);
-    await tester.tap(find.text('التنبؤ'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('مركز التنبؤ الجوي'), findsOneWidget);
-    expect(find.textContaining('قيم الرصد اللحظية وتفاصيل النشرات'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.text('التنبؤ'), findsNothing);
+    expect(find.text('مركز التنبؤ الجوي'), findsNothing);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
     api.close();
   });
 }
