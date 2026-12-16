@@ -152,3 +152,17 @@ Consequences:
 - Do not enable observer/auditor/specialist capabilities by client-side assumptions.
 - A deployment checklist must explicitly reconcile the 21 client catalog roles, server role catalogue rows, role-permission mappings, individual grants and active station/authority assignments.
 - The migration application order and live state of both SQL sets remain unverified. No SQL was applied and no database was changed during this review.
+
+
+## Capability response scope binding hardening (2026-12-17)
+
+Two Flutter API client guards were added:
+- `getStationCapabilities(requestedStationId)` now rejects a successful HTTP response if the returned `stationId` differs from the requested station.
+- `getAuthorityCapabilities(requestedAuthorityId)` now rejects a successful HTTP response if the returned `authorityId` differs from the requested authority.
+
+Reason: a capability payload must never be attached to a different selected station/authority in the client, even if an intermediary, stale cache, or server routing defect returns HTTP 200 with a mismatched scope. The client now fails closed with `FormatException` rather than exposing those capability values.
+
+Regression tests were added for both mismatched-scope cases in `flutter-app/test/metra_api_client_test.dart`.
+Commits: `c668baaaf3ab1008e768369c4aa103cb15b8eb4c` (implementation), `affa32f92b9ed42527e3e7bb5ed3f67012750e6c` (tests).
+
+CI run [49917509982](https://github.com/gfa437926-tech/metra2027/actions/runs/49917509982) targets the test commit. At the latest observation, the Flutter job was still initializing its runner/Flutter toolchain; analyze, test, APK build and artifact upload had not yet reported results. Angular was skipped.
