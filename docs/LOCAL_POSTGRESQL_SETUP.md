@@ -29,13 +29,13 @@ It applies bounded connection and command timeouts and a small connection pool. 
 
 The API no longer uses a remote Supabase JWT authority. Its JWT validation boundary now expects the METRA-local issuer `metra-local`, audience `metra-api` by default, and a server-only HMAC signing secret supplied through `METRA_AUTH_SIGNING_KEY` or `Authentication:SigningKey`. The secret must contain at least 32 UTF-8 bytes.
 
-This is validation configuration only. METRA-owned account provisioning, password hashing/verification, access-token issuance, refresh-token rotation, session revocation, lockout/rate limiting, and account-state enforcement are not yet implemented. Until that lifecycle exists and is tested, `/api/v1/ready` intentionally returns unavailable. Do not configure a signing secret as a substitute for a completed identity provider.
+This is validation configuration only. The local schema now defines credential, refresh-session, and append-only authentication-audit storage, but the API does not yet wire it to login. METRA-owned account provisioning, password hashing/verification, access-token issuance, refresh-token rotation, session revocation, lockout/rate limiting, and account-state enforcement remain unimplemented. Until that lifecycle exists and is tested, `/api/v1/ready` intentionally returns unavailable. Do not configure a signing secret as a substitute for a completed identity provider.
 
 ## Local machine prerequisites
 
 1. Install and start PostgreSQL for Windows, or verify the existing PostgreSQL Windows service is running.
 2. Confirm the installed server version and listening port with the local administrator.
-3. Follow `database/local/README.md` to create the local schema, apply the reviewed role catalogue and local workflow SQL, and run the read-only verifiers and transactional smoke test.
+3. Follow `database/local/README.md` to create the local schema, apply the reviewed role catalogue and local workflow SQL (including `008_local_identity_schema.sql`), and run the read-only verifiers and transactional smoke test.
 4. Create the restricted `metra_local_api` login role with `scripts/local-postgres/setup-runtime-role.ps1`; store its password only in the API process environment or an untracked private configuration file.
 5. Run the METRA API from the backend project. The readiness endpoint intentionally remains unavailable until all remaining services and standalone authentication are migrated and verified.
 
