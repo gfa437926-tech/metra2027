@@ -1,10 +1,11 @@
-/// Catalog of operational role workspaces. Server remains source of truth for
-/// permissions; this only organizes navigation and honest capability status.
+/// Documentation-only mirror of the PostgreSQL server allow-list.
+/// This catalogue never grants access. The API must authorize every request.
 class RoleWorkspaceDefinition {
   const RoleWorkspaceDefinition({
     required this.code,
     required this.titleAr,
     required this.summaryAr,
+    required this.serverPermissions,
     required this.availableNow,
     required this.blockedUntilContract,
   });
@@ -12,185 +13,130 @@ class RoleWorkspaceDefinition {
   final String code;
   final String titleAr;
   final String summaryAr;
+  final List<String> serverPermissions;
   final List<String> availableNow;
   final List<String> blockedUntilContract;
 }
 
 const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
+    code: 'observer',
+    titleAr: 'الراصد',
+    summaryAr: 'إدخال الرصد وتعديل المسودات الخاصة به وإرسالها للمراجعة ضمن المحطة المعتمدة.',
+    serverPermissions: [
+      'observation.create',
+      'observation.edit_own_draft',
+      'observation.submit',
+    ],
+    availableNow: [
+      'نماذج الرصد اليومية والساعية والظواهر في واجهة Flutter',
+      'التحقق من المدخلات وإرسال معرّف منع التكرار إلى API',
+    ],
+    blockedUntilContract: [
+      'أي اعتماد أو تعديل لسجل مستخدم آخر',
+      'العمل دون حساب ومحطة وتعيين وصلاحية معتمدة من الخادم',
+    ],
+  ),
+  RoleWorkspaceDefinition(
     code: 'station_head',
     titleAr: 'رئيس المحطة',
-    summaryAr: 'إشراف على محطة العمل: مراجعة النشرات، الأعطال، الدعم، التعيينات ضمن المحطة.',
+    summaryAr: 'مراجعة الرصد وإرجاعه، واعتماد طلبات التسجيل الأولية، وإدارة مستخدمي المحطة ضمن نطاقها.',
+    serverPermissions: [
+      'observation.review',
+      'observation.return_for_correction',
+      'registrations.station.approve',
+      'users.station.view',
+      'users.station.manage',
+    ],
     availableNow: [
-      'دليل المحطات واختيار محطة العمل',
-      'طابور المراجعة والاعتماد/الإرجاع',
-      'أعطال المعدات وبلاغات الدعم',
-      'ملخص التشغيل وحالة النشرات',
-      'أرشفة Excel يدوية (تأكيد إداري)',
+      'طابور مراجعة النشرات وإرجاعها بسبب موثق',
+      'واجهات طلبات التسجيل وتعيينات المحطة وسجل التدقيق',
     ],
     blockedUntilContract: [
-      'تقارير إدارية مجمّعة خارج عقود API الحالية',
+      'اعتماد نهائي لا يخص مرحلة رئيس المحطة',
+      'إدارة مستخدمين خارج المحطة أو تجاوز موافقات الشخصين',
     ],
   ),
   RoleWorkspaceDefinition(
-    code: 'observation_dept_head',
-    titleAr: 'رئيس دائرة الرصد',
-    summaryAr: 'متابعة جودة الإدخال والمراجعة عبر المحطات المخوّلة من الخادم فقط.',
+    code: 'station_auditor',
+    titleAr: 'مدقق المحطة',
+    summaryAr: 'مراجعة النشرات وإرجاعها للتصحيح داخل نطاق المحطة المعتمدة؛ لا يُمنح اعتماداً نهائياً تلقائياً.',
+    serverPermissions: [
+      'observation.review',
+      'observation.return_for_correction',
+    ],
     availableNow: [
-      'مراجعة النشرات ضمن المحطات المخوّلة',
-      'حالة النشرات المُرجَعة والمعلّقة',
+      'عرض طابور المراجعة عند سماح API',
+      'إرجاع النشرة مع سبب التصحيح',
     ],
     blockedUntilContract: [
-      'لوحة مؤشرات وطنية دون عقد تقارير معتمد',
-      'اعتماد جماعي عبر محطات غير مخوّلة',
+      'زر الاعتماد النهائي ما لم يمنحه الخادم صراحة',
+      'قراءة أو تعديل بيانات محطة أخرى',
     ],
   ),
   RoleWorkspaceDefinition(
-    code: 'communications_head',
-    titleAr: 'رئيس دائرة الاتصالات',
-    summaryAr: 'متابعة قنوات الاتصال والبلاغات المرتبطة بالمحطة — بلا وصول لبيانات محطة غير مخوّلة.',
-    availableNow: [
-      'بلاغات الدعم الفني المرتبطة بالمحطة',
-      'ملخص التشغيل عند اختيار محطة',
+    code: 'chief_auditor',
+    titleAr: 'المدقق العام',
+    summaryAr: 'اعتماد النشرات أو إرجاعها وفق الصلاحية النهائية المحددة من الخادم.',
+    serverPermissions: [
+      'observation.approve',
+      'observation.return_for_correction',
     ],
+    availableNow: [],
     blockedUntilContract: [
-      'لوحة اتصالات وطنية / AFTN تشغيلية كاملة',
+      'رحلة Flutter مستقلة للمدقق العام وربط قرار الاعتماد بصلاحية observation.approve',
+      'اختبارات السماح والمنع لكل محطة ولكل قرار',
     ],
   ),
   RoleWorkspaceDefinition(
-    code: 'networks_head',
-    titleAr: 'رئيس دائرة الشبكات',
-    summaryAr: 'إشراف على جاهزية الشبكة والأعطات ذات الصلة عند توفر المسارات.',
-    availableNow: [
-      'أعطال المعدات ضمن المحطة المخوّلة',
-      'بلاغات الدعم',
+    code: 'network_director',
+    titleAr: 'مدير الشبكة',
+    summaryAr: 'مراجعة دليل المحطات وتغييرات كتالوج المحطات فقط وفق صلاحية الخادم.',
+    serverPermissions: [
+      'stations.catalogue.review',
     ],
+    availableNow: [],
     blockedUntilContract: [
-      'خريطة شبكة وطنية ومراقبة SLA',
+      'شاشة مراجعة كتالوج مخصصة مرتبطة بمسار API واختبارها من هذا الدور',
+      'أي صلاحية مراجعة أو اعتماد للنشرات الجوية',
     ],
   ),
   RoleWorkspaceDefinition(
-    code: 'system_manager',
+    code: 'statistics_director',
+    titleAr: 'مدير الإحصاء',
+    summaryAr: 'لا توجد صلاحيات رصد ممنوحة لهذا الدور في allow-list الحالي.',
+    serverPermissions: [],
+    availableNow: [],
+    blockedUntilContract: [
+      'اعتماد صلاحيات التقارير والإحصاء صراحة في سياسة الخادم قبل إظهار بيانات تشغيلية',
+      'عقد API للتقارير مع مصدر بيانات معتمد واختبارات نطاق',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'aftn_operator',
+    titleAr: 'مشغل AFTN',
+    summaryAr: 'لا توجد صلاحية AFTN تشغيلية ممنوحة لهذا الدور في allow-list الحالي.',
+    serverPermissions: [],
+    availableNow: [],
+    blockedUntilContract: [
+      'صلاحيات AFTN محددة للإرسال والاستقبال والمراجعة',
+      'قناة خادمية موثقة وتخزين وسجل تدقيق واختبارات منع الوصول',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'system_admin',
     titleAr: 'مدير النظام',
-    summaryAr: 'إدارة الحسابات والصلاحيات والتعيينات وفق ما يفرضه Backend.',
-    availableNow: [
-      'مراجعة طلبات التسجيل',
-      'تعيينات المحطة والأدوار القابلة للطلب',
-      'الملف الشخصي وتوضيح مصدر الصلاحيات',
+    summaryAr: 'اعتماد المرحلة النظامية الثانية وإدارة مستخدمي المحطات ضمن النطاق؛ لا يوجد تجاوز شامل للصلاحيات.',
+    serverPermissions: [
+      'registrations.system.approve',
+      'users.station.view',
+      'users.station.manage',
     ],
-    blockedUntilContract: [
-      'إدارة مستخدمين وطنية كاملة وتدقيق أمني متقدم في الواجهة',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'forecaster',
-    titleAr: 'المتنبئ الجوي',
-    summaryAr: 'اطلاع على دليل المحطات والمقارنة الجغرافية؛ الرصد اللحظي بعد اعتماد العقد.',
-    availableNow: [
-      'مركز التنبؤ: الدليل والمقارنة والملف الكتالوجي',
-      'لا تعديل أو اعتماد نشرات من واجهة الاطلاع',
-    ],
-    blockedUntilContract: [
-      'لقطة الرصد اللحظية (Weather Observation Snapshot)',
-      'رسوم بيانية زمنية من مصدر معتمد',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'aftn_recipient',
-    titleAr: 'مستقبل AFTN',
-    summaryAr: 'استقبال ومراجعة رسائل AFTN التشغيلية بعد اعتماد القناة والعقد.',
     availableNow: [],
     blockedUntilContract: [
-      'قناة AFTN خادمية',
-      'قوالب الرسائل والتحقق والتخزين',
-      'عزل المحطة/المركز في رسائل AFTN',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'climatol_officer',
-    titleAr: 'تجانس Climatol / المناخ',
-    summaryAr: 'تشغيل التجانس على عامل معزول؛ النتائج منتج مستقل دون تعديل السجلات الأصلية.',
-    availableNow: [],
-    blockedUntilContract: [
-      'عامل Climatol معزول',
-      'بصمة مجموعة البيانات وإصدار البرنامج',
-      'مسار اعتماد بشري للنتائج',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'register_uploader',
-    titleAr: 'رافع السجلات الورقية والمخططات',
-    summaryAr: 'رفع أصول السجلات والمخططات وربطها بالمحطة والفترة مع الحفاظ على النسخة الأصلية.',
-    availableNow: [],
-    blockedUntilContract: [
-      'API رفع وتخزين خاص وآمن مع بصمة SHA-256',
-      'صلاحية رفع ضمن المحطة المعيّنة فقط',
-      'سياسة الاحتفاظ بالأصول ومشتقاتها',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'electronic_auditor',
-    titleAr: 'المدقق الإلكتروني',
-    summaryAr: 'مراجعة الاستخراج والفروقات والأدلة ضمن نطاق المحطات المخوّلة.',
-    availableNow: [],
-    blockedUntilContract: [
-      'API حالات التدقيق والاستخراج والمقارنة',
-      'صلاحيات قراءة وتصحيح منفصلة عن قرار الاعتماد',
-      'سجل أحداث append-only',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'audit_approver',
-    titleAr: 'معتمد التدقيق',
-    summaryAr: 'اتخاذ القرار النهائي بعد مراجعة الأدلة والاختلافات مع توثيق السبب.',
-    availableNow: [],
-    blockedUntilContract: [
-      'صلاحية audit.decide مستقلة ومحددة النطاق',
-      'دورة قرارات مع أسباب وسجل غير قابل للتعديل',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'ai_analyst',
-    titleAr: 'محلل الذكاء الاصطناعي',
-    summaryAr: 'طلب التحليل والتفسير واكتشاف الشذوذ دون اعتبار النتائج رصدات أو قرارات معتمدة.',
-    availableNow: [],
-    blockedUntilContract: [
-      'AI Gateway خادمي مع صلاحيات المحطة',
-      'تسجيل المصدر والفترة وإصدار النموذج وعدم اليقين',
-      'مراجعة بشرية ومنع التعديل التلقائي على الرصدات',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'model_manager',
-    titleAr: 'مدير نماذج الذكاء الاصطناعي',
-    summaryAr: 'إدارة مجموعات البيانات والوسوم والتدريب والتقييم في بيئة معزولة.',
-    availableNow: [],
-    blockedUntilContract: [
-      'بيئة تدريب منفصلة عن API الإنتاج',
-      'مجموعات اختبار مستقلة ومنع تسرب البيانات',
-      'حوكمة الوسوم المرجعية البشرية',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'model_approver',
-    titleAr: 'معتمد إصدارات النماذج',
-    summaryAr: 'اعتماد إصدار النموذج أو التراجع عنه بعد مراجعة المقاييس والسلامة.',
-    availableNow: [],
-    blockedUntilContract: [
-      'صلاحية ترقية/تراجع مستقلة',
-      'سجل إصدار ومقاييس وبصمة مجموعة البيانات',
-      'اعتماد بشري وخطة تراجع',
-    ],
-  ),
-  RoleWorkspaceDefinition(
-    code: 'aftn_sender',
-    titleAr: 'مرسل AFTN',
-    summaryAr: 'إنشاء الرسائل ومراجعتها وإرسالها عبر القناة المركزية المعتمدة فقط.',
-    availableNow: [],
-    blockedUntilContract: [
-      'بوابة إرسال خادمية معتمدة',
-      'قوالب وترميز وتحقق للرسائل',
-      'تأكيد التسليم وسجل التدقيق',
+      'شاشة اعتماد المرحلة الثانية وربطها بصلاحية registrations.system.approve',
+      'تهيئة أول مدير نظام بطريقة آمنة ومراجعة مستقلة',
+      'أي تجاوز عام لنطاق المحطة أو الصلاحيات',
     ],
   ),
 ];
