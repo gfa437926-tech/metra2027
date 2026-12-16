@@ -321,3 +321,20 @@ Artifacts from this exact run:
 Both extracted APKs were checked as Android packages and passed ZIP integrity verification. The Pilot Release APK is signed using the repository's debug signing configuration for internal pilot installation only; it is not production/store signed. Artifact packaging does not prove installation, authenticated operation, or real-device acceptance.
 
 The Flutter source and integration limitations described in the preceding sections remain unchanged: canonical source is `flutter-app/`; the active branch still uses Supabase authentication and Supabase-backed operational services; complete local PostgreSQL integration, first-administrator provisioning, password recovery, per-role authenticated end-to-end coverage, actual target-database inventory/read-write verification, and production signing/device acceptance remain open. No merge, database mutation, migration application, RLS/RPC/grant change, or production-data operation was performed for this CI refresh.
+
+## Follow-up local-PostgreSQL integration review — 2026-12-17
+
+A further source comparison was performed across `integration/flutter-local-postgresql-2026-12-16` and `migration/remove-supabase-postgresql`. These are still separate, non-integrated branches:
+
+- The Flutter integration branch contains `MetraLocalAuthService` and calls `POST /api/v1/auth/login`, `/refresh`, and `/logout`.
+- Its `backend/Metra.Api/Program.cs` still registers Supabase JWT authentication and Supabase-backed operational services, and does not map `MapLocalAuthenticationEndpoints()`. Therefore the Flutter local-auth client is not yet paired with a matching backend on that branch; it must not be merged or delivered as a working local-PostgreSQL login flow.
+- The separate `migration/remove-supabase-postgresql` backend branch does map `MapLocalAuthenticationEndpoints()`, issues `metra-local` JWTs, and has PostgreSQL-backed services and disposable-PostgreSQL auth integration tests. However, `LocalIdentityLifecycleReady` remains hard-coded false in `Program.cs`, deliberately keeping readiness at HTTP 503 until account provisioning and recovery are completed.
+- The backend login response includes `user_id`; access JWTs include a `sub` claim. Flutter's prior restore path substituted the fabricated identity `authenticated-user` when `sub` was absent. That is unsafe even if the API remains authoritative, because the client must not invent an identity.
+
+A narrow fail-closed correction was committed only to the isolated Flutter integration branch:
+- `ecfac46c0ca1646c95dbecf25233be8c8e8e8bef`: clear the stored session and return signed-out if a restored access token has no usable `sub`; remove the synthetic identity.
+- `49557afc7cdf0aa41b5f1795866311ef00a3da9f`: add a regression test proving a token without `sub` cannot restore a session and its stored credentials are cleared.
+
+These commits are **not** on the canonical Flutter branch and have not been merged. A commit-specific GitHub Actions run lookup returned no run for the test commit, so this narrow change is source-reviewed but not yet CI-verified. It does not resolve the branch-level Flutter/backend mismatch.
+
+Next safe integration gate: reconcile the local-auth client and PostgreSQL backend into one reviewed branch; implement and test first-administrator provisioning and verified password recovery; remove the readiness blocker only after those lifecycle paths and all dependencies are exercised against disposable PostgreSQL; then run the complete Flutter + backend + PostgreSQL contract suite on the same commit. No production database, migrations, RLS, RPCs, grants, or data were changed.
