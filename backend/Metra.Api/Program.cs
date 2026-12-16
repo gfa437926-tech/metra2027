@@ -122,6 +122,7 @@ app.MapGet("/api/v1/ready", async (
     IStationAssignmentService stationAssignments,
     IStationAuditService stationAudit,
     IAuthorityAccessService authorityAccess,
+    LocalJwtValidationOptions localJwt,
     CancellationToken cancellationToken) =>
 {
     var configured = LocalAuthenticationProviderImplemented &&
