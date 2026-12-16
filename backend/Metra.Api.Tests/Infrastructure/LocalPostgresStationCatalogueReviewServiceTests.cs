@@ -23,7 +23,7 @@ public sealed class LocalPostgresStationCatalogueReviewServiceTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:MetraLocal"] =
-                    "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app;Password=test-only"
+                    "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=test-only"
             })
             .Build();
         var service = new LocalPostgresStationCatalogueReviewService(configuration);
