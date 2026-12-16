@@ -23,12 +23,14 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'إشراف على محطة العمل: مراجعة النشرات، الأعطال، الدعم، التعيينات ضمن المحطة.',
     availableNow: [
       'دليل المحطات واختيار محطة العمل',
-      'طابور المراجعة والاعتماد/الإرجاع',
-      'أعطال المعدات وبلاغات الدعم',
-      'ملخص التشغيل وحالة النشرات',
-      'أرشفة Excel يدوية (تأكيد إداري)',
+      'مراجعة النشرات والإرجاع ضمن المحطة المخوّلة',
+      'مراجعة طلبات التسجيل في مرحلة المحطة',
+      'إدارة تعيينات الراصدين ومدققي المحطة',
+      'سجل تدقيق المحطة',
     ],
     blockedUntilContract: [
+      'أعطال المعدات وبلاغات الدعم: لم يُثبت ربط أذوناتها بهذا الدور في مصفوفة الدور الحالية',
+      'أرشفة Excel: تتطلب صلاحيات archive.read/archive.confirm مثبتة للمستخدم',
       'تقارير إدارية مجمّعة خارج عقود API الحالية',
     ],
   ),
@@ -36,63 +38,71 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     code: 'observation_dept_head',
     titleAr: 'رئيس دائرة الرصد',
     summaryAr: 'متابعة جودة الإدخال والمراجعة عبر المحطات المخوّلة من الخادم فقط.',
-    availableNow: [
+    availableNow: [],
+    blockedUntilContract: [
+      'هذا الرمز غير موجود ضمن أدوار الخادم المعتمدة؛ الوظائف التالية مقترحة ومحجوبة.',
       'مراجعة النشرات ضمن المحطات المخوّلة',
       'حالة النشرات المُرجَعة والمعلّقة',
-    ],
-    blockedUntilContract: [
+    
       'لوحة مؤشرات وطنية دون عقد تقارير معتمد',
       'اعتماد جماعي عبر محطات غير مخوّلة',
+    
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'communications_head',
     titleAr: 'رئيس دائرة الاتصالات',
     summaryAr: 'متابعة قنوات الاتصال والبلاغات المرتبطة بالمحطة — بلا وصول لبيانات محطة غير مخوّلة.',
-    availableNow: [
+    availableNow: [],
+    blockedUntilContract: [
+      'هذا الرمز غير موجود ضمن أدوار الخادم المعتمدة؛ لا توجد صلاحيات تشغيلية مثبتة له.',
       'بلاغات الدعم الفني المرتبطة بالمحطة',
       'ملخص التشغيل عند اختيار محطة',
-    ],
-    blockedUntilContract: [
+    
       'لوحة اتصالات وطنية / AFTN تشغيلية كاملة',
+    
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'networks_head',
     titleAr: 'رئيس دائرة الشبكات',
     summaryAr: 'إشراف على جاهزية الشبكة والأعطات ذات الصلة عند توفر المسارات.',
-    availableNow: [
+    availableNow: [],
+    blockedUntilContract: [
+      'هذا الرمز غير موجود ضمن أدوار الخادم المعتمدة؛ لا توجد صلاحيات تشغيلية مثبتة له.',
       'أعطال المعدات ضمن المحطة المخوّلة',
       'بلاغات الدعم',
-    ],
-    blockedUntilContract: [
+    
       'خريطة شبكة وطنية ومراقبة SLA',
+    
     ],
   ),
   RoleWorkspaceDefinition(
-    code: 'system_manager',
+    code: 'system_admin',
     titleAr: 'مدير النظام',
     summaryAr: 'إدارة الحسابات والصلاحيات والتعيينات وفق ما يفرضه Backend.',
     availableNow: [
-      'مراجعة طلبات التسجيل',
-      'تعيينات المحطة والأدوار القابلة للطلب',
-      'الملف الشخصي وتوضيح مصدر الصلاحيات',
+      'مراجعة طلبات التسجيل في المرحلة النظامية الثانية',
+      'إدارة تعيينات المحطة ضمن الصلاحيات والنطاق المعتمد',
+      'سجل تدقيق المحطة',
     ],
     blockedUntilContract: [
-      'إدارة مستخدمين وطنية كاملة وتدقيق أمني متقدم في الواجهة',
+      'إدارة مستخدمين وطنية كاملة أو تجاوز نطاق المحطة (غير مسموح)',
     ],
   ),
   RoleWorkspaceDefinition(
     code: 'forecaster',
     titleAr: 'المتنبئ الجوي',
     summaryAr: 'اطلاع على دليل المحطات والمقارنة الجغرافية؛ الرصد اللحظي بعد اعتماد العقد.',
-    availableNow: [
+    availableNow: [],
+    blockedUntilContract: [
+      'هذا الرمز ليس دوراً خادمياً معتمداً؛ مركز التنبؤ واجهة اطلاع مشتركة وليس صلاحية دور.',
       'مركز التنبؤ: الدليل والمقارنة والملف الكتالوجي',
       'لا تعديل أو اعتماد نشرات من واجهة الاطلاع',
-    ],
-    blockedUntilContract: [
+    
       'لقطة الرصد اللحظية (Weather Observation Snapshot)',
       'رسوم بيانية زمنية من مصدر معتمد',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -101,9 +111,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'استقبال ومراجعة رسائل AFTN التشغيلية بعد اعتماد القناة والعقد.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'قناة AFTN خادمية',
       'قوالب الرسائل والتحقق والتخزين',
       'عزل المحطة/المركز في رسائل AFTN',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -112,9 +124,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'تشغيل التجانس على عامل معزول؛ النتائج منتج مستقل دون تعديل السجلات الأصلية.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'عامل Climatol معزول',
       'بصمة مجموعة البيانات وإصدار البرنامج',
       'مسار اعتماد بشري للنتائج',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -123,9 +137,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'رفع أصول السجلات والمخططات وربطها بالمحطة والفترة مع الحفاظ على النسخة الأصلية.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'API رفع وتخزين خاص وآمن مع بصمة SHA-256',
       'صلاحية رفع ضمن المحطة المعيّنة فقط',
       'سياسة الاحتفاظ بالأصول ومشتقاتها',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -134,9 +150,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'مراجعة الاستخراج والفروقات والأدلة ضمن نطاق المحطات المخوّلة.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'API حالات التدقيق والاستخراج والمقارنة',
       'صلاحيات قراءة وتصحيح منفصلة عن قرار الاعتماد',
       'سجل أحداث append-only',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -145,8 +163,10 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'اتخاذ القرار النهائي بعد مراجعة الأدلة والاختلافات مع توثيق السبب.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'صلاحية audit.decide مستقلة ومحددة النطاق',
       'دورة قرارات مع أسباب وسجل غير قابل للتعديل',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -155,9 +175,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'طلب التحليل والتفسير واكتشاف الشذوذ دون اعتبار النتائج رصدات أو قرارات معتمدة.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'AI Gateway خادمي مع صلاحيات المحطة',
       'تسجيل المصدر والفترة وإصدار النموذج وعدم اليقين',
       'مراجعة بشرية ومنع التعديل التلقائي على الرصدات',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -166,9 +188,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'إدارة مجموعات البيانات والوسوم والتدريب والتقييم في بيئة معزولة.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'بيئة تدريب منفصلة عن API الإنتاج',
       'مجموعات اختبار مستقلة ومنع تسرب البيانات',
       'حوكمة الوسوم المرجعية البشرية',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -177,9 +201,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'اعتماد إصدار النموذج أو التراجع عنه بعد مراجعة المقاييس والسلامة.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'صلاحية ترقية/تراجع مستقلة',
       'سجل إصدار ومقاييس وبصمة مجموعة البيانات',
       'اعتماد بشري وخطة تراجع',
+    
     ],
   ),
   RoleWorkspaceDefinition(
@@ -188,9 +214,11 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
     summaryAr: 'إنشاء الرسائل ومراجعتها وإرسالها عبر القناة المركزية المعتمدة فقط.',
     availableNow: [],
     blockedUntilContract: [
+      'لا يوجد حالياً role_code وصلاحيات وواجهات API تشغيلية معتمدة لهذا المكتب.',
       'بوابة إرسال خادمية معتمدة',
       'قوالب وترميز وتحقق للرسائل',
       'تأكيد التسليم وسجل التدقيق',
+    
     ],
   ),
 ];
