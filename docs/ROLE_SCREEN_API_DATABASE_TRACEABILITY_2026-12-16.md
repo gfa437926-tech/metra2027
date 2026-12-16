@@ -142,3 +142,25 @@ These codes are not interchangeable. Do not map them by Arabic title or guess. S
 6. Do not mark AFTN, CLIMATOL, AI, recorder audit, image matching or model governance operational until both server contracts and persistence are implemented and tested.
 
 This mismatch is a blocking integration issue between the two Flutter code lines and the PostgreSQL security policy.
+
+
+## 10. Critical database seed discrepancy — observation roles are currently denied
+
+A second pass of `database/local/004_seed_role_permissions.sql` found that the SQL seed explicitly does **not** insert observation permission mappings. It states that observation mappings are intentionally not seeded because no approved role-to-observation mapping exists in the checked-in source.
+
+The actual seeded allow-list is therefore narrower than the role descriptions in the policy prose:
+
+| Role | Actually seeded permissions |
+|---|---|
+| `station_head` | `registrations.station.approve`, `users.station.view`, `users.station.manage` |
+| `network_director` | `stations.catalogue.review` |
+| `system_admin` | `registrations.system.approve`, `users.station.view`, `users.station.manage`, `authority.access.review`, `authority.access.revoke` |
+| `observer` | None |
+| `station_auditor` | None |
+| `chief_auditor` | None |
+| `statistics_director` | None |
+| `aftn_operator` | None |
+
+**Consequence:** observation submit/review/approve API routes and Flutter screens exist in source, but the database authorization predicate will deny those operations until an approved policy mapping is added through a reviewed migration and individual grants are provisioned. The observation workflow must not be called operational. The Flutter role catalogue was corrected on the integration branch to reflect the actual seeded allow-list and to keep observation workspaces blocked.
+
+This is a release blocker requiring an explicit institutional authorization decision. Do not infer or seed observation role mappings from the earlier descriptive matrix alone.
