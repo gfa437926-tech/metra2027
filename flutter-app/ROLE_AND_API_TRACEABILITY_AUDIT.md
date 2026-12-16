@@ -2,12 +2,12 @@
 
 Audit date: 2026-12-17  
 Audited branch: `work/flutter-canonical-consolidation`  
-Audited commit: `304d13e86dc1f39511aa937bd8d0a1c9d6d624ee`  
+Audited source baseline: `304d13e86dc1f39511aa937bd8d0a1c9d6d624ee`; latest Flutter test changes: `272ed5e78f28b04f348d38cc040e89f96acd3010`  
 Canonical client: `flutter-app/` (Android Flutter; Angular is not the deliverable)
 
 ## Executive result
 
-This is a source-level traceability audit, not a claim of production acceptance. The Flutter client has a successful CI debug APK build, static analysis and test run. Backend CI has also passed on the previously audited unchanged backend source tree. However, a complete per-role live-account E2E run, live target database inventory/query, signed release and physical-device test have not been demonstrated.
+This is a source-level traceability audit plus a read-only inspection of one connected active Supabase project, not a claim of production acceptance. Earlier Flutter commit `304d13e` passed CI including a debug APK build. On latest Flutter commit `272ed5e`, `flutter pub get`, `flutter analyze`, and the complete `flutter test` step have passed; Android debug APK build is still running and no artifact is available yet. Backend CI passed on the previously audited backend source tree, which has not changed in the later Flutter-only commits. A complete per-role live-account E2E run, authenticated CRUD against the intended target database, signed Release APK and physical-device test remain unproven.
 
 ## Flutter navigation and authorization chain
 
@@ -75,12 +75,12 @@ The Flutter test suite contains catalog assertions and screen-level tests, but n
 - A successful Flutter debug build does not prove Release signing, installability on a real device, or production readiness.
 - Backend CI uses disposable PostgreSQL and does not prove that all numbered `database/migrations/003..029` and `supabase/migrations/` are applied to the hosted target.
 - `database/scripts/apply_new_metra_migrations.sh` applies `supabase/migrations/*.sql`; it does not apply the separate numbered `database/migrations/003..029` stream.
-- No connection to the user's local PostgreSQL 17 database or production database was made during this audit. No live table counts, EXPLAIN plans, function inventory, row persistence or production queries are claimed.
+- The connected active Supabase project was queried read-only for metadata and exact counts of selected legacy tables, as documented above. This is not evidence that it is the intended deployment target, nor that authenticated application CRUD or row persistence works through the METRA API. No connection to the user's local PostgreSQL 17 database was made. No EXPLAIN plan or complete production CRUD lifecycle was run.
 - Manual archive may use an in-memory implementation when MetraOps is not configured; that mode is not durable across API restarts.
 
 ## Additional Flutter authorization regression coverage
 
-A new widget test file, `flutter-app/test/metra_home_authorization_test.dart`, exercises the actual home navigation path: open station directory, select a station, load server capabilities, then open the More workspace. It asserts that (a) no operational action appears when every station capability is false, (b) a network-director-like capability set exposes only station catalogue review, and (c) a 503 capability-service failure keeps actions hidden. These tests were added to CI but their final run must complete successfully before being counted as passing.
+A new widget test file, `flutter-app/test/metra_home_authorization_test.dart`, exercises the actual home navigation path: open station directory, select a station, load server capabilities, then open the More workspace. It asserts that (a) no operational action appears when every station capability is false, (b) a network-director-like capability set exposes only station catalogue review, and (c) a 503 capability-service failure keeps actions hidden. These tests have now passed in Client CI run `49922781676` on commit `272ed5e`. The same run's Flutter Analyze and complete Flutter test steps are successful; its Android debug APK build is still in progress. The earlier failed test run `49922327880` is superseded by this successful test run.
 
 The home navigation and station comparison screen labels were also corrected from forecasting terminology to `بيانات المحطات` / `دليل المحطات والمقارنة`, because the current screen reads the approved station catalogue, coordinates and elevation and performs geographic comparisons; it does not provide a forecast product. The underlying legacy API route prefix remains `/api/v1/forecasting/` pending an approved server contract migration.
 
