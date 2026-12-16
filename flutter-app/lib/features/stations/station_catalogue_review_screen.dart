@@ -31,41 +31,10 @@ class _StationCatalogueReviewScreenState
     _stations = widget.api.getAllStationDirectory();
   }
 
-  Future<String?> _reason(String title) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 4,
-          maxLength: 2000,
-          decoration: const InputDecoration(
-            hintText: 'اكتب سبب القرار (خمسة أحرف على الأقل)',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.length >= 5) Navigator.pop(dialogContext, value);
-            },
-            child: const Text('تأكيد'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
+  Future<String?> _reason(String title) => showDialog<String>(
+        context: context,
+        builder: (_) => _StationCatalogueReviewReasonDialog(title: title),
+      );
 
   Future<void> _decide(StationDirectoryItem station, String decision) async {
     if (_busyStations.contains(station.id)) return;
@@ -217,5 +186,55 @@ class _StationCatalogueReviewScreenState
             },
           ),
         ),
+      );
+}
+
+class _StationCatalogueReviewReasonDialog extends StatefulWidget {
+  const _StationCatalogueReviewReasonDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_StationCatalogueReviewReasonDialog> createState() =>
+      _StationCatalogueReviewReasonDialogState();
+}
+
+class _StationCatalogueReviewReasonDialogState
+    extends State<_StationCatalogueReviewReasonDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 2000,
+          decoration: const InputDecoration(
+            hintText: 'اكتب سبب القرار (خمسة أحرف على الأقل)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = _controller.text.trim();
+              if (value.length >= 5) Navigator.pop(context, value);
+            },
+            child: const Text('تأكيد'),
+          ),
+        ],
       );
 }
