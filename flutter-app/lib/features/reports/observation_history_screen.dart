@@ -46,6 +46,7 @@ class _ObservationHistoryScreenState extends State<ObservationHistoryScreen> {
       return _QueueResult(records: await request());
     } on MetraApiException catch (error) {
       if (error.statusCode == 403) {
+        debugPrint('METRA history queue forbidden: ${error.statusCode} ${error.code}');
         return const _QueueResult(records: <ObservationQueueItem>[], forbidden: true);
       }
       rethrow;
@@ -57,6 +58,7 @@ class _ObservationHistoryScreenState extends State<ObservationHistoryScreen> {
       _loadQueue(() => widget.api.getReviewQueue(widget.stationId, limit: 100)),
       _loadQueue(() => widget.api.getReturnedObservations(widget.stationId, limit: 100)),
     ]);
+    debugPrint('METRA history queue results: reviewForbidden=${results[0].forbidden}, returnedForbidden=${results[1].forbidden}, reviewRows=${results[0].records.length}, returnedRows=${results[1].records.length}');
     if (results.every((result) => result.forbidden)) {
       throw const MetraApiException(403, 'history_queues_forbidden');
     }
@@ -187,6 +189,7 @@ class _ObservationHistoryScreenState extends State<ObservationHistoryScreen> {
             }
             if (snapshot.hasError) {
               final error = snapshot.error;
+              debugPrint('METRA history snapshot error: $error');
               final message = error is MetraApiException && error.statusCode == 401
                   ? 'انتهت الجلسة. سجّل الدخول مجدداً.'
                   : error is MetraApiException && error.statusCode == 403
