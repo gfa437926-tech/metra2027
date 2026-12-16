@@ -27,8 +27,6 @@ void main() {
     expect(codes.contains('model_approver'), isTrue);
     expect(codes.contains('aftn_sender'), isTrue);
   });
-}
-
 
   test('unregistered workspace aliases are never advertised as operational', () {
     const serverRoles = {
@@ -85,3 +83,4 @@ void main() {
     expect(statistics.availableNow, isEmpty);
     expect(aftn.availableNow, isEmpty);
   });
+}
