@@ -160,7 +160,19 @@ void main() {
     );
     secondStationTile.onChanged!.call(true);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).at(0)).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).at(1)).value,
+      isTrue,
+    );
+    await tester.scrollUntilVisible(
+      find.text('المقارنة الجغرافية'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('1200.0 م'), findsOneWidget);
