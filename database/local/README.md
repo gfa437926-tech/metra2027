@@ -62,4 +62,5 @@ Station assignment, registration, authority-access, and station-user directory a
 - `004_seed_role_permissions.sql`: reviewed role-to-permission mappings only; does not grant a permission to a user.
 - `005_registration_workflow.sql`: local registration, station assignment, and authority access workflow functions.
 - `001_verify_metra_local_schema.sql` and `003_verify_operational_baseline.sql`: read-only schema checks.
-- `006_registration_review_smoke.sql`: transactional registration workflow smoke test.\n- `007_station_catalogue_review.sql`: authority-scoped station catalogue review transaction.
+- `006_registration_review_smoke.sql`: transactional registration workflow smoke test.
+- `007_station_catalogue_review.sql`: authority-scoped station catalogue review transaction.
