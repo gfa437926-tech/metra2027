@@ -4,7 +4,7 @@
 
 The local development target is a PostgreSQL database named `metra_local` on the Windows development machine. The ASP.NET Core API is the only application component allowed to connect to PostgreSQL. Flutter and Angular must call the METRA API and must never receive a PostgreSQL connection string or database credentials.
 
-The API currently has a validated connection-options boundary and a pinned Npgsql provider. This is foundation work only: the existing Supabase-backed feature services have not yet all been replaced, and the API is not yet an end-to-end local PostgreSQL deployment.
+The API now has PostgreSQL-backed station catalogue, station authorization, observation submission/review/queue, and station audit services. Other feature services and standalone multi-user authentication remain Supabase-dependent or unimplemented; API readiness stays fail-closed.
 
 ## Server-side configuration
 
@@ -29,15 +29,15 @@ It applies bounded connection and command timeouts and a small connection pool. 
 
 1. Install and start PostgreSQL for Windows, or verify the existing PostgreSQL Windows service is running.
 2. Confirm the installed server version and listening port with the local administrator.
-3. Create a dedicated least-privilege login role and the `metra_local` database using a local administrator account.
-4. Store the application password only in the API process environment or an untracked private configuration file.
-5. Run the METRA API from the backend project and verify its database readiness endpoint after all PostgreSQL repositories and migrations are implemented.
+3. Follow `database/local/README.md` to create the local schema, apply the reviewed role catalogue and local workflow SQL, and run the read-only verifiers and transactional smoke test.
+4. Create the restricted `metra_local_api` login role with `scripts/local-postgres/setup-runtime-role.ps1`; store its password only in the API process environment or an untracked private configuration file.
+5. Run the METRA API from the backend project. The readiness endpoint intentionally remains unavailable until all remaining services and standalone authentication are migrated and verified.
 
 Do not use the PostgreSQL superuser as the normal API login.
 
 ## Migration and safety status
 
-- No database was created, modified, migrated, or seeded by this repository change.
+- The SQL bootstrap and baseline files are committed but have not been executed against the user's machine or any database.
 - Do not run the existing Supabase SQL files against PostgreSQL unchanged. They still contain Supabase-specific assumptions and must be translated and reviewed.
 - Do not remove legacy Supabase services or migrations until matching PostgreSQL implementations and tests exist for identity, account state, station permissions, authorities, registration, assignments, observation submission/review, and append-only audit.
 - No production or shared database changes are authorized by this development setup.
