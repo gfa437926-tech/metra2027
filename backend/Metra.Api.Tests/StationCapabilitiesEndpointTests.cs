@@ -36,6 +36,8 @@ public sealed class StationCapabilitiesEndpointTests
         Assert.Contains("\"observation.create\":true", body);
         Assert.Contains("\"observation.review\":false", body);
         Assert.Contains("\"registrations.system.approve\":true", body);
+        Assert.Contains("\"observation.submit\":true", body);
+        Assert.Contains("\"stations.catalogue.review\":true", body);
         Assert.Contains(stationId.ToString(), body);
         Assert.Equal(8, authorization.StationPermissionCalls);
         Assert.Equal(2, authorization.OwnerPermissionCalls);
