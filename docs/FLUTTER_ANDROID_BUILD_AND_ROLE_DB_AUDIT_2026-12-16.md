@@ -96,3 +96,13 @@ The APK and CI build remain successful. Role-specific screen visibility is **not
 - Therefore the verified APK is a valid Android package and a useful installation/build smoke artifact, but it is **not preconfigured for sign-in or live API use**. It opens the configuration gate until deployment-specific values are provided.
 - The CI artifact has been renamed to `metra-flutter-android-debug-config-shell` so its unconfigured status is explicit.
 - No endpoint, Supabase project, publishable key, production secret or local database connection string was invented or embedded in the APK.
+
+## Final Flutter CI verification after artifact-label correction
+
+- CI run: `49896520625` — `completed` / `success`.
+- Tested source commit: `9189fdf2e6ae0712967be29b2ae8bb8c965bcfda`.
+- Flutter analyze, Flutter tests, Android debug APK build and upload all completed successfully; Angular was skipped.
+- Artifact: `metra-flutter-android-debug-config-shell` (artifact ID `17045972341`).
+- Downloaded and re-extracted APK: Android package, 162,201,660 bytes.
+- SHA-256 of this final artifact: `9eaceed907922936c511b4b7564c64aa867857c0e5c1868adcb2203579730546`.
+- Branch HEAD at the time of this update: `c1cd64bdef9abc9f4cf33c6be9d29dc3f46113ca`.
