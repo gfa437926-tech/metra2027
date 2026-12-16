@@ -24,11 +24,15 @@ class _MemorySecrets implements MetraSecretStore {
   }
 }
 
-String _jwt(DateTime expiry, {String subject = '11111111-1111-4111-8111-111111111111'}) {
-  final payload = base64Url.encode(utf8.encode(jsonEncode({
-    'sub': subject,
+String _jwt(
+  DateTime expiry, {
+  String? subject = '11111111-1111-4111-8111-111111111111',
+}) {
+  final claims = <String, Object>{
     'exp': expiry.millisecondsSinceEpoch ~/ 1000,
-  }))).replaceAll('=', '');
+  };
+  if (subject != null) claims['sub'] = subject;
+  final payload = base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '');
   return 'header.$payload.signature';
 }
 
@@ -186,6 +190,27 @@ void main() {
     expect((await store.read())?.refreshToken, 'refresh-after-401');
     api.close();
     auth.close();
+  });
+
+
+  test('restore session fails closed when access token has no subject', () async {
+    final tokenWithoutSubject = _jwt(
+      DateTime.now().toUtc().add(const Duration(minutes: 10)),
+      subject: null,
+    );
+    await store.save(MetraAuthTokens(
+      accessToken: tokenWithoutSubject,
+      refreshToken: 'refresh-without-subject',
+    ));
+    final service = MetraLocalAuthService(
+      baseUrl: 'https://api.example.test',
+      sessionStore: store,
+      client: MockClient((_) async => http.Response('unexpected request', 500)),
+    );
+
+    expect(await service.restoreSession(), isNull);
+    expect(await store.read(), isNull);
+    service.close();
   });
 
   test('sign-out clears the local session even when the API is unavailable', () async {
