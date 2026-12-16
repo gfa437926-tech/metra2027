@@ -208,3 +208,17 @@ The documentation commit `66142e996eec5ae00d26a827be8a4f07c2c12a81` itself passe
 - Artifact `metra-flutter-android-debug-config-shell`, 81,134,275 bytes, SHA-256 `202bf903f52f617886a49a819225873beb65752c7fc178251c6cc95e435c66e9`, expires 2027-03-16.
 
 This confirms the Flutter debug artifact is reproducible on the latest audit commit. It does not establish production readiness, signed release status, real-device installation, all-role end-to-end completion, or live database deployment.
+
+
+## Superseding verification update — 2026-12-17
+
+The historical CI snapshot above is superseded by the following latest evidence:
+
+- Current branch HEAD: `527bae70c9347c2599fbdf0cd198d6275ce61dce`.
+- Comparing the latest application/CI source commit `5f00ac38cb05bc77ee5819d32778d0341b4c1cff` with this branch HEAD shows exactly one later commit, changing only this repository's top-level audit document. No application, backend or database source changed after the tested source commit.
+- Latest Flutter Client CI: [49923394232](https://github.com/gfa437926-tech/metra2027/actions/runs/49923394232), completed successfully. `flutter pub get`, `flutter analyze`, **115 tests**, Android debug APK build and artifact upload all passed; Angular was skipped intentionally.
+- Artifact: `metra-flutter-android-debug-config-shell`, ID `17057301478`, ZIP size 81,134,263 bytes, SHA-256 `55f7187ee60676b6df76ff50cea18f98b7a938297f30420354ebd96b1c0e7371`. Extracted APK: 162,050,340 bytes, SHA-256 `4e7cc6ccc284738edfd6c200598b75e4fc9c5637b32454e062c43f14894d4061`.
+- Backend CI: [49907784265](https://github.com/gfa437926-tech/metra2027/actions/runs/49907784265), successful; 451 API/domain tests and disposable PostgreSQL operations/RLS isolation checks passed. These tests cover the implemented backend contracts and selected operations schema, not every production data domain.
+- The APK remains an unconfigured Debug shell. It is not a signed Release build, and no physical-device login or end-to-end authenticated CRUD against the intended target database has been demonstrated.
+
+Release acceptance remains **NOT READY** until every supported role has a tested server-derived capability/navigation journey, authenticated positive and negative API tests, and durable database read/write/audit verification against the confirmed target. The connected active Supabase project `INSERT` has not been confirmed as the intended target; no production schema, RLS, RPC, grant, migration or data was changed. The inactive `metra2027-angular` project was not restored or modified.
