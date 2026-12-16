@@ -70,7 +70,15 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    if (!_canReviewQueue && !_canSubmit) {
+      return const Scaffold(
+        body: Center(
+          child: Text('لا توجد صلاحيات رصد أو تقديم فعالة لهذه المحطة.'),
+        ),
+      );
+    }
+    return Scaffold(
         appBar: AppBar(
           title: const Text('مراجعة النشرات'),
           bottom: TabBar(
@@ -149,6 +157,7 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
           ],
         ),
       );
+  }
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
     if (decision == 'approve' &&
