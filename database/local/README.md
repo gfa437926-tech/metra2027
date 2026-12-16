@@ -25,6 +25,7 @@ psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\lo
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\005_registration_workflow.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\007_station_catalogue_review.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\008_local_identity_schema.sql
+psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\009_account_access_context.sql
 
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\001_verify_metra_local_schema.sql
 psql -h 127.0.0.1 -U postgres -d metra_local -v ON_ERROR_STOP=1 -f .\database\local\003_verify_operational_baseline.sql
@@ -65,4 +66,5 @@ Station assignment, registration, authority-access, and station-user directory a
 - `001_verify_metra_local_schema.sql` and `003_verify_operational_baseline.sql`: read-only schema checks.
 - `006_registration_review_smoke.sql`: transactional registration workflow smoke test.
 - `007_station_catalogue_review.sql`: authority-scoped station catalogue review transaction.
-- `008_local_identity_schema.sql`: METRA credential, refresh-session, and append-only authentication audit storage (no accounts are provisioned).\n- `009_account_access_context.sql`: server-only read model for the authenticated user's effective authority/station scopes; execution is restricted to `metra_local_api`.
+- `008_local_identity_schema.sql`: METRA credential, refresh-session, and append-only authentication audit storage (no accounts are provisioned).
+- `009_account_access_context.sql`: server-only read model for the authenticated user's effective authority/station scopes; execution is restricted to `metra_local_api`.
