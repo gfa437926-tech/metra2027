@@ -52,8 +52,6 @@ class StationOpsHubScreen extends StatelessWidget {
                   builder: (_) => StationReportsHubScreen(
                     api: api,
                     stationId: stationId,
-                    allowStationStage: false,
-                    allowSystemStage: false,
                   ),
                 ),
               );
@@ -92,6 +90,8 @@ Card(
                   builder: (_) => RegistrationReviewScreen(
                     api: api,
                     stationId: stationId,
+                    allowStationStage: false,
+                    allowSystemStage: false,
                   ),
                 ),
               );
