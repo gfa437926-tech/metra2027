@@ -42,6 +42,30 @@ class ObservationQueueItem {
   }
 }
 
+class StationCapabilities {
+  const StationCapabilities({required this.stationId, required this.values});
+  final String stationId;
+  final Map<String, bool> values;
+
+  bool allows(String permissionCode) => values[permissionCode] == true;
+
+  factory StationCapabilities.fromJson(Map<String, dynamic> json) {
+    final stationId = json['stationId'];
+    final raw = json['capabilities'];
+    if (stationId is! String || raw is! Map) {
+      throw const FormatException('invalid_station_capabilities');
+    }
+    final values = <String, bool>{};
+    for (final entry in raw.entries) {
+      if (entry.key is! String || entry.value is! bool) {
+        throw const FormatException('invalid_station_capabilities');
+      }
+      values[entry.key as String] = entry.value as bool;
+    }
+    return StationCapabilities(stationId: stationId, values: values);
+  }
+}
+
 class StationDirectoryItem {
   const StationDirectoryItem({required this.id, required this.localCode,
     required this.nameArabic, required this.nameEnglish, required this.stationType,
@@ -99,6 +123,23 @@ class MetraApiClient {
   final Uri? _baseUri;
   final http.Client _client;
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
+
+  /// Fetches the server's effective permission decisions for one station.
+  /// Missing/invalid permissions are never inferred or enabled on the client.
+  Future<StationCapabilities> getStationCapabilities(String stationId) async {
+    if (stationId.trim().isEmpty) {
+      throw const MetraApiException(400, 'invalid_station_id');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/capabilities',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) {
+      throw const FormatException('invalid_station_capabilities');
+    }
+    return StationCapabilities.fromJson(Map<String, dynamic>.from(decoded));
+  }
 
   Future<List<StationDirectoryItem>> getStationDirectory({
     int limit = 250, int offset = 0, String? stationType,
