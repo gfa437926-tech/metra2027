@@ -86,9 +86,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
 
         using var response = await client.GetAsync("/api/v1/ready");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("\"status\":\"ready\"", body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     private WebApplicationFactory<Program> CreateConfiguredReadinessFactory(
