@@ -2,78 +2,95 @@
 
 Audit date: 2026-12-17  
 Flutter branch: `work/flutter-canonical-consolidation`  
-Flutter commit audited: `d7149116cf2153842edf750705cfcb08860a64b9`  
+Current audited head: `f27df1876fe29dc98423e65288035f80c1626159`  
+Last fully successful Flutter CI commit: `d7149116cf2153842edf750705cfcb08860a64b9`  
 Separate local PostgreSQL backend branch inspected: `migration/remove-supabase-postgresql` at `f5b02124458f1de49fee99656987c55092a5431a`
 
-## Verified CI result
+## CI status
 
-GitHub Actions run [49912927611](https://github.com/gfa437926-tech/metra2027/actions/runs/49912927611) completed successfully on the Flutter commit above:
-- Flutter dependency resolution: passed.
-- `flutter analyze`: passed.
-- `flutter test`: passed.
-- Android debug APK build: passed.
-- Android debug APK artifact upload: passed.
-- Angular job: skipped by design.
+GitHub Actions run [49912927611](https://github.com/gfa437926-tech/metra2027/actions/runs/49912927611) completed successfully on the previous Flutter code commit:
+- Flutter dependency resolution, analyze, tests, Android debug APK build and artifact upload passed.
+- Angular was skipped.
 
-The artifact is named `metra-flutter-android-debug-config-shell`. It is an unsigned/configuration-dependent debug build artifact, not a production-signed release. CI success does not prove that a real local PostgreSQL instance, provisioned identity, or deployed API has been exercised.
+The current documentation-only head `f27df1876fe29dc98423e65288035f80c1626159` triggered run [49914060630](https://github.com/gfa437926-tech/metra2027/actions/runs/49914060630). At the latest inspection:
+- `flutter pub get`, `flutter analyze`, and `flutter test` passed.
+- Android debug APK build was still `in_progress`.
+- APK upload was pending and no artifact was yet listed.
+- Angular was skipped.
+Do not report this current run as fully successful until the Android build and artifact upload finish.
 
-## Confirmed integration blocker: authentication contract mismatch
+The previous artifact `metra-flutter-android-debug-config-shell` is a debug/configuration-dependent build, not a production-signed release.
 
-The Flutter branch currently:
-- Initializes `supabase_flutter` when Supabase build-time settings exist.
-- Authenticates with Supabase email/password.
-- Supplies the current Supabase access token as the Bearer token to `MetraApiClient`.
-- Requires both Supabase settings and API base URL before showing the login screen.
+## Active Flutter/backend contract
 
-The separate `migration/remove-supabase-postgresql` backend branch instead:
-- Exposes local login, refresh and logout endpoints at `/api/v1/auth/*`.
-- Issues JWTs with issuer `metra-local` and audience `metra-api`.
-- Validates locally signed JWTs and uses local PostgreSQL-backed services.
-- Keeps `LocalIdentityLifecycleReady = false`; its readiness endpoint therefore remains fail-closed until provisioning and recovery lifecycle work is completed.
+Important clarification: on the active branch `work/flutter-canonical-consolidation`, both Flutter and `backend/Metra.Api` use Supabase authentication. Flutter stores a Supabase session securely and supplies the current Supabase access token as Bearer token. The active API configures JWT bearer validation against Supabase and uses a fallback authorization policy requiring authenticated users. This active pair is not the same as the separate local PostgreSQL branch.
 
-These are different token issuers and login/session contracts. The current Flutter Supabase token provider cannot be treated as compatible with the local JWT backend. Do not disable JWT validation, accept arbitrary tokens, or silently fall back between providers.
+The active API uses Supabase REST/RPC for most operational services. Direct Npgsql selection is present only for equipment faults, support incidents, and manual archive when the `MetraOps` connection string is configured. Other mapped services such as observation submission/review, station directory, registration workflows, station assignments, authority access and station audit are registered to Supabase-backed implementations. Therefore the active Flutter edition is not yet a fully local-PostgreSQL-backed system.
 
-## Role and workspace findings
+The separate `migration/remove-supabase-postgresql` branch instead introduces local JWT issuer `metra-local`, local login/refresh/logout endpoints, and PostgreSQL-backed services. Its `LocalIdentityLifecycleReady` flag is false. Combining that branch with the current Flutter branch without first implementing the matching local-auth contract would break authentication. Do not bypass JWT validation or silently accept tokens from another issuer.
 
-The Flutter role catalog is deliberately fail-closed and describes navigation/capability status; it is not the authorization authority. The backend and database permission checks must remain authoritative.
+## Flutter navigation and role behavior
 
-The catalog currently blocks operational actions for roles whose permissions are not assigned or whose server role code/API contract is not established. It lists limited capabilities for `network_director`, `station_head`, and `system_admin`, while explicitly restricting actions outside their granted station/authority scope.
+The real home screen `flutter-app/lib/features/home/metra_home.dart` loads station capabilities from the API for the selected station and conditionally displays actions such as observation submission/review, registration review, station catalogue review, assignments, station audit and authority access. This is stronger than trusting a role label in the client: the server-provided station capabilities gate the home actions.
 
-This is a useful safety baseline, but it is not yet a completed end-to-end role acceptance test. Each role still needs a verified matrix connecting:
-1. persisted role and scope assignments;
-2. effective server permission decision;
-3. endpoint authorization and station/authority boundary;
-4. Flutter workspace and visible actions;
-5. success, denied, loading, empty, and error states;
-6. audit event and persisted database effect.
+However, `RoleWorkspacesScreen` is an informational catalog/expansion list, not a complete route dispatcher for every role. The capability checks and actual screen routes in `MetraHome` are the operational navigation path. Every route still needs tests with authenticated identities and different station/authority scopes.
 
-## Flutter feature inventory observed in the audited tree
+The role catalog deliberately marks unseeded or unsupported roles as blocked. In particular, the current catalog leaves observer, station_auditor and chief_auditor without active observation permissions; specialist workspaces such as CLIMATOL, AFTN, electronic audit, AI and record matching remain blocked pending server role/permission/API contracts. Do not advertise these as operational until those contracts exist.
 
-The Flutter source includes workspaces/screens for account state, authentication, observations and review, stations, registration and authority administration, station assignments and audit, operations, reports, maintenance/support, AFTN, CLIMATOL, AI, electronic auditing, and record matching.
+## Backend security and persistence observations
 
-File presence and widget tests do not prove that every feature has a working backend contract, real data, persistence, or role access. In particular, the Flutter README itself marks live weather feed, alerts, operational reports, and station selection integration as pending/not fully connected. Several specialist roles are explicitly blocked in the role catalog until server roles, permissions, and APIs exist.
+- The API fallback policy requires authentication.
+- Station-scoped endpoints can use `RequireStationPermission`, which reads the authenticated subject and asks the server-side authorization service; missing configuration returns 503 and denied permissions fail closed.
+- Observation submission validates the payload server-side and applies `observation.create` station permission before calling the atomic idempotent database RPC.
+- Observation review queue checks station permissions for review/approve/return actions before reading the queue.
+- Station audit log requires `users.station.view`.
+- Several registration and authority transitions call privileged database RPCs using server-held credentials. Their correctness depends on the actual deployed SQL function definitions and grants; source code alone does not prove those functions are installed or secure.
+- The station directory reads catalogue records from Supabase/PostgREST. It is not a direct query against the local PostgreSQL instance.
 
-## Local PostgreSQL branch status and limitations
+Potential persistence limitation: manual archive uses an in-memory implementation when `MetraOps` is not configured; that is not durable across API restarts. With `MetraOps`, the Npgsql path is selected, but its table deployment still needs the separately approved migration and runtime verification.
 
-The inspected local branch contains local PostgreSQL schema scripts `000` through `009`, local Npgsql services, local JWT validation, and local authentication endpoints. Its readiness gate is intentionally disabled while the identity lifecycle is incomplete.
+## Database verification boundary
 
-The local database scripts have not been applied or queried against the user's actual Windows PostgreSQL instance in this audit. No claim is made that the user's database exists, that all migrations have been applied, or that operational rows and indexes are present. Schema changes and migration execution remain outside this audit.
+This audit inspected repository code and CI only. It did not connect to the user's Windows PostgreSQL 17 instance, run `psql`, apply migrations, inspect live table counts, run EXPLAIN, or execute production data queries. No claim is made that the user's local database exists, is populated, or has all required objects. The active branch's operational source of truth is predominantly Supabase, with limited optional Npgsql services.
 
-## Required sequence before calling the Flutter edition operational
+Database verification still required:
+1. inventory all tables, views, indexes, constraints, functions/RPCs, grants and RLS policies from the actual target database;
+2. compare deployed objects with checked-in migrations and SQL contracts;
+3. verify role/permission seed rows and active time-bounded station/authority assignments;
+4. execute parameterized read/write paths in an isolated test database;
+5. verify idempotency, transaction rollback, audit records, concurrency and cross-station denial;
+6. verify API readiness against the actual configured dependencies.
 
-1. Select and document one canonical backend branch and API/authentication contract. Do not merge branches blindly.
-2. Complete local identity provisioning, first-admin bootstrap with an approved secure procedure, account activation/deactivation, password recovery, refresh rotation, logout/revocation, and audit coverage. Keep readiness fail-closed until then.
-3. Implement the matching Flutter local-auth client and secure token/session storage, including login, refresh, logout, expired-token handling, password recovery, and account access context.
-4. Generate an API contract inventory from the actual mapped endpoints and compare every Flutter request/response model to it.
-5. Build role acceptance tests from the database permission seed and server authorization rules, including cross-station and cross-authority denial tests.
-6. Run backend unit/integration tests against an isolated PostgreSQL test database, apply only approved migrations there, and verify real parameterized SELECT/INSERT/UPDATE paths and audit records.
-7. Verify each Flutter workflow end-to-end against the local API and PostgreSQL: observation submission, review/return/resubmit, station catalogue review, registration lifecycle, assignments, authority access, audit, reports, maintenance, support, and any specialist module that is enabled.
-8. Add a release build with production signing handled outside source control, install it on a real Android device, and run smoke tests with configured API/database services.
+Do not apply or alter migrations, RLS, RPCs, schema or production data without explicit approval.
+
+## End-to-end acceptance matrix still required
+
+For each role and each allowed station/authority scope, verify:
+1. sign-in, account lifecycle and access context;
+2. role and active assignment read from persisted server records;
+3. effective server permission response;
+4. visible Flutter home actions and destination screens;
+5. request/response contract for each screen action;
+6. success, empty, loading, validation, expired-session, denied and unavailable states;
+7. database persistence, idempotency and audit trail;
+8. denial when the same user targets a different station or authority.
+
+Prioritize observation draft/create/submit/review/return/resubmit; registration request/station approval/system approval; station catalogue review; assignments; authority membership/grants; station audit; faults/support; and manual archive. Treat reports, live feeds/alerts, CLIMATOL, AFTN, AI image analysis, electronic audit and record-image matching as unverified until their real data contracts and end-to-end tests pass.
+
+## Required next sequence
+
+1. Finish/diagnose current Android debug CI build and obtain the artifact.
+2. Select the intended deployment target explicitly: current Supabase-backed API or local PostgreSQL API. Do not mix their auth contracts.
+3. For local PostgreSQL, finish secure identity lifecycle and matching Flutter local-auth/session handling before switching providers.
+4. Inventory every mapped endpoint and compare it with Flutter API client calls and response models.
+5. Add integration tests against disposable PostgreSQL/Supabase test environments, including role-scope negative tests.
+6. Verify every role's actual Flutter screen/action path against effective server permissions.
+7. Build and sign a release outside source control, install on a real Android device, and run configured end-to-end smoke tests.
 
 ## Explicit non-claims
 
 - No branch merge was performed.
-- No database schema, migration, RLS, RPC, or production data was changed.
-- No real local PostgreSQL connection or query was executed.
+- No database schema, migration, RLS, RPC or production data was changed.
+- No live local PostgreSQL connection/query was executed.
 - No production-signed APK was produced or verified.
-- No feature is declared complete solely because its screen or test file exists.
+- No feature is declared complete solely because a screen, endpoint or test file exists.
