@@ -25,7 +25,6 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReview
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationReviewService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationSubmissionService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationUserDirectoryService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
 
@@ -37,7 +36,7 @@ builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirecto
 builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
 builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
-builder.Services.AddScoped<IStationAuditService, SupabaseStationAuditService>();
+builder.Services.AddScoped<IStationAuditService, LocalPostgresStationAuditService>();
 builder.Services.AddScoped<IRegistrationSubmissionService, SupabaseRegistrationSubmissionService>();
 builder.Services.AddScoped<IRegistrationReviewService, SupabaseRegistrationReviewService>();
 builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
