@@ -375,4 +375,48 @@ void main() {
     client.close();
   });
 
+
+  test('station capabilities reject a response for a different station scope', () async {
+    final otherStationId = '33333333-3333-4333-8333-333333333333';
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'capability-token',
+      client: MockClient((_) async => http.Response(
+        jsonEncode({
+          'stationId': otherStationId,
+          'capabilities': {'observation.create': true},
+        }),
+        200,
+      )),
+    );
+
+    await expectLater(
+      client.getStationCapabilities(stationId),
+      throwsA(isA<FormatException>()),
+    );
+    client.close();
+  });
+
+  test('authority capabilities reject a response for a different authority scope', () async {
+    const authorityId = '44444444-4444-4444-8444-444444444444';
+    const otherAuthorityId = '55555555-5555-4555-8555-555555555555';
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'capability-token',
+      client: MockClient((_) async => http.Response(
+        jsonEncode({
+          'authorityId': otherAuthorityId,
+          'capabilities': {'authority.access.review': true},
+        }),
+        200,
+      )),
+    );
+
+    await expectLater(
+      client.getAuthorityCapabilities(authorityId),
+      throwsA(isA<FormatException>()),
+    );
+    client.close();
+  });
+
 }
