@@ -3,6 +3,7 @@ import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../forecast_centres/forecast_centre_screen.dart';
+import '../authorities/authority_access_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -30,6 +31,7 @@ class _MetraHomeState extends State<MetraHome> {
         ? const _InformationPage(icon: Icons.fact_check_outlined, title: 'مراجعة الرصدات',
             message: 'اختر محطة أولاً من دليل المحطات. سيطبّق الخادم صلاحيات حسابك على المحطة والعمليات المتاحة.')
         : ObservationReviewScreen(api: widget.api, stationId: _selectedStationId!),
+      AuthorityAccessScreen(api: widget.api),
       const _InformationPage(icon: Icons.analytics_outlined, title: 'التقارير والتحليلات',
         message: 'التقارير التشغيلية غير مفعلة حتى ربط مصدر موثق للرصدات المعتمدة.'),
       _InformationPage(icon: Icons.settings_outlined, title: 'إعدادات الحساب',
@@ -45,15 +47,16 @@ class _MetraHomeState extends State<MetraHome> {
       body: MetraAdaptiveNavigation(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
-        child: IndexedStack(index: _index, children: pages),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'المحطات'),
           NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'مراكز التنبؤ'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الرصد'),
+          NavigationDestination(icon: Icon(Icons.account_balance_outlined), selectedIcon: Icon(Icons.account_balance), label: 'السلطات'),
           NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'التقارير'),
           NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'الإعدادات'),
         ],
+        child: IndexedStack(index: _index, children: pages),
       ),
     ));
   }
