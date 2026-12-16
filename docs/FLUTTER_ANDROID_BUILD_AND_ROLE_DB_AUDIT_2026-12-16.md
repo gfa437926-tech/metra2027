@@ -88,3 +88,11 @@ The APK is a runnable debug package, but the evidence does not establish complet
 ## Updated release decision
 
 The APK and CI build remain successful. Role-specific screen visibility is **not complete**. API-side permission enforcement is documented, but UI navigation is currently a fixed menu and must be wired to server-authored effective permissions before claiming role journeys are complete.
+
+## APK configuration gate
+
+- The CI build command currently invokes `flutter build apk --debug` without `--dart-define` values.
+- `main.dart` displays `MetraConfigurationScreen` unless both `METRA_SUPABASE_URL`, `METRA_SUPABASE_PUBLISHABLE_KEY`, and a valid `METRA_API_BASE_URL` are supplied at build time.
+- Therefore the verified APK is a valid Android package and a useful installation/build smoke artifact, but it is **not preconfigured for sign-in or live API use**. It opens the configuration gate until deployment-specific values are provided.
+- The CI artifact has been renamed to `metra-flutter-android-debug-config-shell` so its unconfigured status is explicit.
+- No endpoint, Supabase project, publishable key, production secret or local database connection string was invented or embedded in the APK.
