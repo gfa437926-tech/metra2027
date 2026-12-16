@@ -54,7 +54,7 @@ The following API services have PostgreSQL implementations registered on the mig
 - observation draft/submission, review decision, and submitted queue;
 - station audit read model.
 
-Station assignment, registration, authority-access, and station-user directory also have local PostgreSQL service implementations registered in the API. Local credential/session storage is now defined, but token issuance, refresh rotation, account provisioning, and account-state enforcement are not yet wired into the API; readiness deliberately remains closed.
+Station assignment, registration, authority-access, and station-user directory also have local PostgreSQL service implementations registered in the API. Local credential/session storage, login, refresh rotation, logout, and account-state enforcement are wired into the API. First-administrator bootstrap and verified password recovery remain incomplete; readiness deliberately remains closed. The authenticated account access-context endpoint returns only active, approved, time-valid authority/station scopes and permission grants.
 
 ## SQL file order
 
@@ -65,4 +65,4 @@ Station assignment, registration, authority-access, and station-user directory a
 - `001_verify_metra_local_schema.sql` and `003_verify_operational_baseline.sql`: read-only schema checks.
 - `006_registration_review_smoke.sql`: transactional registration workflow smoke test.
 - `007_station_catalogue_review.sql`: authority-scoped station catalogue review transaction.
-- `008_local_identity_schema.sql`: METRA credential, refresh-session, and append-only authentication audit storage (schema only; no accounts are provisioned).
+- `008_local_identity_schema.sql`: METRA credential, refresh-session, and append-only authentication audit storage (no accounts are provisioned).\n- `009_account_access_context.sql`: server-only read model for the authenticated user's effective authority/station scopes; execution is restricted to `metra_local_api`.
