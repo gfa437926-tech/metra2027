@@ -287,33 +287,33 @@ class MetraConfigurationScreen extends StatelessWidget {
             padding: const EdgeInsets.all(28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: const Card(
+              child: Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.settings_suggest_outlined, size: 48),
-                      const SizedBox(height: 16),
-                      const Text(
+                      Icon(Icons.settings_suggest_outlined, size: 48),
+                      SizedBox(height: 16),
+                      Text(
                         'إعداد تطبيق METRA 2027',
                         style: TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
+                      SizedBox(height: 12),
+                      Text(
                         'لا يمكن تشغيل التطبيق قبل ضبط عنوان خادم METRA عبر HTTPS.',
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
+                      SizedBox(height: 12),
+                      Text(
                         'الإعداد المطلوب:\n• METRA_API_BASE_URL',
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 16),
-                      const Text(
+                      SizedBox(height: 16),
+                      Text(
                         'استخدم عنوان API الحقيقي المنشور عبر HTTPS، دون إضافة /api/v1. لا تضع أي مفاتيح سرية داخل تطبيق الهاتف.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
