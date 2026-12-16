@@ -43,10 +43,11 @@ class MetraLocalAuthService {
 
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
 
-  MetraApiClient createApiClient() => MetraApiClient(
+  MetraApiClient createApiClient({http.Client? client}) => MetraApiClient(
         baseUrl: _baseUri?.toString() ?? '',
         accessTokenProvider: accessToken,
         onUnauthorized: refreshAccessToken,
+        client: client,
       );
 
   Future<MetraAuthSession> signIn({
