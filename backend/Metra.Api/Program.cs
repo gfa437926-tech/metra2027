@@ -22,7 +22,6 @@ static void AddBoundedSupabaseClient(IServiceCollection services, string name) =
     services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
 
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReviewService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
 
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
@@ -30,7 +29,7 @@ builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservation
 builder.Services.AddScoped<IObservationQueueService, LocalPostgresObservationQueueService>();
 builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirectoryService>();
 builder.Services.AddScoped<IStationAssignmentService, LocalPostgresStationAssignmentService>();
-builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
+builder.Services.AddScoped<IAuthorityAccessService, LocalPostgresAuthorityAccessService>();
 builder.Services.AddScoped<IStationUserDirectoryService, LocalPostgresStationUserDirectoryService>();
 builder.Services.AddScoped<IStationAuditService, LocalPostgresStationAuditService>();
 builder.Services.AddScoped<IRegistrationSubmissionService, LocalPostgresRegistrationSubmissionService>();
