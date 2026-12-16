@@ -71,6 +71,23 @@ until the full lifecycle and provisioning path are implemented and tested.
 - Password changes, credential disablement, account suspension, and account
   disablement must revoke all active refresh sessions in the same transaction.
 
+## Unresolved product/deployment decisions
+
+- The current Angular signup flow can require email confirmation before the
+  user continues to the profile/registration step. The repository does not yet
+  define a local email delivery provider or SMTP contract. Do not claim email
+  verification is preserved until a supported delivery method is selected and
+  tested. If the intended trial mode deliberately replaces email confirmation
+  with manual institutional verification, document that behavior change and
+  keep the account pending until the two-stage approval completes.
+- The first system administrator bootstrap must be performed through a
+  one-time, local-only, auditable process. No initial administrator password,
+  token, or bootstrap secret may be committed to source control or written to
+  SQL seed files. The process must be disabled permanently after first use.
+- Password reset must have a real delivery/verification path. Until one is
+  configured, expose administrator-assisted reset rather than a nonfunctional
+  "forgot password" endpoint.
+
 ## Endpoint and client migration gate
 
 Before changing Flutter or Angular, implement and integration-test the API
