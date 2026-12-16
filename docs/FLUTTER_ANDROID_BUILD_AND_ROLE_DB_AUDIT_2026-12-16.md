@@ -125,7 +125,7 @@ Verification:
 - A follow-up commit removes a compiler warning in the test authentication scheme. The backend workflow is re-running on that commit.
 
 Remaining authorization limitation:
-- The current capability endpoint only covers the ten existing documented station permission codes. It does not yet model authority-wide capabilities, reports, maintenance, AFTN, AI, Climatol, image uploads, OCR, or audit-case decisions. Those modules remain hidden/unavailable rather than receiving speculative permissions.
+- The current capability endpoint only covers the ten existing documented station permission codes, including two owner-authority scoped capabilities. It does not yet model authority-wide capabilities, reports, maintenance, AFTN, AI, Climatol, image uploads, OCR, or audit-case decisions. Those modules remain hidden/unavailable rather than receiving speculative permissions.
 - This endpoint is a navigation hint and does not replace authorization checks on each protected operation.
 
 ### Role-level observation workflow refinement
@@ -135,3 +135,11 @@ Remaining authorization limitation:
 - Approve and return buttons are independently shown only when the corresponding `observation.approve` or `observation.return_for_correction` capability is true. The action handlers also refuse to initiate those calls when the corresponding capability is absent; the API remains authoritative.
 - Added widget tests for review-only (read-only queue), approve-only (approve button without return), and submit-only (own returned observations and resubmission).
 - This improves the observer, station auditor and chief auditor journeys at the UI layer, but it does not replace authenticated live-user acceptance tests. The station-head/system-admin registration and user-management journeys, network catalogue-review UI, and authority-wide permissions still need separate role-specific screens and tests.
+
+### Additional role-specific screens wired to capabilities
+
+- `registrations.station.approve` and `registrations.system.approve` now expose the registration review screen only for the permitted stage. A station-only reviewer cannot toggle into the system queue; a system-only reviewer opens directly at the system stage. The decision buttons and audit link are limited to the permitted stage.
+- `users.station.manage` together with `users.station.view` exposes station assignment management; `users.station.view` exposes the station audit log. Both remain station-scoped and server-authorized.
+- `stations.catalogue.review` is evaluated through the owner-authority authorization RPC (matching the backend endpoint's actual guard), not the ordinary station permission RPC. The Flutter catalogue-review workspace lists only pending catalogue entries and sends the existing `expectedStatus=pending` decision contract with a reason.
+- Added Flutter tests for station catalogue review API validation and the catalogue review screen's decision flow, plus registration-stage visibility tests.
+- These additions complete more of the station-head, system-admin and network-director navigation paths, but authority-wide membership/grant management and specialist modules still need their own server-authored capability contract and tests.
