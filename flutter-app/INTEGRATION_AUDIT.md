@@ -295,3 +295,29 @@ Backend CI run [49897442116](https://github.com/gfa437926-tech/metra2027/actions
 ### Integration decision
 
 Do not merge either candidate branch wholesale. The safe implementation sequence is to reconcile the backend local-auth/service implementation with the canonical Flutter client contract, add the missing first-administrator provisioning and password-recovery lifecycle, then run one same-commit CI matrix that builds Flutter and tests the local API against a disposable PostgreSQL 17 database. Only after that should a documented, operator-approved bootstrap be run against the user's exact `127.0.0.1:5432/metra_local` instance. No user database was accessed or modified during this review.
+
+## Superseding Android CI verification — 2026-12-17
+
+This section supersedes earlier Android packaging snapshots in this audit.
+
+Client CI run [49932006734](https://github.com/gfa437926-tech/metra2027/actions/runs/49932006734) completed successfully on branch `work/flutter-canonical-consolidation`, commit `25528c3f8dbf2548696453dc86560163f1f962c8`.
+
+Verified job and step outcomes:
+- Flutter dependency resolution: passed.
+- `flutter analyze`: passed.
+- `flutter test --concurrency=1`: passed.
+- Android Gradle dependency cache: passed.
+- Android SDK license acceptance and bounded NDK installation/retry step: passed.
+- Android Debug APK build and artifact upload: passed.
+- Android Pilot Release APK build and artifact upload: passed.
+- Angular build: skipped intentionally.
+
+The workflow fix in commit `25528c3f8dbf2548696453dc86560163f1f962c8` explicitly accepts Android SDK licenses and bounds NDK installation with a timeout while retaining retry handling. This resolves the observed CI provisioning hang; it does not change the app's authentication or database integration.
+
+Artifacts from this exact run:
+- Pilot Release artifact ID `17061336715`, archive size 23,257,711 bytes, archive SHA-256 `da199b21fec0963096bd4507009c15de0cdd08322d35f85861f9af0bfbc5cf51`. Extracted APK: 49,332,103 bytes, SHA-256 `a45a56e7b77b299b2b20a02dbc06814a182fea68fdae04f7dde736357614a003`.
+- Debug artifact ID `17060162788`, archive size 81,134,264 bytes, archive SHA-256 `78c6608729b18df92bb04797225a5b4df37b1ad4f70ea59995c4c54a52d6d7c9`. Extracted APK: 162,050,340 bytes, SHA-256 `148fd1bf7c356601f2b04a989544f8bf119c08bad2d499fa283629d5e025f286`.
+
+Both extracted APKs were checked as Android packages and passed ZIP integrity verification. The Pilot Release APK is signed using the repository's debug signing configuration for internal pilot installation only; it is not production/store signed. Artifact packaging does not prove installation, authenticated operation, or real-device acceptance.
+
+The Flutter source and integration limitations described in the preceding sections remain unchanged: canonical source is `flutter-app/`; the active branch still uses Supabase authentication and Supabase-backed operational services; complete local PostgreSQL integration, first-administrator provisioning, password recovery, per-role authenticated end-to-end coverage, actual target-database inventory/read-write verification, and production signing/device acceptance remain open. No merge, database mutation, migration application, RLS/RPC/grant change, or production-data operation was performed for this CI refresh.
