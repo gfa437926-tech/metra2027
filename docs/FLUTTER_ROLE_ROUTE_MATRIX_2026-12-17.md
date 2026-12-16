@@ -61,6 +61,12 @@ The current Client CI run for the station-head/system-admin route tests is [4992
 
 ## Database and deployment boundary
 
-The repository contains the numbered `database/migrations/003..029` stream and a separate `supabase/migrations/` stream. The previously inspected active connected Supabase project recorded only legacy fieldclimate/classic-view migrations and did not establish deployment of the current role/authority schema. The migration runner inspected in the repository applies `supabase/migrations/*.sql`, not the separate numbered `database/migrations/003..029` stream. Therefore a passing disposable-PostgreSQL CI job must not be described as proof that the intended hosted database contains every METRA2027 table, RPC, grant, RLS policy or row.
+The repository contains the numbered `database/migrations/003..029` stream and a separate `supabase/migrations/` stream. The previously inspected active connected Supabase project recorded only legacy fieldclimate/classic-view migrations and did not establish deployment of the current role/authority schema.
+
+The current `.github/workflows/backend-ci.yml` has two distinct limits:
+- Its disposable PostgreSQL job bootstraps an operations test schema and applies five named `supabase/migrations/20261107030000...` through `20261108020000...` operations migrations, then checks operations-role grants and station isolation.
+- Its backend build job runs shell/static SQL-contract checks for the numbered role/authority migration family, .NET build/tests, and container liveness/readiness. It does **not** apply all `database/migrations/003..029` to a disposable database as an integrated schema test.
+
+The numbered role/authority migration stream is separate from the Supabase CLI migration stream. Thus neither the current CI job nor a green API build proves that the intended hosted database contains every METRA2027 role table, permission row, RPC, grant, RLS policy or operational record. A full migration bootstrap/upgrade test against a disposable baseline schema and a separately verified live-target inventory remain required.
 
 No production migration, table, RLS policy, RPC, grant, row, or database secret was changed during this audit. No branch merge was performed.
