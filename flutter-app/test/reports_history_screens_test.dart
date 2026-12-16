@@ -102,6 +102,8 @@ void main() {
       home: ManualArchiveScreen(api: api, stationId: stationId),
     ));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
 
     expect(find.text('فترة التقرير بالتاريخ UTC'), findsOneWidget);
     expect(find.text('يومي'), findsOneWidget);
@@ -293,6 +295,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ObservationHistoryScreen(api: api, stationId: stationId),
     ));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
 
     expect(find.text('سجل النشرات المتاح'), findsOneWidget);
