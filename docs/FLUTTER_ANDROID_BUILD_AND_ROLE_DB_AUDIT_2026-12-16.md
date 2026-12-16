@@ -81,7 +81,7 @@ The APK is a runnable debug package, but the evidence does not establish complet
 - `MetraAuthGate` authenticates with Supabase and checks `GET /api/v1/account/registration-status`; an active account is then passed to `MetraHome`.
 - The active account gate does not load an effective-permissions/capabilities document for the signed-in user.
 - `MetraHome` builds a fixed `_MoreMenuPage` containing observation review, operations, phenomena, registration, daily entry, status, reports, electronic auditor, specialist shells, AI, Climatol, role catalogue, authority access, AFTN, record matching and account settings. These entries are not filtered by server-returned role/permission data.
-- The role workspace catalogue itself is informational and explicitly does not grant access. It shows all 15 workspace cards to any user who opens it.
+- The role workspace catalogue itself is informational and explicitly does not grant access. It shows all 21 workspace cards to any user who opens it.
 - Backend authorization remains the security boundary for protected API calls, so this is not evidence that a user can successfully perform every operation. It is, however, a confirmed role-specific screen-visibility/usability gap: a user can be shown screens they cannot use, and some shells are intentionally non-operational.
 - No effective-capabilities endpoint or equivalent role-to-navigation integration was found in `MetraApiClient` during this audit. A safe implementation requires a server-authored capabilities response scoped to the authenticated user and station, then UI filtering from that response. Do not infer permissions from a client-side role label or hard-code a broader allow-list.
 
