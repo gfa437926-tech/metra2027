@@ -47,7 +47,7 @@ The API connection guard accepts loopback hosts only and requires database `metr
 ## Current implementation coverage
 
 The following API services have PostgreSQL implementations registered on the migration branch:
-- station catalogue read;
+- station catalogue read and transactional catalogue review;
 - station permission predicates;
 - observation draft/submission, review decision, and submitted queue;
 - station audit read model.
@@ -61,4 +61,4 @@ Station assignment, registration, authority-access, station-user directory, stat
 - `004_seed_role_permissions.sql`: reviewed role-to-permission mappings only; does not grant a permission to a user.
 - `005_registration_workflow.sql`: local registration, station assignment, and authority access workflow functions.
 - `001_verify_metra_local_schema.sql` and `003_verify_operational_baseline.sql`: read-only schema checks.
-- `006_registration_review_smoke.sql`: transactional registration workflow smoke test.
+- `006_registration_review_smoke.sql`: transactional registration workflow smoke test.\n- `007_station_catalogue_review.sql`: authority-scoped station catalogue review transaction.
