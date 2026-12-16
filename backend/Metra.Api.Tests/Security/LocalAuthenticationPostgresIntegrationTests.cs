@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Xunit;
 
@@ -108,6 +109,7 @@ public sealed class LocalAuthenticationPostgresIntegrationTests
     private WebApplicationFactory<Program> CreateFactory()
     {
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
@@ -115,7 +117,13 @@ public sealed class LocalAuthenticationPostgresIntegrationTests
                     ["Authentication:SigningKey"] = SigningKey,
                     ["Authentication:Audience"] = "metra-api",
                     ["ConnectionStrings:MetraLocal"] = _connectionString
-                })));
+                }));
+            builder.ConfigureLogging(logging =>
+            {
+                logging.AddConsole();
+                logging.SetMinimumLevel(LogLevel.Debug);
+            });
+        });
 
         var configuration = factory.Services.GetRequiredService<IConfiguration>();
         Assert.Equal("MetraLocal", configuration["Authentication:Provider"]);
