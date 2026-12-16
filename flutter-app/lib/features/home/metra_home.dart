@@ -50,7 +50,7 @@ class _MetraHomeState extends State<MetraHome> {
   }
 
   Widget _permissionGate({
-    required String permissionCode,
+    required List<String> anyPermissionCodes,
     required String title,
     required Widget child,
   }) {
@@ -72,11 +72,11 @@ class _MetraHomeState extends State<MetraHome> {
         message: 'لم يتمكن التطبيق من جلب صلاحيات المحطة من الخادم. أُخفيت الوظيفة احترازياً؛ أعد اختيار المحطة أو تحقق من الاتصال.',
       );
     }
-    if (!capabilities.allows(permissionCode)) {
+    if (!anyPermissionCodes.any(capabilities.allows)) {
       return _InformationPage(
         icon: Icons.lock_outline,
         title: 'لا توجد صلاحية لهذه الوظيفة',
-        message: 'لم يمنح الخادم حسابك صلاحية $permissionCode على المحطة المحددة.',
+        message: 'لم يمنح الخادم حسابك أياً من الصلاحيات المطلوبة لهذه الوظيفة على المحطة المحددة.',
       );
     }
     return child;
@@ -105,12 +105,16 @@ class _MetraHomeState extends State<MetraHome> {
       ),
 
       _permissionGate(
-        permissionCode: 'observation.review',
+        anyPermissionCodes: const [
+          'observation.review',
+          'observation.approve',
+          'observation.return_for_correction',
+        ],
         title: 'مراجعة الرصدات',
         child: ObservationReviewScreen(api: widget.api, stationId: _selectedStationId ?? ''),
       ),
       _permissionGate(
-        permissionCode: 'observation.create',
+        anyPermissionCodes: const ['observation.create'],
         title: 'إدخال نشرة',
         child: ObservationSubmitScreen(api: widget.api, stationId: _selectedStationId ?? ''),
       ),
