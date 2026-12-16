@@ -50,6 +50,77 @@ void main() {
     client.close();
   });
 
+  test('station registration queue parses the documented nested read model', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'station-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode([
+          {
+            'id': 'request-1',
+            'user_id': 'user-1',
+            'requested_station_id': 'station-uuid',
+            'requested_role_code': 'observer',
+            'status': 'pending_station_approval',
+            'phone_snapshot': '+000000000',
+            'submitted_at': '2026-12-16T10:00:00Z',
+            'metra_user_profiles': {
+              'first_name': 'أحمد',
+              'father_name': 'محمد',
+              'last_name': 'علي',
+            },
+            'metra_role_catalogue': {
+              'name_ar': 'راصد',
+              'name_en': 'Observer',
+            },
+            'station_catalogue': {
+              'name_ar': 'محطة الاختبار',
+              'name_en': 'Test station',
+              'local_station_code': 'ST-001',
+            },
+          },
+        ]), 200);
+      }),
+    );
+
+    final rows = await client.getStationRegistrationRequests('station-uuid');
+
+    expect(captured.method, 'GET');
+    expect(captured.url.path,
+      '/api/v1/stations/station-uuid/registration-requests');
+    expect(captured.url.queryParameters['limit'], '50');
+    expect(captured.headers['authorization'], 'Bearer station-token');
+    expect(rows.single['status'], 'pending_station_approval');
+    expect((rows.single['metra_user_profiles'] as Map)['first_name'], 'أحمد');
+    expect((rows.single['metra_role_catalogue'] as Map)['name_ar'], 'راصد');
+    expect((rows.single['station_catalogue'] as Map)['local_station_code'], 'ST-001');
+    client.close();
+  });
+
+  test('registration queue rejects invalid station or limit without request', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'station-token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('[]', 200);
+      }),
+    );
+    await expectLater(
+      client.getStationRegistrationRequests('', limit: 20),
+      throwsA(isA<MetraApiException>()),
+    );
+    await expectLater(
+      client.getStationRegistrationRequests('station-uuid', limit: 101),
+      throwsA(isA<MetraApiException>()),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
   test('station registration decision uses the approved endpoint contract', () async {
     late http.Request captured;
     final client = MetraApiClient(
