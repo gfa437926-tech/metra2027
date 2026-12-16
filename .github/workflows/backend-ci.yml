@@ -16,6 +16,8 @@ on:
     paths:
       - "backend/**"
       - "database/migrations/**"
+      - "database/local/**"
+      - "scripts/local-postgres/**"
       - "database/tests/**"
       - "docs/security/**"
       - ".github/workflows/backend-ci.yml"
