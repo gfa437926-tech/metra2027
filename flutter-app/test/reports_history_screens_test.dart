@@ -107,7 +107,9 @@ void main() {
 
     expect(find.text('فترة التقرير بالتاريخ UTC'), findsOneWidget);
     expect(find.text('يومي'), findsOneWidget);
-    expect(find.textContaining('المسجّل: 77777777-7777-4777-8777-777777777777'), findsOneWidget);
+    final registeredBy = find.textContaining('المسجّل: 77777777-7777-4777-8777-777777777777');
+    await tester.scrollUntilVisible(registeredBy, 250, scrollable: find.byType(Scrollable).first);
+    expect(registeredBy, findsOneWidget);
     expect(find.textContaining('ملاحظة: تم التحقق من النسخة الورقية'), findsOneWidget);
     expect(find.textContaining('من: '), findsOneWidget);
     expect(find.textContaining('إلى: '), findsOneWidget);
@@ -301,6 +303,8 @@ void main() {
 
     expect(find.text('سجل النشرات المتاح'), findsOneWidget);
     expect(find.text('لا تملك صلاحية قراءة طوابير هذه المحطة.'), findsNothing);
+    final scopeNotice = find.text('نطاق السجل');
+    await tester.ensureVisible(scopeNotice);
     expect(find.textContaining('تعذر تحميل طابور المراجعة بسبب نطاق الصلاحية الحالي.'), findsOneWidget);
     expect(find.text('نشرة يومية'), findsOneWidget);
     api.close();
