@@ -32,7 +32,7 @@ Presence of a feature folder or screen is not proof of an end-to-end feature. Th
 
 ## Role and permission traceability
 
-The role workspace catalogue contains 15 workspace codes. It explicitly says it is a navigation/status catalogue and that the server remains the source of truth for permissions. Several listed workspace codes are product workspaces, not permissions proven to exist in the backend allow-list.
+The role workspace catalogue contains 21 workspace codes. It explicitly says it is a navigation/status catalogue and that the server remains the source of truth for permissions. Several listed workspace codes are product workspaces, not permissions proven to exist in the backend allow-list.
 
 The checked server role policy currently documents these operational mappings:
 
