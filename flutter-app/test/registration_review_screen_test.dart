@@ -84,7 +84,7 @@ void main() {
       client: client,
     );
     await tester.pumpWidget(MaterialApp(
-      home: RegistrationReviewScreen(api: api, stationId: 'station-2'),
+      home: RegistrationReviewScreen(api: api, stationId: 'station-2', allowSystemStage: true),
     ));
     await tester.pumpAndSettle();
 
