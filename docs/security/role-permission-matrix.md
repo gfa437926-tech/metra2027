@@ -1,27 +1,46 @@
 # METRA role-to-permission policy
 
-This document records the initial conservative allow-list in
-`public.metra_role_permissions`. The database mapping is an additional
-requirement: a user must also have an active account, approved authority
-membership, approved station assignment, an approved unrevoked time-valid
-individual permission grant, and an approved, active, non-demo station.
+This document distinguishes the intended institutional role policy from the
+permissions actually seeded in the checked-in local PostgreSQL baseline.
+**The database seed is authoritative for runtime authorization.**
 
-## Observation permissions
+## Actual seeded allow-list
 
-| Role | Permission codes |
+The current `database/local/004_seed_role_permissions.sql` seeds only these
+role-to-permission mappings:
+
+| Role | Permissions actually seeded |
 |---|---|
-| `observer` | `observation.create`, `observation.edit_own_draft`, `observation.submit` |
-| `station_head` | `observation.review`, `observation.return_for_correction`, `registrations.station.approve`, `users.station.view`, `users.station.manage` |
-| `station_auditor` | `observation.review`, `observation.return_for_correction` |
-| `chief_auditor` | `observation.approve`, `observation.return_for_correction` |
-| `network_director` | No observation permission assigned; `stations.catalogue.review` for station catalogue review |
-| `statistics_director` | No observation permission assigned |
-| `aftn_operator` | No observation permission assigned |
-| `system_admin` | No observation permission assigned; `registrations.system.approve` for second-stage registration approval; `users.station.view`, `users.station.manage` for station-scoped staff directory and limited assignments |
+| `station_head` | `registrations.station.approve`, `users.station.view`, `users.station.manage` |
+| `network_director` | `stations.catalogue.review` |
+| `system_admin` | `registrations.system.approve`, `users.station.view`, `users.station.manage`, `authority.access.review`, `authority.access.revoke` |
+| `observer` | None |
+| `station_auditor` | None |
+| `chief_auditor` | None |
+| `statistics_director` | None |
+| `aftn_operator` | None |
 
-This is deliberately not a global administrator bypass. Additional
-permissions must be reviewed against the role's approved responsibilities
-before being added through a versioned database migration.
+## Critical observation-workflow gap
+
+The role descriptions below and earlier product requirements mention proposed
+observation permissions such as `observation.create`,
+`observation.edit_own_draft`, `observation.submit`,
+`observation.review`, `observation.return_for_correction`, and
+`observation.approve`. However, the checked-in local seed explicitly states
+that observation permission mappings are intentionally not seeded because no
+approved role-to-observation mapping exists in the checked-in source.
+
+Consequently, although Flutter screens and API routes for observation capture
+and review exist, the local PostgreSQL authorization predicate will deny these
+operations until a reviewed policy decision and versioned migration add the
+specific role mappings and required individual permission grants. Do not
+describe observer submission or auditor review as operational before that
+migration and its positive/negative authorization tests pass.
+
+Every operation additionally requires an active account, approved authority
+membership, approved current station assignment, an approved unrevoked
+time-valid individual permission grant, and an approved, active, non-demo
+station. No role receives a global bypass.
 
 ## Station audit log
 
