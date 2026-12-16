@@ -21,7 +21,6 @@ builder.Services.AddProblemDetails();
 static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
     services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
 
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReviewService));
 
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
@@ -34,7 +33,7 @@ builder.Services.AddScoped<IStationUserDirectoryService, LocalPostgresStationUse
 builder.Services.AddScoped<IStationAuditService, LocalPostgresStationAuditService>();
 builder.Services.AddScoped<IRegistrationSubmissionService, LocalPostgresRegistrationSubmissionService>();
 builder.Services.AddScoped<IRegistrationReviewService, LocalPostgresRegistrationReviewService>();
-builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
+builder.Services.AddScoped<IStationCatalogueReviewService, LocalPostgresStationCatalogueReviewService>();
 builder.Services.AddOpenApi();
 
 builder.Services
