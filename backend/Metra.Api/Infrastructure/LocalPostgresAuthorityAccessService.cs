@@ -60,7 +60,8 @@ public sealed class LocalPostgresAuthorityAccessService : IAuthorityAccessServic
                         command.Parameters.AddWithValue("authority_id", GuidValue(json, "p_authority_id"));
                         command.Parameters.AddWithValue("actor_user_id", GuidValue(json, "p_actor_user_id"));
                     }, cancellationToken),
-                _ => Task.FromResult(new AuthorityAccessRpcOutcome(false, false, null, null))
+                // Unsupported operation: service is configured, but no SQL is executed.
+                _ => Task.FromResult(new AuthorityAccessRpcOutcome(true, false, null, null))
             };
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException
