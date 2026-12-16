@@ -1,8 +1,6 @@
 # METRA Local Identity Lifecycle — Implementation Contract
 
-Status: design constraints for the remaining local-authentication work. This
-document does not claim that login, token issuance, refresh, logout, password
-reset, or first-administrator provisioning is implemented.
+Status: partially implemented. The API now has local password sign-in, refresh-token rotation, and authenticated logout endpoints in `LocalAuthenticationEndpoints.cs`. Safe first-administrator provisioning, credential lifecycle/recovery, operational end-to-end verification, and client migration are still required. This document is the acceptance contract, not a declaration of production readiness.
 
 ## Authority and identity
 
@@ -90,6 +88,29 @@ until the full lifecycle and provisioning path are implemented and tested.
   configured, expose administrator-assisted reset rather than a nonfunctional
   "forgot password" endpoint.
 
+## Implemented API slice
+
+The current branch maps these routes from `LocalAuthenticationEndpoints`:
+
+- `POST /api/v1/auth/login`: verifies PBKDF2-SHA256 credentials, requires an
+  enabled credential and `account_state='active'`, applies a bounded
+  five-failure/15-minute lockout, records an audit event, and issues a
+  ten-minute access token plus a 30-day opaque refresh token.
+- `POST /api/v1/auth/refresh`: locks the stored refresh-session row,
+  validates account state and expiry, inserts a replacement session, revokes
+  the prior session, and links the replacement in one PostgreSQL transaction.
+  A revoked/expired/replayed token fails closed and revokes all active sessions
+  for that user.
+- `POST /api/v1/auth/logout`: requires a valid access token, derives the
+  subject from its `sub` claim, and revokes only the matching refresh
+  session. Unknown session tokens return the same no-content result.
+
+The routes are deliberately unavailable unless `Authentication:Provider=MetraLocal`,
+a valid server-only signing key, and a valid local `metra_local`
+PostgreSQL connection are configured. Refresh token values are opaque random
+64-byte values; only their SHA-256 digests are stored. The API still does not
+implement password reset, account provisioning, or first-administrator
+bootstrap, and `/api/v1/ready` remains fail-closed.
 ## Endpoint and client migration gate
 
 Before changing Flutter or Angular, implement and integration-test the API
