@@ -125,8 +125,8 @@ const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   ),
   RoleWorkspaceDefinition(
     code: 'networks_head',
-    titleAr: 'رئيس دائرة الشبكات',
-    summaryAr: 'إشراف على جاهزية الشبكة والأعطات ذات الصلة عند توفر المسارات.',
+    titleAr: 'رئيس قسم الشبكات',
+    summaryAr: 'إشراف على جاهزية الشبكة والأعطال ذات الصلة عند توفر المسارات.',
     availableNow: [],
     blockedUntilContract: [
       'هذا الرمز غير موجود ضمن أدوار الخادم المعتمدة؛ لا توجد صلاحيات تشغيلية مثبتة له.',
