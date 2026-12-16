@@ -6,6 +6,8 @@ on:
     paths:
       - "backend/**"
       - "database/migrations/**"
+      - "database/local/**"
+      - "scripts/local-postgres/**"
       - "database/tests/**"
       - "docs/security/**"
       - ".github/workflows/backend-ci.yml"
@@ -14,6 +16,8 @@ on:
     paths:
       - "backend/**"
       - "database/migrations/**"
+      - "database/local/**"
+      - "scripts/local-postgres/**"
       - "database/tests/**"
       - "docs/security/**"
       - ".github/workflows/backend-ci.yml"
@@ -26,6 +30,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: metra_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d metra_local"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -35,6 +53,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore and fail on high/critical NuGet advisories
         run: dotnet restore backend/Metra.Api/Metra.Api.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Verify local PostgreSQL identity persistence contract
+        run: bash database/tests/verify_local_postgres_identity_contract.sh
       - name: Verify station authorization SQL contract
         run: bash database/tests/verify_station_permission_rpc.sh
       - name: Verify authority authorization SQL contract
@@ -57,9 +77,27 @@ jobs:
         run: bash database/tests/verify_station_audit_contract.sh
       - name: Verify authority access lifecycle contract
         run: bash database/tests/verify_authority_access_lifecycle_contract.sh
+      - name: Verify account access context read model contract
+        run: bash database/tests/verify_account_access_context_contract.sh
+      - name: Apply and verify local PostgreSQL baseline in disposable CI database
+        env:
+          METRA_TEST_POSTGRES: postgresql://postgres:postgres@127.0.0.1:5432/metra_local
+        run: |
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/002_core_baseline.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/seeds/001_role_catalogue.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/004_seed_role_permissions.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/005_registration_workflow.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/007_station_catalogue_review.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/008_local_identity_schema.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/009_account_access_context.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/001_verify_metra_local_schema.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/003_verify_operational_baseline.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/006_registration_review_smoke.sql
       - name: Build API
         run: dotnet build backend/Metra.Api/Metra.Api.csproj --configuration Release --no-restore
       - name: Run domain and API tests
+        env:
+          METRA_TEST_POSTGRES_CONNECTION: "Host=127.0.0.1;Port=5432;Database=metra_local;Username=postgres;Password=postgres"
         run: dotnet test backend/Metra.Api.Tests/Metra.Api.Tests.csproj --configuration Release
       - name: Build production container image
         run: docker build --file backend/Metra.Api/Dockerfile --tag metra-api:ci .

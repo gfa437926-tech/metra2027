@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../api_config.dart';
+import '../auth/metra_secure_session_store.dart';
 
 const metraApiBaseUrl = ApiConfig.baseUrl;
 
@@ -85,16 +86,92 @@ class StationDirectoryItem {
 }
 
 
-/// API wrapper. Supply a current Supabase access token from the auth layer.
+/// API wrapper. Supply a current METRA API bearer token from the auth layer.
 class MetraApiClient {
+  factory MetraApiClient.withSessionStore({
+    required MetraSecureSessionStore sessionStore,
+    String baseUrl = metraApiBaseUrl,
+    http.Client? client,
+    Future<String?> Function()? onUnauthorized,
+  }) => MetraApiClient(
+    baseUrl: baseUrl,
+    accessTokenProvider: sessionStore.readAccessToken,
+    onUnauthorized: onUnauthorized,
+    client: client,
+  );
+
   MetraApiClient({required this.accessTokenProvider,
+    this.onUnauthorized,
     String baseUrl = metraApiBaseUrl, http.Client? client})
       : _baseUri = Uri.tryParse(baseUrl.trim()), _client = client ?? http.Client();
 
   final Future<String?> Function() accessTokenProvider;
+  final Future<String?> Function()? onUnauthorized;
   final Uri? _baseUri;
   final http.Client _client;
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
+
+  Future<List<Map<String, dynamic>>> getStationUsers(
+    String stationId, {int limit = 250}) async {
+    if (stationId.trim().isEmpty || limit < 1 || limit > 500) {
+      throw const MetraApiException(400, 'invalid_station_user_query');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/users?limit=$limit',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) throw const FormatException('invalid_station_user_directory');
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> getStationRegistrationRequests(
+    String stationId, {int limit = 50}) async {
+    if (stationId.trim().isEmpty || limit < 1 || limit > 100) {
+      throw const MetraApiException(400, 'invalid_registration_queue_query');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/registration-requests?limit=$limit',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) {
+      throw const FormatException('invalid_registration_queue');
+    }
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
+  Future<void> decideStationRegistrationRequest({
+    required String stationId,
+    required String requestId,
+    required String decision,
+    required String note,
+  }) async {
+    if (stationId.trim().isEmpty || requestId.trim().isEmpty ||
+        (decision != 'approve' && decision != 'reject') ||
+        note.length > 2000 || note != note.trim() ||
+        (decision == 'reject' && note.isEmpty)) {
+      throw const MetraApiException(400, 'invalid_registration_decision');
+    }
+    await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/registration-requests/${Uri.encodeComponent(requestId)}/decision',
+      body: {'decision': decision, 'note': note},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAuthorityCatalogue() async {
+    final response = await _send('GET', '/api/v1/authorities');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) throw const FormatException('invalid_authority_catalogue');
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
 
   Future<List<StationDirectoryItem>> getStationDirectory({
     int limit = 250, int offset = 0, String? stationType,
@@ -181,18 +258,32 @@ class MetraApiClient {
     if (token == null || token.trim().isEmpty) {
       throw const MetraApiException(401, 'authentication_required');
     }
-    final uri = _baseUri!.resolve(path);
-    final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer $token'});
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+    var response = await _sendWithToken(method, path, token, body);
+    if (response.statusCode == 401 && onUnauthorized != null) {
+      final refreshed = await onUnauthorized!();
+      if (refreshed != null && refreshed.isNotEmpty && refreshed != token) {
+        response = await _sendWithToken(method, path, refreshed, body);
+      }
     }
-    final response = await http.Response.fromStream(await _client.send(request));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw MetraApiException(response.statusCode, 'request_failed');
     }
     return response;
+  }
+
+  Future<http.Response> _sendWithToken(
+    String method, String path, String token, Map<String, dynamic>? body,
+  ) async {
+    final request = http.Request(method, _baseUri!.resolve(path))
+      ..headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      });
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return http.Response.fromStream(await _client.send(request));
   }
 
   void close() => _client.close();

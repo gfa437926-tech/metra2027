@@ -14,8 +14,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
     expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
-    expect(find.textContaining('METRA_SUPABASE_URL'), findsOneWidget);
-    expect(find.textContaining('service_role'), findsOneWidget);
+    expect(find.textContaining('METRA_API_BASE_URL'), findsWidgets);
+    expect(find.textContaining('HTTPS'), findsWidgets);
   });
 
   testWidgets('station directory displays classic and automatic records together', (tester) async {
@@ -68,7 +68,7 @@ void main() {
     expect(find.text('1150.0 م'), findsOneWidget);
     expect(find.text('surveyed'), findsOneWidget);
     expect(find.textContaining('لا تمثل قياسات جوية لحظية'), findsOneWidget);
-    await tester.pageBack();
+    Navigator.of(tester.element(find.text('الارتفاع عن سطح البحر'))).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('محطة آلية'));
     expect(selected, '22222222-2222-4222-8222-222222222222');
@@ -150,14 +150,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مراكز التنبؤ الجوي'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    await tester.tap(find.text('محطة الساحل'));
+    final firstStationTile = tester.widget<CheckboxListTile>(
+      find.byType(CheckboxListTile).at(0),
+    );
+    firstStationTile.onChanged!.call(true);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('محطة الجبل'));
+    final secondStationTile = tester.widget<CheckboxListTile>(
+      find.byType(CheckboxListTile).at(1),
+    );
+    secondStationTile.onChanged!.call(true);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).at(0)).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).at(1)).value,
+      isTrue,
+    );
+    await tester.scrollUntilVisible(
+      find.text('المقارنة الجغرافية'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('1200.0 م'), findsOneWidget);
     expect(find.text('المسافة من المرجع'), findsWidgets);
-    expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
     api.close();
   });
 

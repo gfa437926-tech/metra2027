@@ -2,65 +2,50 @@ using Metra.Api.Features.Observations;
 using Metra.Api.Security;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
+using Metra.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var supabaseUrl = builder.Configuration["Supabase:Url"]
-    ?? "https://tbdnklyxjvbrilvnwgmq.supabase.co";
-var authority = builder.Configuration["Authentication:Authority"]
-    ?? $"{supabaseUrl.TrimEnd('/')}/auth/v1";
-var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
+// Login, access-token issuance, refresh rotation, and logout exist. Full identity
+// provisioning and recovery are still incomplete, so readiness stays fail-closed.
+const bool LocalIdentityLifecycleReady = false;
 
 builder.Services.AddProblemDetails();
-// Bound every server-side Supabase request. A stalled dependency must not
-// hold an API request or authorization decision open for HttpClient's 100s default.
-static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
-    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
-
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationDecisionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationQueueService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationDirectoryService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReviewService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationReviewService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationSubmissionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationUserDirectoryService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
-
-builder.Services.AddScoped<IStationAuthorizationService, SupabaseStationAuthorizationService>();
-builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
-builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
-builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
-builder.Services.AddScoped<IStationDirectoryService, SupabaseStationDirectoryService>();
-builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
-builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
-builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
-builder.Services.AddScoped<IStationAuditService, SupabaseStationAuditService>();
-builder.Services.AddScoped<IRegistrationSubmissionService, SupabaseRegistrationSubmissionService>();
-builder.Services.AddScoped<IRegistrationReviewService, SupabaseRegistrationReviewService>();
-builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
+builder.Services.AddSingleton(sp =>
+    LocalJwtValidationOptions.Create(sp.GetRequiredService<IConfiguration>()));
+builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
+builder.Services.AddScoped<IAccountAccessContextService, LocalPostgresAccountAccessContextService>();
+builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
+builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
+builder.Services.AddScoped<IObservationQueueService, LocalPostgresObservationQueueService>();
+builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirectoryService>();
+builder.Services.AddScoped<IStationAssignmentService, LocalPostgresStationAssignmentService>();
+builder.Services.AddScoped<IAuthorityAccessService, LocalPostgresAuthorityAccessService>();
+builder.Services.AddScoped<IStationUserDirectoryService, LocalPostgresStationUserDirectoryService>();
+builder.Services.AddScoped<IStationAuditService, LocalPostgresStationAuditService>();
+builder.Services.AddScoped<IRegistrationSubmissionService, LocalPostgresRegistrationSubmissionService>();
+builder.Services.AddScoped<IRegistrationReviewService, LocalPostgresRegistrationReviewService>();
+builder.Services.AddScoped<IStationCatalogueReviewService, LocalPostgresStationCatalogueReviewService>();
 builder.Services.AddOpenApi();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = authority;
-        options.Audience = audience;
-        options.RequireHttpsMetadata = true;
+        // Resolve after host configuration is complete; tests and deployments can
+        // provide their own server-only signing configuration without process globals.
+        var localJwt = LocalJwtValidationOptions.Create(builder.Configuration);
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = authority,
+            ValidIssuer = LocalJwtValidationOptions.Issuer,
             ValidateAudience = true,
-            ValidAudience = audience,
+            ValidAudience = localJwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(localJwt.SigningKey),
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             NameClaimType = "sub",
@@ -70,7 +55,7 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    // All endpoints require a valid Supabase access token unless explicitly anonymous.
+    // All endpoints require a valid authenticated access token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -101,6 +86,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.MapLocalAuthenticationEndpoints();
+app.MapAccountAccessContextEndpoints();
 app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();
 app.MapObservationDecisionEndpoints();
@@ -123,8 +110,8 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 .AllowAnonymous()
 .WithName("GetApiHealth");
 
-// Readiness is separate from liveness: it verifies server configuration and a
-// bounded, server-authenticated Supabase catalogue request without exposing secrets.
+// Readiness remains fail-closed until every dependency has moved to local PostgreSQL.
+// The station-directory probe now exercises the local PostgreSQL connection.
 app.MapGet("/api/v1/ready", async (
     IStationAuthorizationService authorization,
     IObservationSubmissionService submission,
@@ -138,9 +125,14 @@ app.MapGet("/api/v1/ready", async (
     IStationAssignmentService stationAssignments,
     IStationAuditService stationAudit,
     IAuthorityAccessService authorityAccess,
+    IAccountAccessContextService accessContext,
+    LocalJwtValidationOptions localJwt,
     CancellationToken cancellationToken) =>
 {
-    var configured = authorization.IsConfigured &&
+    var configured = LocalIdentityLifecycleReady &&
+        string.Equals(builder.Configuration["Authentication:Provider"], "MetraLocal", StringComparison.OrdinalIgnoreCase) &&
+        localJwt.IsConfigured &&
+        authorization.IsConfigured &&
         submission.IsConfigured &&
         decision.IsConfigured &&
         queue.IsConfigured &&
@@ -151,21 +143,20 @@ app.MapGet("/api/v1/ready", async (
         stationUsers.IsConfigured &&
         stationAssignments.IsConfigured &&
         stationAudit.IsConfigured &&
-        authorityAccess.IsConfigured;
+        authorityAccess.IsConfigured &&
+        accessContext.IsConfigured;
 
     if (!configured)
         return Results.Problem(
             title: "API dependencies are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
-    // Verify an authenticated server-side PostgREST round trip, not merely
-    // non-empty environment variables. A schema, credential, or network
-    // failure must keep the instance out of service.
+    // Verify a real local PostgreSQL round trip only after standalone authentication is implemented.
     var probe = await directory.GetStationsAsync(1, 0, null, cancellationToken);
     return probe is not null
         ? Results.Ok(new { status = "ready", service = "metra-api" })
         : Results.Problem(
-            title: "Supabase readiness probe failed",
+            title: "Local PostgreSQL readiness probe failed",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 })
 .AllowAnonymous()

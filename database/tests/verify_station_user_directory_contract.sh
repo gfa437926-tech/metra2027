@@ -15,6 +15,7 @@ grep -Fq "('system_admin', 'users.station.view')" "$permission_migration"
 grep -Fq "rpc/get_station_user_directory" "$endpoint"
 grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
 grep -Fq 'app.MapStationUserDirectoryEndpoints();' "$program"
-grep -Fq 'IStationUserDirectoryService, SupabaseStationUserDirectoryService' "$program"
+grep -Fq 'IStationUserDirectoryService, LocalPostgresStationUserDirectoryService' "$program"
+grep -Fq 'public.station_assignments' backend/Metra.Api/Infrastructure/LocalPostgresStationUserDirectoryService.cs
 
 echo "Station user directory authorization contract verified."
