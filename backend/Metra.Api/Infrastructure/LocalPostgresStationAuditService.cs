@@ -28,8 +28,8 @@ public sealed class LocalPostgresStationAuditService : IStationAuditService
             await using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand("""
-                SELECT COALESCE(jsonb_agg(audit_event), '[]'::jsonb)::text
-                FROM public.get_station_audit_log(@station_id, @limit) AS audit_event
+                SELECT COALESCE(jsonb_agg(event), '[]'::jsonb)::text
+                FROM public.get_station_audit_log(@station_id, @limit) AS audit_events(event)
                 """, connection);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.AddWithValue("limit", limit);
