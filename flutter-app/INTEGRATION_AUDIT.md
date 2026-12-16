@@ -256,3 +256,8 @@ The two APK artifacts prove successful CI packaging only. They do not close the 
 6. Complete, permission-backed delivery of currently blocked specialist workspaces (CLIMATOL, AFTN, electronic audit, AI/image analysis and record-image matching).
 
 The correct delivery status is: **Flutter CI and Android pilot artifacts passed; integrated production acceptance is not yet complete.**
+
+
+### Branch isolation warning
+
+A GitHub compare of `main...work/flutter-canonical-consolidation` reports a divergent history: the work branch is 983 commits ahead and 47 commits behind, with 300 changed files in the comparison. The changed-file set includes extensive Angular paths as well as Flutter and backend material. This is not a safe direct merge/PR base for the requested Flutter-only delivery. Keep this work branch isolated; any future promotion must be a reviewed, path-scoped extraction of the canonical `flutter-app/` and its required CI/docs onto a fresh branch based on the current `main`, followed by exact-head CI and backend compatibility checks. Do not merge the divergent branch wholesale.
