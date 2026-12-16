@@ -162,4 +162,48 @@ The Flutter menu and protected entry pages are filtered using the server respons
 
 - Backend CI run `49901393906`: API build passed, SQL authorization contract checks passed, container build and liveness/readiness smoke checks passed, and all 451 API/domain tests passed.
 - The disposable PostgreSQL RLS job still fails before checkout because the hosted runner cannot pull `postgres:17` from Docker Hub due registry rate limiting. No SQL isolation script ran in that job.
-- Flutter CI is re-running after the role-specific navigation and review-workspace additions. Do not claim the latest APK includes these latest changes until that run uploads its artifact.
+- Flutter CI run `49903738814` completed successfully after the role-specific navigation and review-workspace additions; its uploaded artifact is `metra-flutter-android-debug-config-shell` (artifact ID `17048118124`).
+
+
+## Continuation verification — 2026-12-16 21:10 UTC
+
+### Flutter CI and artifact
+
+- Successful Client CI run: `49903738814`, source commit `c3d3f14c3aa7ffda674bcd7dc1287d3d47082c33`.
+- Flutter analyze: passed — `No issues found!`.
+- Flutter tests: passed — `105 tests passed`.
+- Android debug APK build: passed.
+- Artifact upload: passed — `metra-flutter-android-debug-config-shell`, artifact ID `17048118124`.
+- Angular build: skipped and excluded from the Flutter delivery scope.
+- The preceding CI failure `49903122522` was traced to a Flutter widget test exposing a disposed text controller in the catalogue-review reason dialog. The dialog now stores the input value in state rather than disposing a controller still attached to the TextField. The follow-up run passed.
+
+### Effective station capabilities — implemented and tested
+
+- Backend route: `GET /api/v1/stations/{stationId}/capabilities`.
+- The endpoint validates the authenticated JWT subject and station GUID, then asks the authorization service for each defined permission. It distinguishes ordinary station permissions from owner-authority-scoped permissions for `registrations.system.approve` and `stations.catalogue.review`.
+- The response identifies the station and labels its source as `server_authorization`; the Flutter client strictly parses boolean values and rejects malformed capability documents.
+- Flutter clears the previous station's capabilities immediately on station change, fetches the new station's decisions, and hides protected navigation if loading fails or the response is unavailable.
+- Capability-backed menu entries include observation review/entry/returned queue, registration stages, station assignment management, station audit log, and station catalogue review. The observation review screen independently gates approve and return controls.
+- Backend endpoint tests cover station-specific results, denied results for another station, and unavailable authorization dependency. Existing station-scoped integration tests cover allowed/denied station writes and fail-closed behavior.
+- This closes the earlier finding that no effective-capabilities endpoint was wired to Flutter. It does not mean every product workspace has a server permission or an operational API.
+
+### Database authorization and persistence trace
+
+- The inspected station-permission SQL function checks, in one database predicate, active account; requested station; station owner authority and country; approved current authority membership; approved current station assignment; active role catalogue entry; role-to-permission mapping; approved, unrevoked, time-valid individual grant; approved active non-demo station; and active authority/country.
+- The authority-scope permission function separately checks active account, authority and country, approved current membership, active role mapping, and an approved, unrevoked, time-valid permission grant.
+- Authority membership and permission-grant lifecycle functions include validation, locked state transitions, separation of requester and reviewer, and append-only audit events. Client roles cannot directly mutate the audit table; RPC execution is restricted to the trusted server role.
+- Observation submission validates the request and canonical field contract in ASP.NET, checks the station-scoped `observation.create` permission before persistence, and delegates to the server-only atomic/idempotent Supabase RPC. The review queue checks the exact station permission before reading station-filtered rows.
+- These source and CI contract checks demonstrate the designed query and authorization paths. They do **not** prove that the user's Windows PostgreSQL instance is populated, connected, or queried by the running app.
+
+### Remaining blockers — not to be represented as complete
+
+1. Most identity, station, observation, registration, assignment, authority, and audit services are still Supabase/PostgREST-backed. Npgsql is not yet the universal persistence adapter for these domains.
+2. No live connection was made to the user's local Windows PostgreSQL database; no actual user database query or row-level acceptance test was performed.
+3. The hosted disposable PostgreSQL isolation job previously failed before test execution due Docker Hub image-pull rate limiting; its SQL isolation script did not run in that job.
+4. No authenticated live-user matrix has yet exercised every role against a seeded non-production database, including expired/revoked grants, self-approval denial, cross-station denial, and audit persistence.
+5. Role workspace catalogue entries for AI, Climatol execution, AFTN transport, electronic audit/OCR, logger-chart extraction, image matching, and specialist forms remain blocked or shell-only until their approved APIs, storage, server permissions, and end-to-end tests exist.
+6. The Android artifact remains an unconfigured DEBUG APK. It is not a signed release and has not been installed or smoke-tested on a physical Android device.
+
+### Updated release status
+
+**Flutter CI and debug APK build: PASS. Product completeness and release readiness: NOT YET PROVEN.** The capability-driven station navigation is now implemented for the listed permissions, but full role journeys, universal local PostgreSQL persistence, live database verification, and the blocked operational modules remain outstanding.
