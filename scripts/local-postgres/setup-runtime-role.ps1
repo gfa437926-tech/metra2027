@@ -67,6 +67,7 @@ GRANT EXECUTE ON FUNCTION public.metra_user_has_station_permission(uuid,uuid,tex
 GRANT EXECUTE ON FUNCTION public.metra_user_has_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.metra_user_has_station_owner_authority_permission(uuid,uuid,text) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.get_station_audit_log(uuid,integer) TO metra_local_api;
+GRANT EXECUTE ON FUNCTION public.get_metra_account_access_context(uuid) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.get_station_registration_queue(uuid,text,integer) TO metra_local_api;
 GRANT EXECUTE ON FUNCTION public.get_station_registration_audit(uuid,integer) TO metra_local_api;
