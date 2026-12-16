@@ -210,11 +210,15 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   }) async {
     final authorityId = _authorityId;
     final id = row['id']?.toString() ?? '';
-    if (_busy || authorityId == null || id.isEmpty) return;
+    if (_busy || authorityId == null || id.isEmpty) {
+      return;
+    }
     final capabilities = _capabilities;
     if (capabilities == null ||
         (active && !capabilities.allows('authority.access.revoke')) ||
-        (!active && !capabilities.allows('authority.access.review'))) return;
+        (!active && !capabilities.allows('authority.access.review'))) {
+      return;
+    }
     final reason = await _reason(active ? 'سبب إلغاء الوصول' :
       decision == 'approve' ? 'سبب اعتماد الطلب' : 'سبب رفض الطلب');
     if (reason == null || !mounted) return;
