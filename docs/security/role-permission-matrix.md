@@ -17,7 +17,7 @@ individual permission grant, and an approved, active, non-demo station.
 | `network_director` | No observation permission assigned; `stations.catalogue.review` for station catalogue review |
 | `statistics_director` | No observation permission assigned |
 | `aftn_operator` | No observation permission assigned |
-| `system_admin` | No observation permission assigned; `registrations.system.approve` for second-stage registration approval; `users.station.view`, `users.station.manage` for station-scoped staff directory and limited assignments |
+| `system_admin` | No observation permission assigned; `registrations.system.approve` for second-stage registration approval; `users.station.view`, `users.station.manage` for station-scoped staff directory and limited assignments; `authority.access.review`, `authority.access.revoke` for authority-scoped membership and permission-grant review/revocation |
 
 This is deliberately not a global administrator bypass. Additional
 permissions must be reviewed against the role's approved responsibilities
