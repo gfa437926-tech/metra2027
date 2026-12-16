@@ -17,6 +17,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(sp =>
     LocalJwtValidationOptions.Create(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
+builder.Services.AddScoped<IAccountAccessContextService, LocalPostgresAccountAccessContextService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, LocalPostgresObservationQueueService>();
@@ -86,6 +87,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapLocalAuthenticationEndpoints();
+app.MapAccountAccessContextEndpoints();
 app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();
 app.MapObservationDecisionEndpoints();
