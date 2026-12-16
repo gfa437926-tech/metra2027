@@ -161,9 +161,13 @@ class _ObservationReviewScreenState extends State<ObservationReviewScreen>
 
   Future<void> _decide(ObservationQueueItem item, String decision) async {
     if (decision == 'approve' &&
-        widget.capabilities?.allows('observation.approve') != true) return;
+        widget.capabilities?.allows('observation.approve') != true) {
+      return;
+    }
     if (decision == 'return_for_correction' &&
-        widget.capabilities?.allows('observation.return_for_correction') != true) return;
+        widget.capabilities?.allows('observation.return_for_correction') != true) {
+      return;
+    }
     String? note;
     if (decision == 'return_for_correction') {
       final controller = TextEditingController();
