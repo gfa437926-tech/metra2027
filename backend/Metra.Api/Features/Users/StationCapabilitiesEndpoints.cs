@@ -16,6 +16,7 @@ public static class StationCapabilitiesEndpoints
         new Dictionary<string, CapabilityDefinition>(StringComparer.Ordinal)
         {
             ["observation.create"] = new("observation.create"),
+            ["observation.submit"] = new("observation.submit"),
             ["observation.review"] = new("observation.review"),
             ["observation.approve"] = new("observation.approve"),
             ["observation.return_for_correction"] = new("observation.return_for_correction"),
