@@ -132,10 +132,12 @@ interface and concrete request/response behavior for that service. At minimum:
 - Station user directory and station assignments.
 - Station audit and authority access.
 
-The API currently registers all of these interfaces to Supabase-backed
-implementations. A partial replacement must not be deployed as an operational
-configuration. Keep readiness fail-closed until all required implementations
-are registered and their integration tests pass.
+The active API startup on this branch registers these migrated interfaces
+to local PostgreSQL implementations. Supabase implementation classes and
+client dependencies remain in the repository as legacy code until the local
+identity lifecycle and all client migrations are complete. Keep readiness
+fail-closed until local authentication is fully implemented and all required
+integration tests pass.
 
 
 ## Local identity lifecycle
