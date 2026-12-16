@@ -38,7 +38,7 @@ public static class LocalAuthenticationEndpoints
         LoginRequest request,
         IConfiguration configuration,
         LocalJwtValidationOptions jwt,
-        ILogger<LocalAuthenticationEndpoints> logger,
+        ILogger<Program> logger,
         CancellationToken cancellationToken)
     {
         var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -144,7 +144,7 @@ public static class LocalAuthenticationEndpoints
         RefreshRequest request,
         IConfiguration configuration,
         LocalJwtValidationOptions jwt,
-        ILogger<LocalAuthenticationEndpoints> logger,
+        ILogger<Program> logger,
         CancellationToken cancellationToken)
     {
         if (!TryHashRefreshToken(request.RefreshToken, out var tokenHash))
@@ -239,7 +239,7 @@ public static class LocalAuthenticationEndpoints
         LogoutRequest request,
         ClaimsPrincipal principal,
         IConfiguration configuration,
-        ILogger<LocalAuthenticationEndpoints> logger,
+        ILogger<Program> logger,
         CancellationToken cancellationToken)
     {
         var subject = principal.FindFirstValue("sub");
