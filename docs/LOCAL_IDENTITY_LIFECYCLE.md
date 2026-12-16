@@ -1,0 +1,111 @@
+# METRA Local Identity Lifecycle — Implementation Contract
+
+Status: design constraints for the remaining local-authentication work. This
+document does not claim that login, token issuance, refresh, logout, password
+reset, or first-administrator provisioning is implemented.
+
+## Authority and identity
+
+- PostgreSQL is the system of record for local credentials, account state,
+  refresh sessions, and authentication audit events.
+- The canonical subject identifier is the METRA UUID stored in
+  `metra_account_states.user_id` and `metra_user_profiles.user_id`.
+- The authenticated subject must be derived only from a validated METRA access
+  token. Never accept an actor/user UUID from a client request as identity.
+- A credential record is not proof of an active account. Login and refresh
+  must join/check `metra_account_states` and require `account_state='active'`.
+- Pending, suspended, rejected, and disabled accounts cannot obtain or refresh
+  operational access tokens.
+- Account provisioning remains administrator-controlled. Do not add public
+  self-service signup or silently activate an account.
+
+## Existing persistence
+
+`database/local/008_local_identity_schema.sql` currently defines:
+
+- `metra_auth_credentials`: normalized unique email, password hash, enabled
+  flag, failed-login counter, lockout deadline, password-change timestamps.
+- `metra_auth_sessions`: session UUID, user UUID, unique 32-byte refresh-token
+  digest, expiry, revocation, and replacement-session link.
+- `metra_auth_audit_events`: append-only login, refresh, logout, and credential
+  lifecycle event records.
+- A database trigger rejects UPDATE and DELETE against the authentication
+  audit log.
+
+The current schema is persistence only. No API endpoint should issue a token
+until the full lifecycle and provisioning path are implemented and tested.
+
+## Password verification
+
+- Store only salted PBKDF2-HMAC-SHA256 hashes; never store plaintext passwords.
+- The persisted representation must match the database constraint in
+  `008_local_identity_schema.sql`: algorithm tag, iteration count, Base64 salt,
+  and Base64 derived key.
+- Use a fresh cryptographically random salt per credential.
+- Enforce a minimum iteration policy in code and reject malformed or weaker
+  stored encodings safely.
+- Compare derived bytes in constant time.
+- Apply bounded lockout and rate limits without revealing whether an email is
+  registered. Do not write the submitted password or full email into audit
+  metadata.
+
+## Access and refresh token lifecycle
+
+- Access tokens are signed by the API using the server-only
+  `METRA_AUTH_SIGNING_KEY`; issuer is `metra-local`, audience is
+  `metra-api`, and the signing key must contain at least 32 UTF-8 bytes.
+- Access tokens should be short-lived. Include only the subject and standard
+  validation claims needed by the API; station/authority permissions remain
+  server-side database decisions and must not be trusted from client claims.
+- Refresh tokens are opaque cryptographically random values. Store only their
+  SHA-256 digest in `metra_auth_sessions`.
+- Refresh must be a single-use rotation inside one PostgreSQL transaction:
+  lock the old session, validate its digest/expiry/revocation and active account,
+  revoke the old session, insert a new session and link the replacement.
+- Reuse of a rotated/revoked refresh token must fail closed and revoke the
+  affected token family/session chain according to the implemented policy.
+- Logout revokes the presented refresh session. Access-token exposure is
+  bounded by the short access-token lifetime; if immediate access-token
+  revocation is required, add and test an explicit server-side token/session
+  check before claiming that behavior.
+- Password changes, credential disablement, account suspension, and account
+  disablement must revoke all active refresh sessions in the same transaction.
+
+## Endpoint and client migration gate
+
+Before changing Flutter or Angular, implement and integration-test the API
+contract for:
+1. Password sign-in with generic failure responses and account-state checks.
+2. Refresh-token rotation and replay rejection.
+3. Authenticated logout/revocation.
+4. Administrator-controlled credential provisioning and password reset.
+5. A safe first-administrator bootstrap that cannot be re-used after setup.
+
+The exact HTTP paths and request/response DTOs must be agreed in API code and
+OpenAPI before either client is migrated. Do not invent parallel contracts in
+Flutter and Angular.
+
+Flutter must replace Supabase's serialized session storage with secure storage
+for the METRA access/refresh pair and handle refresh atomically. Angular must
+replace the Supabase client with an API-backed auth service and preserve route
+guards, current-user display, sign-out, and approved-account behavior.
+
+## Operational and security acceptance tests
+
+- Unknown email and incorrect password produce indistinguishable public errors.
+- Disabled, suspended, rejected, and pending accounts cannot sign in or refresh.
+- Concurrent refresh attempts cannot both succeed.
+- Reuse of a rotated refresh token is rejected and audited.
+- Expired, revoked, malformed, or tampered tokens are rejected.
+- Password hashes and refresh digests never appear in API responses or logs.
+- Audit events cannot be updated or deleted by the runtime role.
+- A first-admin bootstrap secret cannot be replayed or exposed in source control.
+- No client can choose the subject UUID or elevate permissions with token claims.
+- All authorization predicates continue to run against local PostgreSQL.
+
+## Readiness gate
+
+Keep `/api/v1/ready` unavailable until the identity lifecycle above, local
+PostgreSQL services, runtime-role grants, and all integration tests are complete.
+Do not remove Supabase packages/configuration from Flutter or Angular before
+their METRA API replacements pass end-to-end tests.
