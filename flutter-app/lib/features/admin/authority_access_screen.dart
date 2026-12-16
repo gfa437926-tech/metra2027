@@ -16,6 +16,8 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   Future<List<Map<String, dynamic>>>? _pendingGrants;
   Future<List<Map<String, dynamic>>>? _activeGrants;
   Future<List<Map<String, dynamic>>>? _audit;
+  AuthorityCapabilities? _capabilities;
+  bool _capabilitiesLoading = false;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -50,14 +52,51 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     final id = _authorityId;
     if (id == null) return;
     setState(() {
-      _pendingMemberships = widget.api.getAuthorityAccessQueue(id, kind: 'membership');
-      _activeMemberships = widget.api.getAuthorityAccessQueue(id, kind: 'membership_active');
-      _pendingGrants = widget.api.getAuthorityAccessQueue(id, kind: 'permission_grant');
-      _activeGrants = widget.api.getAuthorityAccessQueue(id, kind: 'permission_grant_active');
-      _audit = widget.api.getAuthorityAccessAudit(id);
+      _capabilities = null;
+      _capabilitiesLoading = true;
+      _pendingMemberships = null;
+      _activeMemberships = null;
+      _pendingGrants = null;
+      _activeGrants = null;
+      _audit = null;
       _error = null;
       _feedback = null;
     });
+    _loadCapabilities(id);
+  }
+
+  Future<void> _loadCapabilities(String authorityId) async {
+    try {
+      final capabilities = await widget.api.getAuthorityCapabilities(authorityId);
+      if (!mounted || _authorityId != authorityId) return;
+      setState(() {
+        _capabilities = capabilities;
+        _capabilitiesLoading = false;
+      });
+      if (capabilities.allows('authority.access.review')) {
+        setState(() {
+          _pendingMemberships = widget.api.getAuthorityAccessQueue(authorityId, kind: 'membership');
+          _activeMemberships = widget.api.getAuthorityAccessQueue(authorityId, kind: 'membership_active');
+          _pendingGrants = widget.api.getAuthorityAccessQueue(authorityId, kind: 'permission_grant');
+          _activeGrants = widget.api.getAuthorityAccessQueue(authorityId, kind: 'permission_grant_active');
+          _audit = widget.api.getAuthorityAccessAudit(authorityId);
+        });
+      }
+    } on MetraApiException catch (error) {
+      if (!mounted || _authorityId != authorityId) return;
+      setState(() {
+        _capabilities = null;
+        _capabilitiesLoading = false;
+        _error = _apiError(error.statusCode);
+      });
+    } catch (_) {
+      if (!mounted || _authorityId != authorityId) return;
+      setState(() {
+        _capabilities = null;
+        _capabilitiesLoading = false;
+        _error = 'تعذر التحقق من صلاحيات الجهة من الخادم.';
+      });
+    }
   }
 
   String _apiError(int code) => switch (code) {
@@ -172,6 +211,10 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     final authorityId = _authorityId;
     final id = row['id']?.toString() ?? '';
     if (_busy || authorityId == null || id.isEmpty) return;
+    final capabilities = _capabilities;
+    if (capabilities == null ||
+        (active && !capabilities.allows('authority.access.revoke')) ||
+        (!active && !capabilities.allows('authority.access.review'))) return;
     final reason = await _reason(active ? 'سبب إلغاء الوصول' :
       decision == 'approve' ? 'سبب اعتماد الطلب' : 'سبب رفض الطلب');
     if (reason == null || !mounted) return;
@@ -204,7 +247,13 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
     required bool membership,
     required bool active,
   }) {
-    if (future == null) return const Text('اختر جهة أولاً.');
+    if (_capabilitiesLoading) return const Center(child: CircularProgressIndicator());
+    final capabilities = _capabilities;
+    if (capabilities == null) return const Text('تعذر التحقق من الصلاحيات؛ أُخفيت عمليات المراجعة.');
+    if (!capabilities.allows('authority.access.review')) {
+      return const Text('لا تملك صلاحية مراجعة طلبات هذه الجهة.');
+    }
+    if (future == null) return const Text('لا توجد بيانات مراجعة متاحة.');
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: future,
       builder: (context, snapshot) {
@@ -230,7 +279,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                 Text('بداية السريان: ${_utc(row['valid_from'])}'),
                 Text('نهاية السريان: ${row['valid_to'] == null ? 'مفتوح' : _utc(row['valid_to'])}'),
                 if (reason.isNotEmpty) Text('السبب: $reason'),
-                if (active)
+                if (active && capabilities.allows('authority.access.revoke'))
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton.icon(
@@ -238,7 +287,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       icon: const Icon(Icons.block), label: const Text('إلغاء'),
                     ),
                   )
-                else
+                else if (!active && capabilities.allows('authority.access.review'))
                   Wrap(spacing: 8, children: [
                     TextButton(
                       onPressed: _busy ? null : () => _act(row, membership: membership, active: false, decision: 'approve'),
@@ -258,8 +307,13 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   }
 
   Widget _auditPanel() {
+    if (_capabilitiesLoading) return const Center(child: CircularProgressIndicator());
+    if (_capabilities == null) return const Center(child: Text('تعذر التحقق من الصلاحيات.'));
+    if (!_capabilities!.allows('authority.access.review')) {
+      return const Center(child: Text('لا تملك صلاحية قراءة سجل تدقيق هذه الجهة.'));
+    }
     final future = _audit;
-    if (future == null) return const Center(child: Text('اختر جهة لعرض سجل التدقيق.'));
+    if (future == null) return const Center(child: Text('لا توجد بيانات تدقيق متاحة.'));
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: future,
       builder: (context, snapshot) {
@@ -328,6 +382,17 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         child: Text(_error!, style: const TextStyle(color: Colors.red)),
                       ),
+                      if (_capabilitiesLoading)
+                        const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      if (_capabilities != null &&
+                          !_capabilities!.allows('authority.access.review'))
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          child: Text('تُتاح طلبات العضوية والصلاحية الذاتية فقط؛ قوائم المراجعة والتدقيق محجوبة دون صلاحية الجهة.'),
+                        ),
                       if (_feedback != null) Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         child: Text(_feedback!, style: const TextStyle(color: Colors.green)),
@@ -377,23 +442,16 @@ class _AuthorityReasonDialog extends StatefulWidget {
 }
 
 class _AuthorityReasonDialogState extends State<_AuthorityReasonDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  String _reasonText = '';
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
     content: TextField(
-      controller: _controller,
       autofocus: true,
       maxLength: 2000,
       maxLines: 3,
-      onChanged: (_) => setState(() {}),
+      onChanged: (value) => setState(() => _reasonText = value),
       decoration: const InputDecoration(labelText: 'السبب (5 أحرف على الأقل)'),
     ),
     actions: [
@@ -402,9 +460,9 @@ class _AuthorityReasonDialogState extends State<_AuthorityReasonDialog> {
         child: const Text('إلغاء'),
       ),
       FilledButton(
-        onPressed: _controller.text.trim().length < 5
+        onPressed: _reasonText.trim().length < 5
             ? null
-            : () => Navigator.of(context).pop(_controller.text.trim()),
+            : () => Navigator.of(context).pop(_reasonText.trim()),
         child: const Text('تأكيد'),
       ),
     ],
