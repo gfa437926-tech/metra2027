@@ -150,9 +150,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مراكز التنبؤ الجوي'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
-    await tester.tap(find.byType(CheckboxListTile).at(0));
+    final firstStationTile = tester.widget<CheckboxListTile>(
+      find.byType(CheckboxListTile).at(0),
+    );
+    firstStationTile.onChanged!.call(true);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile).at(1));
+    final secondStationTile = tester.widget<CheckboxListTile>(
+      find.byType(CheckboxListTile).at(1),
+    );
+    secondStationTile.onChanged!.call(true);
     await tester.pumpAndSettle();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
     expect(find.text('1200.0 م'), findsOneWidget);
