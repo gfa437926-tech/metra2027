@@ -61,7 +61,7 @@ void main() {
       client: MockClient((request) async {
         requests.add(request);
         if (request.method == 'GET' &&
-            request.url.path.endsWith('/archive-confirmations/monthly-summary')) {
+            request.url.path.contains('/archive-confirmations/monthly-summary')) {
           return http.Response(jsonEncode(<String, dynamic>{
             'year': 2026,
             'month': 11,
@@ -70,7 +70,7 @@ void main() {
           }), 200);
         }
         if (request.method == 'GET' &&
-            request.url.path.endsWith('/archive-confirmations')) {
+            request.url.path.contains('/archive-confirmations')) {
           return http.Response(jsonEncode(<dynamic>[
             <String, dynamic>{
               'id': '66666666-6666-4666-8666-666666666666',
@@ -153,7 +153,7 @@ void main() {
       accessTokenProvider: () async => 'history-token',
       client: MockClient((request) async {
         requests.add(request);
-        if (request.url.path.endsWith('/observations/returned')) {
+        if (request.url.path.contains('/observations/returned')) {
           return http.Response(jsonEncode(<dynamic>[
             <String, dynamic>{
               'id': '33333333-3333-4333-8333-333333333333',
