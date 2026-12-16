@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -102,15 +103,17 @@ public sealed class StationCapabilitiesEndpointTests
         : IStationAuthorizationService
     {
         public bool IsConfigured { get; set; } = true;
-        public int StationPermissionCalls { get; private set; }
-        public int OwnerPermissionCalls { get; private set; }
-        public List<Guid> CheckedStationIds { get; } = [];
+        private int _stationPermissionCalls;
+        private int _ownerPermissionCalls;
+        public int StationPermissionCalls => Volatile.Read(ref _stationPermissionCalls);
+        public int OwnerPermissionCalls => Volatile.Read(ref _ownerPermissionCalls);
+        public ConcurrentBag<Guid> CheckedStationIds { get; } = new();
 
         public Task<bool> HasStationPermissionAsync(
             Guid userId, Guid stationId, string permissionCode,
             CancellationToken cancellationToken = default)
         {
-            StationPermissionCalls++;
+            Interlocked.Increment(ref _stationPermissionCalls);
             CheckedStationIds.Add(stationId);
             return Task.FromResult(IsConfigured && userId == allowedUserId &&
                 stationId == allowedStationId && permissionCode == "observation.create");
@@ -120,7 +123,7 @@ public sealed class StationCapabilitiesEndpointTests
             Guid userId, Guid stationId, string permissionCode,
             CancellationToken cancellationToken = default)
         {
-            OwnerPermissionCalls++;
+            Interlocked.Increment(ref _ownerPermissionCalls);
             CheckedStationIds.Add(stationId);
             return Task.FromResult(IsConfigured && userId == allowedUserId &&
                 stationId == allowedStationId && permissionCode == "registrations.system.approve");
