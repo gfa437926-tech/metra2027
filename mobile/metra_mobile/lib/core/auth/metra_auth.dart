@@ -287,7 +287,7 @@ class MetraConfigurationScreen extends StatelessWidget {
             padding: const EdgeInsets.all(28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Card(
+              child: const Card(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Column(
