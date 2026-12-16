@@ -8,19 +8,19 @@ Separate local PostgreSQL backend branch inspected: `migration/remove-supabase-p
 
 ## CI status (refreshed 2026-12-17)
 
-Current branch head: `3992004faec32d47079164bfe39e435a9192e11e`.
+Current branch head at this audit refresh: `b9c6533451b2da24f43d6df1c746d27f86567809`.
 
-GitHub Actions run [49914720499](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499) targets this head. At the latest refresh on 2026-12-17:
-- `flutter pub get`: passed.
-- `flutter analyze`: passed.
-- `flutter test`: passed.
-- Android debug APK build: still reported `in_progress`.
-- APK upload: pending; the run's artifact list was empty.
-- Angular: skipped by the branch condition.
+Run [49914720499](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499) for code/documentation head `3992004faec32d47079164bfe39e435a9192e11e` has now completed successfully:
+- `flutter pub get`, `flutter analyze`, and `flutter test`: passed.
+- Android debug APK build and artifact upload: passed.
+- Angular: skipped as intended.
+- Artifact: `metra-flutter-android-debug-config-shell`, 81,130,595 bytes.
+- SHA-256: `aa3a290768a45647cac971f4bec75f315b7e735f890b9083050a54f95bdefd50`.
+- [Artifact/run page](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499).
 
-This run had remained in progress since 2026-12-16 21:56 UTC. Treat it as stalled/unresolved until GitHub reports a terminal conclusion. The previous successful run [49912927611](https://github.com/gfa437926-tech/metra2027/actions/runs/49912927611) passed the Flutter checks, Android debug build and artifact upload on an earlier code commit. The artifact from run [49914060630](https://github.com/gfa437926-tech/metra2027/actions/runs/49914060630) is not evidence of success for the current head; that run's overall conclusion was cancelled.
+A new run [49915411225](https://github.com/gfa437926-tech/metra2027/actions/runs/49915411225) was triggered by this audit refresh on head `b9c6533451b2da24f43d6df1c746d27f86567809`. At the latest read, its Flutter job had completed checkout and was still setting up Flutter; subsequent analyze/test/build/upload steps were pending. Angular was skipped. Do not call the newest head fully verified until that run completes.
 
-No production-signed release APK or physical-device installation test has been verified.
+The artifact above is a debug/configuration-dependent APK, not a production-signed release and not a physical-device acceptance result.
 
 ## Flutter project source of truth
 
