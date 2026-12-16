@@ -4,7 +4,7 @@
 
 The local development target is a PostgreSQL database named `metra_local` on the Windows development machine. The ASP.NET Core API is the only application component allowed to connect to PostgreSQL. Flutter and Angular must call the METRA API and must never receive a PostgreSQL connection string or database credentials.
 
-The API now has PostgreSQL-backed station catalogue, station authorization, observation submission/review/queue, and station audit services. Other feature services and standalone multi-user authentication remain Supabase-dependent or unimplemented; API readiness stays fail-closed.
+The API now registers PostgreSQL-backed station catalogue, station authorization, observation submission/review/queue, station audit, station-user directory, station assignment, authority access, registration submission/review, and station catalogue review services. Standalone multi-user authentication remains unimplemented; API readiness stays fail-closed.
 
 ## Server-side configuration
 
@@ -38,6 +38,6 @@ Do not use the PostgreSQL superuser as the normal API login.
 ## Migration and safety status
 
 - The SQL bootstrap and baseline files are committed but have not been executed against the user's machine or any database.
-- Do not run the existing Supabase SQL files against PostgreSQL unchanged. They still contain Supabase-specific assumptions and must be translated and reviewed.
+- Do not run the existing Supabase SQL files against PostgreSQL unchanged. They still contain Supabase-specific assumptions and must be translated and reviewed. The local schema is a separate baseline under `database/local/`.
 - Do not remove legacy Supabase services or migrations until matching PostgreSQL implementations and tests exist for identity, account state, station permissions, authorities, registration, assignments, observation submission/review, and append-only audit.
 - No production or shared database changes are authorized by this development setup.
