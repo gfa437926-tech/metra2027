@@ -261,3 +261,37 @@ The correct delivery status is: **Flutter CI and Android pilot artifacts passed;
 ### Branch isolation warning
 
 A GitHub compare of `main...work/flutter-canonical-consolidation` reports a divergent history: the work branch is 983 commits ahead and 47 commits behind, with 300 changed files in the comparison. The changed-file set includes extensive Angular paths as well as Flutter and backend material. This is not a safe direct merge/PR base for the requested Flutter-only delivery. Keep this work branch isolated; any future promotion must be a reviewed, path-scoped extraction of the canonical `flutter-app/` and its required CI/docs onto a fresh branch based on the current `main`, followed by exact-head CI and backend compatibility checks. Do not merge the divergent branch wholesale.
+
+
+## Local PostgreSQL candidate integration review — 2026-12-17
+
+Two additional candidate branches were inspected rather than merged:
+
+### `integration/local-postgres-backend-2026-12-16`
+
+This branch adds `flutter-app/lib/core/auth/metra_local_auth_service.dart` and changes the canonical Flutter auth gate to call:
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/logout`
+
+However, its `backend/Metra.Api/Program.cs` still registers Supabase-backed services, validates Supabase JWTs, and maps no `MapLocalAuthenticationEndpoints()` route. The corresponding `backend/Metra.Api/Features/Auth/LocalAuthenticationEndpoints.cs` and local backend-mode configuration are absent on that branch. Therefore its new Flutter login contract has no matching server implementation on the same branch; it is not a valid end-to-end local PostgreSQL integration despite targeting the canonical Flutter directory.
+
+Additional client concern found during source review: `MetraLocalAuthService.restoreSession()` substitutes the literal subject `authenticated-user` when the access token has no readable `sub` claim. Although the server remains the authorization authority, a malformed or nonconforming token should not produce a synthetic client identity. A corrected client should clear the session and fail closed when the subject is absent. This code is not part of the active canonical Supabase branch and was not silently copied into it.
+
+### `migration/remove-supabase-postgresql`
+
+This branch contains a materially fuller local backend:
+- local JWT issuer `metra-local` with server-only signing-key validation;
+- PostgreSQL-backed login, refresh-token rotation and logout endpoints;
+- local PostgreSQL services for station authorization, observation submission/review/queue, station directory, station assignment, authority access, station users, station audit, registration and account access context;
+- PostgreSQL integration tests for login, refresh rotation/replay, logout, lockout and inactive/disabled accounts.
+
+Backend CI run [49897442116](https://github.com/gfa437926-tech/metra2027/actions/runs/49897442116) passed on commit `8acb1e38491a7c0799490ccf532a9b34dafe1b16`. This is positive source/CI evidence, but it does not mean the service is ready for deployment:
+- `LocalIdentityLifecycleReady` is explicitly `false` in `backend/Metra.Api/Program.cs`, so `/api/v1/ready` deliberately returns 503.
+- The local database documentation says first-administrator bootstrap and verified password recovery are incomplete.
+- The branch's local database scripts are operator-run and have not been executed against the user's Windows PostgreSQL instance.
+- The local-backend branch does not itself supply the matching local-auth Flutter integration in `flutter-app/`.
+
+### Integration decision
+
+Do not merge either candidate branch wholesale. The safe implementation sequence is to reconcile the backend local-auth/service implementation with the canonical Flutter client contract, add the missing first-administrator provisioning and password-recovery lifecycle, then run one same-commit CI matrix that builds Flutter and tests the local API against a disposable PostgreSQL 17 database. Only after that should a documented, operator-approved bootstrap be run against the user's exact `127.0.0.1:5432/metra_local` instance. No user database was accessed or modified during this review.
