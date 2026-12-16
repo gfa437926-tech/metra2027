@@ -102,7 +102,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('flutter-app/android/**/*.gradle*', 'flutter-app/android/gradle/wrapper/gradle-wrapper.properties', 'flutter-app/pubspec.lock') }}
           restore-keys: |
             gradle-${{ runner.os }}-
-      - name: Preinstall and verify Android NDK (retry corrupt SDK archives)
+      - name: Preinstall and verify Android NDK (accept licenses and retry corrupt SDK archives)
         shell: bash
         run: |
           set -euo pipefail
@@ -110,14 +110,19 @@ jobs:
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           NDK_VERSION="28.2.13676358"
           test -x "$SDKMANAGER"
+          # Accept Android SDK licenses explicitly so sdkmanager cannot wait for input.
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
           for attempt in 1 2 3; do
             echo "Installing Android NDK $NDK_VERSION (attempt $attempt/3)"
             rm -rf "$SDK_ROOT/ndk/$NDK_VERSION" "$SDK_ROOT/.temp" "$HOME/.android/cache"
-            if "$SDKMANAGER" --install "ndk;$NDK_VERSION" &&
+            if timeout 20m "$SDKMANAGER" --install "ndk;$NDK_VERSION" &&
                test -s "$SDK_ROOT/ndk/$NDK_VERSION/source.properties"; then
               cat "$SDK_ROOT/ndk/$NDK_VERSION/source.properties"
               exit 0
             fi
+            echo "NDK install attempt $attempt failed or timed out."
             if [ "$attempt" -lt 3 ]; then
               sleep $((attempt * 30))
             fi
