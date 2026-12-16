@@ -244,7 +244,9 @@ class _MoreMenuPage extends StatelessWidget {
         capabilities?.allows('registrations.station.approve') == true;
     final canReviewSystemRegistration =
         capabilities?.allows('registrations.system.approve') == true;
-    final canManageStationUsers = capabilities?.allows('users.station.manage') == true;
+    final canManageStationUsers =
+        capabilities?.allows('users.station.manage') == true &&
+        capabilities?.allows('users.station.view') == true;
     final canViewStationUsers = capabilities?.allows('users.station.view') == true;
 
     return ListView(
