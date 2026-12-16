@@ -63,7 +63,7 @@ void main() {
 
     expect(find.text('السلطات والصلاحيات'), findsOneWidget);
     expect(find.text('السلطة المركزية'), findsOneWidget);
-    expect(find.text('السلطة المنطقة'), findsOneWidget);
+    expect(find.text('سلطة المنطقة'), findsOneWidget);
     expect(find.text('CENTRAL'), findsOneWidget);
     api.close();
   });
