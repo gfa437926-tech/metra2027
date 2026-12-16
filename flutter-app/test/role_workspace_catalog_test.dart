@@ -51,37 +51,35 @@ void main() {
     }
   });
 
-  test('station head workspace lists only verified station-scoped capabilities', () {
+  test('station head workspace exposes only seeded station-scoped capabilities', () {
     final stationHead = kRoleWorkspaces.singleWhere((r) => r.code == 'station_head');
-    expect(stationHead.availableNow, contains('مراجعة النشرات والإرجاع ضمن المحطة المخوّلة'));
-    expect(stationHead.availableNow, contains('إدارة تعيينات الراصدين ومدققي المحطة'));
-    expect(stationHead.availableNow, isNot(contains('أعطال المعدات وبلاغات الدعم')));
+    expect(stationHead.availableNow, contains('مراجعة طلبات التسجيل في مرحلة المحطة'));
+    expect(stationHead.availableNow, contains('عرض وإدارة مستخدمي المحطة والتعيينات المسموحة'));
+    expect(stationHead.availableNow, isNot(contains('مراجعة النشرات والإرجاع ضمن المحطة المخوّلة')));
     expect(stationHead.blockedUntilContract, contains(
       'أعطال المعدات وبلاغات الدعم: لم يُثبت ربط أذوناتها بهذا الدور في مصفوفة الدور الحالية',
     ));
   });
 
 
-  test('verified backend roles expose only their documented capabilities', () {
-    final observer = kRoleWorkspaces.singleWhere((r) => r.code == 'observer');
-    expect(observer.availableNow, contains('إدخال نشرة ضمن المحطة المخوّلة'));
-    expect(observer.availableNow, isNot(contains('مراجعة النشرات')));
-
-    final auditor = kRoleWorkspaces.singleWhere((r) => r.code == 'station_auditor');
-    expect(auditor.availableNow, contains('إرجاع النشرات للتصحيح مع ملاحظة إلزامية'));
-    expect(auditor.availableNow, isNot(contains('اعتماد النشرات')));
-
-    final chief = kRoleWorkspaces.singleWhere((r) => r.code == 'chief_auditor');
-    expect(chief.availableNow, contains('اعتماد النشرات'));
+  test('role capability labels match the checked-in PostgreSQL allow-list', () {
+    for (final code in ['observer', 'station_auditor', 'chief_auditor']) {
+      final role = kRoleWorkspaces.singleWhere((r) => r.code == code);
+      expect(role.availableNow, isEmpty, reason: '$code has no seeded observation permission');
+      expect(role.blockedUntilContract, isNotEmpty);
+    }
 
     final network = kRoleWorkspaces.singleWhere((r) => r.code == 'network_director');
     expect(network.availableNow, contains('اعتماد المحطة أو رفضها أو طلب تعديلها مع توثيق السبب'));
     expect(network.availableNow, isNot(contains('إدخال نشرة')));
 
+    final stationHead = kRoleWorkspaces.singleWhere((r) => r.code == 'station_head');
+    expect(stationHead.availableNow, contains('مراجعة طلبات التسجيل في مرحلة المحطة'));
+    expect(stationHead.availableNow, isNot(contains('مراجعة النشرات والإرجاع ضمن المحطة المخوّلة')));
+
     final systemAdmin = kRoleWorkspaces.singleWhere((r) => r.code == 'system_admin');
-    expect(systemAdmin.availableNow, contains(
-      'إدارة عضويات وصلاحيات الجهة ضمن الجهة المخوّلة عند تأكيد الخادم',
-    ));
+    expect(systemAdmin.availableNow, contains('مراجعة طلبات التسجيل في المرحلة النظامية الثانية'));
+    expect(systemAdmin.availableNow, isNot(contains('إدارة مستخدمين وطنية كاملة')));
 
     final statistics = kRoleWorkspaces.singleWhere((r) => r.code == 'statistics_director');
     final aftn = kRoleWorkspaces.singleWhere((r) => r.code == 'aftn_operator');
