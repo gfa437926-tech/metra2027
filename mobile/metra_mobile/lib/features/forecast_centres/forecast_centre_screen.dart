@@ -130,13 +130,13 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
     );
   }
 
-  Widget _intro() => Card(
+  Widget _intro() => const Card(
         elevation: 0,
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Icon(Icons.query_stats, size: 30, color: Color(0xFF087CF0)),
               SizedBox(height: 10),
               Text('مراكز التنبؤ الجوي',
@@ -151,14 +151,14 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
         ),
       );
 
-  Widget _liveUnavailable() => Card(
-        color: const Color(0xFFFFF7E8),
+  Widget _liveUnavailable() => const Card(
+        color: Color(0xFFFFF7E8),
         elevation: 0,
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Icon(Icons.sensors_off, color: Color(0xFF9A5B00)),
               SizedBox(width: 10),
               Expanded(
