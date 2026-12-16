@@ -29,7 +29,10 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
   }
 
   void _reload() {
-    setState(() => _catalogue = widget.api.getAuthorityCatalogue());
+    final nextCatalogue = widget.api.getAuthorityCatalogue();
+    setState(() {
+      _catalogue = nextCatalogue;
+    });
   }
 
   @override

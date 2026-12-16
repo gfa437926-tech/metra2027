@@ -13,9 +13,9 @@ void main() {
       accessTokenProvider: () async => 'station-token',
       client: MockClient((request) async {
         captured = request;
-        return http.Response(jsonEncode([
+        return http.Response.bytes(utf8.encode(jsonEncode([
           {'user_id': 'u-1', 'first_name': 'أحمد', 'father_name': 'محمد', 'last_name': 'علي', 'phone': '+000000000', 'assignment_role_code': 'observer', 'assignment_status': 'approved', 'account_state': 'active', 'role_name_ar': 'راصد'}
-        ]), 200);
+        ])), 200);
       }),
     );
     final users = await client.getStationUsers('station-uuid');
@@ -57,7 +57,7 @@ void main() {
       accessTokenProvider: () async => 'station-token',
       client: MockClient((request) async {
         captured = request;
-        return http.Response(jsonEncode([
+        return http.Response.bytes(utf8.encode(jsonEncode([
           {
             'id': 'request-1',
             'user_id': 'user-1',
@@ -81,7 +81,7 @@ void main() {
               'local_station_code': 'ST-001',
             },
           },
-        ]), 200);
+        ])), 200);
       }),
     );
 
