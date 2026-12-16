@@ -48,7 +48,16 @@ Scope: canonical Flutter client at `flutter-app/`, branch `work/flutter-canonica
 - Capability values must be booleans; unknown permission keys do not grant access.
 - The role catalogue asserts unique role codes and unique Arabic titles.
 
-The current Client CI run for the station-head/system-admin route tests is [49926601862](https://github.com/gfa437926-tech/metra2027/actions/runs/49926601862). The analyzer and complete Flutter test step have passed; Android NDK/APK packaging is still in progress at the time of this document's creation.
+The Client CI run for the station-head/system-admin route tests is [49926601862](https://github.com/gfa437926-tech/metra2027/actions/runs/49926601862), and completed successfully:
+- `flutter pub get`: passed.
+- `flutter analyze`: passed with `No issues found`.
+- `flutter test`: **118 tests passed**.
+- Android NDK preparation: passed.
+- Android debug APK build: passed.
+- Artifact upload: passed.
+- Angular job: skipped intentionally.
+
+The uploaded Flutter debug artifact is GitHub artifact `17058692850`, ZIP size 81,134,267 bytes, artifact digest `sha256:ec7363ee3afd44978be18dfd51f285984ac3b82ab31fd1f04856624330ea49d1`. The extracted `app-debug.apk` is 162,050,340 bytes with SHA-256 `1df21ebb51c2e0070d6ceecece406f59833991527cd1a634568429f238d34e87`. This is a Debug configuration-shell, not a signed production Release and not proof of a device/live-login test. The APK was built from test commit `def8505fe022a112fa031a6d741f5c9d5b36b9f4`; subsequent branch changes are documentation-only.
 
 ## Remaining acceptance gaps
 
