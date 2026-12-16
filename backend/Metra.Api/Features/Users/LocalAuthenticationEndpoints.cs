@@ -45,7 +45,8 @@ public static class LocalAuthenticationEndpoints
         if (email.Length is < 3 or > 254 || password.Length > LocalPasswordHasher.MaximumPasswordLength)
             return Unauthorized();
 
-        if (!LocalPostgresConnectionOptions.TryCreate(configuration, out var database))
+        if (!IsLocalProviderEnabled(configuration, jwt) ||
+            !LocalPostgresConnectionOptions.TryCreate(configuration, out var database))
             return Results.Problem(title: "Authentication service unavailable", statusCode: 503);
 
         await using var connection = new NpgsqlConnection(database!.ConnectionString);
@@ -145,7 +146,8 @@ public static class LocalAuthenticationEndpoints
     {
         if (!TryHashRefreshToken(request.RefreshToken, out var tokenHash))
             return Unauthorized();
-        if (!LocalPostgresConnectionOptions.TryCreate(configuration, out var database))
+        if (!IsLocalProviderEnabled(configuration, jwt) ||
+            !LocalPostgresConnectionOptions.TryCreate(configuration, out var database))
             return Results.Problem(title: "Authentication service unavailable", statusCode: 503);
 
         await using var connection = new NpgsqlConnection(database!.ConnectionString);
@@ -357,6 +359,11 @@ public static class LocalAuthenticationEndpoints
             return false;
         }
     }
+
+    private static bool IsLocalProviderEnabled(
+        IConfiguration configuration, LocalJwtValidationOptions jwt) =>
+        jwt.IsConfigured && string.Equals(
+            configuration["Authentication:Provider"], "MetraLocal", StringComparison.OrdinalIgnoreCase);
 
     private static IResult Unauthorized() =>
         Results.Problem(title: "Invalid credentials", statusCode: StatusCodes.Status401Unauthorized);
