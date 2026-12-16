@@ -56,10 +56,31 @@ class _RoleCard extends StatelessWidget {
         subtitle: Text(role.summaryAr, maxLines: 2, overflow: TextOverflow.ellipsis),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Text('رموز الصلاحيات في سياسة الخادم:',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          if (role.serverPermissions.isEmpty)
+            const ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.block_outlined, color: Color(0xFFB45309)),
+              title: Text('لا توجد صلاحيات تشغيلية في allow-list الحالي لهذا الدور.'),
+            )
+          else
+            ...role.serverPermissions.map(
+              (permission) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text(permission, textDirection: TextDirection.ltr),
+              ),
+            ),
           if (role.availableNow.isNotEmpty) ...[
             const Align(
               alignment: Alignment.centerRight,
-              child: Text('متاح الآن (عند صلاحية الخادم):',
+              child: Text('مسارات الواجهة الموجودة (لا تمنح صلاحية):',
                   style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             ...role.availableNow.map(
