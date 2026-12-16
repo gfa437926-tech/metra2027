@@ -10,10 +10,14 @@ class RegistrationReviewScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.stationId,
+    required this.allowStationStage,
+    required this.allowSystemStage,
   });
 
   final MetraApiClient api;
   final String stationId;
+  final bool allowStationStage;
+  final bool allowSystemStage;
 
   @override
   State<RegistrationReviewScreen> createState() => _RegistrationReviewScreenState();
@@ -28,10 +32,20 @@ class _RegistrationReviewScreenState extends State<RegistrationReviewScreen> {
   @override
   void initState() {
     super.initState();
-    _rows = widget.api.listRegistrationRequests(widget.stationId);
+    _systemStage = !widget.allowStationStage && widget.allowSystemStage;
+    _rows = widget.allowStationStage || widget.allowSystemStage
+        ? widget.api.listRegistrationRequests(
+            widget.stationId,
+            systemStage: _systemStage,
+          )
+        : Future.value(const <Map<String, dynamic>>[]);
   }
 
+  bool get _stageAllowed =>
+      _systemStage ? widget.allowSystemStage : widget.allowStationStage;
+
   void _reload() {
+    if (!_stageAllowed) return;
     setState(() {
       _error = null;
       _rows = widget.api.listRegistrationRequests(
@@ -81,6 +95,7 @@ class _RegistrationReviewScreenState extends State<RegistrationReviewScreen> {
   }
 
   Future<void> _decide(String requestId, String decision, {String? note}) async {
+    if (!_stageAllowed || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -125,7 +140,8 @@ class _RegistrationReviewScreenState extends State<RegistrationReviewScreen> {
         appBar: AppBar(
           title: const Text('مراجعة طلبات التسجيل'),
           actions: [
-            IconButton(
+            if (_stageAllowed)
+              IconButton(
               tooltip: 'سجل التدقيق',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -157,17 +173,18 @@ class _RegistrationReviewScreenState extends State<RegistrationReviewScreen> {
                 ),
               ),
             ),
-            SwitchListTile(
-              title: const Text('مرحلة اعتماد النظام'),
-              subtitle: const Text('عند الإيقاف: مرحلة اعتماد المحطة'),
-              value: _systemStage,
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      setState(() => _systemStage = value);
-                      _reload();
-                    },
-            ),
+            if (widget.allowStationStage && widget.allowSystemStage)
+              SwitchListTile(
+                title: const Text('مرحلة اعتماد النظام'),
+                subtitle: const Text('عند الإيقاف: مرحلة اعتماد المحطة'),
+                value: _systemStage,
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        setState(() => _systemStage = value);
+                        _reload();
+                      },
+              ),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Color(0xFF8A1F2D))),
             FutureBuilder<List<Map<String, dynamic>>>(
