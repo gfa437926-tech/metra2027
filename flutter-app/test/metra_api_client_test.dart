@@ -20,6 +20,7 @@ void main() {
             'source': 'server_authorization',
             'capabilities': {
               'observation.create': true,
+              'observation.submit': true,
               'observation.review': false,
               'registrations.system.approve': true,
             },
@@ -37,6 +38,7 @@ void main() {
     expect(captured.headers['authorization'], 'Bearer capability-token');
     expect(capabilities.stationId, stationId);
     expect(capabilities.allows('observation.create'), isTrue);
+    expect(capabilities.allows('observation.submit'), isTrue);
     expect(capabilities.allows('observation.review'), isFalse);
     expect(capabilities.allows('unlisted.permission'), isFalse);
     client.close();
