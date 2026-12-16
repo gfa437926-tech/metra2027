@@ -10,6 +10,21 @@ import 'package:metra_mobile/features/observations/observation_review_screen.dar
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
+  StationCapabilities capabilities({
+    bool review = true,
+    bool approve = true,
+    bool returnForCorrection = true,
+    bool submit = true,
+  }) => StationCapabilities(
+    stationId: stationId,
+    values: {
+      'observation.review': review,
+      'observation.approve': approve,
+      'observation.return_for_correction': returnForCorrection,
+      'observation.submit': submit,
+    },
+  );
+
   MetraApiClient buildApi({
     required List<Map<String, dynamic>> review,
     required List<Map<String, dynamic>> returned,
@@ -54,7 +69,7 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: ObservationReviewScreen(api: api, stationId: stationId),
+      home: ObservationReviewScreen(api: api, stationId: stationId, capabilities: capabilities()),
     ));
     await tester.pumpAndSettle();
     expect(find.text('مراجعة النشرات'), findsOneWidget);
@@ -97,9 +112,115 @@ void main() {
       home: ObservationReviewScreen(api: api, stationId: stationId),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مُرجَعة لإعادة التقديم'));
+    await tester.tap(find.text('مُرجَعة لي'));
     await tester.pumpAndSettle();
     expect(find.text('نشرة ساعية'), findsOneWidget);
+    expect(find.text('تصحيح وإعادة التقديم'), findsOneWidget);
+    api.close();
+  });
+
+  testWidgets('review-only permission shows the queue without approve or return actions', (tester) async {
+    final api = buildApi(
+      review: [
+        {
+          'id': '44444444-4444-4444-8444-444444444444',
+          'station_id': stationId,
+          'observation_type': 'hourly',
+          'observed_at': '2026-11-03T14:00:00Z',
+          'status': 'submitted',
+          'payload': <String, dynamic>{},
+        }
+      ],
+      returned: <Map<String, dynamic>>[],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(
+        api: api,
+        stationId: stationId,
+        capabilities: capabilities(
+          review: true,
+          approve: false,
+          returnForCorrection: false,
+          submit: false,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('طابور المراجعة'), findsOneWidget);
+    expect(find.text('اعتماد'), findsNothing);
+    expect(find.text('إرجاع للتصحيح'), findsNothing);
+    expect(find.text('مُرجَعة لي'), findsNothing);
+    api.close();
+  });
+
+  testWidgets('approve-only reviewer sees approve but not return action', (tester) async {
+    final api = buildApi(
+      review: [
+        {
+          'id': '55555555-5555-4555-8555-555555555555',
+          'station_id': stationId,
+          'observation_type': 'daily',
+          'observed_at': '2026-11-03T15:00:00Z',
+          'status': 'submitted',
+          'payload': <String, dynamic>{},
+        }
+      ],
+      returned: <Map<String, dynamic>>[],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(
+        api: api,
+        stationId: stationId,
+        capabilities: capabilities(
+          review: false,
+          approve: true,
+          returnForCorrection: false,
+          submit: false,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('اعتماد'), findsOneWidget);
+    expect(find.text('إرجاع للتصحيح'), findsNothing);
+    api.close();
+  });
+
+  testWidgets('submit-only observer sees only their returned observations', (tester) async {
+    final api = buildApi(
+      review: <Map<String, dynamic>>[],
+      returned: [
+        {
+          'id': '66666666-6666-4666-8666-666666666666',
+          'station_id': stationId,
+          'observation_type': 'hourly',
+          'observed_at': '2026-11-03T16:00:00Z',
+          'status': 'returned',
+          'review_note': 'أكمل البيانات',
+          'payload': <String, dynamic>{},
+        }
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: ObservationReviewScreen(
+        api: api,
+        stationId: stationId,
+        capabilities: capabilities(
+          review: false,
+          approve: false,
+          returnForCorrection: false,
+          submit: true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مُرجَعة لي'), findsOneWidget);
+    expect(find.text('طابور المراجعة'), findsNothing);
     expect(find.text('تصحيح وإعادة التقديم'), findsOneWidget);
     api.close();
   });
