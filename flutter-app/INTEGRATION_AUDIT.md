@@ -166,3 +166,20 @@ Regression tests were added for both mismatched-scope cases in `flutter-app/test
 Commits: `c668baaaf3ab1008e768369c4aa103cb15b8eb4c` (implementation), `affa32f92b9ed42527e3e7bb5ed3f67012750e6c` (tests).
 
 CI run [49917509982](https://github.com/gfa437926-tech/metra2027/actions/runs/49917509982) targets the test commit. At the latest observation, the Flutter job was still initializing its runner/Flutter toolchain; analyze, test, APK build and artifact upload had not yet reported results. Angular was skipped.
+
+
+## Flutter Android CI refresh (2026-12-17)
+
+The Flutter-only client workflow completed successfully on commit `587319d34808ce80e59e633071ecab7ec7aaebe7`:
+- Workflow run: [49917581164](https://github.com/gfa437926-tech/metra2027/actions/runs/49917581164).
+- `flutter pub get`, `flutter analyze`, and `flutter test`: passed.
+- Android debug APK build: passed.
+- Artifact upload: passed; Angular build was skipped.
+- Artifact: `metra-flutter-android-debug-config-shell`, 81,134,271 bytes, SHA-256 `85bf79f4cd16e7f6cd0d86d477c0e578dcb5bef51f483a714637760243004470`.
+- Artifact expires 2027-03-16. It is a debug/config-shell artifact, not a signed production release or evidence of device installation.
+
+The successful client run closes the previously pending Android debug build gate for this commit. It does not close the live-authenticated API, every-role end-to-end, hosted database inventory/query, production migration state, release signing, or real-device smoke-test gates above.
+
+The role-permission review also confirms that migration `020_authority_membership_and_permission_grant_lifecycle.sql` explicitly inserts only the `system_admin` mappings `authority.access.review` and `authority.access.revoke` in that migration. This is not evidence of a complete role-permission matrix; other migrations and the live database still require reconciliation. The station and authority RPCs require role-permission mappings and active individual grants in addition to active membership/assignment and scope checks.
+
+No database changes, grants, migration applications, or merges were performed.
