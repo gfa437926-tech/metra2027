@@ -38,23 +38,23 @@ public sealed class LocalPostgresAuthorityAccessService : IAuthorityAccessServic
                 "revoke_authority_permission_grant" => RevokePermissionAsync(json, cancellationToken),
                 "get_authority_access_queue" => ReadJsonAsync("""
                     SELECT COALESCE(jsonb_agg(item),'[]'::jsonb)::text
-                    FROM public.get_authority_access_queue(@authority_id,@target_kind,@actor_user_id,@limit) item
+                    FROM public.get_authority_access_queue(@authority_id,@target_kind,@actor_user_id,@limit) AS rows(item)
                     """, command => BindQueue(command, json), cancellationToken),
                 "get_authority_access_audit" => ReadJsonAsync("""
                     SELECT COALESCE(jsonb_agg(item),'[]'::jsonb)::text
-                    FROM public.get_authority_access_audit(@authority_id,@actor_user_id,@limit) item
+                    FROM public.get_authority_access_audit(@authority_id,@actor_user_id,@limit) AS rows(item)
                     """, command => BindAudit(command, json), cancellationToken),
                 "get_authority_catalogue" => ReadJsonAsync("""
                     SELECT COALESCE(jsonb_agg(item),'[]'::jsonb)::text
-                    FROM public.get_authority_catalogue() item
+                    FROM public.get_authority_catalogue() AS rows(item)
                     """, null, cancellationToken),
                 "get_authority_membership_roles" => ReadJsonAsync("""
                     SELECT COALESCE(jsonb_agg(item),'[]'::jsonb)::text
-                    FROM public.get_authority_membership_roles(@authority_id) item
+                    FROM public.get_authority_membership_roles(@authority_id) AS rows(item)
                     """, command => command.Parameters.AddWithValue("authority_id", GuidValue(json, "p_authority_id")), cancellationToken),
                 "get_authority_permission_options" => ReadJsonAsync("""
                     SELECT COALESCE(jsonb_agg(item),'[]'::jsonb)::text
-                    FROM public.get_authority_permission_options(@authority_id,@actor_user_id) item
+                    FROM public.get_authority_permission_options(@authority_id,@actor_user_id) AS rows(item)
                     """, command =>
                     {
                         command.Parameters.AddWithValue("authority_id", GuidValue(json, "p_authority_id"));
