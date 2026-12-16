@@ -125,6 +125,7 @@ app.MapGet("/api/v1/ready", async (
     IStationAssignmentService stationAssignments,
     IStationAuditService stationAudit,
     IAuthorityAccessService authorityAccess,
+    IAccountAccessContextService accessContext,
     LocalJwtValidationOptions localJwt,
     CancellationToken cancellationToken) =>
 {
@@ -142,7 +143,8 @@ app.MapGet("/api/v1/ready", async (
         stationUsers.IsConfigured &&
         stationAssignments.IsConfigured &&
         stationAudit.IsConfigured &&
-        authorityAccess.IsConfigured;
+        authorityAccess.IsConfigured &&
+        accessContext.IsConfigured;
 
     if (!configured)
         return Results.Problem(
