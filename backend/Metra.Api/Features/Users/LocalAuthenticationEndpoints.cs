@@ -38,6 +38,7 @@ public static class LocalAuthenticationEndpoints
         LoginRequest request,
         IConfiguration configuration,
         LocalJwtValidationOptions jwt,
+        ILogger<LocalAuthenticationEndpoints> logger,
         CancellationToken cancellationToken)
     {
         var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -132,8 +133,9 @@ public static class LocalAuthenticationEndpoints
             await transaction.CommitAsync(cancellationToken);
             return Results.Ok(CreateTokenResponse(userId.Value, email, sessionId, refresh, jwt));
         }
-        catch (NpgsqlException)
+        catch (NpgsqlException exception)
         {
+            logger.LogError(exception, "Local authentication database operation failed: login");
             return Results.Problem(title: "Authentication service unavailable", statusCode: 503);
         }
     }
@@ -142,6 +144,7 @@ public static class LocalAuthenticationEndpoints
         RefreshRequest request,
         IConfiguration configuration,
         LocalJwtValidationOptions jwt,
+        ILogger<LocalAuthenticationEndpoints> logger,
         CancellationToken cancellationToken)
     {
         if (!TryHashRefreshToken(request.RefreshToken, out var tokenHash))
@@ -225,8 +228,9 @@ public static class LocalAuthenticationEndpoints
             await transaction.CommitAsync(cancellationToken);
             return Results.Ok(CreateTokenResponse(userId.Value, null, newSessionId, newRefresh, jwt));
         }
-        catch (NpgsqlException)
+        catch (NpgsqlException exception)
         {
+            logger.LogError(exception, "Local authentication database operation failed: refresh");
             return Results.Problem(title: "Authentication service unavailable", statusCode: 503);
         }
     }
@@ -235,6 +239,7 @@ public static class LocalAuthenticationEndpoints
         LogoutRequest request,
         ClaimsPrincipal principal,
         IConfiguration configuration,
+        ILogger<LocalAuthenticationEndpoints> logger,
         CancellationToken cancellationToken)
     {
         var subject = principal.FindFirstValue("sub");
@@ -268,8 +273,9 @@ public static class LocalAuthenticationEndpoints
             await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
         }
-        catch (NpgsqlException)
+        catch (NpgsqlException exception)
         {
+            logger.LogError(exception, "Local authentication database operation failed: logout");
             return Results.Problem(title: "Authentication service unavailable", statusCode: 503);
         }
     }
