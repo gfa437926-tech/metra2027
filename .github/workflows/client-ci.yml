@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   angular:
+    if: github.ref != 'refs/heads/work/flutter-canonical-consolidation'
     name: Angular build
     runs-on: ubuntu-24.04
     defaults:
