@@ -132,8 +132,8 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
 
   Widget _intro() => Card(
         elevation: 0,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
+        child: const Padding(
+          padding: EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: const [
@@ -154,8 +154,8 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
   Widget _liveUnavailable() => Card(
         color: const Color(0xFFFFF7E8),
         elevation: 0,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        child: const Padding(
+          padding: EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: const [
@@ -214,7 +214,7 @@ class _ForecastCentreScreenState extends State<ForecastCentreScreen> {
   }
 
   Widget _referencePicker(List<StationDirectoryItem> selected) => DropdownButtonFormField<String>(
-        value: selected.any((s) => s.id == _referenceId)
+        initialValue: selected.any((s) => s.id == _referenceId)
             ? _referenceId
             : selected.first.id,
         decoration: const InputDecoration(
