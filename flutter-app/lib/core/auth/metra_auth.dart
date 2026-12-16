@@ -1,126 +1,109 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../api/metra_api_client.dart';
+
 import '../../api_config.dart';
-import '../../features/home/metra_home.dart';
-import '../../features/account/account_state_gate.dart';
+import '../../core/api/metra_api_client.dart';
 import '../../features/account/account_access_state_screen.dart';
-import '../../features/auth/password_recovery_screen.dart';
-import '../../features/auth/password_update_screen.dart';
+import '../../features/account/account_state_gate.dart';
 import '../../features/auth/registration_screen.dart';
+import '../../features/home/metra_home.dart';
+import 'metra_local_auth_service.dart';
+import 'metra_secure_session_store.dart';
 
-const metraSupabaseUrl = String.fromEnvironment('METRA_SUPABASE_URL');
-const metraSupabasePublishableKey = String.fromEnvironment('METRA_SUPABASE_PUBLISHABLE_KEY');
-
-class MetraSecureSessionStorage extends LocalStorage {
-  MetraSecureSessionStorage({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
-
-  static const _sessionKey = 'metra2027_supabase_auth_session';
-  final FlutterSecureStorage _storage;
-
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<bool> hasAccessToken() async =>
-      await _storage.read(key: _sessionKey) != null;
-
-  @override
-  Future<String?> accessToken() => _storage.read(key: _sessionKey);
-
-  @override
-  Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: _sessionKey, value: persistSessionString);
-
-  @override
-  Future<void> removePersistedSession() => _storage.delete(key: _sessionKey);
-}
-
-bool get isMetraSupabaseConfigured => metraSupabaseUrl.startsWith('https://') && metraSupabasePublishableKey.isNotEmpty;
 bool get isMetraApiConfigured => ApiConfig.isConfigured;
 
+/// Authenticates only against METRA's own API. The API remains authoritative
+/// for account state, memberships, station assignments and permissions.
 class MetraAuthGate extends StatefulWidget {
-  const MetraAuthGate({super.key});
+  const MetraAuthGate({super.key, this.authService});
+
+  final MetraLocalAuthService? authService;
+
   @override
   State<MetraAuthGate> createState() => _MetraAuthGateState();
 }
+
 class _MetraAuthGateState extends State<MetraAuthGate> {
-  late final SupabaseClient _supabase;
+  late final MetraLocalAuthService _auth;
   late final MetraApiClient _api;
-  StreamSubscription<AuthState>? _subscription;
-  bool _signedIn = false;
-  bool _passwordRecoveryPending = false;
+  MetraAuthSession? _session;
   Future<Map<String, dynamic>>? _accountStatusFuture;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _supabase = Supabase.instance.client;
-    _signedIn = _supabase.auth.currentSession != null;
-    _api = MetraApiClient(
-      accessTokenProvider: () async => _supabase.auth.currentSession?.accessToken,
-    );
-    if (_signedIn) _accountStatusFuture = _api.getMyRegistrationStatus();
-    _subscription = _supabase.auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.passwordRecovery) {
-        if (mounted) {
-          setState(() {
-            _passwordRecoveryPending = true;
-            _signedIn = state.session != null;
-            _accountStatusFuture = null;
-          });
-        }
-        return;
-      }
-      final signedIn = state.session != null;
-      if (mounted) {
-        setState(() {
-          if (!signedIn) _passwordRecoveryPending = false;
-          if (signedIn != _signedIn) {
-            _accountStatusFuture = signedIn ? _api.getMyRegistrationStatus() : null;
-          }
-          _signedIn = signedIn;
-        });
-      }
-    }, onError: (Object error, StackTrace stackTrace) {});
+    _auth = widget.authService ??
+        MetraLocalAuthService(
+          sessionStore: MetraSecureSessionStore(
+            secrets: FlutterMetraSecretStore(),
+          ),
+        );
+    _api = _auth.createApiClient();
+    _restoreSession();
   }
 
-  void _retryAccountStatus() {
-    if (!mounted || !_signedIn) return;
-    setState(() => _accountStatusFuture = _api.getMyRegistrationStatus());
+  Future<void> _restoreSession() async {
+    try {
+      final session = await _auth.restoreSession();
+      if (!mounted) return;
+      setState(() {
+        _session = session;
+        _accountStatusFuture =
+            session == null ? null : _api.getMyRegistrationStatus();
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _session = null;
+        _accountStatusFuture = null;
+        _loading = false;
+      });
+    }
   }
 
-  Future<void> _updatePassword(String password) async {
-    await _supabase.auth.updateUser(UserAttributes(password: password));
+  Future<void> _signIn(String email, String password) async {
+    final session = await _auth.signIn(email: email, password: password);
     if (!mounted) return;
     setState(() {
-      _passwordRecoveryPending = false;
-      _signedIn = _supabase.auth.currentSession != null;
-      _accountStatusFuture = _signedIn ? _api.getMyRegistrationStatus() : null;
+      _session = session;
+      _accountStatusFuture = _api.getMyRegistrationStatus();
     });
   }
 
-  Future<void> _signOut() => _supabase.auth.signOut();
+  Future<void> _signOut() async {
+    await _auth.signOut();
+    if (!mounted) return;
+    setState(() {
+      _session = null;
+      _accountStatusFuture = null;
+    });
+  }
+
+  void _retryAccountStatus() {
+    if (!mounted || _session == null) return;
+    setState(() => _accountStatusFuture = _api.getMyRegistrationStatus());
+  }
 
   @override
   void dispose() {
-    _subscription?.cancel();
     _api.close();
+    _auth.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_passwordRecoveryPending) {
-      return MetraPasswordUpdateScreen(
-        updatePassword: _updatePassword,
-        onCancel: _signOut,
+    if (_loading) {
+      return const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
-    if (!_signedIn) return const MetraLoginScreen();
+    if (_session == null) {
+      return MetraLoginScreen(onSignIn: _signIn);
+    }
     final statusFuture = _accountStatusFuture;
     if (statusFuture == null) {
       return MetraAccountAccessStateScreen(
@@ -134,7 +117,7 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
       statusFuture: statusFuture,
       activeChild: MetraHome(
         api: _api,
-        userEmail: _supabase.auth.currentUser?.email,
+        userEmail: _session?.email,
         onSignOut: _signOut,
       ),
       pendingChild: MetraRegistrationScreen(
@@ -148,35 +131,69 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
 }
 
 class MetraLoginScreen extends StatefulWidget {
-  const MetraLoginScreen({super.key});
+  const MetraLoginScreen({super.key, required this.onSignIn});
+
+  final Future<void> Function(String email, String password) onSignIn;
+
   @override
   State<MetraLoginScreen> createState() => _MetraLoginScreenState();
 }
+
 class _MetraLoginScreenState extends State<MetraLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _busy = false, _obscure = true;
+  bool _busy = false;
+  bool _obscure = true;
   String? _error;
+
   @override
-  void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
-  Future<void> _signIn() async {
-    if (!_formKey.currentState!.validate() || _busy) return;
-    setState(() { _busy = true; _error = null; });
-    try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _email.text.trim(), password: _password.text);
-    } on AuthException catch (error) {
-      final message = error.message.toLowerCase();
-      final safe = message.contains('invalid login credentials') ? 'بيانات الدخول غير صحيحة.' :
-        message.contains('email not confirmed') ? 'يجب تأكيد البريد الإلكتروني قبل الدخول.' :
-        message.contains('too many requests') ? 'محاولات كثيرة. انتظر قليلاً.' :
-        'تعذر تسجيل الدخول. تحقق من البيانات أو إعدادات الحساب.';
-      if (mounted) setState(() => _error = safe);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'تعذر الاتصال بخدمة تسجيل الدخول.');
-    } finally { if (mounted) setState(() => _busy = false); }
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
   }
+
+  Future<void> _signIn() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSignIn(_email.text.trim(), _password.text);
+    } on MetraAuthException catch (error) {
+      final message = switch (error.code) {
+        'invalid_credentials' =>
+          'بيانات الدخول غير صحيحة أو الحساب غير مفعل.',
+        'too_many_attempts' => 'محاولات كثيرة. انتظر قبل إعادة المحاولة.',
+        'api_not_configured' => 'عنوان خادم METRA غير مضبوط.',
+        'authentication_service_unavailable' =>
+          'تعذر الاتصال بخدمة المصادقة. حاول لاحقاً.',
+        'invalid_credentials_format' =>
+          'تحقق من البريد الإلكتروني وطول كلمة المرور.',
+        _ => 'تعذر تسجيل الدخول. تحقق من البيانات وإعدادات الحساب.',
+      };
+      if (mounted) setState(() => _error = message);
+    } on MetraApiException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.statusCode == 403
+            ? 'الحساب لا يملك صلاحية فتح مساحة العمل.'
+            : 'تعذر التحقق من حالة الحساب بعد تسجيل الدخول.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذر تسجيل الدخول. حاول لاحقاً.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _passwordRecoveryNotice() {
+    if (_busy) return;
+    setState(() => _error =
+        'استعادة كلمة المرور المحلية غير مفعلة بعد. تواصل مع مسؤول النظام.');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -200,18 +217,24 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                         const Text(
                           'METRA 2027',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
+                          'سجّل الدخول بحساب METRA المعتمد للوصول إلى المحطات والرصد.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
                         TextFormField(
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.username, AutofillHints.email],
+                          autofillHints: const [
+                            AutofillHints.username,
+                            AutofillHints.email,
+                          ],
                           decoration: const InputDecoration(
                             labelText: 'البريد الإلكتروني',
                             border: OutlineInputBorder(),
@@ -231,12 +254,16 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                             labelText: 'كلمة المرور',
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
-                              onPressed: () => setState(() => _obscure = !_obscure),
-                              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                              icon: Icon(_obscure
+                                  ? Icons.visibility
+                                  : Icons.visibility_off),
                             ),
                           ),
-                          validator: (value) =>
-                              (value?.isNotEmpty ?? false) ? null : 'أدخل كلمة المرور',
+                          validator: (value) => (value?.isNotEmpty ?? false)
+                              ? null
+                              : 'أدخل كلمة المرور',
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 12),
@@ -253,52 +280,27 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Text('تسجيل الدخول'),
                         ),
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => MetraPasswordRecoveryScreen(
-                                          sendRecovery: (email) =>
-                                              Supabase.instance.client.auth
-                                                  .resetPasswordForEmail(
-                                                    email,
-                                                    redirectTo: 'metra2027://auth-callback',
-                                                  ),
-                                        ),
-                                      ),
-                                    ),
+                            onPressed: _busy ? null : _passwordRecoveryNotice,
                             child: const Text('نسيت كلمة المرور؟'),
                           ),
                         ),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: _busy ? null : () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => MetraRegistrationScreen(
-                                api: MetraApiClient(accessTokenProvider: () async =>
-                                  Supabase.instance.client.auth.currentSession?.accessToken),
-                                createIdentity: (email, password) async {
-                                  final response = await Supabase.instance.client.auth.signUp(
-                                    email: email, password: password);
-                                  return response.session != null;
-                                },
-                              )),
-                            ),
-                            child: const Text('إنشاء حساب وطلب الانضمام'),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
                         const Text(
-                          'لا تُفعّل الصلاحيات إلا بعد مراجعة المحطة والاعتماد النظامي.',
+                          'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام. لا تُمنح الصلاحيات إلا بعد اعتماد الخادم.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Colors.black54),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
                         ),
                       ],
                     ),
@@ -315,15 +317,9 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
 
 class MetraConfigurationScreen extends StatelessWidget {
   const MetraConfigurationScreen({super.key});
+
   @override
   Widget build(BuildContext context) {
-    final missing = <String>[];
-    if (!isMetraSupabaseConfigured) {
-      missing.add('METRA_SUPABASE_URL و METRA_SUPABASE_PUBLISHABLE_KEY');
-    }
-    if (!isMetraApiConfigured) {
-      missing.add('METRA_API_BASE_URL (عنوان API منشور يعمل عبر HTTPS)');
-    }
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -332,26 +328,40 @@ class MetraConfigurationScreen extends StatelessWidget {
             padding: const EdgeInsets.all(28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Card(
+              child: const Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.settings_suggest_outlined, size: 48),
-                      const SizedBox(height: 16),
-                      const Text('إعداد تطبيق METRA 2027',
-                        style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 12),
-                      const Text('لا يمكن تشغيل التطبيق تشغيلياً قبل ضبط إعدادات الاتصال المطلوبة.',
-                        textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      Text('الإعدادات الناقصة أو غير الصالحة:\n• ${missing.join('\n• ')}',
-                        textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      const Text('استخدم عنوان API الحقيقي المنشور عبر HTTPS. لا تستخدم عنوان المحاكي الافتراضي، ولا تضع مفتاح service_role داخل تطبيق الهاتف.',
+                      Icon(Icons.settings_suggest_outlined, size: 48),
+                      SizedBox(height: 16),
+                      Text(
+                        'إعداد تطبيق METRA 2027',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'لا يمكن تشغيل التطبيق قبل ضبط عنوان خادم METRA عبر HTTPS.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'الإعداد المطلوب:\n• METRA_API_BASE_URL',
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        'استخدم عنوان API الحقيقي المنشور عبر HTTPS، دون إضافة /api/v1. لا تضع مفاتيح سرية داخل تطبيق الهاتف.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
                     ],
                   ),
                 ),
