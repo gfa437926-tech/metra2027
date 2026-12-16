@@ -109,9 +109,14 @@ class _MetraHomeState extends State<MetraHome> {
           'observation.review',
           'observation.approve',
           'observation.return_for_correction',
+          'observation.submit',
         ],
-        title: 'مراجعة الرصدات',
-        child: ObservationReviewScreen(api: widget.api, stationId: _selectedStationId ?? ''),
+        title: 'الرصدات والمراجعة',
+        child: ObservationReviewScreen(
+          api: widget.api,
+          stationId: _selectedStationId ?? '',
+          capabilities: _stationCapabilities,
+        ),
       ),
       _permissionGate(
         anyPermissionCodes: const ['observation.create'],
@@ -135,6 +140,7 @@ class _MetraHomeState extends State<MetraHome> {
         capabilitiesLoading: _capabilitiesLoading,
         onReview: () => setState(() => _index = 2),
         onDailyEntry: () => setState(() => _index = 3),
+        onReturnedObservations: () => setState(() => _index = 2),
         onSettings: () => setState(() => _index = 6),
       ),
     ];
@@ -179,6 +185,7 @@ class _MoreMenuPage extends StatelessWidget {
     required this.capabilitiesLoading,
     required this.onReview,
     required this.onDailyEntry,
+    required this.onReturnedObservations,
     required this.onSettings,
   });
 
@@ -187,6 +194,7 @@ class _MoreMenuPage extends StatelessWidget {
   final bool capabilitiesLoading;
   final VoidCallback onReview;
   final VoidCallback onDailyEntry;
+  final VoidCallback onReturnedObservations;
   final VoidCallback onSettings;
 
   @override
@@ -195,6 +203,7 @@ class _MoreMenuPage extends StatelessWidget {
     final canApprove = capabilities?.allows('observation.approve') == true;
     final canReturn = capabilities?.allows('observation.return_for_correction') == true;
     final canCreate = capabilities?.allows('observation.create') == true;
+    final canSubmit = capabilities?.allows('observation.submit') == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -226,6 +235,13 @@ class _MoreMenuPage extends StatelessWidget {
               description: 'تظهر لأن الخادم أكد صلاحية مراجعة أو اعتماد أو إرجاع الرصدات لهذه المحطة.',
               onTap: onReview,
             ),
+          if (canSubmit)
+            _ActionCard(
+              icon: Icons.assignment_returned_outlined,
+              title: 'النشرات المُرجَعة لي',
+              description: 'عرض النشرات التي أعادها المراجع إليك وتصحيحها وإعادة تقديمها.',
+              onTap: onReturnedObservations,
+            ),
           if (canCreate) ...[
             if (canReview || canApprove || canReturn)
               const SizedBox(height: 10),
@@ -236,7 +252,7 @@ class _MoreMenuPage extends StatelessWidget {
               onTap: onDailyEntry,
             ),
           ],
-          if (!canReview && !canApprove && !canReturn && !canCreate)
+          if (!canReview && !canApprove && !canReturn && !canCreate && !canSubmit)
             const _InformationPage(
               icon: Icons.lock_outline,
               title: 'لا توجد وظائف رصد متاحة',
