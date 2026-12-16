@@ -183,3 +183,28 @@ The successful client run closes the previously pending Android debug build gate
 The role-permission review also confirms that migration `020_authority_membership_and_permission_grant_lifecycle.sql` explicitly inserts only the `system_admin` mappings `authority.access.review` and `authority.access.revoke` in that migration. This is not evidence of a complete role-permission matrix; other migrations and the live database still require reconciliation. The station and authority RPCs require role-permission mappings and active individual grants in addition to active membership/assignment and scope checks.
 
 No database changes, grants, migration applications, or merges were performed.
+
+
+## Permission allow-list migration reconciliation (2026-12-17, continued review)
+
+Clarification to the role-seed finding above: the baseline seed `database/seeds/001_role_catalogue.sql` itself inserts eight role definitions and no role-permission mappings, but the numbered SQL migrations do add a limited set of mappings. Review of the checked-in migration contents found these explicit allow-list inserts:
+- `004_station_catalogue_review_permission.sql`: `network_director → stations.catalogue.review`.
+- `005_station_registration_review_permission.sql`: `station_head → registrations.station.approve`.
+- `007_system_registration_review_permission.sql`: `system_admin → registrations.system.approve`.
+- `011_station_user_directory_permission.sql`: `station_head` and `system_admin → users.station.view`.
+- `012_station_assignment_workflow.sql`: `station_head` and `system_admin → users.station.manage`.
+- `020_authority_membership_and_permission_grant_lifecycle.sql`: `system_admin → authority.access.review` and `authority.access.revoke`.
+
+The inspected migrations 003–029 otherwise use/check these mappings in authorization functions and read models; the reviewed later migrations 022–029 did not add further role-permission allow-list inserts. This establishes that some mappings exist in source control, not that every role is mapped or that these migrations are applied to the hosted target. The observer/auditor/specialist roles still need a reviewed, complete permission matrix and effective individual grants before they can be treated as operational.
+
+The migration runner `database/scripts/apply_new_metra_migrations.sh` explicitly loops over `supabase/migrations/*.sql` only. It does not apply `database/migrations/003..029`. The operations guide also states hosted application needs an operator-supplied connection string. Thus both SQL streams need a controlled deployment plan and a post-deployment inventory; no live database query has been performed here.
+
+## Latest Flutter-only CI artifact (2026-12-17)
+
+The documentation commit `66142e996eec5ae00d26a827be8a4f07c2c12a81` itself passed Client CI run [49918591424](https://github.com/gfa437926-tech/metra2027/actions/runs/49918591424):
+- Flutter dependency resolution, analysis and tests passed.
+- Android Debug APK build and artifact upload passed.
+- Angular build was skipped.
+- Artifact `metra-flutter-android-debug-config-shell`, 81,134,275 bytes, SHA-256 `202bf903f52f617886a49a819225873beb65752c7fc178251c6cc95e435c66e9`, expires 2027-03-16.
+
+This confirms the Flutter debug artifact is reproducible on the latest audit commit. It does not establish production readiness, signed release status, real-device installation, all-role end-to-end completion, or live database deployment.
