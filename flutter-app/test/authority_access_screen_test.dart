@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.text('طلب عضوية لنفسي'));
     await tester.pumpAndSettle();
     expect(find.text('طلب عضوية جهة'), findsOneWidget);
-    expect(find.text('لا تملك صلاحية مراجعة طلبات هذه الجهة.'), findsOneWidget);
+    expect(find.text('لا تملك صلاحية مراجعة طلبات هذه الجهة.'), findsNWidgets(2));
     await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'طلب انضمام للعمل في الجهة');
