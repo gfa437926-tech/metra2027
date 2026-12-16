@@ -107,6 +107,50 @@ class MetraApiClient {
   final http.Client _client;
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
 
+  Future<List<Map<String, dynamic>>> getStationUsers(
+    String stationId, {int limit = 250}) async {
+    if (stationId.trim().isEmpty || limit < 1 || limit > 500) {
+      throw const MetraApiException(400, 'invalid_station_user_query');
+    }
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/users?limit=$limit',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) throw const FormatException('invalid_station_user_directory');
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
+  Future<void> decideStationRegistrationRequest({
+    required String stationId,
+    required String requestId,
+    required String decision,
+    required String note,
+  }) async {
+    if (stationId.trim().isEmpty || requestId.trim().isEmpty ||
+        (decision != 'approve' && decision != 'reject') ||
+        note.length > 2000 || note != note.trim() ||
+        (decision == 'reject' && note.isEmpty)) {
+      throw const MetraApiException(400, 'invalid_registration_decision');
+    }
+    await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/registration-requests/${Uri.encodeComponent(requestId)}/decision',
+      body: {'decision': decision, 'note': note},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAuthorityCatalogue() async {
+    final response = await _send('GET', '/api/v1/authorities');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) throw const FormatException('invalid_authority_catalogue');
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+  }
+
   Future<List<StationDirectoryItem>> getStationDirectory({
     int limit = 250, int offset = 0, String? stationType,
   }) async {
