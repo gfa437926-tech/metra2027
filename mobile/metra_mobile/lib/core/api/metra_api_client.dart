@@ -92,17 +92,21 @@ class MetraApiClient {
     required MetraSecureSessionStore sessionStore,
     String baseUrl = metraApiBaseUrl,
     http.Client? client,
+    Future<String?> Function()? onUnauthorized,
   }) => MetraApiClient(
     baseUrl: baseUrl,
     accessTokenProvider: sessionStore.readAccessToken,
+    onUnauthorized: onUnauthorized,
     client: client,
   );
 
   MetraApiClient({required this.accessTokenProvider,
+    this.onUnauthorized,
     String baseUrl = metraApiBaseUrl, http.Client? client})
       : _baseUri = Uri.tryParse(baseUrl.trim()), _client = client ?? http.Client();
 
   final Future<String?> Function() accessTokenProvider;
+  final Future<String?> Function()? onUnauthorized;
   final Uri? _baseUri;
   final http.Client _client;
   bool get isConfigured => ApiConfig.isValidUrl(_baseUri?.toString() ?? '');
@@ -254,18 +258,32 @@ class MetraApiClient {
     if (token == null || token.trim().isEmpty) {
       throw const MetraApiException(401, 'authentication_required');
     }
-    final uri = _baseUri!.resolve(path);
-    final request = http.Request(method, uri)..headers.addAll({
-      'Accept': 'application/json', 'Authorization': 'Bearer $token'});
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+    var response = await _sendWithToken(method, path, token, body);
+    if (response.statusCode == 401 && onUnauthorized != null) {
+      final refreshed = await onUnauthorized!();
+      if (refreshed != null && refreshed.isNotEmpty && refreshed != token) {
+        response = await _sendWithToken(method, path, refreshed, body);
+      }
     }
-    final response = await http.Response.fromStream(await _client.send(request));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw MetraApiException(response.statusCode, 'request_failed');
     }
     return response;
+  }
+
+  Future<http.Response> _sendWithToken(
+    String method, String path, String token, Map<String, dynamic>? body,
+  ) async {
+    final request = http.Request(method, _baseUri!.resolve(path))
+      ..headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      });
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return http.Response.fromStream(await _client.send(request));
   }
 
   void close() => _client.close();
