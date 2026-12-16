@@ -70,8 +70,11 @@ class _ObservationHistoryScreenState extends State<ObservationHistoryScreen> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _records = _load());
-    await _records;
+    final nextRecords = _load();
+    setState(() {
+      _records = nextRecords;
+    });
+    await nextRecords;
   }
 
   bool _matchesType(ObservationQueueItem item) {
