@@ -2,34 +2,26 @@
 
 Audit date: 2026-12-17  
 Flutter branch: `work/flutter-canonical-consolidation`  
-Current audited head: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`  
-Last fully successful Flutter CI commit: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`  
-Separate local PostgreSQL backend branch inspected: `migration/remove-supabase-postgresql` at `f5b02124458f1de49fee99656987c55092a5431a`
+Current audited branch head before this documentation refresh: `eb9b610c5dcde010761bcaa7b39a4ea8fb987a27`.
 
-## CI status (refreshed 2026-12-17)
+## Latest Flutter CI and Android packaging
 
-Current branch head: `27bf55852823c882b7dbca9f0d2e1faf9e1ef859`.
-
-Flutter Android Client CI run [49915481789](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789) completed successfully on this exact head:
+The last completed full Flutter CI run is [49926601862](https://github.com/gfa437926-tech/metra2027/actions/runs/49926601862), on commit `def8505fe022a112fa031a6d741f5c9d5b36b9f4):
 - `flutter pub get`: passed.
-- `flutter analyze`: passed.
-- `flutter test`: passed.
-- Android debug APK build and artifact upload: passed.
-- Angular build: skipped intentionally.
-- Artifact: `metra-flutter-android-debug-config-shell`, 81,130,600 bytes.
-- SHA-256: `1d616b674639e1abd10e58e27ed89f3f51199a64bc69b6c4d59b64513cb85c96`.
-- [Artifact and run details](https://github.com/gfa437926-tech/metra2027/actions/runs/49915481789).
+- `flutter analyze`: passed with no issues.
+- `flutter test`: **118 tests passed**.
+- Android NDK preparation, debug APK build and artifact upload: passed.
+- Angular job: skipped intentionally.
 
-Backend CI run [49907784265](https://github.com/gfa437926-tech/metra2027/actions/runs/49907784265) completed successfully on backend commit `58ce170e708d0724b54bb9faf1f2b30d6ec14bb4`. Comparing that commit with current head `27bf558...` shows the intervening commits changed only Flutter files and audit/build documentation; no backend, database migration, or database test files changed. The backend CI therefore covers the unchanged backend/database code currently on this branch. Its successful steps included:
-- .NET 10 restore with high/critical NuGet advisory failures enabled.
-- Static SQL contract checks for station/authority permissions, catalogue review, registration, user directory, assignments, audit, authority access, operations transitions and station isolation.
-- Release API build and domain/API test suite.
-- Production container build and smoke test: liveness passed; readiness correctly returned 503 without server credentials.
-- A separate disposable PostgreSQL 17 job applied the operations schema/security migrations to a throwaway test DB, checked least-privilege grants, and passed the real station-isolation harness.
+The verified debug APK artifact is `17058692850`, SHA-256 `1df21ebb51c2e0070d6ceecece406f59833991527cd1a634568429f238d34e87`. It is a configuration-shell Debug build, not a production-signed release or physical-device acceptance result.
 
-This disposable PostgreSQL result is meaningful database integration evidence for the operations/RLS subset only. It does not prove every METRA table, RPC, Supabase object, registration/observation workflow, or the user's own local PostgreSQL instance is deployed and populated.
+A new Client CI run [49927966360](https://github.com/gfa437926-tech/metra2027/actions/runs/49927966360) was triggered after adding a separate Android Pilot Release build and artifact upload. At this audit refresh, dependency resolution, analysis and all 118 Flutter tests had passed; Android Gradle dependency caching was still running. The new workflow will build both Debug and `--release` APKs and upload separate artifacts. The release APK uses the current Gradle debug signing configuration for internal pilot installation only; it is **not** a store-ready, institutionally signed production package. Do not distribute it as a production release.
 
-The Android artifact is a debug/configuration-dependent APK, not a production-signed release and not a physical-device acceptance result.
+## Backend CI and database evidence
+
+Backend CI [49907784265](https://github.com/gfa437926-tech/metra2027/actions/runs/49907784265) completed successfully on backend commit `58ce170e708d0724b54bb9faf1f2b30d6ec14bb4`. Comparing that backend commit with the current Flutter branch shows changes limited to Flutter client/workflow and audit/build documentation; no backend source or database migration/test files changed in this work sequence. Backend CI passed the .NET build/tests, SQL contract checks, container smoke test, and disposable PostgreSQL operations/RLS isolation job.
+
+The disposable PostgreSQL result is meaningful evidence for the operations/RLS subset only. It does not prove that every METRA table, RPC, Supabase object, registration/observation workflow, or the user's local PostgreSQL instance is deployed and populated.
 
 ## Flutter project source of truth
 
