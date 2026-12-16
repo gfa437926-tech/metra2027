@@ -125,5 +125,13 @@ Verification:
 - A follow-up commit removes a compiler warning in the test authentication scheme. The backend workflow is re-running on that commit.
 
 Remaining authorization limitation:
-- The current capability endpoint only covers the nine existing documented station permission codes. It does not yet model authority-wide capabilities, reports, maintenance, AFTN, AI, Climatol, image uploads, OCR, or audit-case decisions. Those modules remain hidden/unavailable rather than receiving speculative permissions.
+- The current capability endpoint only covers the ten existing documented station permission codes. It does not yet model authority-wide capabilities, reports, maintenance, AFTN, AI, Climatol, image uploads, OCR, or audit-case decisions. Those modules remain hidden/unavailable rather than receiving speculative permissions.
 - This endpoint is a navigation hint and does not replace authorization checks on each protected operation.
+
+### Role-level observation workflow refinement
+
+- Added `observation.submit` to the server capability allow-list because the existing returned-observation queue endpoint already requires that exact permission.
+- Flutter's review workspace now changes its tabs according to effective permissions: review/decision queue for reviewers, the user's own returned queue for submit-capable observers, or both when both capabilities are granted.
+- Approve and return buttons are independently shown only when the corresponding `observation.approve` or `observation.return_for_correction` capability is true. The action handlers also refuse to initiate those calls when the corresponding capability is absent; the API remains authoritative.
+- Added widget tests for review-only (read-only queue), approve-only (approve button without return), and submit-only (own returned observations and resubmission).
+- This improves the observer, station auditor and chief auditor journeys at the UI layer, but it does not replace authenticated live-user acceptance tests. The station-head/system-admin registration and user-management journeys, network catalogue-review UI, and authority-wide permissions still need separate role-specific screens and tests.
