@@ -42,7 +42,7 @@ public sealed class LocalPostgresConnectionOptions
                 IncludeErrorDetail = false
             };
 
-            var host = candidate.Host.Trim();
+            var host = candidate.Host?.Trim() ?? string.Empty;
             var isLoopback = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
                 || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
 
