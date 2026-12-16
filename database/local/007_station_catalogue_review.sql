@@ -104,9 +104,7 @@ REVOKE ALL ON FUNCTION public.decide_station_catalogue_review(
 DO $grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='metra_local_api') THEN
-    GRANT EXECUTE ON FUNCTION public.decide_station_catalogue_review(
-      uuid,text,uuid,text,text,timestamptz
-    ) TO metra_local_api;
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz) TO metra_local_api';
   END IF;
 END
 $grant$;
