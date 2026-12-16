@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MetraSessionService } from './metra-session.service';
@@ -26,7 +26,7 @@ import { StationDirectoryItem } from '../api/observation-api.service';
       } @else {
         <select
           id="activeStationSelect"
-          [ngModel]="selectedId"
+          [ngModel]="session.activeStationId() ?? ''"
           (ngModelChange)="onStationChange($event)"
           [disabled]="session.loading()"
           aria-label="اختيار المحطة النشطة"
@@ -90,25 +90,15 @@ import { StationDirectoryItem } from '../api/observation-api.service';
     .loading { opacity: 0.75; }
   `]
 })
-export class StationSelectorComponent implements OnInit {
+export class StationSelectorComponent {
   readonly session = inject(MetraSessionService);
-  selectedId = '';
-
-  ngOnInit(): void {
-    // Keep select in sync with signal
-    const current = this.session.activeStationId();
-    this.selectedId = current ?? '';
-  }
-
   onStationChange(id: string): void {
     if (!id) {
       this.session.setActiveStation(null);
-      this.selectedId = '';
       return;
     }
     const station = this.session.stations().find(s => s.id === id) ?? null;
     // Setting a new station automatically increments generation and clears previous context
     this.session.setActiveStation(station);
-    this.selectedId = id;
   }
 }

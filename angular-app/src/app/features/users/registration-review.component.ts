@@ -1,7 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ObservationApiService, StationDirectoryItem } from '../../core/api/observation-api.service';
 import { StationAssignmentApiService, AssignableStationRole } from '../../core/api/station-assignment-api.service';
 import { StationUserDirectoryApiService, StationUserItem } from '../../core/api/station-user-directory-api.service';
 import { StationAuditApiService, StationAuditItem } from '../../core/api/station-audit-api.service';
@@ -12,6 +11,7 @@ import {
   RegistrationReviewApiService,
   RegistrationReviewStage
 } from '../../core/api/registration-review-api.service';
+import { MetraSessionService } from '../../core/session/metra-session.service';
 
 @Component({
   selector: 'metra-registration-review',
@@ -35,13 +35,8 @@ import {
       } @else {
         <div class="filters">
           <label>
-            <span>المحطة</span>
-            <select [value]="selectedStationId" (change)="onStationChange($event)" [disabled]="loadingStations">
-              <option value="">اختر المحطة لمراجعة طلباتها</option>
-              @for (station of stations; track station.id) {
-                <option [value]="station.id">{{ station.name_ar }} — {{ station.local_station_code || station.id }}</option>
-              }
-            </select>
+            <span>المحطة النشطة (من محدد المحطات العام)</span>
+            <input type="text" [value]="selectedStationName" readonly>
           </label>
           <div class="stage-switch" role="group" aria-label="مرحلة الاعتماد">
             <button type="button" [class.active]="stage === 'station' && viewMode === 'queue'" [attr.aria-pressed]="stage === 'station' && viewMode === 'queue'" (click)="setStage('station')">اعتماد المحطة</button>
@@ -54,9 +49,7 @@ import {
         @if (error) { <div class="notice error" role="alert">{{ error }}</div> }
         @if (notice) { <div class="notice success" role="status">{{ notice }}</div> }
 
-        @if (loadingStations) {
-          <div class="empty">جارٍ تحميل دليل المحطات…</div>
-        } @else if (!selectedStationId) {
+        @if (!selectedStationId) {
           <div class="empty">اختر محطة لعرض الطلبات التي تقع ضمن نطاق صلاحياتك.</div>
         } @else if (loadingQueue) {
           <div class="empty">جارٍ تحميل طلبات التسجيل…</div>
@@ -224,12 +217,11 @@ import {
 })
 export class RegistrationReviewComponent implements OnInit {
   readonly api = inject(RegistrationReviewApiService);
-  private readonly stationsApi = inject(ObservationApiService);
+  readonly session = inject(MetraSessionService);
   private readonly userDirectoryApi = inject(StationUserDirectoryApiService);
   private readonly stationAuditApi = inject(StationAuditApiService);
   private readonly assignmentApi = inject(StationAssignmentApiService);
 
-  stations: StationDirectoryItem[] = [];
   requests: RegistrationRequestItem[] = [];
   auditEvents: RegistrationAuditItem[] = [];
   stationAuditEvents: StationAuditItem[] = [];
@@ -243,41 +235,47 @@ export class RegistrationReviewComponent implements OnInit {
   assignmentValidTo = '';
   assignmentBusy = false;
   viewMode: 'queue' | 'audit' | 'users' = 'queue';
-  selectedStationId = '';
   stage: RegistrationReviewStage = 'station';
-  loadingStations = false;
   loadingQueue = false;
   busyRequestId: string | null = null;
   error = '';
   notice = '';
 
-  get selectedStationName(): string {
-    return this.stations.find(station => station.id === this.selectedStationId)?.name_ar ?? 'المحطة المحددة';
+  private loadRequestGeneration = 0;
+
+  constructor() {
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.loadRequestGeneration += 1;
+      this.requests = [];
+      this.auditEvents = [];
+      this.stationAuditEvents = [];
+      this.stationUsers = [];
+      this.assignableRoles = [];
+      this.canManageAssignments = false;
+      this.targetUserId = '';
+      this.assignmentRole = '';
+      this.assignmentReason = '';
+      this.assignmentValidTo = '';
+      this.busyRequestId = null;
+      this.loadingQueue = false;
+      this.assignmentBusy = false;
+      this.error = '';
+      this.notice = '';
+      if (this.selectedStationId && this.api.isConfigured) void this.loadQueue();
+    });
   }
 
-  async ngOnInit(): Promise<void> {
+  get selectedStationId(): string { return this.session.activeStationId() ?? ''; }
+  get selectedStationName(): string { return this.session.activeStationName() ?? 'لم يتم اختيار محطة'; }
+
+  ngOnInit(): void {
     const now = new Date();
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     this.assignmentValidFrom = now.toISOString().slice(0, 16);
-    if (!this.api.isConfigured) return;
-    this.loadingStations = true;
-    try {
-      this.stations = (await this.stationsApi.getAllStations()).filter(station =>
-        station.approval_status === 'approved' &&
-        station.operational_status === 'active' &&
-        !station.is_demo
-      );
-    } catch (error) {
-      this.error = this.errorMessage(error);
-    } finally {
-      this.loadingStations = false;
-    }
-  }
-
-  async onStationChange(event: Event): Promise<void> {
-    this.selectedStationId = (event.target as HTMLSelectElement).value;
-    this.notice = '';
-    await this.loadQueue();
   }
 
   async setStage(stage: RegistrationReviewStage): Promise<void> {
@@ -295,86 +293,127 @@ export class RegistrationReviewComponent implements OnInit {
   }
 
   async loadQueue(): Promise<void> {
-    if (!this.selectedStationId || !this.api.isConfigured) {
+    const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
+    if (!stationId || !expectedUserId || !this.api.isConfigured) {
+      this.loadRequestGeneration += 1;
       this.requests = [];
       this.auditEvents = [];
       this.stationAuditEvents = [];
       this.stationUsers = [];
+      this.loadingQueue = false;
       return;
     }
+
+    const requestId = ++this.loadRequestGeneration;
+    const sessionGeneration = this.session.getGeneration();
+    const isCurrent = (): boolean =>
+      requestId === this.loadRequestGeneration &&
+      this.session.isGenerationCurrent(sessionGeneration) &&
+      this.session.activeStationId() === stationId &&
+      this.session.user()?.userId === expectedUserId;
+
     this.loadingQueue = true;
     this.error = '';
     try {
       if (this.viewMode === 'audit') {
         const [registrationEvents, stationEvents] = await Promise.all([
-          this.api.getAudit(this.selectedStationId, this.stage),
-          this.stationAuditApi.getAudit(this.selectedStationId)
+          this.api.getAudit(stationId, this.stage, expectedUserId),
+          this.stationAuditApi.getAudit(stationId, expectedUserId)
         ]);
+        if (!isCurrent()) return;
         this.auditEvents = registrationEvents;
         this.stationAuditEvents = stationEvents;
         this.requests = [];
         this.stationUsers = [];
       } else if (this.viewMode === 'users') {
-        this.stationUsers = await this.userDirectoryApi.getUsers(this.selectedStationId);
+        const users = await this.userDirectoryApi.getUsers(stationId, expectedUserId);
+        if (!isCurrent()) return;
+        this.stationUsers = users;
         this.requests = [];
         this.auditEvents = [];
         this.stationAuditEvents = [];
         try {
-          this.assignableRoles = await this.assignmentApi.getAssignableRoles(this.selectedStationId);
-          this.canManageAssignments = this.assignableRoles.length > 0;
+          const roles = await this.assignmentApi.getAssignableRoles(stationId, expectedUserId);
+          if (!isCurrent()) return;
+          this.assignableRoles = roles;
+          this.canManageAssignments = roles.length > 0;
         } catch {
+          if (!isCurrent()) return;
           this.assignableRoles = [];
           this.canManageAssignments = false;
         }
       } else {
-        this.requests = await this.api.getQueue(this.selectedStationId, this.stage);
+        const requests = await this.api.getQueue(stationId, this.stage, expectedUserId);
+        if (!isCurrent()) return;
+        this.requests = requests;
         this.auditEvents = [];
         this.stationAuditEvents = [];
         this.stationUsers = [];
       }
     } catch (error) {
+      if (!isCurrent()) return;
       this.requests = [];
       this.auditEvents = [];
       this.stationAuditEvents = [];
       this.stationUsers = [];
       this.error = this.errorMessage(error);
     } finally {
-      this.loadingQueue = false;
+      if (isCurrent()) this.loadingQueue = false;
     }
   }
-
   async decide(item: RegistrationRequestItem, decision: RegistrationDecision, note: string): Promise<void> {
     if (this.busyRequestId) return;
+    const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
+    if (!stationId || !expectedUserId) return;
+    const sessionGeneration = this.session.getGeneration();
+    const requestStage = this.stage;
+    const isSameScope = (): boolean =>
+      this.session.isGenerationCurrent(sessionGeneration) &&
+      this.session.activeStationId() === stationId &&
+      this.session.user()?.userId === expectedUserId;
+    const isSameView = (): boolean => isSameScope() && this.stage === requestStage && this.viewMode === 'queue';
     this.busyRequestId = item.id;
     this.error = '';
     this.notice = '';
     try {
-      await this.api.decide(this.selectedStationId, item.id, this.stage, decision, note);
-      this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
+      await this.api.decide(stationId, item.id, requestStage, decision, note, expectedUserId);
+      if (!isSameScope()) return;
+      if (isSameView()) {
+        this.notice = decision === 'approve' ? 'تم تسجيل قرار الاعتماد بنجاح.' : 'تم تسجيل قرار الرفض بنجاح.';
+      }
+      // The decision may have completed after the operator switched to audit/users
+      // or another review stage. Refresh the currently selected view, but do not
+      // publish stale success feedback into that different view.
       await this.loadQueue();
     } catch (error) {
-      this.error = this.errorMessage(error);
+      if (isSameView()) this.error = this.errorMessage(error);
     } finally {
-      this.busyRequestId = null;
+      if (isSameScope()) this.busyRequestId = null;
     }
   }
 
 
-
   async requestAssignment(): Promise<void> {
-    if (this.assignmentBusy || !this.selectedStationId || !this.targetUserId.trim() ||
+    const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
+    const sessionGeneration = this.session.getGeneration();
+    if (this.assignmentBusy || !stationId || !expectedUserId || !this.targetUserId.trim() ||
         !this.assignmentRole || !this.assignmentReason.trim() || !this.assignmentValidFrom) return;
     this.assignmentBusy = true;
     this.error = '';
     this.notice = '';
     try {
-      await this.assignmentApi.request(this.selectedStationId, {
+      await this.assignmentApi.request(stationId, {
         userId: this.targetUserId.trim(),
         roleCode: this.assignmentRole,
         reason: this.assignmentReason.trim(),
         validFrom: new Date(this.assignmentValidFrom).toISOString(),
         validTo: this.assignmentValidTo ? new Date(this.assignmentValidTo).toISOString() : null
-      });
+      }, expectedUserId);
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إنشاء طلب التكليف بحالة معلّقة. يجب أن يعتمد مراجع آخر الطلب قبل تفعيله.';
       this.targetUserId = '';
       this.assignmentRole = '';
@@ -382,15 +421,21 @@ export class RegistrationReviewComponent implements OnInit {
       this.assignmentValidTo = '';
       await this.loadQueue();
     } catch (error) {
-      this.error = this.errorMessage(error);
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 
 
   async revokeAssignment(user: StationUserItem, reason: string): Promise<void> {
-    if (this.assignmentBusy || !this.selectedStationId) return;
+    const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
+    const sessionGeneration = this.session.getGeneration();
+    if (this.assignmentBusy || !stationId || !expectedUserId) return;
     if (!reason.trim()) {
       this.error = 'سبب إلغاء التكليف مطلوب.';
       return;
@@ -399,29 +444,42 @@ export class RegistrationReviewComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
-      await this.assignmentApi.revoke(this.selectedStationId, user.assignment_id, reason.trim());
+      await this.assignmentApi.revoke(stationId, user.assignment_id, reason.trim(), expectedUserId);
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = 'تم إلغاء التكليف وتسجيل القرار في سجل التدقيق.';
       await this.loadQueue();
     } catch (error) {
-      this.error = this.errorMessage(error);
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 
   async decideAssignment(user: StationUserItem, decision: 'approve' | 'reject', note: string): Promise<void> {
-    if (this.assignmentBusy || !this.selectedStationId) return;
+    const stationId = this.session.activeStationId();
+    const expectedUserId = this.session.user()?.userId;
+    const sessionGeneration = this.session.getGeneration();
+    if (this.assignmentBusy || !stationId || !expectedUserId) return;
     this.assignmentBusy = true;
     this.error = '';
     this.notice = '';
     try {
-      await this.assignmentApi.decide(this.selectedStationId, user.assignment_id, decision, note);
+      await this.assignmentApi.decide(stationId, user.assignment_id, decision, note, expectedUserId);
+      if (!this.session.isGenerationCurrent(sessionGeneration) || this.session.activeStationId() !== stationId ||
+          this.session.user()?.userId !== expectedUserId) return;
       this.notice = decision === 'approve' ? 'تم اعتماد التكليف.' : 'تم رفض التكليف.';
       await this.loadQueue();
     } catch (error) {
-      this.error = this.errorMessage(error);
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.activeStationId() === stationId &&
+          this.session.user()?.userId === expectedUserId) {
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.assignmentBusy = false;
+      if (this.session.isGenerationCurrent(sessionGeneration) && this.session.user()?.userId === expectedUserId) this.assignmentBusy = false;
     }
   }
 

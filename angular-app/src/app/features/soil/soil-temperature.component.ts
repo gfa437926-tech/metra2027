@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { MetraSessionService } from '../../core/session/metra-session.service';
+import { ScopedObservationDraftStore } from '../../core/session/scoped-observation-draft-store.service';
 
 @Component({
   standalone: true,
@@ -11,7 +13,7 @@ import { Component } from '@angular/core';
         <div><h1>نظام درجات حرارة التربة</h1><p>إدخال بيانات درجات حرارة التربة وفق نموذج الرصد الأصلي</p></div>
         <span class="preview-tag">وضع المعاينة</span>
       </header>
-      <div class="notice"><strong>تنبيه:</strong> هذه معاينة للواجهة والتحقق داخل الصفحة. لا يوجد اتصال فعلي بقاعدة البيانات أو API، ولا يتم حفظ السجلات بشكل دائم.</div>
+      <div class="notice"><strong>تنبيه:</strong> هذه معاينة للواجهة والتحقق داخل الصفحة. لا يوجد اتصال فعلي بقاعدة البيانات أو API؛ يمكن حفظ مسودة مؤقتة في جلسة المتصفح ومقيدة بالحساب والمحطة.</div>
       <form #soilForm (submit)="preview($event, soilForm)">
         <section class="panel">
           <h2>المعلومات الأساسية</h2>
@@ -59,11 +61,14 @@ import { Component } from '@angular/core';
           <label class="agreement"><input name="responsibilityConfirmed" type="checkbox" required> أتعهد وأقر بأن البيانات المقدمة صحيحة ودقيقة، وأتحمل المسؤولية الكاملة عنها</label>
         </section>
         <div class="actions">
+          <button type="button" class="draft" (click)="saveDraft(soilForm)">حفظ مسودة محلية</button>
+          <button type="button" class="draft" (click)="discardDraft()">حذف المسودة</button>
           <button type="button" class="test" (click)="fillTestData(t5,t10,t20,t50,soilForm)">إدخال بيانات تجريبية</button>
           <button type="submit" class="preview">معاينة التقرير</button>
           <button type="button" class="submit" disabled title="يتطلب اعتماد التقرير وربط الخدمة">مشاركة عبر واتساب — غير متاحة في المعاينة</button>
           <button type="button" class="submit" disabled title="يتطلب ربط API وقاعدة البيانات">إرسال إلى قاعدة البيانات — غير متاح في المعاينة</button>
         </div>
+        <p class="draft-status" *ngIf="draftStatus" role="status">{{ draftStatus }}</p>
       </form>
       <section class="panel result" *ngIf="previewText"><h2>معاينة التقرير</h2><pre>{{ previewText }}</pre></section>
     </div>
@@ -79,14 +84,80 @@ import { Component } from '@angular/core';
     input[type=text],select,textarea{width:100%;box-sizing:border-box;border:1px solid #cfc5bc;border-radius:8px;background:#fff;color:#212529;padding:11px;font:inherit}
     input:focus,select:focus,textarea:focus{outline:2px solid #a0522d55;border-color:#a0522d}
     small{font-weight:400;color:#76695f}.signs{display:flex;gap:8px}.signs button,.actions button{border:0;border-radius:7px;padding:9px 13px;cursor:pointer}.signs button{background:#f0e6dc;color:#654321}
-    .agreement{display:flex;gap:10px;align-items:flex-start;line-height:1.8}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.actions button{color:#fff}.test{background:#8b6a28}.preview{background:#8b4513}.submit{background:#777;cursor:not-allowed!important}
+    .agreement{display:flex;gap:10px;align-items:flex-start;line-height:1.8}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.actions button{color:#fff}.test{background:#8b6a28}.preview{background:#8b4513}.draft{background:#607d8b}.submit{background:#777;cursor:not-allowed!important}
     .result pre{white-space:pre-wrap;font:inherit;line-height:1.9}.result{border-color:#a0522d}
     @media(max-width:700px){.fields{grid-template-columns:1fr}.soil-page{padding:12px}.soil-header{align-items:flex-start;flex-direction:column}}
   `]
 })
-export class SoilTemperatureComponent {
+export class SoilTemperatureComponent implements AfterViewInit {
+  readonly session = inject(MetraSessionService);
+  private readonly draftStore = inject(ScopedObservationDraftStore);
+  @ViewChild('soilForm') private formRef?: ElementRef<HTMLFormElement>;
   notesCount = 0;
   previewText = '';
+  draftStatus = '';
+
+  ngAfterViewInit(): void { queueMicrotask(() => this.restoreDraft()); }
+
+  constructor() {
+    let lastGeneration = this.session.getGeneration();
+    effect(() => {
+      const generation = this.session.requestGeneration();
+      if (generation === lastGeneration) return;
+      lastGeneration = generation;
+      this.previewText = '';
+      this.draftStatus = '';
+      this.formRef?.nativeElement.reset();
+      queueMicrotask(() => this.restoreDraft());
+    });
+  }
+
+  private draftScope() {
+    const accountId = this.session.user()?.userId;
+    const stationId = this.session.activeStationId();
+    return accountId && stationId ? { accountId, stationId, kind: 'soil-temperature' } : null;
+  }
+
+  private restoreDraft(): void {
+    const form = this.formRef?.nativeElement;
+    const scope = this.draftScope();
+    if (!form || !scope) return;
+    const draft = this.draftStore.load<{ values: Record<string, string> }>(scope);
+    if (!draft?.values) return;
+    form.reset();
+    for (const [name, value] of Object.entries(draft.values)) {
+      if (name === 'responsibilityConfirmed') continue;
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) field.value = value;
+    }
+    const agreement = form.elements.namedItem('responsibilityConfirmed');
+    if (agreement instanceof HTMLInputElement) agreement.checked = false;
+    const notes = form.elements.namedItem('observerNotes');
+    this.notesCount = notes instanceof HTMLTextAreaElement ? notes.value.length : 0;
+    this.draftStatus = 'استُعيدت المسودة من جلسة المتصفح للحساب والمحطة الحاليين. أعد الإقرار قبل المعاينة النهائية.';
+  }
+
+  saveDraft(form: HTMLFormElement): void {
+    const scope = this.draftScope();
+    if (!scope) { this.draftStatus = 'سجّل الدخول واختر محطة قبل حفظ مسودة مرتبطة بسياق آمن.'; return; }
+    const values: Record<string, string> = {};
+    new FormData(form).forEach((value, key) => {
+      if (typeof value === 'string' && key !== 'responsibilityConfirmed') values[key] = value;
+    });
+    const saved = this.draftStore.save(scope, { values });
+    this.draftStatus = saved
+      ? 'حُفظت المسودة في جلسة المتصفح ومُقيّدة بالحساب والمحطة الحاليين؛ لم تُرسل إلى الخادم.'
+      : 'تعذر حفظ المسودة في جلسة المتصفح؛ تحقق من مساحة التخزين.';
+  }
+
+  discardDraft(): void {
+    const scope = this.draftScope();
+    if (scope) this.draftStore.remove(scope);
+    this.formRef?.nativeElement.reset();
+    this.previewText = '';
+    this.notesCount = 0;
+    this.draftStatus = 'حُذفت المسودة الخاصة بالحساب والمحطة الحاليين.';
+  }
 
   setSign(field: HTMLInputElement, sign: string): void {
     const value = field.value.replace(/^[+-]/, '');

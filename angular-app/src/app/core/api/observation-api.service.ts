@@ -1,8 +1,9 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { isApiConfigured, metraConfig } from '../supabase/supabase.config';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
+import { METRA_EXPECTED_USER_ID } from '../session/request-identity.context';
 
 export interface ObservationQueueItem {
   id: string;
@@ -55,33 +56,52 @@ export class ObservationApiService {
     return isApiConfigured() && this.auth.isConfigured;
   }
 
-  async getStations(limit = 250, offset = 0): Promise<StationDirectoryItem[]> {
+  async getStations(expectedUserId: string, limit = 250, offset = 0): Promise<StationDirectoryItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 500 ||
+    if (!expectedUserId.trim() || !Number.isInteger(limit) || limit < 1 || limit > 500 ||
         !Number.isInteger(offset) || offset < 0) {
       throw new Error('قيم ترقيم صفحات دليل المحطات غير صالحة.');
     }
-    const headers = await this.authHeaders();
+    const requestAuth = await this.authContext(expectedUserId);
     const params = new HttpParams().set('limit', String(limit)).set('offset', String(offset));
     return firstValueFrom(this.http.get<StationDirectoryItem[]>(
-      `${metraConfig.apiBaseUrl}/api/v1/stations`, { headers, params }
+      `${metraConfig.apiBaseUrl}/api/v1/stations`, { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
-  async getAllStations(pageSize = 500): Promise<StationDirectoryItem[]> {
+  async getAllStations(expectedUserId: string, pageSize = 500): Promise<StationDirectoryItem[]> {
     const stations: StationDirectoryItem[] = [];
+    const seenStationIds = new Set<string>();
     let offset = 0;
     while (true) {
-      const page = await this.getStations(pageSize, offset);
+      const page = await this.getStations(expectedUserId, pageSize, offset);
+      if (page.length > pageSize) {
+        throw new Error('أعاد الخادم صفحة محطات أكبر من الحد المطلوب.');
+      }
+      for (const station of page) {
+        if (!station || typeof station.id !== 'string' || !station.id.trim() ||
+            typeof station.is_demo !== 'boolean' || seenStationIds.has(station.id)) {
+          // A repeated or malformed page can otherwise make pagination loop
+          // forever or publish duplicate station choices. Fail closed.
+          throw new Error('أعاد دليل المحطات معرّفاً فارغاً أو مكرراً؛ أُوقف تحميل الصفحات.');
+        }
+        seenStationIds.add(station.id);
+      }
       stations.push(...page);
       if (page.length < pageSize) return stations;
-      offset += page.length;
+      const nextOffset = offset + page.length;
+      if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset) {
+        throw new Error('تجاوز ترقيم صفحات دليل المحطات الحد الآمن.');
+      }
+      offset = nextOffset;
     }
   }
 
-  async submitObservation(stationId: string, submission: ObservationSubmission): Promise<unknown> {
+  async submitObservationForUser(stationId: string, submission: ObservationSubmission, expectedUserId: string): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    if (!this.isUuid(stationId)) throw new Error('يجب اختيار محطة ذات معرّف صحيح قبل إرسال النشرة.');
+    if (!this.isUuid(stationId) || !expectedUserId.trim()) {
+      throw new Error('يجب اختيار محطة وهوية مستخدم صحيحتين قبل إرسال النشرة.');
+    }
     if (!submission.idempotencyKey.trim() || submission.idempotencyKey.length > 128) {
       throw new Error('مفتاح منع التكرار غير صالح.');
     }
@@ -94,7 +114,8 @@ export class ObservationApiService {
       throw new Error('تاريخ الرصد أو محتوى النشرة غير صالح.');
     }
 
-    const headers = await this.authHeaders();
+    // Verify and pin the exact token to the account captured before submission.
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
       {
@@ -104,33 +125,41 @@ export class ObservationApiService {
         payload: submission.payload,
         submit: submission.submit
       },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
-  async getReviewQueue(stationId: string, limit = 50): Promise<ObservationQueueItem[]> {
+  async getReviewQueueForUser(stationId: string, expectedUserId: string, limit = 50): Promise<ObservationQueueItem[]> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
-    if (!this.isUuid(stationId) || limit < 1 || limit > 100) throw new Error('معرّف المحطة أو حد النتائج غير صالح.');
-    const headers = await this.authHeaders();
+    if (!this.isUuid(stationId) || !expectedUserId.trim() ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('معرّف المحطة أو هوية المستخدم أو حد النتائج غير صالح.');
+    }
+    const requestAuth = await this.authContext(expectedUserId);
     const params = new HttpParams().set('limit', String(limit));
     return firstValueFrom(this.http.get<ObservationQueueItem[]>(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations`,
-      { headers, params }
+      { headers: requestAuth.headers, context: requestAuth.context, params }
     ));
   }
 
-  async decide(stationId: string, observationId: string, decision: ObservationDecision, note?: string): Promise<unknown> {
+  async decideForUser(stationId: string, observationId: string, decision: ObservationDecision, expectedUserId: string, note?: string): Promise<unknown> {
     if (!this.isConfigured) throw new Error('يلزم ضبط عنوان API وإعدادات Supabase العامة أولاً.');
     if (!this.isUuid(stationId) || !this.isUuid(observationId)) throw new Error('معرّف المحطة أو النشرة غير صالح.');
+    if (decision !== 'approve' && decision !== 'return_for_correction') throw new Error('قرار مراجعة النشرة غير مدعوم.');
+    if (!expectedUserId.trim()) throw new Error('هوية المستخدم المتوقعة غير صالحة.');
     if (decision === 'return_for_correction' && !note?.trim()) {
       throw new Error('يجب إدخال سبب الإرجاع قبل إعادة النشرة للتصحيح.');
     }
     if (note && note.length > 2000) throw new Error('سبب القرار يتجاوز الحد المسموح (2000 حرف).');
-    const headers = await this.authHeaders();
+
+    // Pin the exact verified token to the account captured by the UI before
+    // any asynchronous boundary. A later account switch cannot retarget this mutation.
+    const requestAuth = await this.authContext(expectedUserId);
     return firstValueFrom(this.http.post(
       `${metraConfig.apiBaseUrl}/api/v1/stations/${encodeURIComponent(stationId)}/observations/${encodeURIComponent(observationId)}/decision`,
       { decision, note: note ?? null },
-      { headers }
+      { headers: requestAuth.headers, context: requestAuth.context }
     ));
   }
 
@@ -138,9 +167,13 @@ export class ObservationApiService {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
-  private async authHeaders(): Promise<HttpHeaders> {
-    const token = await this.auth.getAccessToken();
-    if (!token) throw new Error('يجب تسجيل الدخول قبل الوصول إلى بيانات المحطات.');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  private async authContext(expectedUserId: string): Promise<{ headers: HttpHeaders; context: HttpContext }> {
+    const userId = expectedUserId;
+    if (!userId) throw new Error('يجب تسجيل الدخول قبل الوصول إلى بيانات المحطات.');
+    const token = await this.auth.getAccessTokenForUser(userId);
+    return {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      context: new HttpContext().set(METRA_EXPECTED_USER_ID, userId)
+    };
   }
 }

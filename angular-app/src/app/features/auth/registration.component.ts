@@ -141,6 +141,7 @@ export class RegistrationComponent implements OnInit {
   };
   loading = false;
   busy = false;
+  private profileLoadGeneration = 0;
   needsEmailConfirmation = false;
   error = '';
   notice = '';
@@ -189,14 +190,31 @@ export class RegistrationComponent implements OnInit {
   }
 
   async loadProfile(): Promise<void> {
+    const generation = ++this.profileLoadGeneration;
     this.loading = true;
     this.error = '';
+    this.stations = [];
+    this.roles = [];
+    this.stationId = '';
+    this.roleCode = '';
+    this.status = {
+      account_state: null,
+      state_reason: null,
+      request_id: null,
+      request_status: null,
+      submitted_at: null,
+      review_note: null
+    };
     try {
+      const identity = await this.auth.getCurrentUser();
+      if (!identity) throw new Error('يجب تسجيل الدخول قبل تحميل بيانات طلب الانضمام.');
       const [stations, roles, status] = await Promise.all([
-        this.stationsApi.getAllStations(),
-        this.api.getRequestableRoles(),
-        this.api.getMyStatus()
+        this.stationsApi.getAllStations(identity.id),
+        this.api.getRequestableRoles(identity.id),
+        this.api.getMyStatus(identity.id)
       ]);
+      const currentIdentity = await this.auth.getCurrentUser();
+      if (generation !== this.profileLoadGeneration || currentIdentity?.id !== identity.id) return;
       this.stations = stations.filter(station =>
         station.approval_status === 'approved' &&
         station.operational_status === 'active' &&
@@ -205,9 +223,13 @@ export class RegistrationComponent implements OnInit {
       this.roles = roles;
       this.status = status;
     } catch (error) {
-      this.error = this.errorMessage(error);
+      if (generation === this.profileLoadGeneration) {
+        this.stations = [];
+        this.roles = [];
+        this.error = this.errorMessage(error);
+      }
     } finally {
-      this.loading = false;
+      if (generation === this.profileLoadGeneration) this.loading = false;
     }
   }
 
@@ -217,6 +239,8 @@ export class RegistrationComponent implements OnInit {
     this.error = '';
     this.notice = '';
     try {
+      const identity = await this.auth.getCurrentUser();
+      if (!identity) throw new Error('يجب تسجيل الدخول قبل إرسال طلب الانضمام.');
       await this.api.submit({
         firstName: this.firstName.trim(),
         fatherName: this.fatherName.trim(),
@@ -226,9 +250,11 @@ export class RegistrationComponent implements OnInit {
         stationId: this.stationId,
         termsVersion: this.termsVersion,
         idempotencyKey: crypto.randomUUID()
-      });
+      }, identity.id);
+      if ((await this.auth.getCurrentUser())?.id !== identity.id) return;
       this.notice = 'تم استلام طلب الانضمام. سيظل الحساب قيد المراجعة حتى اكتمال مرحلتي الاعتماد.';
-      this.status = await this.api.getMyStatus();
+      const status = await this.api.getMyStatus(identity.id);
+      if ((await this.auth.getCurrentUser())?.id === identity.id) this.status = status;
     } catch (error) {
       this.error = this.errorMessage(error);
     } finally {

@@ -1,5 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { SupabaseAuthService } from '../supabase/supabase-auth.service';
 import { ObservationApiService, StationDirectoryItem } from '../api/observation-api.service';
 
@@ -7,12 +8,13 @@ import { ObservationApiService, StationDirectoryItem } from '../api/observation-
  * Central session context for METRA Web.
  *
  * Rules enforced:
- * - Source of truth for permissions is the .NET API only (Fail Closed).
- * - Switching station or account clears previous station-scoped data.
+ * - Server-returned permissions only; missing permission data remains empty (Fail Closed).
+ * - Switching station or account clears previous station-scoped state.
  * - No client-side elevation of privileges.
- * - Concurrent requests are guarded against account/station switch.
+ * - Concurrent requests are invalidated when the authenticated identity changes.
  */
 export interface MetraUserProfile {
+  userId: string;
   email: string;
   displayName?: string;
   roles: string[];
@@ -30,13 +32,17 @@ export class MetraSessionService {
   private readonly observationApi = inject(ObservationApiService);
   private readonly router = inject(Router);
 
-  // Signals for reactive UI
   private readonly _user = signal<MetraUserProfile | null>(null);
   private readonly _activeStation = signal<ActiveStationState>({ station: null, loadedAt: null });
   private readonly _stations = signal<StationDirectoryItem[]>([]);
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
-  private readonly _requestGeneration = signal(0); // increments on every switch to invalidate in-flight work
+  private readonly _requestGeneration = signal(0);
+  // Token epoch is separate from account/station generation so refresh does not invalidate submissions.
+  private readonly _authTokenGeneration = signal(0);
+  private initializationGeneration = 0;
+  private stationDirectoryGeneration = 0;
+  private stopAuthListener: (() => void) | null = null;
 
   readonly user = this._user.asReadonly();
   readonly activeStation = this._activeStation.asReadonly();
@@ -45,119 +51,206 @@ export class MetraSessionService {
   readonly error = this._error.asReadonly();
   readonly requestGeneration = this._requestGeneration.asReadonly();
 
-  readonly isAuthenticated = computed(() => !!this._user()?.email);
+  readonly isAuthenticated = computed(() => !!this._user()?.userId);
   readonly hasActiveStation = computed(() => !!this._activeStation().station?.id);
   readonly activeStationId = computed(() => this._activeStation().station?.id ?? null);
   readonly activeStationName = computed(() => {
-    const s = this._activeStation().station;
-    return s ? (s.name_ar || s.name_en || s.local_station_code || s.id) : null;
+    const station = this._activeStation().station;
+    return station ? (station.name_ar || station.name_en || station.local_station_code || station.id) : null;
   });
 
-  /** Returns true only if the user has the exact permission string returned by the server. */
+  /** Subscribe once to identity changes; the provider callback is kept synchronous. */
+  watchAuthStateChanges(): void {
+    if (this.stopAuthListener) return;
+    this.stopAuthListener = this.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+      if (event === 'TOKEN_REFRESHED') {
+        this._authTokenGeneration.update(generation => generation + 1);
+      }
+
+      if (!session?.user?.id) {
+        const hadAuthenticatedUser = this.isAuthenticated();
+        this.clearSession();
+        if (hadAuthenticatedUser) {
+          queueMicrotask(() => void this.router.navigateByUrl('/login'));
+        }
+        return;
+      }
+
+      const currentUserId = this._user()?.userId;
+      if (event === 'INITIAL_SESSION' && !currentUserId) {
+        // App bootstrap explicitly initializes after registering this listener.
+        return;
+      }
+
+      if (currentUserId !== session.user.id) {
+        // Includes cross-tab sign-in after this tab was previously signed out.
+        // Remove the previous account before resolving the new identity.
+        this.clearSession();
+        // Supabase advises deferring follow-up auth calls out of its auth callback.
+        queueMicrotask(() => void this.initialize());
+        return;
+      }
+
+      if (event === 'USER_UPDATED') {
+        queueMicrotask(() => void this.initialize());
+      }
+    });
+  }
+
+  /** Returns true only if the exact permission was supplied by a trusted server response. */
   hasPermission(permission: string): boolean {
-    const perms = this._user()?.permissions ?? [];
-    return perms.includes(permission);
+    return this._user()?.permissions.includes(permission) ?? false;
   }
 
   hasAnyPermission(...permissions: string[]): boolean {
-    return permissions.some(p => this.hasPermission(p));
+    return permissions.some(permission => this.hasPermission(permission));
   }
 
-  /** Call after successful login or on app bootstrap. */
+  /** Initialize once at application start and again only after an auth identity change. */
   async initialize(): Promise<void> {
+    const generation = ++this.initializationGeneration;
     this._loading.set(true);
     this._error.set(null);
+
     try {
-      const email = await this.auth.getCurrentUserEmail();
-      if (!email) {
+      const identity = await this.auth.getCurrentUser();
+      if (generation !== this.initializationGeneration) return;
+
+      if (!identity) {
         this.clearSession();
         return;
       }
 
-      // Minimal profile until the authority-access endpoint is fully wired.
-      // Permissions array starts empty → Fail Closed.
+      if (this._user()?.userId !== identity.id) {
+        this.invalidateStationContext();
+      }
+
+      // No authority/permission endpoint is currently verified for this client.
+      // Keep roles and permissions empty until an approved server contract is wired.
       this._user.set({
-        email,
-        displayName: email.split('@')[0],
+        userId: identity.id,
+        email: identity.email,
+        displayName: identity.email.split('@')[0],
         roles: [],
         permissions: []
       });
 
-      // Load stations only if API is configured. Never invent data.
       if (this.observationApi.isConfigured) {
         await this.refreshStations();
+      } else {
+        this._stations.set([]);
+        this.setActiveStation(null);
       }
-    } catch (err) {
-      this._error.set(err instanceof Error ? err.message : 'تعذر تهيئة الجلسة');
+    } catch (error: unknown) {
+      if (generation !== this.initializationGeneration) return;
       this.clearSession();
+      this._error.set(error instanceof Error ? error.message : 'تعذر تهيئة الجلسة');
     } finally {
-      this._loading.set(false);
+      if (generation === this.initializationGeneration) this._loading.set(false);
     }
   }
 
   async refreshStations(): Promise<void> {
-    if (!this.observationApi.isConfigured) {
+    // Only the newest directory request for this account may publish its result.
+    const directoryGeneration = ++this.stationDirectoryGeneration;
+    if (!this.observationApi.isConfigured || !this._user()?.userId) {
       this._stations.set([]);
+      // Without a verified directory, no previously selected station remains trusted.
+      this.setActiveStation(null);
       return;
     }
-    const gen = this._requestGeneration();
+
+    const requestGeneration = this._requestGeneration();
+    const userId = this._user()!.userId;
     try {
-      const list = await this.observationApi.getAllStations();
-      // Discard if a switch happened while the request was in flight
-      if (gen !== this._requestGeneration()) return;
-      this._stations.set(list.filter(s => !s.is_demo)); // never treat demo as real operational data
-    } catch (err) {
-      if (gen === this._requestGeneration()) {
-        this._error.set(err instanceof Error ? err.message : 'تعذر تحميل دليل المحطات');
+      const stations = await this.observationApi.getAllStations(userId);
+      if (directoryGeneration !== this.stationDirectoryGeneration ||
+          requestGeneration !== this._requestGeneration() || userId !== this._user()?.userId) return;
+      const allowedStations = stations.filter(station => station.is_demo === false);
+      this._stations.set(allowedStations);
+
+      // A refreshed server directory is authoritative: revoke a station that
+      // is no longer assigned/approved and invalidate its pending requests.
+      const activeStation = this._activeStation();
+      if (activeStation.station) {
+        const refreshedStation = allowedStations.find(station => station.id === activeStation.station?.id);
+        if (!refreshedStation) {
+          this.setActiveStation(null);
+        } else {
+          this._activeStation.set({ station: refreshedStation, loadedAt: activeStation.loadedAt });
+        }
+      }
+    } catch (error: unknown) {
+      if (directoryGeneration === this.stationDirectoryGeneration &&
+          requestGeneration === this._requestGeneration() && userId === this._user()?.userId) {
+        this._error.set(error instanceof Error ? error.message : 'تعذر تحميل دليل المحطات');
         this._stations.set([]);
+        // A failed refresh cannot prove the previous station assignment is
+        // still valid. Revoke the active station and invalidate its pending work.
+        this.setActiveStation(null);
       }
     }
   }
 
-  /**
-   * Set the active station. Clears any previous station-scoped state.
-   * Does NOT grant extra permissions – only stores the station the server already allows.
-   */
+  /** Only a station present in the server-provided, non-demo directory can become active. */
   setActiveStation(station: StationDirectoryItem | null): void {
-    // Invalidate any in-flight station-scoped requests
-    this._requestGeneration.update(g => g + 1);
+    const allowedStation = station
+      ? this._stations().find(item => item.id === station.id && !item.is_demo) ?? null
+      : null;
 
+    this._requestGeneration.update(generation => generation + 1);
     this._activeStation.set({
-      station,
-      loadedAt: station ? Date.now() : null
+      station: allowedStation,
+      loadedAt: allowedStation ? Date.now() : null
     });
   }
 
-  /** Clear everything on logout or session expiry. */
+  private invalidateStationContext(): void {
+    this.stationDirectoryGeneration += 1;
+    this._requestGeneration.update(generation => generation + 1);
+    this._activeStation.set({ station: null, loadedAt: null });
+    this._stations.set([]);
+  }
+
+  /** Clear all client session state on logout, expiry, or missing identity. */
   clearSession(): void {
-    this._requestGeneration.update(g => g + 1);
+    this.initializationGeneration += 1;
+    this.stationDirectoryGeneration += 1;
+    this._requestGeneration.update(generation => generation + 1);
+    this._authTokenGeneration.update(generation => generation + 1);
     this._user.set(null);
     this._activeStation.set({ station: null, loadedAt: null });
     this._stations.set([]);
+    this._loading.set(false);
     this._error.set(null);
   }
 
   async signOut(): Promise<void> {
+    // Fail closed immediately; do not leave the previous account visible while sign-out is pending.
+    this.clearSession();
     try {
       await this.auth.signOut();
     } finally {
-      this.clearSession();
       await this.router.navigateByUrl('/login');
     }
   }
 
-  /** Called when the backend reports that the token is no longer valid. */
   async handleSessionExpired(): Promise<void> {
+    if (!this.isAuthenticated()) return;
     this.clearSession();
     await this.router.navigateByUrl('/login');
   }
 
-  /**
-   * Guard helper: returns the current generation so callers can abort
-   * if a switch occurred while they were working.
-   */
   getGeneration(): number {
     return this._requestGeneration();
+  }
+
+  getAuthTokenGeneration(): number {
+    return this._authTokenGeneration();
+  }
+
+  isAuthTokenGenerationCurrent(generation: number): boolean {
+    return generation === this._authTokenGeneration();
   }
 
   isGenerationCurrent(generation: number): boolean {
