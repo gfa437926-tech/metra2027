@@ -341,16 +341,13 @@ class _ManualArchiveScreenState extends State<ManualArchiveScreen> {
                 );
               }
               if (snapshot.hasError) {
-                debugPrint('METRA manual archive rows error: ${snapshot.error}');
                 return const Text('تعذر تحميل السجل أو لا صلاحية.');
               }
               final List<Map<String, dynamic>> rows =
                   snapshot.data ?? const <Map<String, dynamic>>[];
               if (rows.isEmpty) {
-                debugPrint('METRA manual archive rows empty');
                 return const Text('لا تأكيدات معروضة لهذه المحطة.');
               }
-              debugPrint('METRA manual archive rows loaded: ${rows.length}');
               return Column(
                 children: <Widget>[
                   for (final Map<String, dynamic> row in rows)
