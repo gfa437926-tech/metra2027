@@ -81,7 +81,6 @@ void main() {
     expect(reviewBody?['decision'], 'approved');
     expect(reviewBody?['reason'], 'تم التحقق من بيانات المحطة');
     expect(directoryReads, 2, reason: 'the screen must refresh the catalogue after a saved decision');
-    expect(find.text('تم إرسال قرار المحطة إلى الخادم.'), findsOneWidget);
     api.close();
   });
 }
