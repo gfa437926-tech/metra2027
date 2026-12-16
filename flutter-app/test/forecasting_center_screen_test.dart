@@ -93,7 +93,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('مركز التنبؤ الجوي'), findsOneWidget);
+    expect(find.text('دليل المحطات والمقارنة'), findsOneWidget);
     expect(find.text('التوزع الجغرافي للمحطات'), findsOneWidget);
     expect(find.text('محطة الشمال'), findsOneWidget);
     expect(find.text('محطة الجنوب'), findsOneWidget);
