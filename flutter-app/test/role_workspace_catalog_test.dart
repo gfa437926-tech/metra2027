@@ -4,6 +4,12 @@ import 'package:metra_mobile/features/roles/role_workspace_catalog.dart';
 void main() {
   test('role catalog includes station head, forecaster, aftn, climatol', () {
     final codes = kRoleWorkspaces.map((r) => r.code).toSet();
+    expect(codes.contains('observer'), isTrue);
+    expect(codes.contains('station_auditor'), isTrue);
+    expect(codes.contains('chief_auditor'), isTrue);
+    expect(codes.contains('network_director'), isTrue);
+    expect(codes.contains('statistics_director'), isTrue);
+    expect(codes.contains('aftn_operator'), isTrue);
     expect(codes.contains('station_head'), isTrue);
     expect(codes.contains('forecaster'), isTrue);
     expect(codes.contains('aftn_recipient'), isTrue);
@@ -55,4 +61,27 @@ void main() {
     expect(stationHead.blockedUntilContract, contains(
       'أعطال المعدات وبلاغات الدعم: لم يُثبت ربط أذوناتها بهذا الدور في مصفوفة الدور الحالية',
     ));
+  });
+
+
+  test('verified backend roles expose only their documented capabilities', () {
+    final observer = kRoleWorkspaces.singleWhere((r) => r.code == 'observer');
+    expect(observer.availableNow, contains('إدخال نشرة ضمن المحطة المخوّلة'));
+    expect(observer.availableNow, isNot(contains('مراجعة النشرات')));
+
+    final auditor = kRoleWorkspaces.singleWhere((r) => r.code == 'station_auditor');
+    expect(auditor.availableNow, contains('إرجاع النشرات للتصحيح مع ملاحظة إلزامية'));
+    expect(auditor.availableNow, isNot(contains('اعتماد النشرات')));
+
+    final chief = kRoleWorkspaces.singleWhere((r) => r.code == 'chief_auditor');
+    expect(chief.availableNow, contains('اعتماد النشرات'));
+
+    final network = kRoleWorkspaces.singleWhere((r) => r.code == 'network_director');
+    expect(network.availableNow, contains('اعتماد المحطة أو رفضها أو طلب تعديلها مع توثيق السبب'));
+    expect(network.availableNow, isNot(contains('إدخال نشرة')));
+
+    final statistics = kRoleWorkspaces.singleWhere((r) => r.code == 'statistics_director');
+    final aftn = kRoleWorkspaces.singleWhere((r) => r.code == 'aftn_operator');
+    expect(statistics.availableNow, isEmpty);
+    expect(aftn.availableNow, isEmpty);
   });
