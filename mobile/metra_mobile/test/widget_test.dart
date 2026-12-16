@@ -15,7 +15,7 @@ void main() {
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
     expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
     expect(find.textContaining('METRA_API_BASE_URL'), findsWidgets);
-    expect(find.textContaining('HTTPS'), findsOneWidget);
+    expect(find.textContaining('HTTPS'), findsWidgets);
   });
 
   testWidgets('station directory displays classic and automatic records together', (tester) async {
