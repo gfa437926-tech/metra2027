@@ -7,6 +7,61 @@ import 'package:metra_mobile/api_config.dart';
 
 void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
+  test('station capabilities are fetched from the selected station and parsed strictly', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'capability-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'stationId': stationId,
+            'source': 'server_authorization',
+            'capabilities': {
+              'observation.create': true,
+              'observation.review': false,
+              'registrations.system.approve': true,
+            },
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final capabilities = await client.getStationCapabilities(stationId);
+
+    expect(captured.method, 'GET');
+    expect(captured.url.path, '/api/v1/stations/$stationId/capabilities');
+    expect(captured.headers['authorization'], 'Bearer capability-token');
+    expect(capabilities.stationId, stationId);
+    expect(capabilities.allows('observation.create'), isTrue);
+    expect(capabilities.allows('observation.review'), isFalse);
+    expect(capabilities.allows('unlisted.permission'), isFalse);
+    client.close();
+  });
+
+  test('station capabilities reject malformed or non-boolean permission values', () async {
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'capability-token',
+      client: MockClient((_) async => http.Response(
+        jsonEncode({
+          'stationId': stationId,
+          'capabilities': {'observation.create': 'true'},
+        }),
+        200,
+      )),
+    );
+
+    await expectLater(
+      client.getStationCapabilities(stationId),
+      throwsA(isA<FormatException>()),
+    );
+    client.close();
+  });
+
   test('review queue authenticates and parses API rows', () async {
     late http.Request captured;
     final client = MetraApiClient(baseUrl: 'https://api.example.test',
