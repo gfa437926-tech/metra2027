@@ -67,6 +67,7 @@ void main() {
       final role = kRoleWorkspaces.singleWhere((r) => r.code == code);
       expect(role.availableNow, isEmpty, reason: '$code has no seeded observation permission');
       expect(role.blockedUntilContract, isNotEmpty);
+      expect(role.summaryAr, contains('غير مسندة'));
     }
 
     final network = kRoleWorkspaces.singleWhere((r) => r.code == 'network_director');
