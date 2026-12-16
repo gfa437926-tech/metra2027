@@ -87,6 +87,9 @@ BEGIN
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;
+  IF to_regprocedure('public.get_metra_account_access_context(uuid)') IS NULL THEN
+    missing := array_append(missing,'public.get_metra_account_access_context(uuid)');
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid=to_regclass('public.metra_auth_audit_events')
