@@ -32,6 +32,16 @@ flutter run --dart-define=METRA_API_BASE_URL=https://your-metra-api.example
 - The client does not create identities or assign roles. Account provisioning is an administrative operation; password recovery remains administrator-assisted until a verified server recovery flow is deployed.
 - No Supabase SDK, Supabase URL, publishable key, service-role key, or direct database credential is used by this Flutter client.
 
+## Current role allow-list (database truth)
+
+The checked-in local PostgreSQL seed currently grants only:
+- `station_head`: `registrations.station.approve`, `users.station.view`, `users.station.manage`.
+- `network_director`: `stations.catalogue.review`.
+- `system_admin`: `registrations.system.approve`, `users.station.view`, `users.station.manage`, `authority.access.review`, `authority.access.revoke`.
+- `observer`, `station_auditor`, `chief_auditor`, `statistics_director`, and `aftn_operator`: no seeded operational permissions.
+
+The SQL seed explicitly leaves observation permission mappings unseeded pending an approved role-to-observation policy. Therefore the Flutter app hides observation capture/review screens for those roles. Do not add permissions by inference from product descriptions; add a reviewed migration and positive/negative PostgreSQL authorization tests first.
+
 ## Operational boundaries
 
 The UI contains observation, station, audit, reporting, CLIMATOL, AI, AFTN and specialist workspaces. Their presence does not mean every operation is connected. A workspace is operational only when its API contract, server-side permission, PostgreSQL persistence, audit behavior and positive/negative tests are verified. Unavailable feeds must remain explicitly unavailable; never fabricate live weather or operational records.
