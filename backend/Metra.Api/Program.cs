@@ -9,12 +9,12 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var localJwt = LocalJwtValidationOptions.Create(builder.Configuration);
 // Token issuance, refresh, revocation, and account lifecycle are not implemented yet.
 const bool LocalAuthenticationProviderImplemented = false;
 
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(localJwt);
+builder.Services.AddSingleton(sp =>
+    LocalJwtValidationOptions.Create(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
@@ -33,6 +33,9 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Resolve after host configuration is complete; tests and deployments can
+        // provide their own server-only signing configuration without process globals.
+        var localJwt = LocalJwtValidationOptions.Create(builder.Configuration);
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
