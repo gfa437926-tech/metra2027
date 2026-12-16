@@ -15,6 +15,7 @@ grep -Fq "TO service_role" "$migration"
 grep -Fq "get_station_audit_log" "$endpoint"
 grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
 grep -Fq "app.MapStationAuditEndpoints();" "$program"
-grep -Fq "IStationAuditService, SupabaseStationAuditService" "$program"
+grep -Fq "IStationAuditService, LocalPostgresStationAuditService" "$program"
+grep -Fq 'CREATE OR REPLACE FUNCTION public.get_station_audit_log' database/local/002_core_baseline.sql
 
 echo "Station audit read-model authorization contract verified."
