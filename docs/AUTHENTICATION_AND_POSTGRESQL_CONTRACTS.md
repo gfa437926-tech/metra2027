@@ -6,6 +6,17 @@ This inventory is based on the current branch source files. It is a contract
 preservation aid for the migration; it is not a claim that the replacement
 implementation is complete.
 
+## Current local API authentication slice
+
+The branch now implements these API routes in `backend/Metra.Api/Features/Users/LocalAuthenticationEndpoints.cs`:
+
+| Method and path | Request | Behavior |
+|---|---|---|
+| `POST /api/v1/auth/login` | `{ email, password }` | Active-account password sign-in; returns `access_token`, `refresh_token`, `token_type`, `expires_in`, and `user_id`. |
+| `POST /api/v1/auth/refresh` | `{ refreshToken }` | Single-use refresh rotation; returns a new access/refresh pair. |
+| `POST /api/v1/auth/logout` | `{ refreshToken }` + bearer access token | Revokes the matching session; returns no content. |
+
+All three routes require the explicit `Authentication:Provider=MetraLocal`, a configured server signing key of at least 32 bytes, and the dedicated local PostgreSQL connection. Login and refresh remain unavailable when these settings are absent. These routes do not complete first-admin bootstrap, password recovery, email verification, or credential provisioning; API readiness must remain closed until those workflows and end-to-end tests are complete.
 ## Client authentication contract to preserve
 
 ### Flutter
