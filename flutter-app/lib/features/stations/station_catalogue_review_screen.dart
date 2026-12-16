@@ -31,39 +31,41 @@ class _StationCatalogueReviewScreenState
     _stations = widget.api.getAllStationDirectory();
   }
 
-  Future<String?> _reason(String title) => showDialog<String>(
-        context: context,
-        builder: (dialogContext) {
-          final controller = TextEditingController();
-          return AlertDialog(
-            title: Text(title),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 2000,
-              decoration: const InputDecoration(
-                hintText: 'اكتب سبب القرار (خمسة أحرف على الأقل)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('إلغاء'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final value = controller.text.trim();
-                  if (value.length >= 5) Navigator.pop(dialogContext, value);
-                },
-                child: const Text('تأكيد'),
-              ),
-            ],
-          );
-        },
-      );
+  Future<String?> _reason(String title) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 2000,
+          decoration: const InputDecoration(
+            hintText: 'اكتب سبب القرار (خمسة أحرف على الأقل)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.length >= 5) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('تأكيد'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
 
   Future<void> _decide(StationDirectoryItem station, String decision) async {
     if (_busyStations.contains(station.id)) return;
