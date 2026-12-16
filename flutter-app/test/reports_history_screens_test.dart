@@ -106,8 +106,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('manual archive request paths: ${requests.map((request) => request.url.path).toList()}');
 
     expect(find.text('فترة التقرير بالتاريخ UTC'), findsOneWidget);
     expect(find.text('يومي'), findsOneWidget);
@@ -276,12 +274,10 @@ void main() {
   });
 
   testWidgets('history keeps returned queue visible when review permission is absent', (tester) async {
-    final requests = <http.Request>[];
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'history-token',
       client: MockClient((request) async {
-        requests.add(request);
         if (request.url.path.contains('/observations/returned')) {
           return http.Response(jsonEncode(<dynamic>[
             <String, dynamic>{
@@ -308,8 +304,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('partial history request paths: ${requests.map((request) => request.url.path).toList()}');
 
     expect(find.text('سجل النشرات المتاح'), findsOneWidget);
     expect(find.text('لا تملك صلاحية قراءة طوابير هذه المحطة.'), findsNothing);
