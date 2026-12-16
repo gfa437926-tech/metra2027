@@ -58,6 +58,9 @@ Future<void> _openMoreWithCapabilities(
   await tester.pumpAndSettle();
   await tester.tap(find.text('محطة الاختبار'));
   await tester.pumpAndSettle();
+  // Selecting a station opens its detail route; return to the workspace before checking actions.
+  await tester.pageBack();
+  await tester.pumpAndSettle();
 
   await tester.tap(find.text('المزيد'));
   await tester.pumpAndSettle();
