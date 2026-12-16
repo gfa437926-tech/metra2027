@@ -99,7 +99,6 @@ class _MetraHomeState extends State<MetraHome> {
         onOpenForecasting: () => setState(() => _index = 5),
         onOpenEntry: () => setState(() => _index = 3),
         onOpenReview: () => setState(() => _index = 2),
-        onOpenOps: () => setState(() => _index = 4),
       ),
       StationDirectoryScreen(
         api: widget.api,
@@ -389,7 +388,6 @@ class _HomeOverview extends StatelessWidget {
     required this.onOpenForecasting,
     required this.onOpenEntry,
     required this.onOpenReview,
-    required this.onOpenOps,
     required this.capabilities,
     required this.capabilitiesLoading,
     this.selectedStationId,
@@ -399,7 +397,6 @@ class _HomeOverview extends StatelessWidget {
   final VoidCallback onOpenForecasting;
   final VoidCallback onOpenEntry;
   final VoidCallback onOpenReview;
-  final VoidCallback onOpenOps;
   final StationCapabilities? capabilities;
   final bool capabilitiesLoading;
   final String? selectedStationId;
