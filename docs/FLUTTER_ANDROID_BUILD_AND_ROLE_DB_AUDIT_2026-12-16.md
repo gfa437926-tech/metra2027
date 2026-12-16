@@ -260,3 +260,39 @@ The role workspace catalogue now includes all eight documented backend role code
 - Disposable PostgreSQL CI success is not a connection test against the user's Windows PostgreSQL database. No local connection, schema inspection, real local query, or live user-role acceptance test has been performed.
 - No physical Android installation, signed release build, or production rollout has been verified.
 - No branch merge was performed.
+
+
+## 2026-12-17 continuation — latest Flutter Android artifact and DB re-audit
+
+- Current branch commit: `5f00ac38cb05bc77ee5819d32778d0341b4c1cff`.
+- Client CI run `49923394232`: `completed / success`. Flutter dependency resolution, `flutter analyze`, the full `flutter test` step, NDK installation/verification, Android debug APK build, and artifact upload all succeeded. Angular job was skipped as intended.
+- Artifact: `metra-flutter-android-debug-config-shell`, ID `17057301478`, ZIP size `81,134,263` bytes, GitHub artifact digest `sha256:55f7187ee60676b6df76ff50cea18f98b7a938297f30420354ebd96b1c0e7371`.
+- Downloaded and extracted the artifact in the audit runtime. It contains `app-debug.apk`, size `162,050,340` bytes. APK SHA-256: `4e7cc6ccc284738edfd6c200598b75e4fc9c5637b32454e062c43f14894d4061`.
+- This remains a DEBUG configuration-shell APK, not a production-signed Release APK. The CI build intentionally supplies no deployment URL or publishable key; the app opens its configuration gate until deployment-specific values are provided. No device install or live login was performed.
+
+### Backend authority access path inspection
+
+- The API has a global fallback authorization policy requiring an authenticated JWT for endpoints unless explicitly anonymous.
+- `AuthorityAccessEndpoints` extracts the actor from the validated JWT `sub` claim for actor-sensitive requests.
+- `SupabaseAuthorityAccessService` calls PostgREST RPCs using the server-side Supabase service-role key. This key is not present in the Flutter app. Because the service-role JWT bypasses ordinary RLS, the corresponding SQL RPC must enforce all subject, authority, role, permission, validity and scope checks itself using the explicitly supplied actor ID. Do not assume the caller's JWT context is propagated to Postgres.
+- The checked-in SQL migrations 026–029 define authority read models and queues; the queue RPC checks `authority.access.review` or `authority.access.revoke` through `metra_user_has_authority_permission`. The membership-role and authority catalogue read models expose catalog metadata only. These source files do not prove deployment to the connected Supabase target.
+- The API-to-database integration for authority membership and permission lifecycle is therefore source-contract coverage, not live hosted-RPC verification.
+
+### Fresh read-only connected Supabase inventory
+
+The connected active project `INSERT` (PostgreSQL 17.6) was queried again without changing schema, grants, policies, RPCs or data:
+- 24 ordinary public tables; 724 public columns; 24 primary keys; 14 foreign keys; 8 unique constraints; 100 indexes; 11 views; 32 public functions.
+- Exact row counts from selected legacy tables were rechecked: `fieldclimate=48143`, `hourly_reports=38039`, `daily_reports=4491`, `climate_reports=1754`, `soil_temperatures=984`, `stations=29`, `users=160`, `registration_queue=191`, `weather_phenomena=65`, `user_messages=842`, `agricultural_reports=216`, `activity_log=213`, `fieldclimate_stations=33`, `reminders=3`, `telecom_failures=1`, `weather_records=1`. Empty selected tables include `equipment_failures`, `it_problem_reports`, `rainfall_reports`, `report_limits`, `sessions`, `system_backups`, `system_stats`, and `user_traffic`.
+- A focused function privilege query confirmed `public.migrate_and_link_stations()` remains `SECURITY DEFINER`, executable by `anon` and `authenticated`, with no pinned function settings. Its source was previously confirmed to contain destructive station-table migration logic. It was not invoked or modified.
+- Required current METRA role/authority/observation tables and permission RPCs remain absent from this active project, as recorded in the earlier section. The project identity is still unconfirmed as the intended METRA deployment database.
+- No user-level rows were read. All database queries were metadata, function privilege and aggregate count queries.
+
+### Updated acceptance status
+
+- **Flutter source CI and Android Debug APK:** PASS for commit `5f00ac3`.
+- **Backend CI:** PASS on `58ce170e708d0724b54bb9faf1f2b30d6ec14bb4`; GitHub comparison confirms no backend, database or Supabase source files changed between that backend-tested commit and `5f00ac3`.
+- **Role-to-screen visibility:** improved for station workflows via server station-capability lookup and fail-closed gates, but not a complete 21-role navigation matrix or real-account E2E acceptance.
+- **Hosted database compatibility/security:** NOT READY. The active project's identity is unconfirmed, the current METRA schema/RPC set is missing there, and its exposed legacy public schema has critical RLS/function-exposure findings.
+- **Production/local PostgreSQL CRUD, signed Release APK, physical-device test, and complete per-role observation lifecycle:** NOT VERIFIED.
+
+No branch merge, production database migration, schema change, RLS change, permission grant, RPC execution or data mutation was performed during this continuation.
