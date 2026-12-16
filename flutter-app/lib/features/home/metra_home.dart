@@ -301,7 +301,7 @@ class _HomeOverview extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           Text(
-            'المحطات المعيّنة: ' + access.allowedStationIds.length.toString(),
+            'المحطات المعيّنة: ${access.allowedStationIds.length}',
             style: const TextStyle(color: Colors.blueGrey, fontSize: 12),
           ),
           const Text(
