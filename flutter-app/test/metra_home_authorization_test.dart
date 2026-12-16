@@ -157,4 +157,77 @@ void main() {
       expect(find.text('مراجعة دليل المحطات'), findsNothing);
     },
   );
+
+  testWidgets(
+    'station head sees station-stage registration and scoped user management only',
+    (tester) async {
+      await _openMoreWithCapabilities(
+        tester,
+        capabilityResponse: http.Response(
+          jsonEncode({
+            'stationId': _stationId,
+            'capabilities': {
+              'observation.create': false,
+              'observation.submit': false,
+              'observation.review': false,
+              'observation.approve': false,
+              'observation.return_for_correction': false,
+              'registrations.station.approve': true,
+              'registrations.system.approve': false,
+              'users.station.manage': true,
+              'users.station.view': true,
+              'stations.catalogue.review': false,
+            },
+            'source': 'server_authorization',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      expect(find.text('مراجعة طلبات التسجيل'), findsOneWidget);
+      expect(find.text('إدارة تعيينات المحطة'), findsOneWidget);
+      expect(find.text('سجل تدقيق المحطة'), findsOneWidget);
+      expect(find.text('مراجعة دليل المحطات'), findsNothing);
+      expect(find.text('مراجعة الرصدات'), findsNothing);
+      expect(find.text('إدخال نشرة'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'system administrator sees only system-stage registration and scoped user management',
+    (tester) async {
+      await _openMoreWithCapabilities(
+        tester,
+        capabilityResponse: http.Response(
+          jsonEncode({
+            'stationId': _stationId,
+            'capabilities': {
+              'observation.create': false,
+              'observation.submit': false,
+              'observation.review': false,
+              'observation.approve': false,
+              'observation.return_for_correction': false,
+              'registrations.station.approve': false,
+              'registrations.system.approve': true,
+              'users.station.manage': true,
+              'users.station.view': true,
+              'stations.catalogue.review': false,
+            },
+            'source': 'server_authorization',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      expect(find.text('مراجعة طلبات التسجيل'), findsOneWidget);
+      expect(find.text('إدارة تعيينات المحطة'), findsOneWidget);
+      expect(find.text('سجل تدقيق المحطة'), findsOneWidget);
+      expect(find.text('مراجعة دليل المحطات'), findsNothing);
+      expect(find.text('مراجعة الرصدات'), findsNothing);
+      expect(find.text('إدخال نشرة'), findsNothing);
+    },
+  );
+
 }
