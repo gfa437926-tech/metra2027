@@ -77,6 +77,8 @@ jobs:
         run: bash database/tests/verify_station_audit_contract.sh
       - name: Verify authority access lifecycle contract
         run: bash database/tests/verify_authority_access_lifecycle_contract.sh
+      - name: Verify account access context read model contract
+        run: bash database/tests/verify_account_access_context_contract.sh
       - name: Apply and verify local PostgreSQL baseline in disposable CI database
         env:
           METRA_TEST_POSTGRES: postgresql://postgres:postgres@127.0.0.1:5432/metra_local
@@ -87,6 +89,7 @@ jobs:
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/005_registration_workflow.sql
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/007_station_catalogue_review.sql
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/008_local_identity_schema.sql
+          psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/009_account_access_context.sql
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/001_verify_metra_local_schema.sql
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/003_verify_operational_baseline.sql
           psql "$METRA_TEST_POSTGRES" -v ON_ERROR_STOP=1 -f database/local/006_registration_review_smoke.sql
