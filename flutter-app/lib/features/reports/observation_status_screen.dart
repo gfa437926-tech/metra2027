@@ -68,6 +68,7 @@ class _ObservationStatusScreenState extends State<ObservationStatusScreen> {
         builder: (_) => ObservationReviewScreen(
           api: widget.api,
           stationId: widget.stationId,
+          capabilities: null,
         ),
       ),
     );
