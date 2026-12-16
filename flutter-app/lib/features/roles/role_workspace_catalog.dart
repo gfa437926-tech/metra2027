@@ -18,6 +18,78 @@ class RoleWorkspaceDefinition {
 
 const List<RoleWorkspaceDefinition> kRoleWorkspaces = [
   RoleWorkspaceDefinition(
+    code: 'observer',
+    titleAr: 'الراصد الجوي',
+    summaryAr: 'إدخال الرصدات وتصحيح النشرات المعادة ضمن المحطة المعيّنة.',
+    availableNow: [
+      'دليل المحطات واختيار محطة العمل',
+      'إدخال نشرة ضمن المحطة المخوّلة',
+      'عرض النشرات المعادة وتصحيحها وإعادة تقديمها',
+    ],
+    blockedUntilContract: [
+      'لا يملك صلاحيات مراجعة أو اعتماد نشرات الآخرين',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'station_auditor',
+    titleAr: 'مدقق المحطة',
+    summaryAr: 'مراجعة النشرات وإرجاعها للتصحيح دون صلاحية الاعتماد النهائي.',
+    availableNow: [
+      'طابور مراجعة النشرات ضمن المحطة المخوّلة',
+      'إرجاع النشرات للتصحيح مع ملاحظة إلزامية',
+    ],
+    blockedUntilContract: [
+      'الاعتماد النهائي غير ممنوح لهذا الدور',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'chief_auditor',
+    titleAr: 'المدقق الرئيسي',
+    summaryAr: 'المراجعة والاعتماد النهائي أو الإرجاع ضمن نطاق المحطة المخوّلة.',
+    availableNow: [
+      'طابور مراجعة النشرات',
+      'اعتماد النشرات',
+      'إرجاع النشرات للتصحيح مع السبب',
+    ],
+    blockedUntilContract: [
+      'لا توجد صلاحية تلقائية لتجاوز نطاق المحطة أو اعتماد نشرات محطة غير مخوّلة',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'network_director',
+    titleAr: 'رئيس دائرة الشبكات',
+    summaryAr: 'مراجعة دليل المحطات ضمن الجهة المالكة فقط.',
+    availableNow: [
+      'عرض المحطات المعلّقة التابعة للجهة المخوّلة',
+      'اعتماد المحطة أو رفضها أو طلب تعديلها مع توثيق السبب',
+    ],
+    blockedUntilContract: [
+      'إدارة الرصدات أو اعتمادها غير ممنوح لهذا الدور',
+      'إدارة وطنية لمحطات جهات أخرى غير مسموحة',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'statistics_director',
+    titleAr: 'رئيس دائرة الإحصاء',
+    summaryAr: 'الدور موجود في سجل الخادم، لكن لا توجد حالياً صلاحيات إحصائية تشغيلية مثبتة في مصفوفة الصلاحيات.',
+    availableNow: [],
+    blockedUntilContract: [
+      'لا توجد صلاحيات تقارير أو إحصاء فعالة مثبتة لهذا الدور',
+      'اعتماد عقود التقارير والاستعلامات والمؤشرات قبل إظهار بيانات تشغيلية',
+    ],
+  ),
+  RoleWorkspaceDefinition(
+    code: 'aftn_operator',
+    titleAr: 'مسؤول تشغيل AFTN',
+    summaryAr: 'الدور موجود في سجل الخادم دون صلاحيات رصد أو نقل AFTN مثبتة حالياً.',
+    availableNow: [],
+    blockedUntilContract: [
+      'لا توجد صلاحيات AFTN تشغيلية فعالة مثبتة لهذا الدور',
+      'قناة إرسال واستقبال خادمية وسجل تسليم قبل تفعيل الوحدة',
+    ],
+  ),
+
+  RoleWorkspaceDefinition(
     code: 'station_head',
     titleAr: 'رئيس المحطة',
     summaryAr: 'إشراف على محطة العمل: مراجعة النشرات، الأعطال، الدعم، التعيينات ضمن المحطة.',
