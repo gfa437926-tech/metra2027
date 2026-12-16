@@ -224,7 +224,7 @@ class _ObservationHistoryScreenState extends State<ObservationHistoryScreen> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.info_outline),
-                      title: Text('نطاق السجل'),
+                      title: const Text('نطاق السجل'),
                       subtitle: Text(<String>[
                         'يعرض حتى 100 عنصر من طابور المراجعة المصرح للمحطة، وحتى 100 نشرة مُرجَعة تخص المستخدم الحالي. لا يتضمن السجل الكامل للنشرات المعتمدة أو المرفوضة أو المؤرشفة؛ لا يوجد لها endpoint تاريخي معتمد حالياً.',
                         if (history.reviewForbidden)
