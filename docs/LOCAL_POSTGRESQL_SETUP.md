@@ -1,5 +1,7 @@
 # METRA 2027 — Local PostgreSQL development
 
+Identity lifecycle contract: see [LOCAL_IDENTITY_LIFECYCLE.md](LOCAL_IDENTITY_LIFECYCLE.md). The current identity SQL is storage only; login, token issuance, refresh rotation, logout, and secure first-admin provisioning remain unimplemented.
+
 ## Target
 
 The local development target is a PostgreSQL database named `metra_local` on the Windows development machine. The ASP.NET Core API is the only application component allowed to connect to PostgreSQL. Flutter and Angular must call the METRA API and must never receive a PostgreSQL connection string or database credentials.
