@@ -1,0 +1,93 @@
+# Flutter Role, Route and Data Traceability Audit
+
+Audit date: 2026-12-17  
+Audited branch: `work/flutter-canonical-consolidation`  
+Audited commit: `304d13e86dc1f39511aa937bd8d0a1c9d6d624ee`  
+Canonical client: `flutter-app/` (Android Flutter; Angular is not the deliverable)
+
+## Executive result
+
+This is a source-level traceability audit, not a claim of production acceptance. The Flutter client has a successful CI debug APK build, static analysis and test run. Backend CI has also passed on the previously audited unchanged backend source tree. However, a complete per-role live-account E2E run, live target database inventory/query, signed release and physical-device test have not been demonstrated.
+
+## Flutter navigation and authorization chain
+
+1. `MetraHome` is the operational home/navigation entry point.
+2. Selecting a station clears previously loaded capabilities, requests `GET /api/v1/stations/{stationId}/capabilities`, and keeps protected actions unavailable while loading or if the request fails.
+3. The client rejects a capability response whose `stationId` differs from the requested station.
+4. Home action cards use server-returned capability booleans. Observation create/review, returned observations, station registration review, catalogue review, station assignments and station audit are capability-gated.
+5. Each protected backend operation is expected to re-check authorization at its API boundary; client visibility is not the security boundary.
+6. Authority access is a separate scope: the Flutter screen loads the authority list, requests authority capabilities for the selected authority, and gates review/revocation queues and audit. Self-service membership/permission requests are intentionally available without authority-review permission.
+7. `RoleWorkspaceCatalog` is informational and fail-closed. It is not a complete route dispatcher for every role.
+
+## Verified route families
+
+The Flutter API client contains calls for these route families, and corresponding backend endpoint declarations were found in the audited source tree:
+
+| Flutter operation family | Backend endpoint source | Trace result |
+|---|---|---|
+| Station capabilities and station directory | `Users/StationCapabilitiesEndpoints.cs`, `Stations/StationDirectoryEndpoints.cs` | Declaration found |
+| Station catalogue review | `Stations/StationCatalogueReviewEndpoints.cs` | Declaration found |
+| Observation create and review queue | `Observations/ObservationSubmissionEndpoints.cs`, `ObservationQueueEndpoints.cs` | Declaration found |
+| Returned observation queue and resubmit | `ObservationReturnedQueueEndpoints.cs`, `ObservationResubmitEndpoints.cs` | Declaration found |
+| Observation phenomenon validation | `ObservationValidationEndpoints.cs` | Declaration found |
+| Forecasting station profile and comparison | `Forecasting/ForecastingEndpoints.cs` | Declaration found |
+| Equipment faults | `Maintenance/EquipmentFaultEndpoints.cs` | Declaration found |
+| Support incidents | `Support/SupportIncidentEndpoints.cs` | Declaration found |
+| Station user directory, assignment, audit | `Users/StationUserDirectoryEndpoints.cs`, `StationAssignmentEndpoints.cs`, `StationAuditEndpoints.cs` | Declaration found |
+| Authority memberships, grants, queues, audit, capabilities | `Users/AuthorityAccessEndpoints.cs` | Declaration found |
+| Registration submission and role options | `Users/RegistrationSubmissionEndpoints.cs` | Declaration found |
+| Manual archive confirmations | `Archive/ManualArchiveEndpoints.cs` | Declaration found |
+
+"Declaration found" means a route declaration exists in source. It does not prove every request/response field is contract-compatible, that the route is reachable in a deployed API, or that the database function/table is deployed.
+
+## Permission enforcement observed
+
+- Station capability endpoint returns a fixed allow-list of ten station permissions and obtains each decision from the server authorization service.
+- Station assignment endpoints require `users.station.manage`; station user directory and audit require `users.station.view`.
+- Equipment fault endpoints require `equipment_fault.create` or `equipment_fault.read`.
+- Support incident endpoints require `support_incident.create` or `support_incident.read`.
+- Archive endpoints require `archive.read` or `archive.confirm`.
+- Registration review endpoints distinguish station-stage permission `registrations.station.approve` from owner-authority/system-stage permission `registrations.system.approve`.
+- Observation submission requires `observation.create`; returned/resubmit paths require `observation.submit`; review/decision paths perform server-side authorization checks.
+- Authority access uses server-side `metra_user_has_authority_permission` checks for `authority.access.review` and `authority.access.revoke`.
+- Missing or unavailable authorization configuration is treated as unavailable/denied rather than granting access.
+
+## Role coverage status
+
+The Flutter catalog contains 21 role codes, while the reviewed baseline SQL seed contains eight base roles. The source-level permission mappings are distributed across numbered migrations; the seed count alone is not the full permission matrix. A role row is not an effective grant: active account, approved membership/assignment, role-to-permission mapping, individual approved grant, time validity and station/authority scope all matter.
+
+| Role / group | Current source evidence | Operational acceptance |
+|---|---|---|
+| `observer` | Catalogued; no effective observation permission demonstrated in reviewed baseline mappings | Not accepted |
+| `station_head` | Station registration review and scoped user/assignment management are represented in migrations/catalog | Partial; live grant and E2E not proven |
+| `station_auditor`, `chief_auditor` | Catalogued; observation/audit permission matrix not demonstrated | Not accepted |
+| `network_director` | Station catalogue review mapping exists | Partial; live grant and E2E not proven |
+| `system_admin` | System registration review and selected authority-access mappings exist | Partial; no default national scope |
+| `statistics_director`, `aftn_operator` | Catalogued but no complete active capability/route contract established | Not accepted |
+| `forecaster`, `aftn_recipient`, `climatol_officer`, `communications_head`, `networks_head`, `observation_dept_head`, `register_uploader`, `electronic_auditor`, `audit_approver`, `ai_analyst`, `model_manager`, `model_approver`, `aftn_sender` | Catalogued; workspace test marks unregistered aliases as blocked until contracts exist | Not accepted |
+
+The Flutter test suite contains catalog assertions and screen-level tests, but no dedicated complete `MetraHome` route-composition test covering every role from authenticated account through persisted scope and database effects.
+
+## Known feature gaps / non-claims
+
+- The home navigation's maintenance/support page is currently an informational locked page, not a complete end-user workflow.
+- CLIMATOL, AFTN, electronic audit, AI image analysis and record-image matching are not accepted as operational features until actual server contracts, permissions, persisted data and E2E tests exist.
+- A successful Flutter debug build does not prove Release signing, installability on a real device, or production readiness.
+- Backend CI uses disposable PostgreSQL and does not prove that all numbered `database/migrations/003..029` and `supabase/migrations/` are applied to the hosted target.
+- `database/scripts/apply_new_metra_migrations.sh` applies `supabase/migrations/*.sql`; it does not apply the separate numbered `database/migrations/003..029` stream.
+- No connection to the user's local PostgreSQL 17 database or production database was made during this audit. No live table counts, EXPLAIN plans, function inventory, row persistence or production queries are claimed.
+- Manual archive may use an in-memory implementation when MetraOps is not configured; that mode is not durable across API restarts.
+
+## Required acceptance work before calling the app complete
+
+1. Generate a machine-checked request/response contract matrix for every Flutter API call, including method, route, DTO, status codes, validation and server authorization policy.
+2. Reconcile all 21 client roles against server role rows, role-permission mappings, individual grants, active memberships/assignments and validity windows in the actual target database.
+3. Add authenticated integration tests for each supported role, including no-permission, expired, revoked, missing assignment, wrong station, wrong authority and mismatched capability scope.
+4. Run the complete observation lifecycle against a disposable database: draft/create, submit, read, review, approve/return, resubmit, idempotency, audit and rollback.
+5. Inventory the actual target database's tables, columns, constraints, indexes, functions/RPCs, grants and RLS policies, then compare with both migration streams. Do not apply migrations or change production data without explicit approval.
+6. Verify the configured API readiness and authenticated CRUD operations against the selected deployment target (Supabase-backed or local PostgreSQL-backed); do not mix their authentication contracts.
+7. Produce a signed Android Release APK, install it on a real Android device, and complete a role-based smoke-test run.
+
+## Safety
+
+No migration, schema, RLS, RPC, permission grant, production data, or branch merge was changed as part of this audit.
