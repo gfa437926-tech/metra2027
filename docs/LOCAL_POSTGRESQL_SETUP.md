@@ -25,6 +25,12 @@ The current development connection guard intentionally accepts only:
 
 It applies bounded connection and command timeouts and a small connection pool. Remote PostgreSQL endpoints are rejected by this local-only guard; a future NITC deployment requires a separately reviewed production connection policy and secret management.
 
+## Authentication migration status
+
+The API no longer uses a remote Supabase JWT authority. Its JWT validation boundary now expects the METRA-local issuer `metra-local`, audience `metra-api` by default, and a server-only HMAC signing secret supplied through `METRA_AUTH_SIGNING_KEY` or `Authentication:SigningKey`. The secret must contain at least 32 UTF-8 bytes.
+
+This is validation configuration only. METRA-owned account provisioning, password hashing/verification, access-token issuance, refresh-token rotation, session revocation, lockout/rate limiting, and account-state enforcement are not yet implemented. Until that lifecycle exists and is tested, `/api/v1/ready` intentionally returns unavailable. Do not configure a signing secret as a substitute for a completed identity provider.
+
 ## Local machine prerequisites
 
 1. Install and start PostgreSQL for Windows, or verify the existing PostgreSQL Windows service is running.
