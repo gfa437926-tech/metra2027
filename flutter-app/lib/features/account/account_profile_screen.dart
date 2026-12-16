@@ -206,7 +206,7 @@ class _MetraAccountProfileScreenState extends State<MetraAccountProfileScreen> {
             child: ListTile(
               leading: Icon(Icons.verified_user_outlined),
               title: Text('مصدر الهوية'),
-              subtitle: Text('تتم إدارة تسجيل الدخول والجلسة بواسطة Supabase Auth.'),
+              subtitle: Text('تتم إدارة تسجيل الدخول والجلسة بواسطة خادم METRA المحلي.'),
             ),
           ),
           _accountStatus(),
