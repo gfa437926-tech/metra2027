@@ -1,0 +1,77 @@
+# Flutter Android build and role/database audit — 2026-12-16
+
+## Scope and immutable evidence
+
+- Repository: `gfa437926-tech/metra2027`
+- Audited branch: `work/flutter-canonical-consolidation`
+- Branch HEAD observed during audit: `7d03ee116adcd2f9f624ca766acb091256a4c155`
+- CI run: `49891269704`
+- CI result: Flutter job completed successfully. `flutter pub get`, `flutter analyze`, `flutter test`, Android debug APK build and artifact upload all succeeded. Angular job was skipped by branch condition and is outside this Flutter deliverable.
+- CI test suite: 35 Flutter test files are present in the repository tree; the completed run reported 96 passing tests in the earlier inspected run. This audit does not claim device/integration tests.
+- Artifact: `metra-flutter-android-debug`, APK extracted and verified as an Android package, 162,201,660 bytes (about 155 MiB). SHA-256: `c5a382545cccb0f9e4e0cfd7f96449562ad34603254c0d4cc116916924e0fd1e`.
+- This is a DEBUG APK, not a signed production/release build. No physical Android device installation or runtime acceptance test was performed.
+
+## Flutter feature inventory
+
+The Flutter source tree contains feature areas for account, admin, AFTN, AI, authentication, Climatol, electronic auditor, forecasting, home, maintenance, matching, observations, operations, reports, roles, specialist units, and stations.
+
+Presence of a feature folder or screen is not proof of an end-to-end feature. The following source-level boundaries were verified:
+
+| Area | Verified state | Release implication |
+|---|---|---|
+| Observation create/review/return | Flutter screens and API client exist; server endpoints and permission checks exist in ASP.NET | Requires end-to-end authenticated tests for each role and station scope |
+| Station directory/catalogue review | Flutter/API/server route and policy documented | Requires live API/database verification and negative cross-station tests |
+| Registration and station assignments | Screens/routes and two-stage approval controls exist | Real identity, self-approval, expiry and revocation tests still required |
+| Authority access | Screens and server routes exist; authority membership/grant lifecycle described in docs | Real-user and cross-authority tests outstanding |
+| Reports/history/archive | Screens and API reads exist; some archive paths are local/in-memory unless PostgreSQL is configured | Durable persistence and real data-source verification outstanding |
+| AI | Workspace is a governed UI shell; analysis execution is disabled until a server AI Gateway exists | Not operational AI |
+| Climatol | Station catalogue can be loaded; homogenization execution is explicitly gated | Not an operational Climatol pipeline |
+| Electronic auditor / paper registers / logger charts / record-image matching | UI structures and workflow descriptions exist; upload, OCR/extraction, comparison and decisions are disabled pending approved APIs/storage | Not an operational audit/image-processing feature |
+| AFTN | Inbox/outbox/composer shell; local preview only; server channel and sending disabled | No live AFTN message transport |
+| Specialist units | Form shells can show local previews; save/send is disabled until field contracts and APIs are approved | Not operational data-entry workflows |
+
+## Role and permission traceability
+
+The role workspace catalogue contains 15 workspace codes. It explicitly says it is a navigation/status catalogue and that the server remains the source of truth for permissions. Several listed workspace codes are product workspaces, not permissions proven to exist in the backend allow-list.
+
+The checked server role policy currently documents these operational mappings:
+
+| Backend role | Server allow-list permissions |
+|---|---|
+| observer | observation.create, observation.edit_own_draft, observation.submit |
+| station_head | observation.review, observation.return_for_correction, registrations.station.approve, users.station.view, users.station.manage |
+| station_auditor | observation.review, observation.return_for_correction |
+| chief_auditor | observation.approve, observation.return_for_correction |
+| network_director | stations.catalogue.review only; no observation permission |
+| statistics_director | no observation permission |
+| aftn_operator | no observation permission |
+| system_admin | registrations.system.approve, users.station.view, users.station.manage; no observation permission and no global bypass |
+
+For protected station actions the server policy requires an active account, approved authority membership, approved current station assignment, approved/unrevoked/time-valid individual permission grant, and an approved active non-demo station. The station assignment workflow is limited to observer and station_auditor; it does not let a station manager assign privileged roles.
+
+The following workspace codes are present in Flutter's role catalogue but are not proven as enabled server roles/permissions by the checked role matrix: observation_dept_head, communications_head, networks_head, system_manager, forecaster, aftn_recipient, climatol_officer, register_uploader, electronic_auditor, audit_approver, ai_analyst, model_manager, model_approver, aftn_sender. Their UI must remain explicitly unavailable/read-only until approved server roles, permissions, API contracts and tests exist.
+
+## Backend and database findings
+
+- `backend/Metra.Api/Program.cs` still configures Supabase URL/Auth as the default identity and core data path.
+- The API uses Supabase/PostgREST adapters for station authorization, observation submission/decision/queues, station directory, registrations, station users/audit, station assignments and authority access.
+- Npgsql is selected only for equipment faults and support incidents when `ConnectionStrings:MetraOps` is configured. Manual archive uses Npgsql when configured, otherwise an in-memory ledger.
+- The readiness endpoint probes Supabase station directory. When MetraOps is configured it also checks the Npgsql connection, but that does not mean the whole METRA domain has migrated to local PostgreSQL.
+- CI database tests against disposable PostgreSQL are not evidence that the user's Windows PostgreSQL instance is connected, has the required schema/data, or is queried by the running app.
+- No local Windows database connection was made in this audit. No production/legacy database, schema, RLS, RPC or migration was changed.
+
+## Release blockers / required next verification
+
+1. Complete a single canonical Flutter Android project with committed Android runner/wrapper files and stable application ID/signing configuration. The CI currently generates Gradle wrapper support files at build time.
+2. Define and test authenticated role journeys against a seeded non-production database: login/account state, role membership, station assignment, permission grant validity, station scoping, positive and negative API responses, audit records and revocation.
+3. Decide and implement the approved local PostgreSQL architecture for identity, station catalogue, observations, review, registration, assignments, authorities and audit. Current source remains Supabase-first for most of those domains.
+4. Add repository/SQL contract tests for every API read/write and verify indexes, transaction boundaries, constraints, RLS/grants and parameterized queries against a disposable PostgreSQL database.
+5. Connect the app to a real test API and database, then run integration tests for every operational role and cross-station denial.
+6. Wire and validate real upload/storage, OCR/image matching, logger-chart extraction, Climatol worker, AI gateway, AFTN transport and report generation before describing those modules as complete.
+7. Run APK installation and smoke tests on a physical Android device/emulator, then build a signed release APK/AAB only after the above gates pass.
+
+## Release decision
+
+**Flutter debug APK build: PASS. Flutter analyze/test CI: PASS. Overall product release: NOT READY.**
+
+The APK is a runnable debug package, but the evidence does not establish complete role journeys, full local PostgreSQL operation, production identity, live AI/Climatol/AFTN/image workflows, or on-device acceptance. Keep the product status honest; do not represent scaffolded screens as finished operational functions.
