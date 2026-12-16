@@ -14,6 +14,7 @@ var localJwt = LocalJwtValidationOptions.Create(builder.Configuration);
 const bool LocalAuthenticationProviderImplemented = false;
 
 builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(localJwt);
 builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
@@ -80,6 +81,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.MapLocalAuthenticationEndpoints();
 app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();
 app.MapObservationDecisionEndpoints();
