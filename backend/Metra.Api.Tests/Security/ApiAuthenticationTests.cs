@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
+using Metra.Api.Infrastructure;
 using System.Text.Json;
 using Xunit;
 
@@ -24,27 +25,16 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Every_supabase_dependency_client_has_a_bounded_timeout()
+    public void Active_api_uses_local_postgres_services_and_does_not_register_supabase_http_clients()
     {
-        var clients = _factory.Services.GetRequiredService<IHttpClientFactory>();
-        var names = new[]
-        {
-            "SupabaseStationAuthorizationService",
-            "SupabaseObservationSubmissionService",
-            "SupabaseObservationDecisionService",
-            "SupabaseObservationQueueService",
-            "SupabaseStationDirectoryService",
-            "SupabaseStationCatalogueReviewService",
-            "SupabaseRegistrationReviewService",
-            "SupabaseRegistrationSubmissionService",
-            "SupabaseStationUserDirectoryService",
-            "SupabaseStationAuditService",
-            "SupabaseStationAssignmentService",
-            "SupabaseAuthorityAccessService"
-        };
-
-        foreach (var name in names)
-            Assert.Equal(TimeSpan.FromSeconds(8), clients.CreateClient(name).Timeout);
+        Assert.Null(_factory.Services.GetService<IHttpClientFactory>());
+        using var scope = _factory.Services.CreateScope();
+        Assert.IsType<LocalPostgresStationAuthorizationService>(
+            scope.ServiceProvider.GetRequiredService<Metra.Api.Security.IStationAuthorizationService>());
+        Assert.IsType<LocalPostgresObservationSubmissionService>(
+            scope.ServiceProvider.GetRequiredService<IObservationSubmissionService>());
+        Assert.IsType<LocalPostgresRegistrationReviewService>(
+            scope.ServiceProvider.GetRequiredService<IRegistrationReviewService>());
     }
 
     [Fact]
@@ -64,7 +54,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Readiness_endpoint_fails_when_supabase_probe_fails_even_if_credentials_are_present()
+    public async Task Readiness_endpoint_fails_until_local_identity_provider_is_implemented_even_if_local_settings_are_present()
     {
         using var configuredFactory = CreateConfiguredReadinessFactory(stations: null);
         using var client = configuredFactory.CreateClient();
@@ -89,7 +79,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Readiness_endpoint_succeeds_only_after_station_catalogue_probe_succeeds()
+    public async Task Readiness_remains_fail_closed_until_local_identity_provider_is_implemented()
     {
         using var configuredFactory = CreateConfiguredReadinessFactory(JsonDocument.Parse("[]").RootElement.Clone());
         using var client = configuredFactory.CreateClient();
@@ -109,8 +99,9 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Supabase:Url"] = "https://tbdnklyxjvbrilvnwgmq.supabase.co",
-                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                    ["ConnectionStrings:MetraLocal"] = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=test-only",
+                    ["Authentication:Provider"] = "MetraLocal",
+                    ["Authentication:SigningKey"] = new string('K', 48)
                 }));
             builder.ConfigureTestServices(services =>
             {
