@@ -2,6 +2,7 @@ using Metra.Api.Features.Observations;
 using Metra.Api.Security;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
+using Metra.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
@@ -24,7 +25,6 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationSe
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationDecisionService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationQueueService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationDirectoryService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReviewService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationReviewService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationSubmissionService));
@@ -37,7 +37,7 @@ builder.Services.AddScoped<IStationAuthorizationService, SupabaseStationAuthoriz
 builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
-builder.Services.AddScoped<IStationDirectoryService, SupabaseStationDirectoryService>();
+builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirectoryService>();
 builder.Services.AddScoped<IStationAssignmentService, SupabaseStationAssignmentService>();
 builder.Services.AddScoped<IAuthorityAccessService, SupabaseAuthorityAccessService>();
 builder.Services.AddScoped<IStationUserDirectoryService, SupabaseStationUserDirectoryService>();
@@ -70,7 +70,7 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    // All endpoints require a valid Supabase access token unless explicitly anonymous.
+    // All endpoints require a valid authenticated METRA access token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
@@ -123,8 +123,8 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 .AllowAnonymous()
 .WithName("GetApiHealth");
 
-// Readiness is separate from liveness: it verifies server configuration and a
-// bounded, server-authenticated Supabase catalogue request without exposing secrets.
+// Readiness remains fail-closed until every dependency has moved to local PostgreSQL.
+// The station-directory probe now exercises the local PostgreSQL connection.
 app.MapGet("/api/v1/ready", async (
     IStationAuthorizationService authorization,
     IObservationSubmissionService submission,
@@ -158,14 +158,13 @@ app.MapGet("/api/v1/ready", async (
             title: "API dependencies are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
-    // Verify an authenticated server-side PostgREST round trip, not merely
-    // non-empty environment variables. A schema, credential, or network
-    // failure must keep the instance out of service.
+    // Verify the local PostgreSQL station-directory round trip. Remaining services
+    // still report unconfigured until their PostgreSQL replacements are registered.
     var probe = await directory.GetStationsAsync(1, 0, null, cancellationToken);
     return probe is not null
         ? Results.Ok(new { status = "ready", service = "metra-api" })
         : Results.Problem(
-            title: "Supabase readiness probe failed",
+            title: "Local PostgreSQL station directory readiness probe failed",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 })
 .AllowAnonymous()
