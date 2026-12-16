@@ -207,3 +207,51 @@ The Flutter menu and protected entry pages are filtered using the server respons
 ### Updated release status
 
 **Flutter CI and debug APK build: PASS. Product completeness and release readiness: NOT YET PROVEN.** The capability-driven station navigation is now implemented for the listed permissions, but full role journeys, universal local PostgreSQL persistence, live database verification, and the blocked operational modules remain outstanding.
+
+
+## Role visibility and authority access continuation — 2026-12-16 21:24 UTC
+
+### Verified server roles represented in Flutter
+
+The role workspace catalogue now includes all eight documented backend role codes:
+`observer`, `station_head`, `station_auditor`, `chief_auditor`, `network_director`, `statistics_director`, `aftn_operator`, and `system_admin`.
+
+- Observer entry and returned-observation actions are documented separately from review/approval.
+- Station auditor review/return actions are distinct from chief-auditor approval.
+- Network director is scoped to pending station catalogue entries belonging to the authority.
+- Station head and system admin screens are limited to their documented station/authority permissions; system admin is not a global bypass.
+- The former `system_manager` alias was replaced by the server's actual `system_admin` code.
+- Other catalogue concepts such as `observation_dept_head`, `communications_head`, `networks_head`, `forecaster`, `climatol_officer`, AI, electronic audit, and AFTN sender/recipient are retained only as blocked proposals; they are not represented as active backend roles or operational permissions.
+- The home overview now hides entry/review quick actions until the selected station's server capabilities allow them. The unverified maintenance quick action was removed.
+
+### Authority membership and grant screen
+
+- Added `GET /api/v1/authorities/{authorityId}/capabilities`, computed by the API from the existing server-only `metra_user_has_authority_permission` RPC for `authority.access.review` and `authority.access.revoke`.
+- Added strict Flutter parsing of the boolean capability response.
+- The authority access screen is now reachable from the Flutter home menu. It keeps self-service membership/permission requests separate from privileged review.
+- Pending membership/grant queues and authority audit are hidden unless `authority.access.review` is true. Revoke controls require `authority.access.revoke`; decision handlers repeat the client-side check, while the database RPC remains authoritative.
+- The system-admin role matrix now records authority-scoped review/revocation separately from station-scoped user management.
+- Added API endpoint tests, Flutter API parsing tests, and screen tests for allowed/denied authority capability responses.
+- The authority capability endpoint and screen do not add or modify database migrations; they reuse the existing authority permission function and lifecycle RPCs.
+
+### Latest backend verification
+
+- Backend build run `49907784265`: completed successfully.
+- All SQL authorization contract checks passed, including station, authority, catalogue review, registration, assignment, audit, and support/maintenance contracts.
+- Disposable PostgreSQL RLS isolation job passed: schema/security migration application, least-privilege operations-role grants, and real station-isolation harness all succeeded.
+- API/domain test run: **453 passed, 0 failed, 0 skipped**.
+- Production container build and liveness/readiness smoke tests passed.
+
+### Latest Flutter verification in progress
+
+- Run `49907989544` passed Flutter analyze but reported 109 tests passed and one screen assertion failed because the denied-capability message correctly appeared in both membership and permission tabs. The test was corrected to assert both instances.
+- Follow-up Flutter run `49908321299` is in progress. Its Flutter analyze step has passed; the test step and Android APK build/upload have not yet completed at the time of this report update.
+- Do not treat the older APK artifact as containing the latest authority-screen and home-visibility changes until the follow-up run uploads its artifact.
+
+### Remaining release and database boundaries
+
+- The Flutter APK build still uses no supplied `--dart-define` configuration. It will remain a configuration shell until valid Supabase/API runtime settings are supplied; no secrets or fake endpoints are embedded.
+- The core identity, station, observation, registration, authority and audit persistence paths remain Supabase/PostgREST/RPC-first. Npgsql is not a universal local-PostgreSQL adapter.
+- Disposable PostgreSQL CI success is not a connection test against the user's Windows PostgreSQL database. No local connection, schema inspection, real local query, or live user-role acceptance test has been performed.
+- No physical Android installation, signed release build, or production rollout has been verified.
+- No branch merge was performed.
