@@ -14,10 +14,10 @@ reset, or first-administrator provisioning is implemented.
   token. Never accept an actor/user UUID from a client request as identity.
 - A credential record is not proof of an active account. Login and refresh
   must join/check `metra_account_states` and require `account_state='active'`.
-- Pending, suspended, rejected, and disabled accounts cannot obtain or refresh
-  operational access tokens.
-- Account provisioning remains administrator-controlled. Do not add public
-  self-service signup or silently activate an account.
+- Pending accounts may obtain only a short-lived registration-scoped token when required by the approved Angular registration flow; they cannot obtain or refresh operational access tokens. Suspended, rejected, and disabled accounts cannot obtain or refresh any token.
+- Preserve the existing Angular two-step registration experience: create an identity credential, then submit a separate METRA station/role registration request. Flutter remains sign-in-only; it must not gain a self-service signup screen.
+- A newly registered identity remains pending and receives no operational permissions. If the registration form needs an authenticated token to submit profile/request data, issue a narrowly scoped, short-lived registration-only token and explicitly restrict it to registration endpoints. It must not satisfy operational authorization policies.
+- System-administrator provisioning/bootstrap is a separate privileged flow; never make a public registration path capable of creating an active administrator or granting roles/permissions.
 
 ## Existing persistence
 
@@ -78,12 +78,13 @@ contract for:
 1. Password sign-in with generic failure responses and account-state checks.
 2. Refresh-token rotation and replay rejection.
 3. Authenticated logout/revocation.
-4. Administrator-controlled credential provisioning and password reset.
-5. A safe first-administrator bootstrap that cannot be re-used after setup.
+4. Angular identity signup that creates a pending identity, confirms email or another approved verification method, and issues only a registration-scoped token until review is complete.
+5. Administrator-controlled credential provisioning/recovery and a safe first-administrator bootstrap that cannot be re-used after setup.
 
-The exact HTTP paths and request/response DTOs must be agreed in API code and
-OpenAPI before either client is migrated. Do not invent parallel contracts in
-Flutter and Angular.
+The exact HTTP paths and request/response DTOs must be implemented in API code
+and OpenAPI before either client is migrated. Preserve the Angular two-step
+signup/registration flow and the Flutter administrator-activated sign-in-only
+flow. Do not invent parallel contracts in Flutter and Angular.
 
 Flutter must replace Supabase's serialized session storage with secure storage
 for the METRA access/refresh pair and handle refresh atomically. Angular must
