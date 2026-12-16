@@ -6,20 +6,25 @@ Current audited head: `f27df1876fe29dc98423e65288035f80c1626159`
 Last fully successful Flutter CI commit: `d7149116cf2153842edf750705cfcb08860a64b9`  
 Separate local PostgreSQL backend branch inspected: `migration/remove-supabase-postgresql` at `f5b02124458f1de49fee99656987c55092a5431a`
 
-## CI status
+## CI status (refreshed 2026-12-17)
 
-GitHub Actions run [49912927611](https://github.com/gfa437926-tech/metra2027/actions/runs/49912927611) completed successfully on the previous Flutter code commit:
-- Flutter dependency resolution, analyze, tests, Android debug APK build and artifact upload passed.
-- Angular was skipped.
+Current branch head: `3992004faec32d47079164bfe39e435a9192e11e`.
 
-The current documentation-only head `f27df1876fe29dc98423e65288035f80c1626159` triggered run [49914060630](https://github.com/gfa437926-tech/metra2027/actions/runs/49914060630). At the latest inspection:
-- `flutter pub get`, `flutter analyze`, and `flutter test` passed.
-- Android debug APK build was still `in_progress`.
-- APK upload was pending and no artifact was yet listed.
-- Angular was skipped.
-Do not report this current run as fully successful until the Android build and artifact upload finish.
+GitHub Actions run [49914720499](https://github.com/gfa437926-tech/metra2027/actions/runs/49914720499) targets this head. At the latest refresh on 2026-12-17:
+- `flutter pub get`: passed.
+- `flutter analyze`: passed.
+- `flutter test`: passed.
+- Android debug APK build: still reported `in_progress`.
+- APK upload: pending; the run's artifact list was empty.
+- Angular: skipped by the branch condition.
 
-The previous artifact `metra-flutter-android-debug-config-shell` is a debug/configuration-dependent build, not a production-signed release.
+This run had remained in progress since 2026-12-16 21:56 UTC. Treat it as stalled/unresolved until GitHub reports a terminal conclusion. The previous successful run [49912927611](https://github.com/gfa437926-tech/metra2027/actions/runs/49912927611) passed the Flutter checks, Android debug build and artifact upload on an earlier code commit. The artifact from run [49914060630](https://github.com/gfa437926-tech/metra2027/actions/runs/49914060630) is not evidence of success for the current head; that run's overall conclusion was cancelled.
+
+No production-signed release APK or physical-device installation test has been verified.
+
+## Flutter project source of truth
+
+The active Client CI workflow uses `flutter-app/` as its Flutter working directory and builds its Android APK from that directory. The repository also contains `mobile/metra_mobile/`, which currently has only a subset of the feature tree present in `flutter-app/`. It is therefore a second, incomplete Flutter tree, not the APK source used by the current CI workflow. Do not treat it as an equivalent complete application or deliver an APK built from it. Consolidation/removal of this duplicate requires a separate reviewed change; this audit does not delete files.
 
 ## Active Flutter/backend contract
 
@@ -94,3 +99,25 @@ Prioritize observation draft/create/submit/review/return/resubmit; registration 
 - No live local PostgreSQL connection/query was executed.
 - No production-signed APK was produced or verified.
 - No feature is declared complete solely because a screen, endpoint or test file exists.
+
+
+## Additional route and acceptance findings (refreshed 2026-12-17)
+
+- The operational navigation entry point is `flutter-app/lib/features/home/metra_home.dart`; the CI-built app is `flutter-app/`.
+- The home screen fails closed when station capability loading fails and uses server-returned capability codes to gate observation create/review, registration review, station assignment, station audit and catalogue review. Authority access loads a separate authority capability response before exposing its review queues.
+- The `RoleWorkspaceCatalog` is informational; it is not proof that every listed role has a working dispatcher. Specialist roles and the observer/station-auditor/chief-auditor permissions remain blocked as documented above.
+- The repository tree contains widget tests for many individual screens and contracts, but no dedicated `metra_home.dart` route-composition test was found in `flutter-app/test/`. Thus there is no demonstrated automated test that exercises the complete login-to-home-to-screen path for every role.
+- Screen-level tests and API request-guard tests do not substitute for integration tests against persisted identity, active assignment, effective permission grants, live API, and database state.
+
+## Current release gate
+
+Do not label the Flutter Android deliverable final until all of the following are green and evidenced on the same commit:
+1. Flutter dependency resolution, static analysis, all unit/widget tests.
+2. Android APK build and artifact upload, with artifact checksum recorded.
+3. Backend build and full test suite for the same backend commit.
+4. Authenticated API readiness against the configured target.
+5. Per-role and cross-station/cross-authority integration tests.
+6. Database object inventory and parameterized read/write verification against the actual target database.
+7. Release signing configuration and installation/smoke test on a real Android device.
+
+No database, migration, RLS, RPC, grant, schema or production data changes were made by this refresh.
