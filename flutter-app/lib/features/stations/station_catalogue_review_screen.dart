@@ -5,9 +5,10 @@ import '../../core/api/metra_api_client.dart';
 /// Station catalogue review is shown only when the server confirms the
 /// owner-authority scoped stations.catalogue.review capability.
 class StationCatalogueReviewScreen extends StatefulWidget {
-  const StationCatalogueReviewScreen({super.key, required this.api});
+  const StationCatalogueReviewScreen({super.key, required this.api, required this.stationId});
 
   final MetraApiClient api;
+  final String stationId;
 
   @override
   State<StationCatalogueReviewScreen> createState() =>
@@ -118,7 +119,7 @@ class _StationCatalogueReviewScreenState
                 );
               }
               final pending = (snapshot.data ?? const <StationDirectoryItem>[])
-                  .where((station) => station.approvalStatus == 'pending')
+                  .where((station) => station.id == widget.stationId && station.approvalStatus == 'pending')
                   .toList(growable: false);
               return ListView(
                 padding: const EdgeInsets.all(16),
