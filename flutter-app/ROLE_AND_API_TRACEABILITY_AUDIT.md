@@ -84,6 +84,26 @@ A new widget test file, `flutter-app/test/metra_home_authorization_test.dart`, e
 
 The home navigation and station comparison screen labels were also corrected from forecasting terminology to `بيانات المحطات` / `دليل المحطات والمقارنة`, because the current screen reads the approved station catalogue, coordinates and elevation and performs geographic comparisons; it does not provide a forecast product. The underlying legacy API route prefix remains `/api/v1/forecasting/` pending an approved server contract migration.
 
+
+## Read-only inspection of the connected Supabase projects (2026-12-17)
+
+The connected account exposes two projects:
+- `metra2027-angular`: status `INACTIVE`; database operations were not attempted against this paused project.
+- `INSERT`: status `ACTIVE_HEALTHY`, PostgreSQL 17.6. This project contains legacy METRA-style tables. Its name/ref does not establish that it is the intended current deployment target, so findings below are scoped to this connected active project only.
+
+Read-only metadata inventory of its `public` schema found 24 ordinary tables. Only `fieldclimate` and `fieldclimate_stations` had RLS enabled; the other 22 tables had RLS disabled. The security advisor independently reported 22 critical `rls_disabled_in_public` findings and 11 critical `policy_exists_rls_disabled` findings. Metadata inspection also showed `anon` and `authenticated` grants including SELECT, INSERT, UPDATE and DELETE on the 22 RLS-disabled tables. Consequently, policies defined on those tables are not currently enforcing row-level restrictions. Do not treat this as a safe production security posture.
+
+The 22 RLS-disabled tables are:
+`activity_log`, `agricultural_reports`, `climate_reports`, `daily_reports`, `equipment_failures`, `hourly_reports`, `it_problem_reports`, `rainfall_reports`, `registration_queue`, `reminders`, `report_limits`, `sessions`, `soil_temperatures`, `stations`, `system_backups`, `system_stats`, `telecom_failures`, `user_messages`, `user_traffic`, `users`, `weather_phenomena`, `weather_records`.
+
+Read-only exact row counts confirmed data is present in the legacy tables: `stations=29`, `hourly_reports=38039`, `daily_reports=4491`, `climate_reports=1754`, `registration_queue=191`, `users=160`, `weather_phenomena=65`, `soil_temperatures=984`. Counts do not establish data correctness or current app compatibility.
+
+The security advisor also reported 11 `SECURITY DEFINER` views in `public`: `active_phenomena`, `classic_public_climate_reports`, `classic_public_daily_reports`, `classic_public_hourly_latest`, `classic_public_hourly_latest_all`, `classic_public_hourly_reports`, `classic_public_soil_temperatures`, `classic_public_weather_phenomena`, `fieldclimate_public_latest_readings`, `fieldclimate_public_readings`, and `fieldclimate_public_stations`. These require a separate access review because views may bypass underlying RLS unless configured for invoker security or otherwise protected.
+
+The active connected project's recorded migration list contained only eight `fieldclimate` / classic-station read-view migrations (versions beginning `20261101...`); it did not establish that the current METRA role/authority migration stream is deployed there. The inactive `metra2027-angular` project was not restored or modified. No migration, grant, policy, table, view, row or secret was changed. No user-level records were read.
+
+**Required security remediation is deliberately not auto-applied.** Enabling RLS alone can block existing application flows; first map the intended role/scope policies, then test them in an isolated database and obtain explicit approval before applying any production DDL or grants.
+
 ## Required acceptance work before calling the app complete
 
 1. Generate a machine-checked request/response contract matrix for every Flutter API call, including method, route, DTO, status codes, validation and server authorization policy.
