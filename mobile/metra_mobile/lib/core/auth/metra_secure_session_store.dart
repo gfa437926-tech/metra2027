@@ -88,7 +88,7 @@ class MetraSecureSessionStore {
     if (value.isEmpty ||
         value != value.trim() ||
         value.length > 8192 ||
-        value.contains(RegExp(r'[\\r\\n]'))) {
+        value.contains(RegExp(r'[\r\n]'))) {
       throw FormatException(code);
     }
   }
