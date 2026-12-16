@@ -7,6 +7,7 @@ import '../stations/station_selection.dart';
 import '../observations/observation_submit_screen.dart';
 import '../forecasting/forecasting_center_screen.dart';
 import '../account/account_profile_screen.dart';
+import '../admin/registration_review_screen.dart';
 
 const _navy = Color(0xFF061B4A);
 const _blue = Color(0xFF087CF0);
@@ -141,6 +142,19 @@ class _MetraHomeState extends State<MetraHome> {
         onReview: () => setState(() => _index = 2),
         onDailyEntry: () => setState(() => _index = 3),
         onReturnedObservations: () => setState(() => _index = 2),
+        onRegistrationReview: () {
+          final stationId = _selectedStationId;
+          final capabilities = _stationCapabilities;
+          if (stationId == null || capabilities == null) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => RegistrationReviewScreen(
+              api: widget.api,
+              stationId: stationId,
+              allowStationStage: capabilities.allows('registrations.station.approve'),
+              allowSystemStage: capabilities.allows('registrations.system.approve'),
+            ),
+          ));
+        },
         onSettings: () => setState(() => _index = 6),
       ),
     ];
@@ -186,6 +200,7 @@ class _MoreMenuPage extends StatelessWidget {
     required this.onReview,
     required this.onDailyEntry,
     required this.onReturnedObservations,
+    required this.onRegistrationReview,
     required this.onSettings,
   });
 
@@ -195,6 +210,7 @@ class _MoreMenuPage extends StatelessWidget {
   final VoidCallback onReview;
   final VoidCallback onDailyEntry;
   final VoidCallback onReturnedObservations;
+  final VoidCallback onRegistrationReview;
   final VoidCallback onSettings;
 
   @override
@@ -204,6 +220,10 @@ class _MoreMenuPage extends StatelessWidget {
     final canReturn = capabilities?.allows('observation.return_for_correction') == true;
     final canCreate = capabilities?.allows('observation.create') == true;
     final canSubmit = capabilities?.allows('observation.submit') == true;
+    final canReviewStationRegistration =
+        capabilities?.allows('registrations.station.approve') == true;
+    final canReviewSystemRegistration =
+        capabilities?.allows('registrations.system.approve') == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -242,6 +262,17 @@ class _MoreMenuPage extends StatelessWidget {
               description: 'عرض النشرات التي أعادها المراجع إليك وتصحيحها وإعادة تقديمها.',
               onTap: onReturnedObservations,
             ),
+          if (canReviewStationRegistration || canReviewSystemRegistration)
+            _ActionCard(
+              icon: Icons.person_add_alt_1_outlined,
+              title: 'مراجعة طلبات التسجيل',
+              description: canReviewStationRegistration && canReviewSystemRegistration
+                  ? 'مراجعة مرحلتي المحطة والاعتماد النظامي حسب صلاحياتك.'
+                  : canReviewStationRegistration
+                      ? 'مراجعة طلبات الانضمام في مرحلة المحطة.'
+                      : 'مراجعة الطلبات في مرحلة الاعتماد النظامي فقط.',
+              onTap: onRegistrationReview,
+            ),
           if (canCreate) ...[
             if (canReview || canApprove || canReturn)
               const SizedBox(height: 10),
@@ -252,7 +283,8 @@ class _MoreMenuPage extends StatelessWidget {
               onTap: onDailyEntry,
             ),
           ],
-          if (!canReview && !canApprove && !canReturn && !canCreate && !canSubmit)
+          if (!canReview && !canApprove && !canReturn && !canCreate && !canSubmit &&
+              !canReviewStationRegistration && !canReviewSystemRegistration)
             const _InformationPage(
               icon: Icons.lock_outline,
               title: 'لا توجد وظائف رصد متاحة',
