@@ -188,7 +188,7 @@ public sealed class LocalPostgresObservationDecisionService : IObservationDecisi
     private readonly string? _connectionString;
 
     public LocalPostgresObservationDecisionService(IConfiguration configuration) =>
-        _connectionString = LocalPostgresConnectionOptions.TryGetConnectionString(configuration);
+        _connectionString = GetConnectionString(configuration);
 
     public bool IsConfigured => _connectionString is not null;
 
@@ -308,7 +308,7 @@ public sealed class LocalPostgresObservationQueueService : IObservationQueueServ
     private readonly string? _connectionString;
 
     public LocalPostgresObservationQueueService(IConfiguration configuration) =>
-        _connectionString = LocalPostgresConnectionOptions.TryGetConnectionString(configuration);
+        _connectionString = GetConnectionString(configuration);
 
     public bool IsConfigured => _connectionString is not null;
 
