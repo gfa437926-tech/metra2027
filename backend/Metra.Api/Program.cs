@@ -21,7 +21,6 @@ builder.Services.AddProblemDetails();
 static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
     services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8));
 
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationDecisionService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationQueueService));
@@ -33,7 +32,7 @@ AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
 AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
 
-builder.Services.AddScoped<IStationAuthorizationService, SupabaseStationAuthorizationService>();
+builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
 builder.Services.AddScoped<IObservationSubmissionService, SupabaseObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, SupabaseObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, SupabaseObservationQueueService>();
@@ -70,7 +69,7 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    // All endpoints require a valid authenticated METRA access token unless explicitly anonymous.
+    // All endpoints require a valid authenticated access token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
