@@ -9,12 +9,12 @@ import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 import 'package:metra_mobile/features/home/metra_home.dart';
 
 void main() {
-  testWidgets('configuration screen explains missing secure environment values', (tester) async {
+  testWidgets('configuration screen explains missing standalone API environment value', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
     expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
-    expect(find.textContaining('METRA_SUPABASE_URL'), findsOneWidget);
-    expect(find.textContaining('service_role'), findsOneWidget);
+    expect(find.textContaining('METRA_SUPABASE_URL'), findsNothing);
+    expect(find.textContaining('service_role'), findsNothing);
   });
 
   testWidgets('station directory displays classic and automatic records together', (tester) async {
