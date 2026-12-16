@@ -38,6 +38,8 @@ until the full lifecycle and provisioning path are implemented and tested.
 ## Password verification
 
 - Store only salted PBKDF2-HMAC-SHA256 hashes; never store plaintext passwords.
+- The API now contains a standalone `LocalPasswordHasher` primitive: 310,000 PBKDF2-SHA256 iterations, 16-byte cryptographically random salt, 32-byte derived key, and constant-time verification. It rejects stored work factors below 310,000 or above 2,000,000 to avoid weak hashes and attacker-controlled excessive CPU cost.
+- This primitive is unit-tested but is not yet called by a login, signup, reset, or provisioning endpoint.
 - The persisted representation must match the database constraint in
   `008_local_identity_schema.sql`: algorithm tag, iteration count, Base64 salt,
   and Base64 derived key.
