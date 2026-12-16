@@ -143,3 +143,23 @@ Remaining authorization limitation:
 - `stations.catalogue.review` is evaluated through the owner-authority authorization RPC (matching the backend endpoint's actual guard), not the ordinary station permission RPC. The Flutter catalogue-review workspace lists only pending catalogue entries and sends the existing `expectedStatus=pending` decision contract with a reason.
 - Added Flutter tests for station catalogue review API validation and the catalogue review screen's decision flow, plus registration-stage visibility tests.
 - These additions complete more of the station-head, system-admin and network-director navigation paths, but authority-wide membership/grant management and specialist modules still need their own server-authored capability contract and tests.
+
+### Verified role-to-screen visibility map (known backend allow-list only)
+
+| Server role | Capability-backed Flutter entry points |
+|---|---|
+| `observer` | Observation entry (`observation.create`); own returned queue and resubmission (`observation.submit`) |
+| `station_auditor` | Review queue and return-for-correction (`observation.review`, `observation.return_for_correction`); no approve button |
+| `chief_auditor` | Review queue, approve and return actions (`observation.approve`, `observation.return_for_correction`); no generic review grant is inferred |
+| `station_head` | Review/return; station registration review stage; station assignment management and station audit log (`registrations.station.approve`, `users.station.manage`, `users.station.view`) |
+| `system_admin` | System registration review stage only; station-scoped assignment management and audit log; no global bypass |
+| `network_director` | Pending station catalogue review (`stations.catalogue.review`, owner-authority scoped) |
+| `statistics_director`, `aftn_operator` | No station-scoped operational workspace is enabled by the current documented allow-list; common catalogue/forecasting/account screens remain read-only |
+
+The Flutter menu and protected entry pages are filtered using the server response. Decision controls inside the review screen and registration stage switch are also filtered independently. API endpoints continue to re-check permissions; client-side visibility is not an authorization boundary.
+
+## Updated verification snapshot
+
+- Backend CI run `49901393906`: API build passed, SQL authorization contract checks passed, container build and liveness/readiness smoke checks passed, and all 451 API/domain tests passed.
+- The disposable PostgreSQL RLS job still fails before checkout because the hosted runner cannot pull `postgres:17` from Docker Hub due registry rate limiting. No SQL isolation script ran in that job.
+- Flutter CI is re-running after the role-specific navigation and review-workspace additions. Do not claim the latest APK includes these latest changes until that run uploads its artifact.
