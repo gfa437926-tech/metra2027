@@ -51,7 +51,7 @@ void main() {
     );
 
     await tester.pumpWidget(MaterialApp(
-      home: RegistrationReviewScreen(api: api, stationId: 'station-1'),
+      home: RegistrationReviewScreen(api: api, stationId: 'station-1', allowStationStage: true, allowSystemStage: false),
     ));
     await tester.pumpAndSettle();
 
@@ -84,7 +84,7 @@ void main() {
       client: client,
     );
     await tester.pumpWidget(MaterialApp(
-      home: RegistrationReviewScreen(api: api, stationId: 'station-2'),
+      home: RegistrationReviewScreen(api: api, stationId: 'station-2', allowStationStage: true, allowSystemStage: true),
     ));
     await tester.pumpAndSettle();
 
@@ -92,6 +92,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requestedPaths, contains('/api/v1/stations/station-2/system-registration-requests'));
+    api.close();
+  });
+
+  testWidgets('system-only reviewer is locked to the system approval stage', (tester) async {
+    final requestedPaths = <String>[];
+    final client = MockClient((request) async {
+      requestedPaths.add(request.url.path);
+      return http.Response('[]', 200);
+    });
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'system-only-token',
+      client: client,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: RegistrationReviewScreen(
+        api: api,
+        stationId: 'station-3',
+        allowStationStage: false,
+        allowSystemStage: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(requestedPaths, contains('/api/v1/stations/station-3/system-registration-requests'));
+    expect(requestedPaths, isNot(contains('/api/v1/stations/station-3/registration-requests')));
+    expect(find.byType(SwitchListTile), findsNothing);
     api.close();
   });
 }
