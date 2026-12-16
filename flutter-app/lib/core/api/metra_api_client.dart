@@ -162,7 +162,11 @@ class MetraApiClient {
     if (decoded is! Map) {
       throw const FormatException('invalid_station_capabilities');
     }
-    return StationCapabilities.fromJson(Map<String, dynamic>.from(decoded));
+    final capabilities = StationCapabilities.fromJson(Map<String, dynamic>.from(decoded));
+    if (capabilities.stationId != stationId) {
+      throw const FormatException('station_capability_scope_mismatch');
+    }
+    return capabilities;
   }
 
   Future<Map<String, dynamic>> reviewStationCatalogue({
@@ -686,7 +690,11 @@ class MetraApiClient {
     if (decoded is! Map) {
       throw const FormatException('invalid_authority_capabilities');
     }
-    return AuthorityCapabilities.fromJson(Map<String, dynamic>.from(decoded));
+    final capabilities = AuthorityCapabilities.fromJson(Map<String, dynamic>.from(decoded));
+    if (capabilities.authorityId != authorityId) {
+      throw const FormatException('authority_capability_scope_mismatch');
+    }
+    return capabilities;
   }
 
   Future<List<Map<String, dynamic>>> getAuthorities() async {
