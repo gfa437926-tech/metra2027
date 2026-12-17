@@ -143,3 +143,28 @@ These tests describe the current Supabase-authenticated API. They do not test lo
 Add a dedicated local-auth integration suite in the same API branch as `flutter-app/`, using a disposable PostgreSQL service in CI. It must assert both the positive path and fail-closed behavior for missing configuration. Then add a single authenticated API-to-database scenario that signs in through the Flutter contract, calls a protected operational route, persists an observation or other authorized record, reads it back, and verifies the server-enforced permission/scope decision.
 
 No tests were executed while preparing this inventory; the file contents were inspected from GitHub only.
+
+## 10. Legacy local-auth implementation audit (source-level, not runtime validation)
+
+The divergent branch `migration/remove-supabase-postgresql` contains a reusable implementation, but it is not a drop-in patch for the canonical branch.
+
+### Exact source inventory
+
+- `backend/Metra.Api/Features/Users/LocalAuthenticationEndpoints.cs`: login, refresh rotation, logout, PBKDF2 password verification, hashed opaque refresh tokens, account-state checks, lockout and audit writes. It returns the Flutter-compatible snake_case token fields, including `user_id`.
+- `backend/Metra.Api/Infrastructure/LocalJwtValidationOptions.cs`: local issuer `metra-local`, audience default `metra-api`, server-only signing key and minimum 32-byte secret validation.
+- `backend/Metra.Api/Infrastructure/LocalPasswordHasher.cs`: PBKDF2-SHA256 with 310,000 iterations, 16-byte salt and fixed-time comparison.
+- `backend/Metra.Api/Infrastructure/LocalPostgresConnectionOptions.cs`: loopback-only host and database-name guard for `metra_local`.
+- `database/local/008_local_identity_schema.sql`: credentials, refresh sessions and append-only authentication audit tables. The script explicitly refuses to run outside `metra_local`.
+- `backend/Metra.Api.Tests/Security/LocalAuthenticationPostgresIntegrationTests.cs`: HTTP integration tests for login, refresh rotation/replay, logout, lockout and non-active accounts. It requires `METRA_TEST_POSTGRES_CONNECTION`.
+
+### Why this cannot be copied alone
+
+1. The legacy `Program.cs` switches a broad set of operational interfaces to legacy `LocalPostgres*` implementations and changes the JWT validator. Copying only the auth endpoint would issue `metra-local` JWTs that the canonical Supabase JWT configuration does not validate.
+2. The endpoint depends on the legacy account-state schema and configuration options. The identity schema file creates credential/session/audit tables only; it does not create/provision the first administrator or complete password recovery.
+3. The legacy integration tests insert account-state and credential rows directly with SQL. They therefore do not verify the missing administrator bootstrap/provisioning workflow.
+4. The legacy startup deliberately keeps `LocalIdentityLifecycleReady = false`; its readiness endpoint remains HTTP 503 until the complete identity lifecycle and operational dependencies are ready.
+5. The legacy endpoint's presence does not prove all canonical operational providers, authorization mappings, or Flutter authenticated workflows are PostgreSQL-backed.
+
+### Porting decision
+
+Treat these files as reference material only. Port and adapt them in one reviewed feature change that also introduces the selected backend-mode boundary, a matching JWT issuer/validator, all required service registrations, schema/bootstrap/recovery design, and disposable-PostgreSQL tests. Keep local readiness false until all those checks pass. Do not copy legacy migrations into any operator database.
