@@ -1,0 +1,62 @@
+name: Windows Control Center CI
+
+on:
+  push:
+    branches: [integration/flutter-local-postgresql-2026-12-16]
+    paths:
+      - "desktop/metra-control-center/**"
+      - ".github/workflows/windows-control-center-ci.yml"
+  pull_request:
+    branches: [integration/flutter-local-postgresql-2026-12-16]
+    paths:
+      - "desktop/metra-control-center/**"
+      - ".github/workflows/windows-control-center-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-validation:
+    name: Validate Windows bootstrap script
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse script with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $scriptPath = "desktop/metra-control-center/scripts/Install-MetraAndroid.ps1"
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $scriptPath).Path,
+            [ref]$tokens,
+            [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List *
+            exit 1
+          }
+          Write-Host "PowerShell 5.1 syntax validation passed."
+      - name: Verify security guardrails are present
+        shell: powershell
+        run: |
+          $script = Get-Content "desktop/metra-control-center/scripts/Install-MetraAndroid.ps1" -Raw
+          $required = @(
+            "METRA_API_BASE_URL",
+            "https",
+            "flutter analyze",
+            "flutter test",
+            "adb",
+            "/api/v1/health",
+            "/api/v1/ready"
+          )
+          foreach ($needle in $required) {
+            if ($script -notmatch [regex]::Escape($needle)) {
+              throw "Missing required guardrail or workflow step: $needle"
+            }
+          }
+          if ($script -match "METRA_POSTGRES_CONNECTION_STRING|ConnectionStrings:MetraLocal") {
+            throw "Desktop bootstrap must never transfer PostgreSQL credentials to Android."
+          }
+          Write-Host "Security guardrail checks passed."
