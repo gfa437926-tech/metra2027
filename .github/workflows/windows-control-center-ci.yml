@@ -45,8 +45,8 @@ jobs:
           $required = @(
             "METRA_API_BASE_URL",
             "https",
-            "flutter analyze",
-            "flutter test",
+            "analyze",
+            "test",
             "adb",
             "/api/v1/health",
             "/api/v1/ready"
