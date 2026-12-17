@@ -102,17 +102,21 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('flutter-app/android/**/*.gradle*', 'flutter-app/android/gradle/wrapper/gradle-wrapper.properties', 'flutter-app/pubspec.lock') }}
           restore-keys: |
             gradle-${{ runner.os }}-
+          save-always: true
       - name: Build Android debug APK (retry transient Maven rate limits)
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
-            if flutter build apk --debug; then
+          # Maven Central can temporarily return HTTP 429. Preserve downloaded
+          # Gradle artifacts and back off long enough for the rate limit to clear.
+          for attempt in 1 2 3 4 5; do
+            if flutter build apk --debug --no-pub; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Android build attempt $attempt failed; waiting before retry."
-              sleep $((attempt * 30))
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 90))
+              echo "Android build attempt $attempt failed; retrying after ${delay}s."
+              sleep "$delay"
             fi
           done
           exit 1
