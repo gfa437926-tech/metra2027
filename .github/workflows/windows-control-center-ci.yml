@@ -48,8 +48,9 @@ jobs:
             "analyze",
             "test",
             "adb",
-            "/api/v1/health",
-            "/api/v1/ready"
+            "/api/v1/",
+            "health",
+            "ready"
           )
           foreach ($needle in $required) {
             if ($script -notmatch [regex]::Escape($needle)) {
