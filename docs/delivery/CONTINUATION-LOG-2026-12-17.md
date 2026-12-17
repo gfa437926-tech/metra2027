@@ -41,3 +41,20 @@ Scope: Flutter Android delivery; Angular excluded from this delivery gate.
 ## Safety decision
 
 Do not mark METRA 2027 complete or label the Debug APK final until the above contract and end-to-end gates pass. Keep authorization fail-closed and preserve the existing database/branch approval boundaries.
+
+## Follow-up inspection: legacy local-auth implementation
+
+A deeper inspection of `migration/remove-supabase-postgresql` found an implementation at `backend/Metra.Api/Features/Users/LocalAuthenticationEndpoints.cs` (blob `ad60e852f7a9eb2f5ba316dac67f52e96d2c83db`) with:
+- email/password login returning snake_case `access_token`, `refresh_token`, and `user_id`;
+- PostgreSQL-backed refresh-token rotation and replay rejection;
+- authenticated logout;
+- PBKDF2 password hashing, bounded login lockout, and authentication audit events;
+- a PostgreSQL integration test suite for login, refresh rotation/replay, logout, lockout, and inactive accounts.
+
+This is a useful implementation reference, but it is not ready to transplant as a standalone patch:
+- its API startup and local PostgreSQL operational services are on a heavily diverged branch;
+- its own `docs/LOCAL_IDENTITY_LIFECYCLE.md` explicitly marks first-administrator provisioning, recovery, and full operational end-to-end verification incomplete;
+- its integration test requires a disposable CI PostgreSQL database and must not be pointed at the operator's existing database;
+- enabling only the local login routes in the current Supabase-backed API would create a mixed authentication/authorization mode that has not been validated.
+
+Decision: do not cherry-pick or partially enable the legacy local-auth implementation. Porting must be a coordinated, tested migration of identity, JWT validation, operational service providers, database contract, and Flutter client, with readiness remaining fail-closed until the complete suite passes.
