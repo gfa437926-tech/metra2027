@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 
 function Stop-MetraSetup {
     param([Parameter(Mandatory = $true)][string]$Message)
-    Write-Error $Message
+    Write-Host $Message -ForegroundColor Red
     exit 1
 }
 
