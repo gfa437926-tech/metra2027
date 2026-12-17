@@ -143,3 +143,24 @@
 - فحص المسارات على فرع التكامل أكد أن ملف endpoint وملف `LocalPostgresConnectionOptions.cs` وملف schema المحلي 008 غير موجودة فيه وفق مسارات الفحص.
 - القرار الفني: لا يمكن إجراء port آمن للـ endpoint وحده؛ نسخ الملف دون التبعيات والـ schema والتهيئة سيخلق مسارات شكلية لا تعمل. ونسخ schema أو تطبيقها على قاعدة حقيقية يحتاج موافقة منفصلة.
 - لم يتم نسخ أي ملفات أو تشغيل migrations أو تعديل قاعدة بيانات في هذه المتابعة.
+
+
+### METRA-LOG-0004 — أول أداة Windows لتثبيت Flutter على Android
+- التاريخ: 2026-12-17.
+- المطلوب المستنتج من متابعة الطلب السابق: بدء أداة Windows للاتصال بالهاتف وتثبيت نسخة Flutter وتجهيز عنوان API.
+- الملفات الجديدة:
+  - `desktop/metra-control-center/scripts/Install-MetraAndroid.ps1`
+  - `desktop/metra-control-center/README.md`
+  - `.github/workflows/windows-control-center-ci.yml`
+- ما تنفذه الأداة حالياً: التحقق من HTTPS API origin، اكتشاف Flutter وADB، التحقق من جهاز Android مصرح واحد (أو serial محدد)، تشغيل pub get/analyze/test، بناء Debug APK مع `METRA_API_BASE_URL`، تثبيته عبر ADB، ثم فحص health وready.
+- الحد الأمني: لا تطلب الأداة كلمة مرور PostgreSQL أو service-role key ولا تنقلها للهاتف. الهاتف يتصل بـ API فقط.
+- سبب تضمين API URL وقت البناء: Flutter الحالي يقرأ `METRA_API_BASE_URL` باستخدام `String.fromEnvironment`؛ لا يوجد حتى الآن استيراد إعدادات runtime من Windows.
+- القيود المعلنة: هذه أداة PowerShell أولية وليست GUI؛ تحتاج Flutter SDK وAndroid Platform-Tools على Windows؛ تقبل HTTPS فقط؛ تنتج Debug APK؛ لا تنشئ قاعدة بيانات ولا تنفذ migrations ولا تغير إعدادات قاعدة البيانات.
+- CI: أضيف workflow لفحص صياغة PowerShell 5.1 وحواجز الأمان. عند آخر تحقق بعد commit `fd290c6d850fb375ac457e35bb74bc38feed9a0c` لم يظهر workflow run بعد؛ لذلك لا أسجل نجاح CI أو تشغيل فعلي على Windows.
+- commits الأداة والتوثيق والتحقق:
+  - `ae6df49e64432d880478b30775a9adf1c071c564`
+  - `1953989c73fdd29c7a78b393c7b8f879c8ef5104`
+  - `89ffe3d88f236a025d32278c076724ed2199cc33`
+  - `695170229a4add848245fae10686e8140c98a0f9`
+  - `fd290c6d850fb375ac457e35bb74bc38feed9a0c`
+- الخطوة التالية: التحقق من Windows CI، ثم تطوير واجهة رسومية فوق هذا المسار بعد إثباته، ثم معالجة اتصال API المحلي عبر HTTPS بطريقة موثوقة؛ لا تمرير اتصال PostgreSQL مباشرة إلى الهاتف.
