@@ -58,3 +58,22 @@ This is a useful implementation reference, but it is not ready to transplant as 
 - enabling only the local login routes in the current Supabase-backed API would create a mixed authentication/authorization mode that has not been validated.
 
 Decision: do not cherry-pick or partially enable the legacy local-auth implementation. Porting must be a coordinated, tested migration of identity, JWT validation, operational service providers, database contract, and Flutter client, with readiness remaining fail-closed until the complete suite passes.
+
+
+## Follow-up inspection: current branch inventory (2026-12-18)
+
+The branch inventory was searched again for local/auth work. It returned the following relevant branches:
+- `feature/local-postgres-auth-provider`
+- `feature/local-postgres-operational-baseline`
+- `feature/local-postgresql-development`
+- `integration/local-postgres-backend-2026-12-16`
+- `integration/flutter-local-postgresql-2026-12-16`
+
+No open repository issue matching the local identity / PostgreSQL integration blocker was returned by the issue search.
+
+The canonical integration branch was re-read:
+- `backend/Metra.Api/Program.cs` still configures Supabase JWT and Supabase-backed operational services; it does not map `LocalAuthenticationEndpoints`.
+- `flutter-app/lib/core/auth/metra_local_auth_service.dart` still calls the local email/password + refresh/logout routes.
+- The legacy local-auth endpoint implementation is still present only on `migration/remove-supabase-postgresql` in the inspected refs, not in the canonical integration branch.
+
+No source code was changed in this follow-up because the missing piece is not a safe isolated line-level fix: it is a coordinated identity/provider migration. Adding a route alias or copying the endpoint alone would leave the token issuer/validator and operational authorization providers inconsistent. No branch was merged, no database was changed, and no APK was rebuilt in this follow-up.
