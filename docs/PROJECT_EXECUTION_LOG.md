@@ -118,3 +118,18 @@
 
 ---
 لا يُحذف التاريخ السابق عند التحديث؛ تضاف إدخالات جديدة مع الحفاظ على سجل القرارات.
+
+
+### METRA-LOG-0003 — متابعة تدقيق عقد المصادقة
+- التاريخ: 2026-12-17.
+- نقطة البدء: تمت قراءة هذا السجل قبل متابعة العمل.
+- الملفات المفحوصة في فرع التكامل:
+  - `flutter-app/lib/core/auth/metra_local_auth_service.dart`
+  - `backend/Metra.Api/Program.cs`
+- النتيجة المثبتة: Flutter يرسل `/api/v1/auth/login` و`/refresh` و`/logout`، بينما `Program.cs` لا يستدعي `MapLocalAuthenticationEndpoints()` ولا يظهر فيه تسجيل لمسارات المصادقة المحلية.
+- مقارنة آمنة للفروع: `migration/remove-supabase-postgresql` يسجل `MapLocalAuthenticationEndpoints()` ويستخدم JWT محلياً، لكنه يعلن صراحةً `LocalIdentityLifecycleReady = false`، ولذلك readiness تبقى مغلقة حتى استكمال provisioning/recovery. لا يوجد في ذلك إثبات أن هذا الفرع يطابق عقد Flutter الحالي.
+- `feature/local-postgres-operational-baseline` يوفّر `/api/v1/auth/local/token` فقط، وهو bootstrap loopback ولا يطابق login/refresh/logout.
+- القرار: عدم نسخ endpoint أو تسجيله قبل جلب كامل التنفيذ وعقوده واختباراته والتحقق من توافق DTOs وآلية تخزين refresh tokens؛ وعدم دمج أي فرع.
+- التغيير البرمجي في هذه المتابعة: لم يتم تعديل كود التطبيق أو backend؛ هذه نتيجة تدقيق موثقة وليست إصلاحاً.
+- الاختبارات: لم تُشغّل اختبارات جديدة في هذه المتابعة؛ الاستنتاج قائم على قراءة الملفات في GitHub.
+- الخطوة التالية: استخراج تنفيذ المصادقة المحلي كاملاً من الفرع المرشح ومقارنته بعقد Flutter، ثم إجراء تعديل محدود في فرع التكامل واختبارات تكامل قبل أي ادعاء بإصلاح المسارات.
