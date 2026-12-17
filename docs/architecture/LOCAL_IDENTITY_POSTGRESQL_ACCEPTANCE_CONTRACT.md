@@ -103,3 +103,43 @@ A successful Debug APK build alone is a build-pipeline result, not proof of end-
 - Use disposable CI PostgreSQL first. Access to the operator's local `metra_local` requires explicit confirmation.
 - Preserve fail-closed authorization and existing production data.
 - This document does not claim that the implementation or release gates have passed.
+
+
+## 9. Existing test coverage discovered on the canonical branch
+
+The canonical branch already contains useful tests; the release blocker is not an absence of all authentication tests.
+
+### Flutter client tests present
+
+File: `flutter-app/test/metra_local_auth_service_test.dart`.
+
+The current suite covers:
+- successful sign-in, token storage and normalized email;
+- failed login does not create a local session;
+- expired access token refresh and token replacement;
+- concurrent refresh calls share one network rotation;
+- API client retries once after a 401 using the refreshed token;
+- restore fails closed when the JWT has no subject;
+- local sign-out clears credentials when the API is unavailable.
+
+These tests validate client-side session mechanics against mocked HTTP responses. They do not prove that the canonical API actually serves the routes or that a token is accepted by the protected API.
+
+### API security tests present
+
+File: `backend/Metra.Api.Tests/Security/ApiAuthenticationTests.cs`.
+
+The current suite covers:
+- health endpoint anonymous access;
+- readiness anonymous access and fail-closed behavior when dependencies are absent;
+- readiness failure when the Supabase probe fails or station-audit dependency is missing;
+- readiness success when the configured station-catalogue probe succeeds;
+- protected station and authority endpoints reject missing or malformed bearer tokens;
+- bounded timeout configuration for selected Supabase HTTP clients.
+
+These tests describe the current Supabase-authenticated API. They do not test local JWT issuer/audience/signature validation, local login/refresh/logout routes, PostgreSQL identity persistence, refresh replay, or the Flutter-to-API contract.
+
+### Test additions still required
+
+Add a dedicated local-auth integration suite in the same API branch as `flutter-app/`, using a disposable PostgreSQL service in CI. It must assert both the positive path and fail-closed behavior for missing configuration. Then add a single authenticated API-to-database scenario that signs in through the Flutter contract, calls a protected operational route, persists an observation or other authorized record, reads it back, and verifies the server-enforced permission/scope decision.
+
+No tests were executed while preparing this inventory; the file contents were inspected from GitHub only.
