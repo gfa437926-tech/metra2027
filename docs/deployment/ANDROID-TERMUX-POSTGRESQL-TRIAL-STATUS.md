@@ -53,3 +53,19 @@ The following are concrete implementation blockers, not assumptions based only o
 - The SQL review contract checks active account state, active station owner authority and country, approved/time-valid authority membership, active role permission, and a non-revoked/time-valid individual permission grant, with locks around the decision. Replacing this with a simplified application-side role check would weaken authorization and is not acceptable.
 
 **Safe boundary:** no local review provider or permission bypass has been added. The next implementation decision needs an explicit approved design for the local API database role and the reviewed authority-scoped function execution path. Until then the endpoint remains unavailable in local mode by design.
+
+## Latest Flutter CI failure evidence
+
+Workflow run `50396870281` for PR #88 has now completed. The job summary is definitive:
+
+- `Flutter analyze and test`: **failure**. Flutter analyze passed, but the serial test step failed.
+- `Flutter Web and Android build`: **success**. This includes the Web smoke build, Android manifest hardening checks, and the Release smoke APK build only.
+- `Flutter iOS build (unsigned validation)`: cancelled.
+- The test diagnostics artifact `metra-mobile-flutter-test-diagnostics` was downloaded and inspected. The log shows **11 test failures** before the test process terminated, including:
+  - Forecast-centre comparison refresh test: expected station label `محطة أولى` was not found.
+  - Observation reports tests: two disabled/enabled filter expectations did not match the widget state; a report-record JSON conversion failed on `LocalCatalogRecordStatus`; local CSV-related tests failed or timed out.
+  - Legacy operations hub tests: module action state and fault-form field expectations failed; local-record workspace text was not found; archive/restore test timed out after 10 minutes; a subsequent test hit a reentrant `runAsync()` failure.
+  - Flutter test process cleanup then reported a killed tester subprocess and missing temporary listener directory.
+- This evidence supersedes the earlier description of the test step as merely in progress. The full Flutter test suite has **not** passed.
+
+The Android/Web build success must not be used to imply that widget tests pass or that a local-mode Debug APK has been built. PR #88 remains a draft and has not been merged.
