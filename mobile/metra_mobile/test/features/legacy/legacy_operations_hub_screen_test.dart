@@ -10,7 +10,16 @@ import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
 
 void main() {
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    binding.view.physicalSize = const Size(1440, 5000);
+    binding.view.devicePixelRatio = 1;
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+  });
+  tearDown(() {
+    binding.view.resetPhysicalSize();
+    binding.view.resetDevicePixelRatio();
+  });
 
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
       (tester) async {
