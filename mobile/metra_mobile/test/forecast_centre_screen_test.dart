@@ -41,12 +41,12 @@ Map<String, Object?> _station({
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    binding.view.physicalSize = const Size(1440, 5000);
-    binding.view.devicePixelRatio = 1;
+    binding.window.physicalSizeTestValue = const Size(1440, 5000);
+    binding.window.devicePixelRatioTestValue = 1;
   });
   tearDown(() {
-    binding.view.resetPhysicalSize();
-    binding.view.resetDevicePixelRatio();
+    binding.window.clearPhysicalSizeTestValue();
+    binding.window.clearDevicePixelRatioTestValue();
   });
   testWidgets('compares selected stations using their directory coordinates only',
       (tester) async {
