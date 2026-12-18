@@ -10,6 +10,9 @@ on:
   pull_request:
     paths:
       - "mobile/metra_mobile/**"
+      - "backend/**"
+      - "database/migrations/**"
+      - "database/tests/**"
       - ".github/workflows/client-ci.yml"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
