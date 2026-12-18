@@ -17,7 +17,6 @@ void main() {
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
     binding.window.devicePixelRatioTestValue = 1;
     SharedPreferences.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
   });
@@ -71,8 +70,8 @@ void main() {
       find.byKey(const ValueKey('local-report-filter-المحافظة')),
     );
     expect(availability.enabled, isTrue);
-    expect(amountBand.enabled, isFalse);
-    expect(province.enabled, isFalse);
+    expect(amountBand.onChanged, isNull);
+    expect(province.onChanged, isNull);
 
     final applyFilters = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'تطبيق عوامل التصفية'),
@@ -161,7 +160,7 @@ void main() {
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-النطاق الساعي UTC')),
     );
-    expect(hour.enabled, isFalse);
+    expect(hour.onChanged, isNull);
   });
 
   testWidgets('station directory failures are visible and can be retried',
