@@ -12,13 +12,13 @@ import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    binding.view.physicalSize = const Size(1440, 5000);
-    binding.view.devicePixelRatio = 1;
+    binding.window.physicalSizeTestValue = const Size(1440, 5000);
+    binding.window.devicePixelRatioTestValue = 1;
     MetraLocalSecureStore.useSharedPreferencesForTesting();
   });
   tearDown(() {
-    binding.view.resetPhysicalSize();
-    binding.view.resetDevicePixelRatio();
+    binding.window.clearPhysicalSizeTestValue();
+    binding.window.clearDevicePixelRatioTestValue();
   });
 
   testWidgets('lists all inventoried legacy manager and reporting workspaces',
