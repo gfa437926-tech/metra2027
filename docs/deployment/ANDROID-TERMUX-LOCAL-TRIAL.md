@@ -18,13 +18,13 @@ The debug APK is configured with `METRA_API_BASE_URL=http://127.0.0.1:5000` and 
 1. Start PostgreSQL in Termux and verify that the existing `metra_local` database is available on loopback.
 2. Enter the existing Debian PRoot environment and confirm `dotnet --info` reports the .NET 10 ASP.NET Core runtime and the device architecture is ARM64.
 3. Download and extract the Linux ARM64 API artifact into a private directory inside Debian.
-4. Set the environment for the API process. Use an existing database login with the required read/execute permissions; do not create or alter database roles for this trial without approval.
+4. Set the environment for the API process. Use the dedicated `metra_api` database login only if it has already been provisioned with the reviewed minimum read/execute permissions. The existing `metra_app` login is not a substitute for that API role. Do not create or alter database roles for this trial without approval.
 
 Example environment (replace placeholders locally; never commit or send these secrets):
 
 ```bash
 export METRA_BACKEND_MODE=local
-export METRA_POSTGRES_CONNECTION_STRING='Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_app;Password=REPLACE_WITH_EXISTING_DB_PASSWORD'
+export METRA_POSTGRES_CONNECTION_STRING='Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_api;Password=REPLACE_WITH_EXISTING_METRA_API_PASSWORD'
 export Authentication__Local__SigningKey='REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_BYTES'
 export Authentication__Local__BootstrapPassword='REPLACE_WITH_RANDOM_PASSWORD_AT_LEAST_16_CHARACTERS'
 export Authentication__Local__BootstrapUserId='REPLACE_WITH_AN_EXISTING_ACTIVE_ACCOUNT_GUID'
