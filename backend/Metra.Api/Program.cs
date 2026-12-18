@@ -206,6 +206,18 @@ app.MapGet("/api/v1/health/local-postgres", async (
     HttpContext http,
     ILocalPostgresReadiness? postgres,
     ILocalTokenIssuer? localTokens,
+    IStationAuthorizationService authorization,
+    IObservationSubmissionService submission,
+    IObservationDecisionService decision,
+    IObservationQueueService queue,
+    IStationDirectoryService directory,
+    IStationCatalogueReviewService stationReview,
+    IRegistrationReviewService registrationReview,
+    IRegistrationSubmissionService registrationSubmission,
+    IStationUserDirectoryService stationUsers,
+    IStationAssignmentService stationAssignments,
+    IStationAuditService stationAudit,
+    IAuthorityAccessService authorityAccess,
     CancellationToken cancellationToken) =>
 {
     if (!localMode ||
@@ -219,6 +231,25 @@ app.MapGet("/api/v1/health/local-postgres", async (
         !await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
         return Results.Problem(
             title: "Local PostgreSQL or local authentication is not configured",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    var providers = new LocalPostgresOperationalProviders(
+        authorization.IsConfigured,
+        submission.IsConfigured,
+        decision.IsConfigured,
+        queue.IsConfigured,
+        directory.IsConfigured,
+        stationReview.IsConfigured,
+        registrationReview.IsConfigured,
+        registrationSubmission.IsConfigured,
+        stationUsers.IsConfigured,
+        stationAssignments.IsConfigured,
+        stationAudit.IsConfigured,
+        authorityAccess.IsConfigured);
+
+    if (!providers.IsConfigured)
+        return Results.Problem(
+            title: "Local PostgreSQL is reachable, but one or more required API providers are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
     return Results.Ok(new
