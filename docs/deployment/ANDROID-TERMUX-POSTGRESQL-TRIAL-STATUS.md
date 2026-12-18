@@ -41,3 +41,15 @@
 - Do not alter existing database schema, roles, grants, RLS, RPCs, migrations, or data without explicit user approval.
 - Do not expose PostgreSQL or the API on a public or LAN interface.
 - Do not claim a test passed unless its result is present in CI or was observed on the device.
+
+## Source-level blockers confirmed by code inspection
+
+The following are concrete implementation blockers, not assumptions based only on the readiness response:
+
+- `backend/Metra.Api/Program.cs` registers `IStationCatalogueReviewService` directly to `SupabaseStationCatalogueReviewService`; unlike the other operational services, it does not select a local PostgreSQL implementation when `METRA_BACKEND_MODE=local`.
+- The same file includes station-catalogue review in the required local provider health check. Since local mode clears the Supabase URL/key, the review provider is unconfigured and local PostgreSQL health correctly remains 503.
+- `LocalPostgresStationAuthorizationService.HasStationOwnerAuthorityPermissionAsync` currently returns `false` unconditionally. This is intentional fail-closed behavior, and the station-review endpoint requires this permission before it can invoke the review service.
+- Migration `016_authority_scoped_station_catalogue_review.sql` grants EXECUTE on `metra_user_has_station_owner_authority_permission(uuid, uuid, text)` and `decide_station_catalogue_review(...)` to `service_role` only. The documented local API connection uses `metra_api`, so simply calling those functions from the local API would not work without a separately approved privilege design.
+- The SQL review contract checks active account state, active station owner authority and country, approved/time-valid authority membership, active role permission, and a non-revoked/time-valid individual permission grant, with locks around the decision. Replacing this with a simplified application-side role check would weaken authorization and is not acceptable.
+
+**Safe boundary:** no local review provider or permission bypass has been added. The next implementation decision needs an explicit approved design for the local API database role and the reviewed authority-scoped function execution path. Until then the endpoint remains unavailable in local mode by design.
