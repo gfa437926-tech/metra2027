@@ -8,13 +8,16 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/legacy/legacy_operations_hub_screen.dart';
 import 'package:metra_mobile/core/catalog_integration/local_catalog_record_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
     binding.window.devicePixelRatioTestValue = 1;
+    SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
+    LocalCatalogRecordStore.resetForTesting();
   });
   tearDown(() {
     binding.window.clearPhysicalSizeTestValue();
@@ -240,6 +243,10 @@ void main() {
 
   testWidgets('network manager dashboard counts actual station API records',
       (tester) async {
+    tester.view.physicalSize = const Size(1200, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     const station = {
       'id': '11111111-1111-4111-8111-111111111111',
       'name_ar': 'محطة اختبار',
@@ -281,7 +288,7 @@ void main() {
 
   testWidgets('fault capture forms expose distinct conditional legacy fields',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 2200);
+    tester.view.physicalSize = const Size(1200, 5000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -319,7 +326,7 @@ void main() {
 
   testWidgets('local records workspace is station-scoped and exposes safe local actions',
       (tester) async {
-    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.physicalSize = const Size(1200, 5000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
