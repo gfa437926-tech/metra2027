@@ -11,6 +11,23 @@ import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String _clipboardText = '';
+
+void _installClipboardMock() {
+  _clipboardText = '';
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'Clipboard.setData') {
+      _clipboardText = (call.arguments as Map)['text'] as String? ?? '';
+      return null;
+    }
+    if (call.method == 'Clipboard.getData') {
+      return {'text': _clipboardText};
+    }
+    return null;
+  });
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -19,6 +36,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
+    _installClipboardMock();
   });
   tearDown(() {
     binding.window.clearPhysicalSizeTestValue();
@@ -344,6 +362,7 @@ void main() {
     expect(find.textContaining('تفاصيل السجل المحلي'), findsOneWidget);
     expect(find.textContaining('"rainAmount": "14"'), findsOneWidget);
     expect(find.textContaining('"notes": "local detail note"'), findsOneWidget);
+    expect(find.textContaining('"status": "localSaved"'), findsOneWidget);
     expect(find.text('نسخ JSON'), findsOneWidget);
   });
 
