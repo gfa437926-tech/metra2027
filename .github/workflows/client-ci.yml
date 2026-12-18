@@ -205,6 +205,22 @@ jobs:
           test -s artifacts/metra-api-linux-arm64/Metra.Api.dll
           test -s artifacts/metra-api-linux-arm64/Metra.Api.runtimeconfig.json
           test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
+      - name: Smoke test published API liveness
+        env:
+          METRA_BACKEND_MODE: local
+          ASPNETCORE_URLS: http://127.0.0.1:5099
+        run: |
+          dotnet artifacts/metra-api-linux-arm64/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5099/api/v1/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/metra-api-smoke.log
+          exit 1
       - name: Upload Linux ARM64 API for Termux PRoot Debian
         uses: actions/upload-artifact@v4
         with:
