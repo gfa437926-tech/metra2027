@@ -89,3 +89,13 @@ The screens call methods on `MetraApiClient`; they are not merely static mock sc
 - Phone PostgreSQL changes: none.
 - CI/APK/release: not claimed.
 - Merge/cherry-pick: none.
+
+## Canonical API dependency-injection confirmation
+
+A direct inspection of the canonical `backend/Metra.Api/Program.cs` confirms that the canonical branch still registers the Supabase implementations for:
+- `IStationAssignmentService` → `SupabaseStationAssignmentService`
+- `IAuthorityAccessService` → `SupabaseAuthorityAccessService`
+- `IRegistrationSubmissionService` → `SupabaseRegistrationSubmissionService`
+- `IRegistrationReviewService` → `SupabaseRegistrationReviewService`
+
+The local Npgsql implementations are registered in the separate migration/reference branch's `Program.cs`, not in canonical `Program.cs`. Therefore, the Flutter screens and local PostgreSQL reference services are not yet joined by canonical API dependency injection. This confirms the need for an additive, contract-preserving service-port into canonical API before any local PostgreSQL E2E claim. Do not replace canonical `Program.cs` wholesale; it contains additional endpoint and service registrations that must remain intact.
