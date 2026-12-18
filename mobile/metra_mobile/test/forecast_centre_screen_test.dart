@@ -39,6 +39,15 @@ Map<String, Object?> _station({
     };
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    binding.view.physicalSize = const Size(1440, 5000);
+    binding.view.devicePixelRatio = 1;
+  });
+  tearDown(() {
+    binding.view.resetPhysicalSize();
+    binding.view.resetDevicePixelRatio();
+  });
   testWidgets('compares selected stations using their directory coordinates only',
       (tester) async {
     final client = MockClient((request) async {
