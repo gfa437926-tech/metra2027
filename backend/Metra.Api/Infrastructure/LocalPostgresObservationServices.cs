@@ -258,8 +258,9 @@ public sealed class LocalPostgresObservationDecisionService : IObservationDecisi
             }
 
             string currentStatus;
+            Guid submitterUserId;
             await using (var select = new NpgsqlCommand("""
-                SELECT status
+                SELECT status, created_by
                 FROM public.metra_observations
                 WHERE id = @observation_id AND station_id = @station_id
                 FOR UPDATE
@@ -267,11 +268,16 @@ public sealed class LocalPostgresObservationDecisionService : IObservationDecisi
             {
                 select.Parameters.AddWithValue("observation_id", observationId);
                 select.Parameters.AddWithValue("station_id", stationId);
-                var value = await select.ExecuteScalarAsync(cancellationToken);
-                if (value is not string foundStatus)
+                await using var reader = await select.ExecuteReaderAsync(cancellationToken);
+                if (!await reader.ReadAsync(cancellationToken))
                     return new(true, false, HttpStatusCode.NotFound, null);
-                currentStatus = foundStatus;
+                currentStatus = reader.GetString(0);
+                submitterUserId = reader.GetGuid(1);
             }
+
+            // Separation of duties: a submitter cannot approve or return their own observation.
+            if (ObservationReviewPolicy.IsSelfReview(submitterUserId, userId))
+                return new(true, false, HttpStatusCode.Forbidden, null);
 
             if (currentStatus != "submitted")
                 return new(true, false, HttpStatusCode.Conflict, null);
