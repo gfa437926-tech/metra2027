@@ -88,11 +88,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ForecastCentreScreen(api: api)),
     ));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(find.text('محطة المرجع'), findsOneWidget);
-    expect(find.text('محطة المقارنة'), findsOneWidget);
+    await _pumpUntilFound(tester, find.text('محطة المرجع'));
+    await _pumpUntilFound(tester, find.text('محطة المقارنة'));
 
     await tester.ensureVisible(find.text('محطة المرجع'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
@@ -113,7 +110,6 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 1600));
     await tester.pump();
     expect(find.text('المقارنة الجغرافية'), findsOneWidget);
-    expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.text('الرصدات اللحظية والنشرات غير متصلة'), findsOneWidget);
     expect(find.textContaining('لن نعرض قيماً افتراضية'), findsOneWidget);
   });
@@ -154,12 +150,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ForecastCentreScreen(api: api)),
     ));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
     // Wait for the asynchronous station-directory request before attempting
     // to scroll to lazily built station rows.
-    expect(find.text('محطة بإحداثيات'), findsOneWidget);
-    expect(find.text('محطة بلا إحداثيات'), findsOneWidget);
+    await _pumpUntilFound(tester, find.text('محطة بإحداثيات'));
+    await _pumpUntilFound(tester, find.text('محطة بلا إحداثيات'));
 
     await tester.ensureVisible(find.text('محطة بإحداثيات'));
     await tester.tap(find.byType(CheckboxListTile).at(0));
