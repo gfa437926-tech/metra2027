@@ -97,7 +97,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await LocalCatalogRecordStore.instance.ensureLoaded();
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -357,6 +356,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    await LocalCatalogRecordStore.instance.ensureLoaded();
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
