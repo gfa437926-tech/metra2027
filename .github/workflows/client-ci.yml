@@ -178,3 +178,37 @@ jobs:
           path: mobile/metra_mobile/build/ios/iphoneos/Runner.app
           if-no-files-found: warn
           retention-days: 14
+
+  local-api-arm64:
+    name: Publish local METRA API for Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore API for Linux ARM64
+        run: dotnet restore backend/Metra.Api/Metra.Api.csproj --runtime linux-arm64
+      - name: Publish framework-dependent API for Linux ARM64
+        run: >-
+          dotnet publish backend/Metra.Api/Metra.Api.csproj
+          --configuration Release
+          --runtime linux-arm64
+          --self-contained false
+          --no-restore
+          --output artifacts/metra-api-linux-arm64
+      - name: Verify portable API output
+        run: |
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.dll
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.runtimeconfig.json
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
+      - name: Upload Linux ARM64 API for Termux PRoot Debian
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-api-linux-arm64-framework-dependent
+          path: artifacts/metra-api-linux-arm64/
+          if-no-files-found: error
+          retention-days: 14
