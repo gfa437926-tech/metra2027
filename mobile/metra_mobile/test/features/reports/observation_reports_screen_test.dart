@@ -12,11 +12,18 @@ import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
+    binding.view.physicalSize = const Size(1440, 5000);
+    binding.view.devicePixelRatio = 1;
+    SharedPreferences.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
+  });
+  tearDown(() {
+    binding.view.resetPhysicalSize();
+    binding.view.resetDevicePixelRatio();
   });
   testWidgets('shows report filters and honest unavailable state',
       (tester) async {
@@ -118,7 +125,7 @@ void main() {
     final approval = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-حالة الاعتماد')),
     );
-    expect(approval.enabled, isFalse);
+    expect(approval.onChanged, isNull);
   });
 
   testWidgets('allows selecting a report category without loading fake data',
