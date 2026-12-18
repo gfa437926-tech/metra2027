@@ -52,13 +52,15 @@ public sealed class LocalPostgresStationAuthorizationService : IStationAuthoriza
             "SELECT public.metra_user_has_station_permission(@user_id, @station_id, @permission_code)",
             userId, stationId, permissionCode, cancellationToken);
 
-    // The station-owner-authority predicate has a distinct contract and is not
-    // substituted with the broader authority predicate. Keep it denied until its
-    // exact reviewed SQL function and local EXECUTE grant are verified.
+    // Keep the owner-authority check bound to its separately reviewed SQL
+    // predicate. A missing EXECUTE grant, missing function, or database error
+    // is denied by EvaluateAsync; no role grants are created or broadened here.
     public Task<bool> HasStationOwnerAuthorityPermissionAsync(
         Guid userId, Guid stationId, string permissionCode,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(false);
+        EvaluateAsync(
+            "SELECT public.metra_user_has_station_owner_authority_permission(@user_id, @station_id, @permission_code)",
+            userId, stationId, permissionCode, cancellationToken);
 
     private async Task<bool> EvaluateAsync(
         string sql, Guid userId, Guid stationId, string permissionCode,

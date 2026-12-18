@@ -109,6 +109,9 @@ public sealed class LocalPostgresReadiness : ILocalPostgresReadiness
                     AND to_regclass('public.metra_observation_audit_events') IS NOT NULL
                     AND to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL
                     AND to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)') IS NOT NULL
+                    AND to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)') IS NOT NULL
+                    AND has_function_privilege(current_user, 'public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)', 'EXECUTE')
+                    AND has_function_privilege(current_user, 'public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)', 'EXECUTE')
                     AND to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NOT NULL
                     AND to_regprocedure('public.get_station_registration_queue(uuid,text,integer)') IS NOT NULL
                     AND to_regprocedure('public.get_station_registration_audit(uuid,integer)') IS NOT NULL
