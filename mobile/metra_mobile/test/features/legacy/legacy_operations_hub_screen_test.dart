@@ -427,9 +427,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('استعادة'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(store.getById(record.id)?.status.name, 'localSaved');
   });
@@ -464,9 +462,7 @@ void main() {
     expect(store.getById(record.id), isNotNull);
     await tester.tap(find.text('حذف محلياً'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(store.getById(record.id), isNull);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
