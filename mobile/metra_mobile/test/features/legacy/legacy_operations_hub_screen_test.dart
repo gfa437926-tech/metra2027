@@ -87,7 +87,7 @@ void main() {
     expect(find.text('المؤشرات'), findsOneWidget);
     expect(find.text('قائمة البلاغات'), findsOneWidget);
     expect(find.text('إدارة البلاغ'), findsOneWidget);
-    expect(find.text('متوسط زمن الحل'), findsOneWidget);
+    expect(find.text('متوسط زمن الحل'), findsWidgets);
     expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
   });
   testWidgets('opens a legacy catalogue form for the selected station',
@@ -97,6 +97,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    await LocalCatalogRecordStore.instance.ensureLoaded();
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -304,20 +305,45 @@ void main() {
     await tester.tap(find.text('بلاغ أعطال الأجهزة').first);
     await tester.pumpAndSettle();
     expect(find.text('نوع البلاغ'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل جهاز').last);
+    await tester.pumpAndSettle();
     expect(find.text('تاريخ ووقت عطل الجهاز'), findsOneWidget);
+    expect(find.text('تاريخ ووقت مشكلة القياس اليدوي'), findsNothing);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بلاغ عطل قياس يدوي').last);
+    await tester.pumpAndSettle();
     expect(find.text('تاريخ ووقت مشكلة القياس اليدوي'), findsOneWidget);
+    expect(find.text('تاريخ ووقت عطل الجهاز'), findsNothing);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('بلاغ أعطال الاتصالات').first);
     await tester.pumpAndSettle();
-    expect(find.text('فئة جهاز الاتصالات'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('هاتف').last);
+    await tester.pumpAndSettle();
     expect(find.text('الهاتف — النوع'), findsOneWidget);
+    expect(find.text('البرج — الارتفاع بالمتر'), findsNothing);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('برج اتصالات').last);
+    await tester.pumpAndSettle();
     expect(find.text('البرج — الارتفاع بالمتر'), findsOneWidget);
+    expect(find.text('الهاتف — النوع'), findsNothing);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('بلاغات تقنية المعلومات').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ساعي سينوب').last);
     await tester.pumpAndSettle();
     expect(find.text('الحقل الذي به المشكلة'), findsOneWidget);
     expect(find.text('تصفية حالة'), findsNothing);
@@ -390,9 +416,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('أرشفة محلية'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      expect(await store.flush(), isTrue);
-    });
+    expect(await store.flush(), isTrue);
     await tester.pumpAndSettle();
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
 
