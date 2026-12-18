@@ -50,11 +50,13 @@ curl -i http://127.0.0.1:5000/api/v1/health/local-postgres
 
 The first endpoint checks API liveness only. The second endpoint is the full operational readiness check; it returns 503 unless PostgreSQL connectivity, the expected schema/functions, authentication, and all required operational providers are ready.
 
-## Known blockers — do not treat a database connection as full readiness
+## Local station-catalogue review and permission gate
 
-The current API source still registers station-catalogue review through the Supabase provider in local mode. The local station-owner-authority permission method also deliberately denies access until its exact database contract and local EXECUTE permission are verified. Consequently, full local operational readiness is not yet established even if a simple PostgreSQL connection succeeds.
+Local mode now registers a direct PostgreSQL station-catalogue review provider. It invokes the same reviewed `decide_station_catalogue_review` function as the hosted provider and returns the same table-function JSON shape. The owner-authority check calls the distinct `metra_user_has_station_owner_authority_permission` predicate; it does not substitute a broader authority permission.
 
-Do not work around these checks by granting broad database privileges, bypassing station authorization, or changing schema/RLS/RPC/migrations. Those changes require explicit approval and a reviewed permission contract.
+Both operations fail closed when the database role lacks EXECUTE, the function is missing, or PostgreSQL rejects the reviewer. The local PostgreSQL readiness endpoint now checks that both functions exist and that the configured database role can execute them. Therefore, a successful TCP/database connection alone is not full readiness.
+
+The documented `metra_api` login is usable only if it already exists and has the reviewed minimum read/execute permissions. Do not create or alter roles, grant privileges, bypass station authorization, or change schema/RLS/RPC/migrations without explicit approval.
 
 ## App installation
 
