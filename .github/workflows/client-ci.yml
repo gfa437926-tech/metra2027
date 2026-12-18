@@ -205,12 +205,14 @@ jobs:
           test -s artifacts/metra-api-linux-arm64/Metra.Api.dll
           test -s artifacts/metra-api-linux-arm64/Metra.Api.runtimeconfig.json
           test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
-      - name: Smoke test published API liveness
+      - name: Publish x64 API for CI liveness smoke test
+        run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --output artifacts/metra-api-smoke
+      - name: Smoke test API liveness on the CI runner architecture
         env:
           METRA_BACKEND_MODE: local
           ASPNETCORE_URLS: http://127.0.0.1:5099
         run: |
-          dotnet artifacts/metra-api-linux-arm64/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
+          dotnet artifacts/metra-api-smoke/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
