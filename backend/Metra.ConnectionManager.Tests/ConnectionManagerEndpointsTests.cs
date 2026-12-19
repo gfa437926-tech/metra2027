@@ -6,11 +6,13 @@ using Xunit;
 public sealed class ConnectionManagerEndpointsTests : IDisposable
 {
     private const string AdminToken = "test-only-connection-manager-token-32chars";
+    private const string ConnectionStringVariable = "METRA_CM_TEST_POSTGRES_CONNECTION";
     private readonly WebApplicationFactory<Program> _factory;
 
     public ConnectionManagerEndpointsTests()
     {
         Environment.SetEnvironmentVariable("METRA_CONNECTION_MANAGER_ADMIN_TOKEN", AdminToken);
+        Environment.SetEnvironmentVariable(ConnectionStringVariable, null);
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
@@ -19,12 +21,11 @@ public sealed class ConnectionManagerEndpointsTests : IDisposable
                 {
                     ["ConnectionManager:Targets:0:Id"] = "local-trial",
                     ["ConnectionManager:Targets:0:DisplayName"] = "Local trial",
-                    ["ConnectionManager:Targets:0:ConnectionStringEnvironmentVariable"] = "METRA_CM_TEST_MISSING_SECRET",
+                    ["ConnectionManager:Targets:0:ConnectionStringEnvironmentVariable"] = ConnectionStringVariable,
                     ["ConnectionManager:Targets:0:AllowLoopbackInsecure"] = "true"
                 });
             });
         });
-        Environment.SetEnvironmentVariable("METRA_CM_TEST_MISSING_SECRET", null);
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public sealed class ConnectionManagerEndpointsTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("local-trial", body, StringComparison.Ordinal);
         Assert.Contains("Local trial", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("METRA_CM_TEST_MISSING_SECRET", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(ConnectionStringVariable, body, StringComparison.Ordinal);
         Assert.DoesNotContain("connectionString", body, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -67,7 +68,27 @@ public sealed class ConnectionManagerEndpointsTests : IDisposable
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.DoesNotContain("METRA_CM_TEST_MISSING_SECRET", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(ConnectionStringVariable, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Configured_loopback_postgres_is_reachable_without_disclosing_credentials()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("METRA_CM_TEST_POSTGRES_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return; // CI supplies an isolated PostgreSQL service for this integration test.
+
+        Environment.SetEnvironmentVariable(ConnectionStringVariable, connectionString);
+        using var client = CreateAuthorizedClient();
+        var response = await client.PostAsync("/api/manager/v1/targets/local-trial/validate", null);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"status\":\"reachable\"", body, StringComparison.Ordinal);
+        Assert.Contains("postgresVersionNumber", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("metra_test", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("metra-ci-only-password", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("127.0.0.1", body, StringComparison.Ordinal);
     }
 
     private HttpClient CreateAuthorizedClient()
@@ -82,6 +103,6 @@ public sealed class ConnectionManagerEndpointsTests : IDisposable
     {
         _factory.Dispose();
         Environment.SetEnvironmentVariable("METRA_CONNECTION_MANAGER_ADMIN_TOKEN", null);
-        Environment.SetEnvironmentVariable("METRA_CM_TEST_MISSING_SECRET", null);
+        Environment.SetEnvironmentVariable(ConnectionStringVariable, null);
     }
 }
