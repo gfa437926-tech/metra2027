@@ -9,6 +9,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 
+builder.Services.AddHttpClient("ApiHostAgent", client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
@@ -23,6 +26,51 @@ app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "metra-connection-manager" }));
 
+app.MapPost("/api/manager/v1/api-host/validate", async (
+    HttpContext context,
+    IConfiguration configuration,
+    IHttpClientFactory clients,
+    CancellationToken cancellationToken) =>
+{
+    if (!IsAuthorized(context)) return Results.Unauthorized();
+    var baseUrl = configuration["ApiHostAgent:BaseUrl"];
+    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var agentUri) ||
+        (agentUri.Scheme != Uri.UriSchemeHttps && agentUri.Scheme != Uri.UriSchemeHttp) ||
+        !string.IsNullOrEmpty(agentUri.UserInfo) || !string.IsNullOrEmpty(agentUri.Query) ||
+        !string.IsNullOrEmpty(agentUri.Fragment) || agentUri.AbsolutePath != "/")
+        return Results.Problem(statusCode: 503, title: "API host agent endpoint is not configured safely.");
+    var allowedHosts = configuration.GetSection("ApiHostAgent:AllowedHosts").Get<string[]>() ?? [];
+    if (!allowedHosts.Contains(agentUri.IdnHost, StringComparer.OrdinalIgnoreCase))
+        return Results.Problem(statusCode: 503, title: "API host agent host is not allow-listed.");
+    var loopback = IPAddress.TryParse(agentUri.Host, out var address) && IPAddress.IsLoopback(address);
+    if (agentUri.Scheme != Uri.UriSchemeHttps &&
+        !(loopback && configuration.GetValue<bool>("ApiHostAgent:AllowLoopbackHttp")))
+        return Results.Problem(statusCode: 503, title: "API host agent must use HTTPS.");
+    var token = Environment.GetEnvironmentVariable("METRA_API_HOST_AGENT_TOKEN");
+    if (string.IsNullOrWhiteSpace(token) || token.Length < 32)
+        return Results.Problem(statusCode: 503, title: "API host agent credential is unavailable.");
+    try
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(agentUri, "/api/agent/v1/database/validate"));
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using var response = await clients.CreateClient("ApiHostAgent").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return Results.Problem(statusCode: 503, title: "API host database validation failed.");
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("status", out var status) || status.GetString() != "reachable" ||
+            !root.TryGetProperty("postgresVersionNumber", out var version) || !version.TryGetInt32(out var versionNumber) ||
+            !root.TryGetProperty("database", out var database) || database.ValueKind != System.Text.Json.JsonValueKind.String)
+            return Results.Problem(statusCode: 503, title: "API host agent returned an invalid response.");
+        return Results.Ok(new { status = "reachable", source = "metra-api-host", database = database.GetString(), postgresVersionNumber = versionNumber, validatedAtUtc = DateTimeOffset.UtcNow });
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+    {
+        return Results.Problem(statusCode: 503, title: "API host agent is unavailable.");
+    }
+});
 app.MapGet("/api/manager/v1/targets", (HttpContext context, IConfiguration configuration) =>
 {
     if (!IsAuthorized(context)) return Results.Unauthorized();
