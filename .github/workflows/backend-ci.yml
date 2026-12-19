@@ -70,6 +70,7 @@ jobs:
           test -s backend/Metra.ConnectionManager/wwwroot/index.html
           grep -q "مدير اتصال METRA" backend/Metra.ConnectionManager/wwwroot/index.html
           ! grep -q "localStorage" backend/Metra.ConnectionManager/wwwroot/index.html
+          grep -q "Content-Security-Policy" backend/Metra.ConnectionManager/Program.cs
       - name: Build Connection Manager
         run: dotnet build backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj --configuration Release --no-restore
       - name: Restore Connection Manager tests
