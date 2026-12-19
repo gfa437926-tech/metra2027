@@ -63,6 +63,10 @@ jobs:
         run: bash database/tests/verify_station_audit_contract.sh
       - name: Verify authority access lifecycle contract
         run: bash database/tests/verify_authority_access_lifecycle_contract.sh
+      - name: Restore Connection Manager
+        run: dotnet restore backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Build Connection Manager
+        run: dotnet build backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj --configuration Release --no-restore
       - name: Build API
         run: dotnet build backend/Metra.Api/Metra.Api.csproj --configuration Release --no-restore
       - name: Run domain and API tests
