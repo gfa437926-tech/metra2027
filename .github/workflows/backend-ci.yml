@@ -32,6 +32,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: metra_test
+          POSTGRES_USER: metra_test
+          POSTGRES_PASSWORD: metra-ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U metra_test -d metra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -76,6 +90,8 @@ jobs:
       - name: Restore Connection Manager tests
         run: dotnet restore backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
       - name: Run Connection Manager tests
+        env:
+          METRA_CM_TEST_POSTGRES_CONNECTION: "Host=127.0.0.1;Port=5432;Database=metra_test;Username=metra_test;Password=metra-ci-only-password;SSL Mode=Disable"
         run: dotnet test backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj --configuration Release --no-restore
       - name: Build Connection Manager container image
         run: docker build --file backend/Metra.ConnectionManager/Dockerfile --tag metra-connection-manager:ci .
