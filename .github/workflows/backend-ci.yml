@@ -8,6 +8,8 @@ on:
       - "database/migrations/**"
       - "database/tests/**"
       - "docs/security/**"
+      - "docs/deployment/**"
+      - "deploy/systemd/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
@@ -15,6 +17,8 @@ on:
       - "database/migrations/**"
       - "database/tests/**"
       - "docs/security/**"
+      - "docs/deployment/**"
+      - "deploy/systemd/**"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
@@ -22,7 +26,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep only the newest backend validation for this PR/branch.
   group: backend-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -37,6 +40,20 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Verify native deployment and absence of container artifacts
+        run: |
+          test -s deploy/systemd/metra-api.service
+          test -s deploy/systemd/metra-connection-manager.service
+          test -s deploy/systemd/metra-api-host-agent.service
+          grep -q 'Restart=on-failure' deploy/systemd/metra-api.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-api.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-connection-manager.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-api-host-agent.service
+          grep -q 'without Docker' docs/deployment/native-linux-services.md
+          if find . -type f \( -iname 'Dockerfile' -o -iname 'Dockerfile.*' -o -iname 'docker-compose.yml' -o -iname 'docker-compose.yaml' -o -iname 'compose.yml' -o -iname 'compose.yaml' \) -not -path './.git/*' | grep -q .; then
+            echo 'Unexpected container deployment artifact found.'
+            exit 1
+          fi
       - name: Restore and fail on high/critical NuGet advisories
         run: dotnet restore backend/Metra.Api/Metra.Api.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
       - name: Verify station authorization SQL contract
