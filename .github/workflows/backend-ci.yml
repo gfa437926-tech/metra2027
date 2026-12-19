@@ -101,6 +101,8 @@ jobs:
         run: dotnet restore backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
       - name: Run API Host Agent tests
         run: dotnet test backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj --configuration Release --no-restore
+      - name: Build API Host Agent container image
+        run: docker build --file backend/Metra.ApiHostAgent/Dockerfile --tag metra-api-host-agent:ci .
       - name: Build Connection Manager container image
         run: docker build --file backend/Metra.ConnectionManager/Dockerfile --tag metra-connection-manager:ci .
       - name: Build API
