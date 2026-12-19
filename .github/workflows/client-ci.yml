@@ -88,11 +88,31 @@ jobs:
         run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
         run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+      # The local PostgreSQL trial uses a loopback-only HTTP API on the same
+      # Android device. Keep cleartext enabled only in the debug manifest;
+      # ApiConfig rejects non-loopback HTTP and release remains HTTPS-only.
+      - name: Configure debug-only loopback HTTP for on-device local trial
+        run: |
+          mkdir -p android/app/src/debug
+          cat > android/app/src/debug/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:tools="http://schemas.android.com/tools">
+              <application
+                  android:usesCleartextTraffic="true"
+                  tools:replace="android:usesCleartextTraffic" />
+          </manifest>
+          EOF
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build Android release smoke APK (template signing only)
         timeout-minutes: 20
         run: flutter build apk --release
+      - name: Build installable Android debug APK for on-device local PostgreSQL trial
+        timeout-minutes: 20
+        run: >-
+          flutter build apk --debug
+          --dart-define=METRA_BACKEND_MODE=local
+          --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
       - name: Upload Android native runner source
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,6 +129,7 @@ jobs:
           path: |
             mobile/metra_mobile/build/web/
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
 
@@ -156,4 +177,56 @@ jobs:
           name: metra-mobile-unsigned-ios-app
           path: mobile/metra_mobile/build/ios/iphoneos/Runner.app
           if-no-files-found: warn
+          retention-days: 14
+
+  local-api-arm64:
+    name: Publish local METRA API for Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore API for Linux ARM64
+        run: dotnet restore backend/Metra.Api/Metra.Api.csproj --runtime linux-arm64
+      - name: Publish framework-dependent API for Linux ARM64
+        run: >-
+          dotnet publish backend/Metra.Api/Metra.Api.csproj
+          --configuration Release
+          --runtime linux-arm64
+          --self-contained false
+          --no-restore
+          --output artifacts/metra-api-linux-arm64
+      - name: Verify portable API output
+        run: |
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.dll
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.runtimeconfig.json
+          test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
+      - name: Publish x64 API for CI liveness smoke test
+        run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --output artifacts/metra-api-smoke
+      - name: Smoke test API liveness on the CI runner architecture
+        env:
+          METRA_BACKEND_MODE: local
+          ASPNETCORE_URLS: http://127.0.0.1:5099
+        run: |
+          dotnet artifacts/metra-api-smoke/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5099/api/v1/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/metra-api-smoke.log
+          exit 1
+      - name: Upload Linux ARM64 API for Termux PRoot Debian
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-api-linux-arm64-framework-dependent
+          path: artifacts/metra-api-linux-arm64/
+          if-no-files-found: error
           retention-days: 14

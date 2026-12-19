@@ -103,7 +103,9 @@ builder.Services.AddScoped<IRegistrationSubmissionService>(services => localMode
 builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
-builder.Services.AddScoped<IStationCatalogueReviewService, SupabaseStationCatalogueReviewService>();
+builder.Services.AddScoped<IStationCatalogueReviewService>(services => localMode
+    ? ActivatorUtilities.CreateInstance<LocalPostgresStationCatalogueReviewService>(services)
+    : ActivatorUtilities.CreateInstance<SupabaseStationCatalogueReviewService>(services));
 builder.Services.AddOpenApi();
 
 builder.Services
@@ -258,8 +260,8 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 .AllowAnonymous()
 .WithName("GetApiHealth");
 
-// Readiness is separate from liveness: it verifies server configuration and a
-// bounded, server-authenticated Supabase catalogue request without exposing secrets.
+// Readiness is separate from liveness: it verifies the selected backend's
+// configuration and performs a bounded station-catalogue round trip without exposing secrets.
 app.MapGet("/api/v1/ready", async (
     IStationAuthorizationService authorization,
     IObservationSubmissionService submission,
@@ -293,9 +295,9 @@ app.MapGet("/api/v1/ready", async (
             title: "API dependencies are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
-    // Verify an authenticated server-side PostgREST round trip, not merely
-    // non-empty environment variables. A schema, credential, or network
-    // failure must keep the instance out of service.
+    // Verify an actual station-catalogue round trip, not merely non-empty
+    // environment variables. In local mode this is a direct PostgreSQL read;
+    // in hosted mode it is the authenticated Supabase-backed provider.
     var probe = await directory.GetStationsAsync(1, 0, null, cancellationToken);
     return probe is not null
         ? Results.Ok(new { status = "ready", service = "metra-api" })

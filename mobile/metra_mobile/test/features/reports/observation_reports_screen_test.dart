@@ -11,15 +11,32 @@ import 'package:metra_mobile/features/reports/observation_reports_screen.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String _clipboardText = '';
+
+void _installClipboardMock() {
+  _clipboardText = '';
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'Clipboard.setData') {
+      _clipboardText = (call.arguments as Map)['text'] as String? ?? '';
+      return null;
+    }
+    if (call.method == 'Clipboard.getData') {
+      return {'text': _clipboardText};
+    }
+    return null;
+  });
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
     binding.window.devicePixelRatioTestValue = 1;
     SharedPreferences.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
+    _installClipboardMock();
   });
   tearDown(() {
     binding.window.clearPhysicalSizeTestValue();
@@ -71,8 +88,8 @@ void main() {
       find.byKey(const ValueKey('local-report-filter-المحافظة')),
     );
     expect(availability.enabled, isTrue);
-    expect(amountBand.enabled, isFalse);
-    expect(province.enabled, isFalse);
+    expect(amountBand.onChanged, isNull);
+    expect(province.onChanged, isNull);
 
     final applyFilters = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'تطبيق عوامل التصفية'),
@@ -161,7 +178,7 @@ void main() {
     final hour = tester.widget<DropdownButtonFormField<String>>(
       find.byKey(const ValueKey('local-report-filter-النطاق الساعي UTC')),
     );
-    expect(hour.enabled, isFalse);
+    expect(hour.onChanged, isNull);
   });
 
   testWidgets('station directory failures are visible and can be retried',
@@ -345,6 +362,7 @@ void main() {
     expect(find.textContaining('تفاصيل السجل المحلي'), findsOneWidget);
     expect(find.textContaining('"rainAmount": "14"'), findsOneWidget);
     expect(find.textContaining('"notes": "local detail note"'), findsOneWidget);
+    expect(find.textContaining('"status": "localSaved"'), findsOneWidget);
     expect(find.text('نسخ JSON'), findsOneWidget);
   });
 

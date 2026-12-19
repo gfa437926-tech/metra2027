@@ -316,7 +316,7 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
       'id': record.id,
       'stationId': record.stationId,
       'formType': record.formType,
-      'status': record.status,
+      'status': record.status.name,
       'updatedAt': record.updatedAt.toIso8601String(),
       'values': record.values,
     });
