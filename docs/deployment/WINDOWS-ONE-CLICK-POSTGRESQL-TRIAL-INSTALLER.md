@@ -61,6 +61,30 @@ Reference documentation:
 
 These references establish installer capabilities, not that METRA has implemented or tested this integration.
 
+## Confirmed EDB installer interface (Windows x64)
+
+The current EDB PostgreSQL installer documentation confirms these relevant options:
+- `--mode unattended` for no-input installation.
+- `--optionfile <full-path>` for installer configuration supplied from a file.
+- `--disable-components` to omit optional components such as pgAdmin and StackBuilder; the target setup should retain only the PostgreSQL server and command-line tools required for provisioning/health checks.
+- `--prefix`, `--datadir`, `--serverport`, `--servicename`, `--serviceaccount`, `--superaccount`, and `--superpassword` to control installation and initial cluster configuration.
+- `--unattendedmodeui none` to suppress the vendor installer's own dialogs while METRA displays its own progress UI.
+
+Implementation constraints:
+- All of these options are invoked internally by the METRA installer; the user never types commands.
+- Supply secret values through a tightly ACL-restricted, short-lived option file, not process arguments. EDB documents an option-file mechanism, but the exact parameter parsing, secret-file handling, and cleanup must be integration-tested against the exact pinned installer build.
+- The option file must be created in a protected temporary directory with access only for the elevated installer process and SYSTEM/Administrators as required. Do not log its contents. Remove it immediately after the EDB process exits, including failure paths.
+- Verify both installer exit status and actual Windows service state, data-directory ownership/ACLs, and PostgreSQL readiness. EDB notes that a zero exit code alone may not cover every failure scenario.
+- Use a dedicated METRA service name and dedicated data directory; do not run an in-place upgrade or reuse an existing cluster. Detect collisions and stop safely.
+- Exclude pgAdmin and StackBuilder from the normal end-user setup to keep the install smaller and avoid unnecessary components. Keep command-line tools available internally; the user does not need to use them.
+
+The official EDB download page currently lists PostgreSQL 18.7 for Windows x64 and displays a checksum column. The exact downloadable build filename and SHA-256 must be captured from the live official download page and pinned together in the installer release manifest; this document intentionally does not invent a build suffix or checksum.
+
+Official references:
+- EDB Windows installer options: https://www.enterprisedb.com/docs/supported-open-source/postgresql/installing/command_line_parameters/
+- EDB Windows installation and administrator requirement: https://www.enterprisedb.com/docs/supported-open-source/postgresql/installing/windows
+- Official EDB Windows download and checksum listing: https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
+
 ## Required implementation gates
 
 - [ ] Confirm Flutter Windows desktop platform support and add the Windows runner intentionally; do not overwrite existing project content.
