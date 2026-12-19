@@ -71,6 +71,8 @@ jobs:
         run: dotnet restore backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
       - name: Run Connection Manager tests
         run: dotnet test backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj --configuration Release --no-restore
+      - name: Build Connection Manager container image
+        run: docker build --file backend/Metra.ConnectionManager/Dockerfile --tag metra-connection-manager:ci .
       - name: Build API
         run: dotnet build backend/Metra.Api/Metra.Api.csproj --configuration Release --no-restore
       - name: Run domain and API tests
