@@ -45,6 +45,12 @@ jobs:
           test -s deploy/systemd/metra-api.service
           test -s deploy/systemd/metra-connection-manager.service
           test -s deploy/systemd/metra-api-host-agent.service
+          test -s deploy/systemd/install-services.sh
+          bash -n deploy/systemd/install-services.sh
+          grep -q -- '--check' deploy/systemd/install-services.sh
+          grep -q -- '--install' deploy/systemd/install-services.sh
+          grep -q 'restoring previous unit files' deploy/systemd/install-services.sh
+          grep -q 'Environment file permissions must be exactly 0600 or 0640' deploy/systemd/install-services.sh
           grep -q 'Restart=on-failure' deploy/systemd/metra-api.service
           grep -q 'NoNewPrivileges=true' deploy/systemd/metra-api.service
           grep -q 'NoNewPrivileges=true' deploy/systemd/metra-connection-manager.service
