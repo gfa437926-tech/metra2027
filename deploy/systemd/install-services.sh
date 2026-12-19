@@ -108,8 +108,6 @@ rollback() {
   fi
   exit "$status"
 }
-trap rollback ERR
-
 for unit in "${SERVICES[@]}"; do
   if systemctl is-enabled --quiet "$unit"; then WAS_ENABLED[$unit]=yes; else WAS_ENABLED[$unit]=no; fi
   if systemctl is-active --quiet "$unit"; then WAS_ACTIVE[$unit]=yes; else WAS_ACTIVE[$unit]=no; fi
@@ -121,9 +119,10 @@ for unit in "${SERVICES[@]}"; do
   fi
 done
 
+trap rollback ERR
 for unit in "${SERVICES[@]}"; do
-  install -o root -g root -m 0644 "$UNIT_SOURCE/$unit" "$UNIT_DEST/$unit"
   INSTALLED+=("$unit")
+  install -o root -g root -m 0644 "$UNIT_SOURCE/$unit" "$UNIT_DEST/$unit"
 done
 
 systemd-analyze verify "${SERVICES[@]/#/$UNIT_DEST/}" >/dev/null
