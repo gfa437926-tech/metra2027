@@ -1,44 +1,43 @@
-# Local trial database integration map
+# PostgreSQL-only Android trial integration map
 
-Status: repository inspection and migration plan. This document does not change runtime behavior or existing stored data.
+Status: repository inspection and integration plan. This document supersedes any earlier SQLite migration plan. No runtime behavior or existing database was changed.
 
-## Existing persistence paths inspected
+## Existing Flutter persistence paths inspected
 
 ### Observation drafts
-`lib/core/drafts/observation_draft_store.dart` currently:
-- Keeps an in-memory map keyed by station, form type, and active account scope.
-- Persists a JSON snapshot under the SharedPreferences key `metra2027.observation_drafts.v2`.
-- Retains a legacy v1 key and validates loaded records and keys.
-- Serializes writes and performs read-back checks before treating persistence as durable.
-
-This is a useful behavioral contract to preserve, but it is not a relational SQLite implementation. Replacing it must preserve account/station isolation, write ordering, malformed-data fail-closed behavior, and durable completion semantics.
+The file lib/core/drafts/observation_draft_store.dart currently keeps an in-memory map keyed by station, form type, and active account scope, and persists a JSON snapshot through SharedPreferences. It validates loaded records, serializes writes, and performs read-back checks. This is application preference persistence, not PostgreSQL. It must not be presented as a database implementation.
 
 ### Submission retry identities
-`lib/core/observations/observation_submission_identity_store.dart` currently:
-- Persists retry identities as a protected JSON snapshot through the secure storage abstraction.
-- Serializes access and validates identity scope before reuse.
-- Is intentionally separate from server database schema and submission contracts.
-
-Do not blindly move bearer tokens, passwords, or other secrets into SQLite. Keep authentication secrets in platform secure storage. Evaluate whether retry identity records belong in the local database only after their lifecycle and privacy requirements are documented.
+The file lib/core/observations/observation_submission_identity_store.dart persists protected retry identity data through the secure-storage abstraction. Keep secrets in platform secure storage; define any server-side idempotency lifecycle through the API contract rather than blindly copying secrets into database tables.
 
 ### Local API authentication
-`lib/core/auth/metra_local_auth.dart` stores a bearer token in Flutter secure storage and obtains it from the .NET API. This is server authentication, not local trial administrator authentication. Do not reuse it as the local-device administrator mechanism.
+The file lib/core/auth/metra_local_auth.dart stores a bearer token in Flutter secure storage and obtains it from the .NET API. It is server authentication, not a local database administrator or PostgreSQL provisioning mechanism.
 
-## Safe migration sequence
+## PostgreSQL-only target
 
-1. Add the SQLite adapter and update the exact dependency allowlist, lockfile, and policy tests in one change.
-2. Implement a database service with an injected database factory so unit tests can use an isolated in-memory database while Android uses app-private durable storage.
-3. Add schema metadata and transactional, idempotent migrations. A failed migration must roll back and expose a repair-required state; it must not delete the existing SharedPreferences snapshot.
-4. Add a repository for local trial observations with explicit `trial_installation_id`, `local_account_id`, `station_id`, `form_type`, `payload_json`, `created_at_utc`, and `updated_at_utc`. Enforce non-empty identifiers and composite uniqueness/lookup indexes in code and tests.
-5. Implement a one-time, transactional import of eligible existing draft snapshots. Validate every key and payload against the existing store rules. Preserve the original snapshot until import verification succeeds; never clear the source merely because the database opened.
-6. Route one real draft save/read/delete path through the repository behind an interface. Keep server submission disabled in offline trial mode until a real API is configured.
-7. Add restart, account-switch, station-switch, duplicate-save, malformed-source, failed-import, and migration rollback tests.
-8. Only after the first vertical slice passes CI and Android device acceptance should the app advertise local trial observations as ready.
+- Flutter communicates with the .NET API.
+- The .NET API accesses PostgreSQL using its approved server-side configuration.
+- PostgreSQL is the only relational database engine in every supported mode.
+- A Connection Manager selects a reachable local or institution-hosted API/server profile.
+- Phone-only mode is possible only after a separately engineered app-managed Android PostgreSQL runtime is built and verified. A Flutter plugin alone cannot supply the PostgreSQL server process.
+- Until that runtime exists, phone testing must connect to a separately running PostgreSQL + .NET API host. Do not call this a self-contained offline phone trial.
+
+## Safe implementation sequence
+
+1. Replace the earlier SQLite plan and enforce PostgreSQL-only policy. Do not add SQLite adapters or create a shadow local database.
+2. Complete the Android PostgreSQL runtime feasibility spike before promising phone-only server operation.
+3. Implement the Connection Manager profile model and health-check integration through existing, verified .NET API contracts. Do not invent endpoints.
+4. Define and approve an authenticated server-side bootstrap/provisioning contract before creating an administrator or database automatically.
+5. Route observation draft save/read/delete operations through the existing .NET API and PostgreSQL persistence contract. Preserve station, form type, active account, write ordering, and fail-closed validation.
+6. Define server-side idempotency/retry handling for submissions; preserve the current secure-storage boundary for tokens and secrets.
+7. Add tests for account/station isolation, restart persistence, duplicate submission, API outage, database outage, authorization failure, schema mismatch, interrupted setup, and explicit connection switching.
+8. Only advertise a PostgreSQL-backed workflow after integration tests and a real-device acceptance run prove it.
 
 ## Non-negotiable separation
 
-- Local trial administrator IDs are device-local and cannot be treated as server account GUIDs.
-- Trial records are not institution records and are not automatically uploaded.
-- The PostgreSQL schema and server API contracts remain unchanged by this Android-local milestone.
-- The local trial path must never report an observation as officially submitted, reviewed, approved, or synchronized.
-- Keep existing server/API mode available; choose the storage/provider mode explicitly and fail closed if configuration is ambiguous.
+- No SQLite, alternative embedded database, JSON snapshot, SharedPreferences, or in-memory map may be described as METRA's database.
+- Preferences may hold non-authoritative UI settings; secure storage may hold credentials/tokens. Neither replaces PostgreSQL.
+- No direct database credentials or superuser access in Flutter.
+- No automatic upload or silent database switching.
+- PostgreSQL schema and .NET API contracts remain unchanged unless separately approved.
+- Never report a record as officially submitted, reviewed, approved, or synchronized unless the server confirms it.
