@@ -10,6 +10,7 @@ on:
       - "docs/security/**"
       - "docs/deployment/**"
       - "deploy/systemd/**"
+      - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "docs/security/**"
       - "docs/deployment/**"
       - "deploy/systemd/**"
+      - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch:
 
@@ -45,6 +47,12 @@ jobs:
           test -s deploy/systemd/metra-api.service
           test -s deploy/systemd/metra-connection-manager.service
           test -s deploy/systemd/metra-api-host-agent.service
+          test -s deploy/android-termux/bootstrap-trial-database.sh
+          bash -n deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'metra-trial-postgres' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'TRIAL_PORT="5433"' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'EXISTING_POSTGRES_CLUSTER_PRESERVED' deploy/android-termux/bootstrap-trial-database.sh
+          ! grep -Eq 'initdb .*\$PREFIX/var/lib/postgresql([[:space:]]|$)' deploy/android-termux/bootstrap-trial-database.sh
           test -s deploy/systemd/install-services.sh
           bash -n deploy/systemd/install-services.sh
           grep -q -- '--check' deploy/systemd/install-services.sh
