@@ -24,7 +24,8 @@ info() { printf 'METRA_SETUP:%s\n' "$1"; }
 [[ "$(uname -m)" == "aarch64" ]] || fail "unsupported_device_architecture"
 [[ -n "${PREFIX:-}" && "$PREFIX" == /data/data/com.termux/files/usr ]] || fail "not_running_inside_termux"
 
-if ! command -v pg_ctl >/dev/null 2>&1 || ! command -v psql >/dev/null 2>&1; then
+if ! command -v pg_ctl >/dev/null 2>&1 || ! command -v psql >/dev/null 2>&1 || \
+   ! command -v curl >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
   pkg update -y
   pkg install -y postgresql curl openssl-tool
 fi
