@@ -1,6 +1,16 @@
 # METRA API Host Agent
 
-A small, separately deployable .NET 10 companion service intended to run on the same host/network namespace as the METRA API.
+A small, separately deployable .NET 10 companion service intended to run privately beside the METRA API. It runs directly under the .NET 10 runtime; container tooling is not required.
+
+## Direct deployment
+
+Install the .NET 10 ASP.NET Core Runtime, then publish from the repository root:
+
+```sh
+dotnet publish backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj --configuration Release --output /opt/metra/api-host-agent
+```
+
+Run with `dotnet /opt/metra/api-host-agent/Metra.ApiHostAgent.dll`. Register it as a private `systemd` service under a non-root account and restrict its listener/firewall to the Connection Manager.
 
 ## Purpose
 
