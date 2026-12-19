@@ -22,7 +22,14 @@ Publish each service from the repository root:
     dotnet publish backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj -c Release -o /opt/metra/connection-manager
     dotnet publish backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj -c Release -o /opt/metra/api-host-agent
 
-Copy the matching unit files from deploy/systemd/ into /etc/systemd/system/.
+The repository includes a guarded installer at `deploy/systemd/install-services.sh`. It requires the three published DLLs and the three environment files to exist before it makes any system changes. The service account and protected environment files are deliberately not created automatically because their ownership, credentials, and values must be supplied by the authorized host administrator.
+
+Run its check-only mode first, then its install mode from a checked-out repository on the target host:
+
+    sudo ./deploy/systemd/install-services.sh --check
+    sudo ./deploy/systemd/install-services.sh --install
+
+The installer validates .NET 10, systemd unit syntax, the dedicated service account, published binaries, and environment-file ownership/modes (0600 or root:metra 0640). Install mode backs up existing unit files, installs the three units, enables and starts the services, and attempts to restore the previous unit files and service enabled/active states if a step fails.
 
 ## Environment and secrets
 
@@ -38,12 +45,7 @@ The API's database-provider configuration must match the provider actually deplo
 
 ## Install and manage services
 
-After reviewing the environment files and unit paths:
-
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now metra-api.service
-    sudo systemctl enable --now metra-connection-manager.service
-    sudo systemctl enable --now metra-api-host-agent.service
+If the guarded installer is not used, the equivalent manual systemd activation is:
 
 Check status and logs with:
 
