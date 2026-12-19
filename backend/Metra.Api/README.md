@@ -10,26 +10,15 @@ The API validates Supabase Auth access tokens using ASP.NET Core JWT Bearer auth
 - All endpoints require an authenticated user by default. Only health and readiness endpoints are anonymous.
 - JWT claims are kept in their original names; `sub` is the user identifier.
 
-## Container build and run
+## Direct .NET deployment (without Docker)
 
-Build from the repository root so the Docker build context contains the API project:
-
-```sh
-docker build -f backend/Metra.Api/Dockerfile -t metra-api:local .
-```
-
-Run with secrets supplied by the deployment platform's secret manager (never put the service-role key in an image, Dockerfile, compose file committed to Git, or client application):
+Install the .NET 10 ASP.NET Core Runtime on the target Linux server and PostgreSQL as a native service. Publish the API from the repository root:
 
 ```sh
-docker run --rm -p 8080:8080 \
-  -e ASPNETCORE_HTTP_PORTS=8080 \
-  -e Supabase__Url=https://tbdnklyxjvbrilvnwgmq.supabase.co \
-  -e Supabase__ServiceRoleKey="$METRA_SUPABASE_SERVICE_ROLE_KEY" \
-  -e Cors__AllowedOrigins__0=https://gfa437926-tech.github.io \
-  metra-api:local
+dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --output /opt/metra/api
 ```
 
-The container listens on port 8080 and runs as the non-root `app` user supplied by the official .NET runtime image. The platform must terminate TLS and forward traffic securely to the container. Configure an HTTPS public API origin before setting `METRA_API_BASE_URL` in Angular/Flutter clients.
+Run the published service directly with `dotnet /opt/metra/api/Metra.Api.dll`. Supply secrets through the operating system service manager or a protected secret store, never through source control or the Flutter APK. For permanent hosting, register the process as a dedicated `systemd` service, run it as a non-root account, bind it to a private interface, and terminate public TLS at the institution's approved reverse proxy. Docker is not required.
 
 ## Provider implementation status
 
@@ -72,7 +61,7 @@ Set these values in the API hosting environment (not in source control):
 | `Authentication__Audience` | Optional override; defaults to `authenticated` |
 | `Cors__AllowedOrigins__0` | First permitted browser origin |
 | `Cors__AllowedOrigins__1` | Additional permitted browser origin, if needed |
-| `ASPNETCORE_HTTP_PORTS` | Container HTTP port; defaults to 8080 in the supplied image |
+| `ASPNETCORE_URLS` | HTTP bind address/port selected by the host service configuration |
 
 Do not put the Supabase service-role/secret key or JWT signing secret in Angular, Flutter, Git, or ordinary application settings.
 
@@ -161,20 +150,9 @@ labelled in the response; consumers must not treat them as approved/operational.
 The server-side service-role key is used only by the API host. The mobile client
 must send a valid Supabase access token and must never call the database directly.
 
-## Automated container publishing
+## Native deployment policy
 
-Every change to `backend/Metra.Api/**` on `main` also triggers
-`.github/workflows/publish-api-container.yml`. After the backend build and
-tests pass independently, that workflow publishes the production Docker image
-to GitHub Container Registry:
-
-- `ghcr.io/gfa437926-tech/metra2027-api:latest` for the current main branch.
-- `ghcr.io/gfa437926-tech/metra2027-api:sha-<commit>` for an immutable commit build.
-
-The workflow uses the repository-scoped `GITHUB_TOKEN`; no service-role key
-or Supabase credential is used during image publication. The image is a
-deployable artifact, not a live API deployment. A hosting platform, runtime
-secrets, HTTPS origin, and production CORS allow-list are still required.
+The API is published as a standard .NET application and runs directly under the .NET 10 runtime (for example as a `systemd` service). Docker, container registries, and container build workflows are not required or used by this project.
 
 ## Two-stage user registration review
 
