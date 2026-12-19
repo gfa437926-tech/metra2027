@@ -13,7 +13,7 @@ public static class LocalSetupStatusEndpoints
         this IEndpointRouteBuilder endpoints,
         string backendMode)
     {
-        endpoints.MapGet("/api/v1/setup/local/status", async (
+        endpoints.MapGet("/api/v1/setup/local/status", async Task<IResult> (
             HttpContext http,
             ILocalPostgresReadiness postgres,
             ILocalTokenIssuer localTokens,
