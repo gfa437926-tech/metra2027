@@ -203,6 +203,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapLocalAuthenticationEndpoints(backendMode);
+app.MapLocalSetupStatusEndpoints(backendMode);
 
 app.MapGet("/api/v1/health/local-postgres", async (
     HttpContext http,
