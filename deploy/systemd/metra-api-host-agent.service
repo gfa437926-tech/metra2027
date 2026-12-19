@@ -1,0 +1,24 @@
+[Unit]
+Description=METRA API Host Agent
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=metra
+Group=metra
+WorkingDirectory=/opt/metra/api-host-agent
+EnvironmentFile=/etc/metra/api-host-agent.env
+ExecStart=/usr/bin/dotnet /opt/metra/api-host-agent/Metra.ApiHostAgent.dll
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
