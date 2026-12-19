@@ -101,3 +101,18 @@ Do not integrate a candidate into METRA until all gates pass on a physical arm64
 - Android PostgreSQL 18 native-server engineering report: https://dev.to/pocketcode/how-i-got-postgresql-18-running-inside-an-android-app-5chj
 - Android services overview: https://developer.android.com/develop/background-work/services
 - Android foreground-service background-start restrictions: https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+
+## Additional .NET API runtime finding
+
+The current backend targets .NET 10 and is published by CI as a Linux ARM64 framework-dependent application for Debian/PRoot. That artifact is not an Android-native package.
+
+Microsoft's current .NET MAUI runtime documentation describes CoreCLR on Android in .NET 10 as experimental and not intended for production; .NET 11 moves CoreCLR to the default runtime for MAUI Android apps. This does not, by itself, establish that the existing standalone ASP.NET Core API can be hosted as a background Kestrel server inside the current Flutter APK. Kestrel's general cross-platform support is bounded by the platforms and hosting models actually supported by .NET.
+
+Consequently, do not solve the database side and assume the API side follows automatically. A separate proof must build and run the existing METRA API (or a minimal representative host using its actual Npgsql/auth dependencies) on the target Android device, bind only to loopback, and pass the current API health and PostgreSQL integration checks. A .NET MAUI CoreCLR test app is not sufficient evidence unless it hosts the actual ASP.NET Core request pipeline and required dependencies.
+
+Potential API paths to evaluate without changing production contracts:
+1. A supported Android-hosted .NET runtime that can run the actual API pipeline and Kestrel; this may require a deliberate .NET target/runtime upgrade and a native Android host.
+2. A native Android service hosting a deliberately scoped local API that reuses the same approved contracts and server-side authorization semantics; this is a larger backend port and must not silently duplicate or weaken business rules.
+3. Keep the .NET API on a separate computer/server for the phone trial; this is the nearest-term PostgreSQL-only integration test, but it is not a self-contained phone-only offline trial.
+
+Do not choose option 2 by convenience. The .NET API remains the source of truth unless a separately reviewed architecture explicitly changes that boundary.
