@@ -1,96 +1,71 @@
-# Android first-run local trial database
+# Android first-run PostgreSQL-only trial
+
+Status: approved architectural direction; implementation is not yet present.
 
 ## Goal
 
-A user installs the METRA Android APK, opens it, and can enter a self-contained trial without Termux, PRoot, Docker, PostgreSQL commands, a hosted account, or manually supplied connection strings.
+A clean METRA Android installation should guide the user through first-run setup and reach a working trial backed exclusively by PostgreSQL. SQLite, JSON-file databases, and in-memory maps are not database alternatives for this mode. The app must not require the user to type shell commands or install Docker, Termux, or PRoot manually.
 
-The first-run experience must:
-1. Detect whether the app's private trial database exists.
-2. Create the database and its versioned schema automatically on first launch.
-3. Create a local trial administrator identity and guide the user to set its password inside the app.
-4. Seed only clearly marked synthetic demonstration data.
-5. Open the application only after database integrity and schema checks pass.
-6. Reopen the same database on subsequent launches without recreating or overwriting user data.
-7. Provide an explicit reset-trial-data action, protected by confirmation and never aimed at a hosted/production database.
+## Non-negotiable database decision
 
-## Critical architecture decision
+**PostgreSQL is the only database engine for METRA trial, local deployment, and institution-hosted deployment.** Do not add SQLite or an embedded substitute. The earlier SQLite proposal is superseded by this decision.
 
-The Android-only trial database must be an embedded database owned by the application sandbox (SQLite is the proposed engine). A normal Flutter APK cannot silently install and operate a PostgreSQL server, Debian/PRoot, or Termux service merely by opening a Dart database connection. PostgreSQL is a separate server process and its data directory, runtime, permissions, lifecycle, and network endpoint must all exist before Npgsql can connect.
+A Flutter APK cannot create or run a PostgreSQL server merely by opening a Dart database connection. PostgreSQL is a server process with a native runtime, data directory, lifecycle, permissions, and network endpoint. Therefore a phone-only PostgreSQL trial requires a separately engineered, app-managed PostgreSQL runtime/service for Android, or a PostgreSQL server running on another reachable device. This is a real deployment component, not a Flutter database package.
 
-Therefore the Android trial mode and PostgreSQL server mode are separate, explicit providers:
+## Target architecture
 
-- **On-device trial mode:** embedded SQLite created inside the app's private storage. No server URL, no loopback HTTP API, and no PostgreSQL process is required. The app talks to local repositories directly.
-- **PostgreSQL server mode:** the existing .NET API and PostgreSQL deployment, local or institution-hosted. The Connection Manager selects an approved server target at runtime. This mode is not silently substituted for the embedded trial mode.
+- Flutter app: UI, first-run wizard, connection status, and administration screens.
+- METRA Connection Manager: a separately managed component responsible for selecting and testing an approved PostgreSQL hosting target, provisioning/starting the local service where supported, and maintaining connection configuration without reinstalling the app.
+- .NET API: remains the application boundary for authentication, authorization, validation, audit, and business operations. The Android UI must not contain PostgreSQL administrator credentials or connect directly to the database.
+- PostgreSQL: the sole persistent relational database engine. The same supported PostgreSQL schema/contracts are used across local and institution-hosted deployments, subject to approved migrations.
 
-SQLite trial data is not PostgreSQL and must not be represented as a PostgreSQL integration test. SQL semantics, concurrency, permissions, audit guarantees, and feature coverage differ. Do not point the SQLite trial provider at a production database or copy its schema into the existing metra_local database.
+The Connection Manager may target:
+1. An app-managed PostgreSQL service on the same Android device, only after Android runtime feasibility, process lifecycle, storage, security, and packaging are proven.
+2. A PostgreSQL server on a local network or development computer.
+3. An institution-hosted PostgreSQL deployment accessed through the secured .NET API.
+
+Changing the hosting target must not require reinstalling METRA. It must require explicit authorization and a validated connection test; it must never silently switch databases or copy production data.
+
+## First-run experience
+
+1. Detect whether a valid connection profile and server are available.
+2. If an app-managed on-device PostgreSQL runtime is supported and selected, provision its private data directory and start it through the Connection Manager.
+3. Otherwise guide the user to select an already provisioned local-network or institution server; do not pretend a database exists.
+4. Ask the authorized server administrator to complete a secure bootstrap through the .NET API or a controlled provisioning workflow.
+5. Verify PostgreSQL reachability, schema version, API health, and server-side administrator setup before showing the operational workspace.
+6. Preserve existing data on subsequent launches and upgrades. Never reset a server database as part of ordinary first-run setup.
+
+No fixed administrator password, embedded signing key, plaintext credential, or production secret may be shipped in the APK. Server credentials and secrets must be held in appropriate secure storage and never exposed to ordinary client code.
 
 ## Existing application gap
 
-The current Flutter startup initializes Supabase only when Supabase build-time values are present. Otherwise the configuration gate requires a configured API origin and either Supabase auth or local API auth. The documented local API flow depends on a running .NET API, a PostgreSQL metra_local database, a dedicated database role, a signing key, a bootstrap password, and an existing active account GUID. The current local auth flow is not a first-run account/database creator.
-
-Consequently, the current APK does not meet the install-and-open trial requirement. Adding a SQLite file alone is insufficient: authenticated screens currently receive a MetraApiClient whose operations call the .NET HTTP API. The application must introduce a provider/repository boundary and route the supported trial workflows to SQLite repositories before the local trial can be considered usable.
-
-## First-run state machine
-
-Use a durable, versioned state machine; never infer setup completion from a single preference flag.
-
-- checking: inspect private app storage and database metadata.
-- creating: create a new SQLite file in app-private storage; use a transaction for the initial schema.
-- migrating: apply ordered, idempotent local schema migrations.
-- administrator_setup_required: database is valid but no trial administrator credential has been configured.
-- ready: database integrity, schema version, and local admin state are valid.
-- repair_required: corruption, unsupported schema version, or failed migration; preserve the original file and provide a safe export/recovery path rather than deleting it.
-- failed: show a localized error with retry and diagnostic ID; do not silently fall back to a hosted database.
-
-Startup must be repeatable and safe after process termination, low storage, or interrupted first-run setup. A migration failure must not mark the database ready.
-
-## Administrator bootstrap and data
-
-- Generate a cryptographically random local administrator identifier.
-- Require the user to choose the initial password during the first-run flow; do not ship a fixed/default password.
-- Store only a salted, slow password hash using a reviewed password-hashing implementation; never store the plaintext password.
-- Keep the local trial identity and role namespace separate from institution accounts and production authority roles.
-- Mark every seeded record as synthetic/demo. Do not seed real station coordinates, live weather, or operational observations.
-- Show a persistent “بيئة تجريبية محلية” indicator throughout the trial UI.
-
-## Repository integration required
-
-Before enabling the trial login or dashboard, refactor the relevant feature services behind an explicit provider interface. At minimum, the first usable slice must cover:
-- application setup status and local administrator sign-in;
-- demo station directory and station selection;
-- hourly, daily, and phenomenon observation drafts;
-- local observation validation that is clearly labeled as trial validation, not server-authoritative validation;
-- local observation save/list/detail and export;
-- account/station isolation and audit trail for local trial actions.
-
-Review, approval, authority permissions, institution registration, hosted synchronization, CLIMATOL execution, and official reporting must remain disabled in trial mode until their real contracts and semantics are implemented in the embedded provider. Do not fake successful server operations.
+The current Flutter app is an API client. Its local API mode requires a running .NET API and configured PostgreSQL database, plus server-side auth/bootstrap configuration. It does not currently provision or operate a PostgreSQL server on Android. The existing Termux/PRoot experiment is a separate manually managed environment and does not yet meet the install-and-open requirement.
 
 ## Acceptance criteria
 
-1. Install a clean Android APK and launch it with airplane mode enabled: the first-run database is created without user commands.
-2. The first-run flow creates no fixed administrator password and does not ask for PostgreSQL credentials.
-3. A local administrator can sign in and reach the trial dashboard offline.
-4. Create and save a clearly marked demo observation; force-close and reopen the app; the record remains.
-5. Database initialization is idempotent and preserves records on normal upgrades.
-6. Injected migration failure/corrupt DB never results in a false ready state or automatic destructive reset.
-7. Reset is restricted to the app-private trial database and requires explicit confirmation.
-8. No request is sent to Supabase, the institution API, or a public endpoint in on-device trial mode.
-9. Tests cover fresh install, repeat launch, upgrade migration, interruption, storage-full, corruption, wrong password, and account/station isolation.
-10. The PostgreSQL server mode remains separate and its existing database is not modified by this feature.
+- PostgreSQL is the only database engine used; dependency and architecture checks reject SQLite database adapters and alternate database stores.
+- The app clearly distinguishes an on-device PostgreSQL service from a remote PostgreSQL server.
+- A clean install never claims readiness until PostgreSQL and the .NET API pass health and schema checks.
+- First-run setup creates server-side identities only through an authenticated, auditable provisioning path.
+- Force-close/relaunch preserves PostgreSQL data; normal upgrades do not recreate or overwrite it.
+- Connection changes require explicit confirmation and never silently migrate or upload data.
+- Tests cover connection failure, service unavailable, interrupted provisioning, restart, schema compatibility, authorization, and safe recovery.
+- Existing PostgreSQL databases, roles, grants, passwords, RLS, RPCs, migrations, and production data remain untouched unless separately approved.
 
 ## Delivery sequence
 
-1. Add the Android first-run database bootstrap and schema migration service with unit/integration tests.
-2. Add the local administrator setup/login flow with secure password hashing.
-3. Introduce provider interfaces and migrate the station directory and observation draft/submission trial slice.
-4. Add remaining explicitly approved trial workflows incrementally; disable unsupported workflows.
-5. Commit/review the Android native runner and build a reproducible APK.
-6. Run the offline install-and-reopen acceptance tests on a real Android device.
+1. Remove the superseded SQLite proposal and establish PostgreSQL-only dependency/architecture policy.
+2. Complete an Android feasibility spike for an app-managed PostgreSQL runtime: supported native build, ABI, process lifecycle, private storage, backup/restore, security, and APK size.
+3. In parallel, make the Connection Manager select and validate remote PostgreSQL deployments through the .NET API.
+4. Define a safe, authenticated first-run provisioning contract; do not invent endpoints or bypass server authorization.
+5. Integrate startup health checks and admin setup UI.
+6. Build and test on a real Android device; publish an APK only after the PostgreSQL-backed flow is demonstrated.
 
-## Non-goals for this milestone
+## Explicit non-goals
 
-- Do not bundle PostgreSQL or a Debian/PRoot environment into the Flutter APK.
-- Do not silently install Termux or depend on a second app.
-- Do not change the existing PostgreSQL schema, roles, grants, passwords, RLS, RPCs, migrations, or production data.
-- Do not claim full METRA feature parity until each workflow has a working local provider and passing tests.
-- Do not switch an existing user from PostgreSQL/hosted mode to SQLite without an explicit mode choice and data-export plan.
+- No SQLite, Drift/Isar/Hive or JSON/in-memory substitute as a database.
+- No Docker requirement.
+- No silent installation of Termux or PRoot.
+- No direct PostgreSQL superuser connection from Flutter.
+- No unapproved changes to existing databases or server contracts.
+- No claim that a normal Flutter APK can embed PostgreSQL without a native runtime/service implementation.
