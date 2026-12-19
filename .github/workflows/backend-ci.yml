@@ -8,23 +8,28 @@ on:
       - "database/migrations/**"
       - "database/tests/**"
       - "docs/security/**"
+      - "docs/deployment/**"
+      - "docs/architecture/**"
+      - "deploy/systemd/**"
+      - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
-      - ".github/workflows/publish-api-container.yml"
   pull_request:
     paths:
       - "backend/**"
       - "database/migrations/**"
       - "database/tests/**"
       - "docs/security/**"
+      - "docs/deployment/**"
+      - "docs/architecture/**"
+      - "deploy/systemd/**"
+      - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
-      - ".github/workflows/publish-api-container.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # Keep only the newest backend validation for this PR/branch.
   group: backend-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -39,6 +44,35 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Verify native deployment and absence of container artifacts
+        run: |
+          test -s deploy/systemd/metra-api.service
+          test -s deploy/systemd/metra-connection-manager.service
+          test -s deploy/systemd/metra-api-host-agent.service
+          test -s deploy/android-termux/bootstrap-trial-database.sh
+          bash -n deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'metra-trial-postgres' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'TRIAL_PORT="5433"' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'EXISTING_POSTGRES_CLUSTER_PRESERVED' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'SOURCE_REV=' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'Authentication__Local__SigningKey' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'mode 0600' docs/architecture/android-local-trial-provisioning.md
+          ! grep -Eq 'initdb .*\$PREFIX/var/lib/postgresql([[:space:]]|$)' deploy/android-termux/bootstrap-trial-database.sh
+          test -s deploy/systemd/install-services.sh
+          bash -n deploy/systemd/install-services.sh
+          grep -q -- '--check' deploy/systemd/install-services.sh
+          grep -q -- '--install' deploy/systemd/install-services.sh
+          grep -q 'restoring previous unit files' deploy/systemd/install-services.sh
+          grep -q 'Environment file permissions must be exactly 0600 or 0640' deploy/systemd/install-services.sh
+          grep -q 'Restart=on-failure' deploy/systemd/metra-api.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-api.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-connection-manager.service
+          grep -q 'NoNewPrivileges=true' deploy/systemd/metra-api-host-agent.service
+          grep -q 'without Docker' docs/deployment/native-linux-services.md
+          if find . -type f \( -iname 'Dockerfile' -o -iname 'Dockerfile.*' -o -iname 'docker-compose.yml' -o -iname 'docker-compose.yaml' -o -iname 'compose.yml' -o -iname 'compose.yaml' \) -not -path './.git/*' | grep -q .; then
+            echo 'Unexpected container deployment artifact found.'
+            exit 1
+          fi
       - name: Restore and fail on high/critical NuGet advisories
         run: dotnet restore backend/Metra.Api/Metra.Api.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
       - name: Verify station authorization SQL contract
@@ -63,9 +97,38 @@ jobs:
         run: bash database/tests/verify_station_audit_contract.sh
       - name: Verify authority access lifecycle contract
         run: bash database/tests/verify_authority_access_lifecycle_contract.sh
+      - name: Restore Connection Manager
+        run: dotnet restore backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Verify standalone Connection Manager dashboard
+        run: |
+          test -s backend/Metra.ConnectionManager/wwwroot/index.html
+          grep -q "مدير اتصال METRA" backend/Metra.ConnectionManager/wwwroot/index.html
+          ! grep -q "localStorage" backend/Metra.ConnectionManager/wwwroot/index.html
+          grep -q "Content-Security-Policy" backend/Metra.ConnectionManager/Program.cs
+      - name: Build Connection Manager
+        run: dotnet build backend/Metra.ConnectionManager/Metra.ConnectionManager.csproj --configuration Release --no-restore
+      - name: Restore Connection Manager tests
+        run: dotnet restore backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Install and start native PostgreSQL for integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql postgresql-client
+          sudo service postgresql start
+          sudo -u postgres psql --command "CREATE ROLE metra_test LOGIN PASSWORD 'metra-ci-only-password';"
+          sudo -u postgres createdb --owner=metra_test metra_test
+      - name: Run Connection Manager tests
+        env:
+          METRA_CM_TEST_POSTGRES_CONNECTION: "Host=127.0.0.1;Port=5432;Database=metra_test;Username=metra_test;Password=metra-ci-only-password;SSL Mode=Disable"
+        run: dotnet test backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj --configuration Release --no-restore
+      - name: Restore API Host Agent
+        run: dotnet restore backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Build API Host Agent
+        run: dotnet build backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj --configuration Release --no-restore
+      - name: Restore API Host Agent tests
+        run: dotnet restore backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Run API Host Agent tests
+        run: dotnet test backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj --configuration Release --no-restore
       - name: Build API
         run: dotnet build backend/Metra.Api/Metra.Api.csproj --configuration Release --no-restore
       - name: Run domain and API tests
         run: dotnet test backend/Metra.Api.Tests/Metra.Api.Tests.csproj --configuration Release
-      - name: Build production container image
-        run: docker build --file backend/Metra.Api/Dockerfile --tag metra-api:ci .

@@ -1,0 +1,24 @@
+[Unit]
+Description=METRA Connection Manager
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=metra
+Group=metra
+WorkingDirectory=/opt/metra/connection-manager
+EnvironmentFile=/etc/metra/connection-manager.env
+ExecStart=/usr/bin/dotnet /opt/metra/connection-manager/Metra.ConnectionManager.dll
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
