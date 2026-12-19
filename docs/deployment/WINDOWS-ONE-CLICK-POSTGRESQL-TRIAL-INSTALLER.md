@@ -42,6 +42,25 @@ The supported path is a signed Windows installer with a graphical setup flow. Th
 - A small signed provisioning/service-management helper. It must validate paths, arguments, database target identity, and installer state; avoid shell string concatenation and use safe process APIs.
 - Graphical setup and diagnostics UI.
 
+## PostgreSQL Windows installer integration research
+
+The official PostgreSQL Windows download page identifies the EDB installer as the standard interactive installer and notes that the binary ZIP is available for applications that want to bundle PostgreSQL as part of another installer. EDB documents unattended Windows installation and an option-file mechanism. Its documented installer parameters include installation/data directories, port, service account/name, superuser account/password, and unattended UI mode.
+
+Implementation implications:
+- The METRA installer can present one graphical progress flow while orchestrating the PostgreSQL installer in unattended mode; the user should not have to open a terminal.
+- The installer must request Windows elevation through the normal UAC consent prompt. The user may need to approve administrator access; this is an OS security boundary and cannot be silently bypassed.
+- Never pass the generated PostgreSQL superuser or service-account password as a literal process command-line argument. Use a narrowly ACL-protected temporary option file or a reviewed alternative, ensure it is not included in diagnostic logs/crash reports, and securely remove it after provisioning. Confirm the exact option-file behavior against the pinned PostgreSQL installer build before release.
+- Download only from the official EDB/PostgreSQL distribution channel, pin an exact installer build, validate its Authenticode signature and independently pinned SHA-256 before execution, and record license notices.
+- Do not use package-manager defaults that install a known/default password. The installer must supply a fresh generated secret.
+- EDB documentation says Windows installation requires administrator privileges and describes the superuser/service-account password behavior. The setup must therefore be explicit about UAC elevation and service-account identity.
+
+Reference documentation:
+- https://www.postgresql.org/download/windows/
+- https://www.enterprisedb.com/docs/supported-open-source/postgresql/installing/windows
+- https://www.enterprisedb.com/docs/supported-open-source/postgresql/installing/command_line_parameters/
+
+These references establish installer capabilities, not that METRA has implemented or tested this integration.
+
 ## Required implementation gates
 
 - [ ] Confirm Flutter Windows desktop platform support and add the Windows runner intentionally; do not overwrite existing project content.
