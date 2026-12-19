@@ -60,9 +60,14 @@ for i in "${!SERVICES[@]}"; do
   env_file="${ENV_FILES[$i]}"
   [[ -f "$env_file" ]] || fail "Required protected environment file is missing: $env_file"
   env_mode="$(stat -c '%a' "$env_file")"
-  (( (8#$env_mode & 0022) == 0 )) || fail "Environment file is group/world writable: $env_file"
   env_owner="$(stat -c '%u' "$env_file")"
+  env_group="$(stat -c '%G' "$env_file")"
   [[ "$env_owner" == "0" ]] || fail "Environment file must be owned by root: $env_file"
+  if [[ "$env_mode" == "640" ]]; then
+    [[ "$env_group" == "metra" ]] || fail "A 0640 environment file must use the metra group: $env_file"
+  elif [[ "$env_mode" != "600" ]]; then
+    fail "Environment file permissions must be exactly 0600 or 0640: $env_file"
+  fi
 done
 
 systemd-analyze verify "$UNIT_SOURCE/metra-api.service" "$UNIT_SOURCE/metra-connection-manager.service" "$UNIT_SOURCE/metra-api-host-agent.service" >/dev/null
