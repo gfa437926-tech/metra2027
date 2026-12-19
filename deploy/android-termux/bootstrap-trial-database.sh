@@ -85,8 +85,8 @@ else
     printf 'METRA_TRIAL_DB_PASSWORD=%s\n' "$METRA_TRIAL_DB_PASSWORD"
     printf 'METRA_TRIAL_SIGNING_KEY=%s\n' "$METRA_TRIAL_SIGNING_KEY"
     printf 'METRA_BACKEND_MODE=local\n'
-    printf 'METRA_POSTGRES_CONNECTION_STRING=Host=127.0.0.1;Port=%s;Database=%s;Username=%s;Password=%s;Pooling=true;Timeout=5;Command Timeout=5\n' "$TRIAL_PORT" "$TRIAL_DB" "$API_ROLE" "$METRA_TRIAL_DB_PASSWORD"
-    printf 'ConnectionStrings__MetraLocal=Host=127.0.0.1;Port=%s;Database=%s;Username=%s;Password=%s;Pooling=true;Timeout=5;Command Timeout=5\n' "$TRIAL_PORT" "$TRIAL_DB" "$API_ROLE" "$METRA_TRIAL_DB_PASSWORD"
+    printf "METRA_POSTGRES_CONNECTION_STRING='Host=127.0.0.1;Port=%s;Database=%s;Username=%s;Password=%s;Pooling=true;Timeout=5;Command Timeout=5'\n" "$TRIAL_PORT" "$TRIAL_DB" "$API_ROLE" "$METRA_TRIAL_DB_PASSWORD"
+    printf "ConnectionStrings__MetraLocal='Host=127.0.0.1;Port=%s;Database=%s;Username=%s;Password=%s;Pooling=true;Timeout=5;Command Timeout=5'\n" "$TRIAL_PORT" "$TRIAL_DB" "$API_ROLE" "$METRA_TRIAL_DB_PASSWORD"
     printf 'Authentication__Local__SigningKey=%s\n' "$METRA_TRIAL_SIGNING_KEY"
     printf 'ASPNETCORE_URLS=http://127.0.0.1:5000\n'
   } > "$TEMP_ENV"
@@ -100,13 +100,16 @@ if [[ ! -s "$TRIAL_DATA_DIR/PG_VERSION" ]]; then
   fi
   info "initializing_isolated_trial_cluster"
   initdb -D "$TRIAL_DATA_DIR" --username="$ADMIN_ROLE" --encoding=UTF8 --auth-local=trust --auth-host=scram-sha-256 >/dev/null
-  cat >> "$TRIAL_DATA_DIR/postgresql.conf" <<EOF
+fi
+
+# Re-assert loopback-only settings on every run. This only touches the new
+# METRA trial cluster's own configuration, never Termux's default cluster.
+cat >> "$TRIAL_DATA_DIR/postgresql.conf" <<EOF
 listen_addresses = '127.0.0.1'
 port = $TRIAL_PORT
 unix_socket_directories = '$SOCKET_DIR'
 password_encryption = 'scram-sha-256'
 EOF
-fi
 
 if pg_ctl -D "$TRIAL_DATA_DIR" status >/dev/null 2>&1; then
   info "trial_cluster_already_running"
