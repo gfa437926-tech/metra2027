@@ -55,13 +55,22 @@ The supported path is a signed Windows installer with a graphical setup flow. Th
 - [ ] Build and sign the installer; validate on clean Windows 10/11 x64 virtual machines.
 - [ ] Record a real end-to-end acceptance run before calling the desktop trial ready.
 
-## Current repository limitations discovered
+## Current repository capabilities and limitations discovered
 
-- The existing Flutter CI workflow validates Web, Android, and unsigned iOS builds; it does not currently build a Windows desktop runner.
-- The current deployment guide describes manual PowerShell environment variables and `dotnet run` for local PostgreSQL mode. This is developer setup, not the requested one-click installer.
-- The API's local bootstrap currently expects an already active account GUID and a configured bootstrap password. It does not yet provide the secure first-install administrator provisioning described above.
-- The current CI's PostgreSQL integration test provisions a disposable PostgreSQL role/database on the CI runner. This is not an end-user installer.
-- No installer executable, Windows service package, bundled PostgreSQL distribution, or verified Windows end-to-end trial artifact is present in this branch.
+### Already present
+- `.github/workflows/client-ci.yml` contains a `windows-desktop` job. It generates the Flutter Windows runner on a Windows GitHub runner, builds an unsigned Release desktop output, and uploads a smoke artifact. This is CI build validation, not a user installer or a tested desktop release.
+- `scripts/local-postgres/create-database.ps1` can create an empty `metra_local` database after a PostgreSQL server is already installed and reachable. It deliberately refuses non-loopback hosts and does not overwrite an existing database.
+- `scripts/local-postgres/setup-runtime-role.ps1` defines grants for the existing local API role, but currently prompts interactively for its password via `psql \\password`; it is not a non-interactive secure provisioning component and must not be called by a GUI installer as-is.
+- `scripts/local-postgres/verify-database.ps1` verifies the local baseline and operational schema against an already configured PostgreSQL server.
+- The backend has a read-only local setup status endpoint. It reports that administrator setup is required, but explicitly returns `canCreateAdministrator: false`.
+
+### Still missing for the requested one-click experience
+- The current Flutter deployment guide describes manual PowerShell environment variables and `dotnet run` for local PostgreSQL mode. This is developer setup, not the requested installer.
+- The API's local authentication flow expects an already active account GUID and a configured bootstrap password. It only issues a short-lived token; it does not create the first administrator, activate an account, or grant permissions.
+- The database creation script creates an empty database; the role script assumes the expected schema objects already exist. These scripts do not constitute a complete first-run schema provisioning sequence.
+- There is no installer executable/GUI, PostgreSQL Windows installation/bootstrap orchestration, Windows API service package, protected secret provisioning, or verified Windows end-to-end acceptance run.
+- CI's PostgreSQL integration tests create disposable PostgreSQL roles/databases on the CI runner. They are not an end-user installer.
+- No installable Windows package or APK is present or claimed by this milestone.
 
 ## Scope and safety
 
