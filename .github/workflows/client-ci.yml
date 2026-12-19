@@ -179,6 +179,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+
+  windows-desktop:
+    name: Flutter Windows desktop build (unsigned validation)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - name: Enforce bundled runtime dependency policy
+        run: python tool/check_bundled_runtime_dependencies.py
+      - name: Resolve locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze Flutter source on Windows runner
+        run: flutter analyze --no-fatal-infos
+      - name: Generate Windows desktop runner
+        run: flutter create --platforms=windows --org org.metra2027 --project-name mobile .
+      - name: Build Windows desktop release
+        timeout-minutes: 25
+        run: flutter build windows --release
+      - name: Upload unsigned Windows desktop smoke artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-windows-desktop-unsigned-smoke
+          path: mobile/metra_mobile/build/windows/x64/runner/Release/
+          if-no-files-found: warn
+          retention-days: 14
+
   local-api-arm64:
     name: Publish local METRA API for Android ARM64
     runs-on: ubuntu-latest
