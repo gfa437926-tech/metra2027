@@ -93,6 +93,14 @@ jobs:
         env:
           METRA_CM_TEST_POSTGRES_CONNECTION: "Host=127.0.0.1;Port=5432;Database=metra_test;Username=metra_test;Password=metra-ci-only-password;SSL Mode=Disable"
         run: dotnet test backend/Metra.ConnectionManager.Tests/Metra.ConnectionManager.Tests.csproj --configuration Release --no-restore
+      - name: Restore API Host Agent
+        run: dotnet restore backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Build API Host Agent
+        run: dotnet build backend/Metra.ApiHostAgent/Metra.ApiHostAgent.csproj --configuration Release --no-restore
+      - name: Restore API Host Agent tests
+        run: dotnet restore backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Run API Host Agent tests
+        run: dotnet test backend/Metra.ApiHostAgent.Tests/Metra.ApiHostAgent.Tests.csproj --configuration Release --no-restore
       - name: Build Connection Manager container image
         run: docker build --file backend/Metra.ConnectionManager/Dockerfile --tag metra-connection-manager:ci .
       - name: Build API
