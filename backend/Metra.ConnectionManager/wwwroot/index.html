@@ -35,7 +35,7 @@
 <main>
   <header>
     <h1>مدير اتصال METRA</h1>
-    <p>إدارة بيئات قاعدة البيانات والتحقق من إمكانية الوصول إليها من الخادم. هذه النسخة للفحص فقط؛ لا تغيّر اتصال التطبيق ولا تنقل البيانات.</p>
+    <p>إدارة بيئات قاعدة البيانات وفحص الوصول من المدير ومن خادم METRA API. هذه النسخة لا تغيّر اتصال التطبيق ولا تنقل البيانات.</p>
     <div class="muted">اتصال آمن مطلوب. استخدم HTTPS عند النشر.</div>
   </header>
 
@@ -44,6 +44,7 @@
     <input id="adminToken" type="password" autocomplete="off" placeholder="أدخل رمز المدير المخصص لهذا البرنامج">
     <button id="loadTargets">عرض بيئات الاتصال</button>
     <button id="clearToken" class="secondary">مسح الرمز</button>
+    <button id="validateApiHost">فحص قاعدة البيانات من خادم METRA API</button>
     <div id="message" class="status" role="status" aria-live="polite">أدخل رمز المدير لعرض البيئات المعرفة على الخادم.</div>
   </section>
 
@@ -133,6 +134,22 @@
       adminToken = '';
       setMessage(error.message);
       targetList.textContent = 'لم يتم تحميل البيئات.';
+    }
+  });
+
+  document.getElementById('validateApiHost').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    adminToken = tokenInput.value.trim();
+    if (!adminToken) { setMessage('أدخل رمز المدير أولاً.'); return; }
+    button.disabled = true;
+    setMessage('جارٍ طلب فحص قاعدة البيانات من خادم METRA API...');
+    try {
+      const result = await request('/api/manager/v1/api-host/validate', 'POST');
+      setMessage('نجح الاتصال من خادم METRA API. قاعدة البيانات: ' + result.database + '. إصدار PostgreSQL الرقمي: ' + result.postgresVersionNumber + '.');
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      button.disabled = false;
     }
   });
 
