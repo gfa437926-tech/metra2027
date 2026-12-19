@@ -9,6 +9,7 @@ on:
       - "database/tests/**"
       - "docs/security/**"
       - "docs/deployment/**"
+      - "docs/architecture/**"
       - "deploy/systemd/**"
       - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
@@ -19,6 +20,7 @@ on:
       - "database/tests/**"
       - "docs/security/**"
       - "docs/deployment/**"
+      - "docs/architecture/**"
       - "deploy/systemd/**"
       - "deploy/android-termux/**"
       - ".github/workflows/backend-ci.yml"
@@ -52,6 +54,9 @@ jobs:
           grep -q 'metra-trial-postgres' deploy/android-termux/bootstrap-trial-database.sh
           grep -q 'TRIAL_PORT="5433"' deploy/android-termux/bootstrap-trial-database.sh
           grep -q 'EXISTING_POSTGRES_CLUSTER_PRESERVED' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'SOURCE_REV=' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'Authentication__Local__SigningKey' deploy/android-termux/bootstrap-trial-database.sh
+          grep -q 'mode 0600' docs/architecture/android-local-trial-provisioning.md
           ! grep -Eq 'initdb .*\$PREFIX/var/lib/postgresql([[:space:]]|$)' deploy/android-termux/bootstrap-trial-database.sh
           test -s deploy/systemd/install-services.sh
           bash -n deploy/systemd/install-services.sh
