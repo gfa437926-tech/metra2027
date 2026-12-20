@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting.WindowsServices;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Npgsql;
 
 namespace Metra.Api.Security;
