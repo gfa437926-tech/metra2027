@@ -9,6 +9,7 @@ on:
       - ".github/workflows/deploy-pages.yml"
   pull_request:
     paths:
+      - ".github/workflows/**"
       - "database/local/**"
       - "database/seeds/**"
       - "scripts/windows-trial/**"
