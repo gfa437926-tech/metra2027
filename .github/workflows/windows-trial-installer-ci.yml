@@ -39,10 +39,10 @@ jobs:
         shell: pwsh
         run: |
           $script = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
-          if ($script -match 'ArgumentList\.Add\(''--superpassword''|ArgumentList\.Add\(''--servicepassword''') {
+          if ($script -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
-          if ($script -notmatch '55432' -or $script -notmatch 'Assert-FreshTarget' -or $script -notmatch 'ProtectedDataScope\]::LocalMachine') {
+          if ($script -notmatch '55432' -or $script -notmatch 'Assert-FreshTarget' -or $script -notmatch 'DataProtectionScope\]::LocalMachine') {
             throw "Required isolated-port, fresh-target, or DPAPI protection control is missing."
           }
           if ($script -match 'DROP DATABASE|Remove-Item.*DataDirectory') {
