@@ -309,7 +309,7 @@ jobs:
             throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
           }
 
-          $stateDirectory = Join-Path $env:ProgramData 'METRA\\Trial'
+          $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
           $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
           if ($metadata.databaseCreated -ne $true -or
               $metadata.schemaVerified -ne $true -or
@@ -327,7 +327,7 @@ jobs:
             throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
           }
 
-          $psql = Join-Path $env:ProgramFiles 'METRA\\PostgreSQL\\17.12\\bin\\psql.exe'
+          $psql = Join-Path $env:ProgramFiles 'METRA\\PostgreSQL\17.12\bin\psql.exe'
           $vaultPath = Join-Path $stateDirectory 'postgres-admin-secrets.dpapi'
           $encrypted = [IO.File]::ReadAllBytes($vaultPath)
           $plain = $null
