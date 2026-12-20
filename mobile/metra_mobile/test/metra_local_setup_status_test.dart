@@ -11,6 +11,7 @@ void main() {
 
       expect(status.state, 'administrator_setup_required');
       expect(status.canCreateAdministrator, isFalse);
+      expect(status.canSignIn, isFalse);
       expect(status.userMessage, contains('تهيئة المدير الأول غير مكتملة'));
     });
 
@@ -20,6 +21,7 @@ void main() {
         'canCreateAdministrator': false,
       });
 
+      expect(status.canSignIn, isFalse);
       expect(status.userMessage, contains('غير موجود أو غير نشط'));
     });
 
@@ -29,6 +31,7 @@ void main() {
         'canCreateAdministrator': false,
       });
 
+      expect(status.canSignIn, isTrue);
       expect(status.userMessage, contains('تم التحقق من حساب الدخول المحلي'));
     });
 

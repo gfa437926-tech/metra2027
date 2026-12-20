@@ -140,6 +140,23 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
     });
   }
 
+  Future<void> _refreshLocalSetupStatus() async {
+    if (_restoring || _localSession == null) return;
+    setState(() => _restoring = true);
+    _localSetupStatus = null;
+    _localSetupStatusMessage = null;
+    try {
+      _localSetupStatus = await _localSession!.fetchSetupStatus();
+    } on MetraLocalAuthException {
+      _localSetupStatusMessage =
+          'تعذر التحقق من حالة الخادم المحلي. تحقق من تشغيل PostgreSQL وواجهة METRA المحلية.';
+    } catch (_) {
+      _localSetupStatusMessage = 'تعذر قراءة حالة التهيئة المحلية.';
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
   Future<void> _signInLocal(String password) async {
     await _localSession!.signIn(password);
     if (mounted) setState(() => _signedIn = true);
@@ -173,6 +190,7 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
         onLocalSignIn: isMetraLocalAuthConfigured ? _signInLocal : null,
         localSetupStatus: _localSetupStatus,
         localSetupStatusMessage: _localSetupStatusMessage,
+        onLocalStatusRefresh: _refreshLocalSetupStatus,
       );
     }
     return MetraHome(
@@ -195,10 +213,12 @@ class MetraLoginScreen extends StatefulWidget {
     this.onLocalSignIn,
     this.localSetupStatus,
     this.localSetupStatusMessage,
+    this.onLocalStatusRefresh,
   });
   final Future<void> Function(String password)? onLocalSignIn;
   final MetraLocalSetupStatus? localSetupStatus;
   final String? localSetupStatusMessage;
+  final Future<void> Function()? onLocalStatusRefresh;
   @override
   State<MetraLoginScreen> createState() => _MetraLoginScreenState();
 }
@@ -208,6 +228,21 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
   final _password = TextEditingController();
   bool _busy = false, _obscure = true;
   String? _error;
+
+  bool get _canUseLocalPassword =>
+      widget.onLocalSignIn == null || widget.localSetupStatus?.canSignIn == true;
+
+  Future<void> _refreshLocalStatus() async {
+    if (_busy || widget.onLocalStatusRefresh == null) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await widget.onLocalStatusRefresh!();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذرت إعادة فحص حالة الخادم المحلي.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   @override
   void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
   Future<void> _requestPasswordReset() async {
@@ -326,7 +361,8 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                                     : 'أدخل بريداً إلكترونياً صحيحاً',
                           ),
                         const SizedBox(height: 14),
-                        TextFormField(
+                        if (_canUseLocalPassword)
+                          TextFormField(
                           controller: _password,
                           obscureText: _obscure,
                           autofillHints: const [AutofillHints.password],
@@ -353,16 +389,29 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           ),
                         ],
                         const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: _busy ? null : _signIn,
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('تسجيل الدخول'),
-                        ),
+                        if (_canUseLocalPassword)
+                          FilledButton(
+                            onPressed: _busy ? null : _signIn,
+                            child: _busy
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Text('تسجيل الدخول'),
+                          ),
+                        if (widget.onLocalSignIn != null && !_canUseLocalPassword)
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _refreshLocalStatus,
+                            icon: _busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh),
+                            label: const Text('إعادة فحص حالة التهيئة'),
+                          ),
                         if (widget.onLocalSignIn == null)
                           Align(
                             alignment: AlignmentDirectional.centerStart,
@@ -374,7 +423,9 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                         const SizedBox(height: 4),
                         Text(
                           widget.onLocalSignIn != null
-                              ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                              ? (_canUseLocalPassword
+                                  ? 'يُحفظ رمز الدخول في التخزين الآمن للجهاز، ولا تُحفظ كلمة المرور.'
+                                  : 'لن يظهر خيار الدخول قبل تأكيد جاهزية الحساب من خادم PostgreSQL.')
                               : 'لا يتم إنشاء حسابات من التطبيق. اطلب تفعيل حسابك من مسؤول النظام.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 12, color: Colors.black54),

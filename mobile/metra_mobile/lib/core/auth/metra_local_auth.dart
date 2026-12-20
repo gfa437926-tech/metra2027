@@ -24,6 +24,10 @@ class MetraLocalSetupStatus {
   final String state;
   final bool canCreateAdministrator;
 
+  /// The legacy local token flow is usable only after the server confirms
+  /// that its configured bootstrap identity is an active METRA account.
+  bool get canSignIn => state == 'legacy_auth_configured';
+
   factory MetraLocalSetupStatus.fromJson(Map<String, dynamic> json) {
     final state = json['state'];
     if (state is! String || state.trim().isEmpty) {
