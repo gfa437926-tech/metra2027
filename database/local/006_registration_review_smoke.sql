@@ -32,13 +32,25 @@ INSERT INTO public.station_catalogue(
   'automatic','active','approved',false
 );
 
+INSERT INTO public.station_catalogue(
+  id,owner_authority_id,country_id,local_station_code,name_ar,name_en,
+  station_type,operational_status,approval_status,is_demo
+) VALUES (
+  '30000000-0000-0000-0000-000000000002',
+  '20000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000001',
+  'CI-002','محطة مراجعة','CI review station',
+  'automatic','inactive','pending',false
+);
+
 INSERT INTO public.metra_account_states(user_id,account_state) VALUES
   ('40000000-0000-0000-0000-000000000001','active'),
   ('40000000-0000-0000-0000-000000000002','active'),
   ('40000000-0000-0000-0000-000000000003','pending'),
   ('40000000-0000-0000-0000-000000000004','active'),
   ('40000000-0000-0000-0000-000000000005','active'),
-  ('40000000-0000-0000-0000-000000000006','active');
+  ('40000000-0000-0000-0000-000000000006','active'),
+  ('40000000-0000-0000-0000-000000000007','active');
 
 INSERT INTO public.metra_user_profiles(user_id,first_name,father_name,last_name) VALUES
   ('40000000-0000-0000-0000-000000000001','Station','Review','User'),
@@ -46,7 +58,8 @@ INSERT INTO public.metra_user_profiles(user_id,first_name,father_name,last_name)
   ('40000000-0000-0000-0000-000000000003','New','Observer','User'),
   ('40000000-0000-0000-0000-000000000004','Second','Observer','User'),
   ('40000000-0000-0000-0000-000000000005','Authority','Reviewer','User'),
-  ('40000000-0000-0000-0000-000000000006','Membership','Applicant','User');
+  ('40000000-0000-0000-0000-000000000006','Membership','Applicant','User'),
+  ('40000000-0000-0000-0000-000000000007','Catalogue','Reviewer','User');
 
 INSERT INTO public.authority_memberships(
   user_id,authority_id,membership_role_code,approval_status,valid_from,
@@ -68,6 +81,28 @@ INSERT INTO public.authority_memberships(
    'system_admin','approved',statement_timestamp()-interval '1 day',
    '40000000-0000-0000-0000-000000000005','CI fixture membership',
    '40000000-0000-0000-0000-000000000002',statement_timestamp());
+
+INSERT INTO public.authority_memberships(
+  user_id,authority_id,membership_role_code,approval_status,valid_from,
+  requested_by,reason,approved_by,reviewed_at
+) VALUES (
+  '40000000-0000-0000-0000-000000000007',
+  '20000000-0000-0000-0000-000000000001',
+  'network_director','approved',statement_timestamp()-interval '1 day',
+  '40000000-0000-0000-0000-000000000007','CI catalogue reviewer membership',
+  '40000000-0000-0000-0000-000000000002',statement_timestamp()
+);
+
+INSERT INTO public.permission_grants(
+  user_id,authority_id,permission_code,approval_status,valid_from,
+  requested_by,reason,approved_by,reviewed_at
+) VALUES (
+  '40000000-0000-0000-0000-000000000007',
+  '20000000-0000-0000-0000-000000000001',
+  'stations.catalogue.review','approved',statement_timestamp()-interval '1 day',
+  '40000000-0000-0000-0000-000000000007','CI catalogue review permission',
+  '40000000-0000-0000-0000-000000000002',statement_timestamp()
+);
 
 INSERT INTO public.station_assignments(
   user_id,station_id,authority_id,assignment_role_code,approval_status,
@@ -134,7 +169,50 @@ DECLARE
   v_assignment_status text;
   v_membership_id uuid;
   v_grant_id uuid;
+  v_review_result text;
+  v_review_status text;
 BEGIN
+  SELECT result_status,resulting_status INTO v_review_result,v_review_status
+  FROM public.decide_station_catalogue_review(
+    '30000000-0000-0000-0000-000000000002','pending',
+    '40000000-0000-0000-0000-000000000007',
+    'approved','CI catalogue review approved',statement_timestamp()
+  );
+  IF v_review_result <> 'success' OR v_review_status <> 'approved' THEN
+    RAISE EXCEPTION 'station catalogue review decision failed: %, %',v_review_result,v_review_status;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.station_catalogue
+    WHERE id='30000000-0000-0000-0000-000000000002'
+      AND approval_status='approved' AND operational_status='inactive'
+  ) THEN RAISE EXCEPTION 'catalogue approval must not activate the station operationally'; END IF;
+  IF (SELECT count(*) FROM public.station_audit_log
+      WHERE entity_type='station' AND entity_id='30000000-0000-0000-0000-000000000002'
+        AND action='catalogue_review_approved' AND actor_id='40000000-0000-0000-0000-000000000007') <> 1 THEN
+    RAISE EXCEPTION 'station catalogue review audit record was not appended';
+  END IF;
+
+  SELECT result_status,resulting_status INTO v_review_result,v_review_status
+  FROM public.decide_station_catalogue_review(
+    '30000000-0000-0000-0000-000000000002','pending',
+    '40000000-0000-0000-0000-000000000007',
+    'rejected','CI stale catalogue review',statement_timestamp()
+  );
+  IF v_review_result <> 'conflict' OR v_review_status <> 'approved' THEN
+    RAISE EXCEPTION 'stale station catalogue review was not rejected as a conflict';
+  END IF;
+
+  BEGIN
+    PERFORM * FROM public.decide_station_catalogue_review(
+      '30000000-0000-0000-0000-000000000002','approved',
+      '40000000-0000-0000-0000-000000000006',
+      'rejected','CI unauthorized review',statement_timestamp()
+    );
+    RAISE EXCEPTION 'station catalogue review allowed an actor without scoped permission';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
   IF NOT public.metra_user_has_station_permission(
     '40000000-0000-0000-0000-000000000001',
     '30000000-0000-0000-0000-000000000001',
