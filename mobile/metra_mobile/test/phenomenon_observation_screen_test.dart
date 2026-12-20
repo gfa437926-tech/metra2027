@@ -8,13 +8,10 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
-import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/observations/phenomenon_observation_screen.dart';
 
 final _observedApiPaths = <String>[];
-final _submissionPhases = <String>[];
-final _identityPhases = <String>[];
 
 Future<void> _pumpUntil(
   WidgetTester tester,
@@ -56,9 +53,7 @@ Future<void> _pumpUntil(
     throw TestFailure(
       'Expected phenomenon submission did not reach the network within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
-      'Observed API requests: $_observedApiPaths. '
-      'Submission phases: $_submissionPhases. '
-      'Identity store phases: $_identityPhases',
+      'Observed API requests: $_observedApiPaths',
     );
   }
   if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
@@ -72,10 +67,6 @@ void main() {
 
   setUp(() async {
     _observedApiPaths.clear();
-    _submissionPhases.clear();
-    _identityPhases.clear();
-    ObservationSubmitFlow.phaseObserverForTesting = _submissionPhases.add;
-    ObservationSubmissionIdentityStore.phaseObserverForTesting = _identityPhases.add;
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     ObservationDraftStore.resetForTesting();
