@@ -13,7 +13,7 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - Uses a dedicated service name, service account, data directory, and loopback-only port 55432.
 - Generates independent random PostgreSQL-superuser, Windows-service, and restricted API-role passwords, plus a local API signing key and bootstrap secret. They are never placed in process command-line arguments.
 - Uses a short-lived ACL-restricted EDB option file, then deletes the temporary installer and option file.
-- Stores generated secrets encrypted with Windows DPAPI (LocalMachine) under %ProgramData%\METRA\Trial, with a restrictive ACL.
+- Stores generated secrets encrypted in a version-2 Windows DPAPI (LocalMachine) vault under %ProgramData%\METRA\Trial, with a restrictive ACL. The API signing key and bootstrap secret are protected in the vault, not appsettings.
 - Writes a non-secret installation manifest. Database/schema/runtime-role flags are marked complete only after verification; API installation and first-administrator provisioning remain incomplete.
 
 ## Database initialization stage
