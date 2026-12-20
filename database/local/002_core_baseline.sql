@@ -398,13 +398,21 @@ DECLARE
   v_next_status text;
 BEGIN
   IF p_station_id IS NULL OR p_station_id = '00000000-0000-0000-0000-000000000000'::uuid
-     OR p_actor_user_id IS NULL OR p_actor_user_id = '00000000-0000-0000-0000-000000000000'::uuid
-     OR p_expected_status IS DISTINCT FROM 'pending'
-     OR p_decision IS NULL OR p_decision NOT IN ('approved','rejected','changes_requested')
-     OR p_reason IS NULL OR length(p_reason) < 5 OR length(p_reason) > 2000
-     OR p_reason <> btrim(p_reason)
-     OR p_occurred_at IS NULL THEN
-    RAISE EXCEPTION 'invalid_station_catalogue_review_request' USING ERRCODE='22023';
+     OR p_actor_user_id IS NULL OR p_actor_user_id = '00000000-0000-0000-0000-000000000000'::uuid THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_identity' USING ERRCODE='22023';
+  END IF;
+  IF p_expected_status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_expected_status' USING ERRCODE='22023';
+  END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected','changes_requested') THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_decision' USING ERRCODE='22023';
+  END IF;
+  IF p_reason IS NULL OR length(p_reason) < 5 OR length(p_reason) > 2000
+     OR p_reason <> btrim(p_reason) THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_reason' USING ERRCODE='22023';
+  END IF;
+  IF p_occurred_at IS NULL THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_timestamp' USING ERRCODE='22023';
   END IF;
 
   SELECT station.* INTO v_station
