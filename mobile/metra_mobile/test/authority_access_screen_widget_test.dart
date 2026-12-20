@@ -99,8 +99,9 @@ void main() {
   );
 
   expect(client.isConfigured, isTrue);
-  final authorityProbe = await client.getAuthorities();
-  expect(authorityProbe, hasLength(2));
+  final authorityProbe = await tester.runAsync(client.getAuthorities);
+  expect(authorityProbe, isNotNull);
+  expect(authorityProbe!, hasLength(2));
 
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(body: AuthorityAccessScreen(api: client)),
