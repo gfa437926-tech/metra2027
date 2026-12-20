@@ -117,4 +117,5 @@ def main() -> int:
     return 0
 
 
-if __===
+if __name__ == "__main__":
+    raise SystemExit(main())
