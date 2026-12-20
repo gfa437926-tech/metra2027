@@ -32,6 +32,13 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   expect(finder, findsOneWidget);
 }
 
+http.Response _jsonResponse(Object? value, {int statusCode = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(value)),
+      statusCode,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
+
 void main() {
   testWidgets('authority catalogue 403 is shown as a server authorization denial', (tester) async {
     final client = MetraApiClient(
@@ -81,15 +88,15 @@ void main() {
     client: MockClient((request) async {
       requests.add(request);
       if (request.method == 'GET' && request.url.path == '/api/v1/authorities') {
-        return http.Response(jsonEncode([
+        return _jsonResponse([
           {'id': authorityId, 'name_ar': 'سلطة ألف'},
           {'id': '33333333-3333-4333-8333-333333333333', 'name_ar': 'سلطة باء'},
-        ]), 200);
+        ]);
       }
       if (request.method == 'GET' && request.url.path.endsWith('/access-queue')) {
-        return http.Response(jsonEncode([
+        return _jsonResponse([
           {'id': '22222222-2222-4222-8222-222222222222', 'subject_label': 'طلب وصول'},
-        ]), 200);
+        ]);
       }
       if (request.method == 'POST' && request.url.path.endsWith('/decision')) {
         return decision.future;
@@ -142,9 +149,9 @@ void main() {
   testWidgets('replacing API client reloads authority catalogue and clears selection', (tester) async {
     http.Client makeClient(String authorityName) => MockClient((request) async {
       expect(request.url.path, '/api/v1/authorities');
-      return http.Response(jsonEncode([
+      return _jsonResponse([
         {'id': authorityId, 'name_ar': authorityName},
-      ]), 200);
+      ]);
     });
 
     final firstClient = MetraApiClient(
