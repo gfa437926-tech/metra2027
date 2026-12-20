@@ -562,6 +562,19 @@ void main() {
     expect(result.validationErrors.containsKey('measurementType'), isTrue);
   });
 
+  test('telecom fault catalogue preserves every original named input', () {
+    final ids = ObservationFieldCatalogs.faulttelecom
+        .map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'phoneType', 'phoneBrand', 'problemType', 'description', 'urgent',
+      'towerType', 'towerHeight', 'satelliteType', 'satelliteBrand',
+      'faxType', 'faxBrand', 'computerType', 'computerBrand',
+      'laptopType', 'laptopBrand', 'printerType', 'printerBrand',
+      'networkType', 'networkBrand', 'wifiType', 'wifiBrand',
+    ]));
+    expect(ids, contains('deviceCategory'));
+  });
+
   test('telecom fault requires the selected device category fields only',
       () async {
     final result = await repo.submitLocal(
