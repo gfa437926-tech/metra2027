@@ -352,10 +352,6 @@ jobs:
           if ($health.status -ne 'healthy') { throw 'The installed local API did not pass its health check.' }
           $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 15
           Write-Output ('Local setup status response: ' + ($setup | ConvertTo-Json -Compress))
-          if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
-            throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
-          }
-
           $psql = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12\bin\psql.exe'
           $vaultPath = Join-Path $stateDirectory 'postgres-admin-secrets.dpapi'
           $encrypted = [IO.File]::ReadAllBytes($vaultPath)
@@ -371,6 +367,57 @@ jobs:
             $env:PGDATABASE = 'metra_local'
             $env:PGCONNECT_TIMEOUT = '5'
             $env:PGSSLMODE = 'disable'
+            $readinessDiagnosticsSql = @'
+          WITH checks(name, ok) AS (
+              VALUES
+                  ('table countries', to_regclass('public.countries') IS NOT NULL),
+                  ('table meteorological_authorities', to_regclass('public.meteorological_authorities') IS NOT NULL),
+                  ('table metra_account_states', to_regclass('public.metra_account_states') IS NOT NULL),
+                  ('table metra_role_catalogue', to_regclass('public.metra_role_catalogue') IS NOT NULL),
+                  ('table metra_role_permissions', to_regclass('public.metra_role_permissions') IS NOT NULL),
+                  ('table station_catalogue', to_regclass('public.station_catalogue') IS NOT NULL),
+                  ('table station_coordinates', to_regclass('public.station_coordinates') IS NOT NULL),
+                  ('table authority_memberships', to_regclass('public.authority_memberships') IS NOT NULL),
+                  ('table station_assignments', to_regclass('public.station_assignments') IS NOT NULL),
+                  ('table permission_grants', to_regclass('public.permission_grants') IS NOT NULL),
+                  ('table metra_user_profiles', to_regclass('public.metra_user_profiles') IS NOT NULL),
+                  ('table registration_requests', to_regclass('public.registration_requests') IS NOT NULL),
+                  ('table registration_audit_events', to_regclass('public.registration_audit_events') IS NOT NULL),
+                  ('table metra_observations', to_regclass('public.metra_observations') IS NOT NULL),
+                  ('table metra_observation_audit_events', to_regclass('public.metra_observation_audit_events') IS NOT NULL),
+                  ('function metra_user_has_station_permission', to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL),
+                  ('function metra_user_has_station_owner_authority_permission', to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)') IS NOT NULL),
+                  ('function decide_station_catalogue_review', to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)') IS NOT NULL),
+                  ('function get_station_audit_log', to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NOT NULL),
+                  ('function get_station_registration_queue', to_regprocedure('public.get_station_registration_queue(uuid,text,integer)') IS NOT NULL),
+                  ('function get_station_registration_audit', to_regprocedure('public.get_station_registration_audit(uuid,integer)') IS NOT NULL),
+                  ('function get_station_system_registration_queue', to_regprocedure('public.get_station_system_registration_queue(uuid,text,integer,uuid)') IS NOT NULL),
+                  ('function get_station_system_registration_audit', to_regprocedure('public.get_station_system_registration_audit(uuid,integer,uuid)') IS NOT NULL),
+                  ('function decide_metra_registration_for_station', to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function request_station_assignment', to_regprocedure('public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_station_assignment', to_regprocedure('public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_station_assignment', to_regprocedure('public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function request_authority_membership', to_regprocedure('public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_authority_membership', to_regprocedure('public.decide_authority_membership(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_authority_membership', to_regprocedure('public.revoke_authority_membership(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function request_authority_permission_grant', to_regprocedure('public.request_authority_permission_grant(uuid,uuid,text,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_authority_permission_grant', to_regprocedure('public.decide_authority_permission_grant(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_authority_permission_grant', to_regprocedure('public.revoke_authority_permission_grant(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function get_authority_catalogue', to_regprocedure('public.get_authority_catalogue()') IS NOT NULL),
+                  ('function get_authority_membership_roles', to_regprocedure('public.get_authority_membership_roles(uuid)') IS NOT NULL),
+                  ('function get_authority_permission_options', to_regprocedure('public.get_authority_permission_options(uuid,uuid)') IS NOT NULL),
+                  ('function get_authority_access_audit', to_regprocedure('public.get_authority_access_audit(uuid,uuid,integer)') IS NOT NULL),
+                  ('function get_authority_access_queue', to_regprocedure('public.get_authority_access_queue(uuid,text,uuid,integer)') IS NOT NULL),
+                  ('execute privilege station-owner check', COALESCE(has_function_privilege('metra_local_api', to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)'), 'EXECUTE'), false)),
+                  ('execute privilege station catalogue decision', COALESCE(has_function_privilege('metra_local_api', to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)'), 'EXECUTE'), false))
+          )
+          SELECT COALESCE(string_agg(name, E'\\n' ORDER BY name), 'none')
+          FROM checks
+          WHERE NOT ok;
+          '@
+            $readinessDiagnostics = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $readinessDiagnosticsSql
+            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect local PostgreSQL readiness requirements.' }
+            Write-Output ('Missing local readiness requirements: ' + ([string]$readinessDiagnostics).Trim())
             $sql = @'
           SELECT
               (SELECT count(*) = 0 FROM public.metra_account_states)
@@ -385,7 +432,7 @@ jobs:
           );
           '@
             $check = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $sql
-            if ($LASTEXITCODE -ne 0 -or $check.Trim() -ne 't') {
+            if ($LASTEXITCODE -ne 0 -or ([string]$check).Trim() -ne 't') {
               throw 'PostgreSQL clean-install verification failed: expected an empty identity/authority state and a least-privilege API role.'
             }
           } finally {
@@ -393,5 +440,8 @@ jobs:
             if ($plain) { [Array]::Clear($plain,0,$plain.Length) }
             if ($encrypted) { [Array]::Clear($encrypted,0,$encrypted.Length) }
             $admin = $null
+          }
+          if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
+            throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
           }
           Write-Output 'Clean Windows installation passed: PostgreSQL, schema, restricted API role, API service, health endpoint, and fail-closed first-run status.'
