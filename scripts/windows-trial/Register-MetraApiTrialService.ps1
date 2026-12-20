@@ -172,7 +172,7 @@ try {
     # Never touch PostgreSQL, the database, the DPAPI vault, or user data.
     if ($serviceRegistrationAttempted) {
         try {
-            $registered = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+            $registered = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction Stop
             if ($registered -and $registered.PathName -and
                 $registered.PathName.IndexOf($Executable,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
                 $serviceStopped = $false
