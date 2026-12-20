@@ -375,7 +375,16 @@ void main() {
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
 
-    expect(find.text('تخزين محلي خاص بالحساب والمحطة'), findsOneWidget);
+    final visibleText = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.trim().isNotEmpty)
+        .toList(growable: false);
+    expect(
+      find.text('تخزين محلي خاص بالحساب والمحطة'),
+      findsOneWidget,
+      reason: 'Visible local-record screen text: $visibleText',
+    );
     expect(find.text('بحث في السجلات المحلية'), findsOneWidget);
     expect(find.text('إظهار السجلات المؤرشفة'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
