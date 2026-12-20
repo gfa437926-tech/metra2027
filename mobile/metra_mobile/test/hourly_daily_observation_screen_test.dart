@@ -137,6 +137,39 @@ void main() {
     api.close();
   });
 
+  testWidgets('daily 06 UTC selector hides 24-hour-only fields', (
+    tester,
+  ) async {
+    final api = apiWith((_) async => http.Response('{}', 200));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DailyObservationScreen(api: api, stationId: stationId),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('التبخر'), findsOneWidget);
+    expect(find.text('رعد'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('النشرة اليومية 06 UTC').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('التبخر'), findsNothing);
+    expect(find.text('رعد'), findsNothing);
+    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    expect(
+      ObservationDraftStore.instance.get(stationId, 'daily')?.values['reportType'],
+      '06utc',
+    );
+    api.close();
+  });
+
   testWidgets('daily sample-data action populates a clearly marked local draft', (
     tester,
   ) async {
