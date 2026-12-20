@@ -65,8 +65,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('محطة دمشق'), findsNothing);
     expect(find.text('المحطات المعروضة: 2 من 2'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byType(TextField),
@@ -99,6 +100,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.list_alt));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '40001');
