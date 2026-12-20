@@ -86,10 +86,10 @@ function Get-VerifiedInstaller([string]$Destination) {
     } finally { $client.Dispose(); $handler.Dispose() }
 }
 
-function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword,[string]$RuntimeRolePassword) {
+function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword,[string]$RuntimeRolePassword,[string]$LocalApiSigningKey,[string]$LocalApiBootstrapPassword) {
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
     Set-PrivateDirectoryAcl -Path $StateDirectory
-    $payload = [ordered]@{version=1;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;runtimeRolePassword=$RuntimeRolePassword;port=$Port;databaseName='metra_local'} | ConvertTo-Json -Compress
+    $payload = [ordered]@{version=2;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;runtimeRolePassword=$RuntimeRolePassword;port=$Port;databaseName='metra_local';localApiSigningKey=$LocalApiSigningKey;localApiBootstrapPassword=$LocalApiBootstrapPassword} | ConvertTo-Json -Compress
     $plain = [Text.Encoding]::UTF8.GetBytes($payload)
     $protected = [Security.Cryptography.ProtectedData]::Protect($plain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
     $secretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
@@ -116,6 +116,8 @@ function Install-IsolatedPostgres {
     $superPassword = New-Secret
     $servicePassword = New-Secret
     $runtimeRolePassword = New-Secret
+    $localApiSigningKey = New-Secret
+    $localApiBootstrapPassword = New-Secret
     try {
         Get-VerifiedInstaller -Destination $installer
         $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
@@ -128,7 +130,7 @@ function Install-IsolatedPostgres {
         $start.Arguments = '--mode unattended --optionfile "' + $optionFile + '"'
         # Persist the DPAPI-protected recovery secret before installation starts;
         # a failed or interrupted installer must not strand a cluster with an unknown password.
-        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword -RuntimeRolePassword $runtimeRolePassword
+        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword -RuntimeRolePassword $runtimeRolePassword -LocalApiSigningKey $localApiSigningKey -LocalApiBootstrapPassword $localApiBootstrapPassword
         $process = [Diagnostics.Process]::Start($start)
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) { throw "EDB installer failed with exit code $($process.ExitCode)." }
@@ -157,6 +159,8 @@ function Install-IsolatedPostgres {
         $superPassword = $null
         $servicePassword = $null
         $runtimeRolePassword = $null
+        $localApiSigningKey = $null
+        $localApiBootstrapPassword = $null
     }
 }
 
