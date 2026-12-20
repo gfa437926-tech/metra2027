@@ -66,8 +66,10 @@ jobs:
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
           $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
           if ($initializer -notmatch '\(\[string\]\$existing\)\.Trim\(\)' -or
+              $initializer -notmatch '\(\[string\]\$check\)\.Trim\(\)' -or
               $databaseCreator -notmatch '\(\[string\]\$exists\)\.Trim\(\)' -or
               $initializer -match '\$existing\.Trim\(\)' -or
+              $initializer -match '\$check\.Trim\(\)' -or
               $databaseCreator -match '\$exists\.Trim\(\)') {
             throw "Empty psql query output must be handled as an empty string before trimming."
           }
