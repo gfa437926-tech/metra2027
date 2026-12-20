@@ -1,0 +1,152 @@
+[CmdletBinding()]
+param([switch]$CheckOnly)
+$ErrorActionPreference = 'Stop'
+$Version = '17.12'
+$File = 'postgresql-17.12-1-windows-x64.exe'
+$Url = "https://get.enterprisedb.com/postgresql/$File"
+$ServiceName = 'METRA_PostgreSQL_Trial'
+$ServiceAccount = 'metra_pg_svc'
+$Port = 55432
+$InstallDirectory = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12'
+$DataDirectory = Join-Path $env:ProgramData 'METRA\PostgreSQL\17.12\data'
+$StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
+
+function Assert-FreshTarget {
+    $services = @(Get-CimInstance Win32_Service | Where-Object {
+        $_.Name -match '^(postgresql|METRA_PostgreSQL_Trial)' -or $_.PathName -match '(?i)postgres'
+    })
+    $registryPaths = @('HKLM:\SOFTWARE\PostgreSQL\Installations','HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations')
+    $registry = @($registryPaths | Where-Object { Test-Path -LiteralPath $_ })
+    if ($services.Count -gt 0 -or $registry.Count -gt 0) { throw 'Existing PostgreSQL detected. No existing cluster will be reused or changed.' }
+    if (Get-LocalUser -Name $ServiceAccount -ErrorAction SilentlyContinue) { throw 'METRA service account already exists; refusing to change it.' }
+    foreach ($path in @($InstallDirectory,$DataDirectory,$StateDirectory)) {
+        if (Test-Path -LiteralPath $path) {
+            if (@(Get-ChildItem -LiteralPath $path -Force).Count -gt 0) { throw "METRA target path is not empty: $path" }
+        }
+    }
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
+    try { $listener.Start() } catch { throw "Port $Port is already in use." } finally { $listener.Stop() }
+}
+
+function New-Secret {
+    $bytes = [byte[]]::new(48)
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+}
+
+function Set-PrivateDirectoryAcl([string]$Path) {
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true,$false)
+    foreach ($sid in @('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
+        $identity = [Security.Principal.SecurityIdentifier]::new($sid)
+        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+        [void]$acl.AddAccessRule($rule)
+    }
+    Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Set-PrivateFileAcl([string]$Path) {
+    $acl = New-Object System.Security.AccessControl.FileSecurity
+    $acl.SetAccessRuleProtection($true,$false)
+    foreach ($sid in @('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
+        $identity = [Security.Principal.SecurityIdentifier]::new($sid)
+        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','Allow')
+        [void]$acl.AddAccessRule($rule)
+    }
+    Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Get-VerifiedInstaller([string]$Destination) {
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromMinutes(5)
+    try {
+        $checksumResponse = $client.GetAsync("$Url.sha256").GetAwaiter().GetResult()
+        if (-not $checksumResponse.IsSuccessStatusCode) { throw 'Official EDB checksum could not be downloaded.' }
+        $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        if ($checksumText -notmatch '(?i)\b([a-f0-9]{64})\b') { throw 'Invalid EDB SHA-256 response.' }
+        $expected = $Matches[1].ToUpperInvariant()
+        $fileResponse = $client.GetAsync($Url).GetAwaiter().GetResult()
+        if (-not $fileResponse.IsSuccessStatusCode) { throw 'EDB installer download failed.' }
+        [IO.File]::WriteAllBytes($Destination,$fileResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
+        if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ne $expected) { throw 'EDB installer SHA-256 mismatch.' }
+        $signature = Get-AuthenticodeSignature -LiteralPath $Destination
+        if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notmatch 'EnterpriseDB Corporation') {
+            throw 'EDB Authenticode signature validation failed.'
+        }
+    } finally { $client.Dispose(); $handler.Dispose() }
+}
+
+function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword) {
+    New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
+    Set-PrivateDirectoryAcl -Path $StateDirectory
+    $payload = [ordered]@{version=1;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;port=$Port;databaseName='metra_local'} | ConvertTo-Json -Compress
+    $plain = [Text.Encoding]::UTF8.GetBytes($payload)
+    $protected = [Security.Cryptography.ProtectedData]::Protect($plain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+    $secretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
+    [IO.File]::WriteAllBytes($secretPath,$protected)
+    Set-PrivateFileAcl -Path $secretPath
+    $metadata = [ordered]@{product='METRA PostgreSQL trial';postgresVersion=$Version;windowsService=$ServiceName;port=$Port;installDirectory=$InstallDirectory;dataDirectory=$DataDirectory;secretFile=$secretPath;databaseCreated=$false;apiInstalled=$false;firstAdministratorProvisioned=$false} | ConvertTo-Json -Depth 4
+    $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
+    [IO.File]::WriteAllText($metadataPath,$metadata,[Text.UTF8Encoding]::new($false))
+    Set-PrivateFileAcl -Path $metadataPath
+}
+
+function Install-IsolatedPostgres {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Windows administrator approval is required.' }
+    if (-not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows is required.' }
+    Assert-FreshTarget
+
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('metra-pg-'+[Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp | Out-Null
+    Set-PrivateDirectoryAcl -Path $temp
+    $installer = Join-Path $temp 'postgresql-17.12-1-windows-x64.exe'
+    $optionFile = Join-Path $temp 'postgresql.options'
+    $superPassword = New-Secret
+    $servicePassword = New-Secret
+    try {
+        Get-VerifiedInstaller -Destination $installer
+        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'enable-components=server,commandlinetools','disable-components=pgAdmin,stackbuilder','locale=C') -join [Environment]::NewLine
+        [IO.File]::WriteAllText($optionFile,$options,[Text.UTF8Encoding]::new($false))
+        Set-PrivateFileAcl -Path $optionFile
+
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = $installer
+        $start.UseShellExecute = $false
+        $start.Arguments = '--mode unattended --optionfile "' + $optionFile + '"'
+        $process = [Diagnostics.Process]::Start($start)
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "EDB installer failed with exit code $($process.ExitCode)." }
+
+        $service = Get-Service -Name $ServiceName -ErrorAction Stop
+        if ($service.Status -ne 'Running') { Start-Service -Name $ServiceName; $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(30)) }
+        $clientPath = Join-Path $InstallDirectory 'bin\psql.exe'
+        if (-not (Test-Path -LiteralPath $clientPath -PathType Leaf)) { throw 'PostgreSQL service started, but psql.exe was not found.' }
+        $tcp = [Net.Sockets.TcpClient]::new()
+        try {
+            $connect = $tcp.BeginConnect('127.0.0.1',$Port,$null,$null)
+            if (-not $connect.AsyncWaitHandle.WaitOne(5000)) { throw 'PostgreSQL did not accept a loopback connection on the trial port.' }
+            $tcp.EndConnect($connect)
+        } finally { $tcp.Dispose() }
+        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+        $superPassword = $null
+        $servicePassword = $null
+    }
+}
+
+if ($CheckOnly) { exit 0 }
+try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Install-IsolatedPostgres
+    [Windows.Forms.MessageBox]::Show("تم تثبيت PostgreSQL $Version على المنفذ $Port. لم تُنشأ قاعدة METRA أو خدمة API أو حساب المدير الأول بعد.",'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+} catch {
+    Add-Type -AssemblyName System.Windows.Forms
+    [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+    exit 1
+}
