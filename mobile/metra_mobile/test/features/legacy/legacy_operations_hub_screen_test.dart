@@ -370,8 +370,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('اختر محطة أولاً'), findsOneWidget);
 
+    // Pop the pushed child route before rebuilding the station-aware root.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(
       const MaterialApp(
+        key: ValueKey('station-scoped-local-records-root'),
         home: Scaffold(
           body: LegacyOperationsHubScreen(stationId: 'station-test'),
         ),
