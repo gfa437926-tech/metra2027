@@ -327,7 +327,7 @@ jobs:
             throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
           }
 
-          $psql = Join-Path $env:ProgramFiles 'METRA\\PostgreSQL\17.12\bin\psql.exe'
+          $psql = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12\bin\psql.exe'
           $vaultPath = Join-Path $stateDirectory 'postgres-admin-secrets.dpapi'
           $encrypted = [IO.File]::ReadAllBytes($vaultPath)
           $plain = $null
