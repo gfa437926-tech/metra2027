@@ -451,6 +451,64 @@ void main() {
   );
 
 
+  test('equipment fault restores the legacy description and 30-day date window', () async {
+    final base = <String, Object?>{
+      'reportMode': 'بلاغ عطل جهاز',
+      'stationType': 'automatic',
+      'measurementType': 'temperature_sensor',
+      'failureDescription': 'وصف تفصيلي صالح للعطل',
+      'failureDate': DateTime.now().subtract(const Duration(days: 31)).toIso8601String(),
+      'failureSeverity': 'متوسط',
+    };
+    final tooOld = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: base,
+    );
+    expect(tooOld.phase, CatalogSubmissionPhase.failed);
+    expect(tooOld.validationErrors.containsKey('failureDate'), isTrue);
+
+    final tooFarAhead = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        ...base,
+        'failureDate': DateTime.now().add(const Duration(hours: 25)).toIso8601String(),
+      },
+    );
+    expect(tooFarAhead.phase, CatalogSubmissionPhase.failed);
+    expect(tooFarAhead.validationErrors.containsKey('failureDate'), isTrue);
+
+    final shortDescription = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        ...base,
+        'failureDescription': 'قصير',
+        'failureDate': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+      },
+    );
+    expect(shortDescription.phase, CatalogSubmissionPhase.failed);
+    expect(shortDescription.validationErrors.containsKey('failureDescription'), isTrue);
+  });
+
+  test('manual equipment fault requires a meaningful description', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        'reportMode': 'بلاغ عطل قياس يدوي',
+        'manualMeasurementType': 'مقياس الحرارة',
+        'manualMeasurementProblem': 'عدم دقة',
+        'manualMeasurementDescription': 'قصير',
+        'manualMeasurementDate': DateTime.now().toIso8601String(),
+        'manualMeasurementSeverity': 'متوسطة',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('manualMeasurementDescription'), isTrue);
+  });
+
   test('equipment fault requires only fields for the selected report mode',
       () async {
     final result = await repo.submitLocal(
