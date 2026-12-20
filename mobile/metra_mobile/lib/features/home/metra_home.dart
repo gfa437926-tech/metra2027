@@ -133,7 +133,7 @@ class _MetraHomeState extends State<MetraHome> {
         accountLabel: widget.userEmail ??
             (widget.userId == null || widget.userId!.isEmpty
                 ? 'بيانات الحساب غير متاحة'
-                : 'جلسة حساب مصادق عليه'),
+                : 'معرّف الحساب: ${widget.userId}'),
         selectedStationId: _selectedStationId,
         apiConfigured: widget.api.isConfigured,
         onOpenStations: () => _openPage(1),
@@ -180,6 +180,7 @@ class _MetraHomeState extends State<MetraHome> {
             ),
       SystemSettingsScreen(
         userEmail: widget.userEmail,
+        userId: widget.userId,
         onSignOut: widget.onSignOut,
         api: widget.api,
       ),
@@ -208,6 +209,7 @@ class _MetraHomeState extends State<MetraHome> {
                   appBar: AppBar(title: const Text('الحساب الشخصي')),
                   body: AccountHubScreen(
                     userEmail: widget.userEmail,
+                    userId: widget.userId,
                     api: widget.api,
                     localAuthMode: widget.localAuthMode,
                     onOpenNotifications: () {
