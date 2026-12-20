@@ -51,8 +51,9 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
     expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
-    expect(find.textContaining('METRA_SUPABASE_URL'), findsOneWidget);
-    expect(find.textContaining('service_role'), findsOneWidget);
+    expect(find.textContaining('لا تُدخل مفاتيح Supabase'), findsOneWidget);
+    expect(find.textContaining('METRA_SUPABASE_URL'), findsNothing);
+    expect(find.textContaining('service_role'), findsNothing);
   });
 
   testWidgets('station directory displays classic and automatic records together', (tester) async {
