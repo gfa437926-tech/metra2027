@@ -60,13 +60,24 @@ public sealed class LocalPostgresStationCatalogueReviewService : IStationCatalog
             if (!await reader.ReadAsync(cancellationToken))
                 return new(true, false, HttpStatusCode.ServiceUnavailable, null);
 
+            var resultStatus = reader.GetString(0);
+            var resultingStatus = reader.GetString(1);
+            if (resultStatus == "not_found")
+                return new(true, false, HttpStatusCode.NotFound, null);
+            if (resultStatus == "conflict")
+                return new(true, false, HttpStatusCode.Conflict, null);
+            if (resultStatus == "unauthorized")
+                return new(true, false, HttpStatusCode.Forbidden, null);
+            if (resultStatus != "success")
+                return new(true, false, HttpStatusCode.ServiceUnavailable, null);
+
             // Match PostgREST's table-function response shape (an array of rows).
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(new[]
             {
                 new
                 {
-                    result_status = reader.GetString(0),
-                    resulting_status = reader.GetString(1)
+                    result_status = resultStatus,
+                    resulting_status = resultingStatus
                 }
             }));
             return new(true, true, HttpStatusCode.OK, document.RootElement.Clone());
