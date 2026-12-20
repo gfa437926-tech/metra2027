@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:metra_mobile/features/settings/system_settings_screen.dart';
+import 'package:metra_mobile/api_config.dart';
 
 void main() {
   testWidgets(
@@ -28,7 +29,17 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -700));
       await tester.pumpAndSettle();
       expect(find.textContaining('اتصال واجهة البرمجة'), findsOneWidget);
-      expect(find.textContaining('لم يُختبر الاتصال اللحظي بالخادم'), findsOneWidget);
+      if (ApiConfig.isConfigured) {
+        expect(
+          find.textContaining('عنوان صالح في إعدادات البناء'),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          find.textContaining('غير مضبوط — مرّر --dart-define=METRA_API_BASE_URL'),
+          findsOneWidget,
+        );
+      }
       expect(find.textContaining('موفر قاعدة البيانات'), findsOneWidget);
       expect(find.textContaining('Supabase'), findsNothing);
       expect(find.textContaining('حماية الجلسة'), findsOneWidget);

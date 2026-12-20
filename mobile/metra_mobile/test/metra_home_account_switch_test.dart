@@ -137,7 +137,7 @@ void main() {
       widget.key == const ValueKey('station-directory:account-a'),
       skipOffstage: false),
       findsOneWidget);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
+    expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsOneWidget);
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();

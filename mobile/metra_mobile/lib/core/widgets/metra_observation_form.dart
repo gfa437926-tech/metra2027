@@ -499,12 +499,14 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       'issue',
       'reporter',
       'phone',
+      'bulletin',
       'عطل',
       'جهاز',
       'مشكلة',
       'بلاغ',
       'هاتف',
       'اتصالات',
+      'نشرة',
     ])) {
       return 'بيانات البلاغ';
     }
@@ -525,23 +527,39 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
   List<Widget> _buildSectionedFields() {
     final visible = widget.fields.where(_isVisible).toList(growable: false);
-    final sections = <String, List<MetraObservationField>>{};
-    for (final field in visible) {
-      sections.putIfAbsent(_sectionFor(field), () => []).add(field);
+    final widgets = <Widget>[];
+    String? activeSection;
+    var activeFields = <MetraObservationField>[];
+
+    void flushSection() {
+      if (activeSection == null || activeFields.isEmpty) return;
+      widgets.add(
+        _FormSectionHeader(
+          title: activeSection!,
+          fieldCount: activeFields.length,
+        ),
+      );
+      for (final field in activeFields) {
+        widgets
+          ..add(_buildField(field))
+          ..add(const SizedBox(height: 14));
+      }
+      activeFields = <MetraObservationField>[];
     }
 
-    return [
-      for (final entry in sections.entries) ...[
-        _FormSectionHeader(
-          title: entry.key,
-          fieldCount: entry.value.length,
-        ),
-        for (final field in entry.value) ...[
-          _buildField(field),
-          const SizedBox(height: 14),
-        ],
-      ],
-    ];
+    // Preserve catalogue order and field dependencies. Sections are grouped
+    // only while adjacent; moving a dependent dropdown ahead of its controller
+    // would make valid choices disappear.
+    for (final field in visible) {
+      final section = _sectionFor(field);
+      if (activeSection != null && activeSection != section) {
+        flushSection();
+      }
+      activeSection = section;
+      activeFields.add(field);
+    }
+    flushSection();
+    return widgets;
   }
 
   int _visibleErrorCount() {

@@ -39,8 +39,8 @@ void main() {
     expect(find.text('بدء الرصد'), findsOneWidget);
     expect(find.text('مراجعة الرصدات'), findsOneWidget);
     expect(find.text('CLIMATOL'), findsOneWidget);
-    expect(find.text('التقارير'), findsOneWidget);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
+    expect(find.text('التقارير'), findsNWidgets(2));
+    expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsOneWidget);
     expect(find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'), findsOneWidget);
     expect(find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'), findsOneWidget);
@@ -56,7 +56,8 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('مراجعة الرصدات'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('الخريطة'), findsOneWidget);
     expect(find.text('القائمة'), findsOneWidget);

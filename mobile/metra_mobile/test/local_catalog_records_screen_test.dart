@@ -51,6 +51,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تفاصيل القياسات والحقول'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -650));
+    await tester.pump();
     expect(find.text('هطول مم'), findsOneWidget);
     expect(find.text('8.5 mm'), findsOneWidget);
     expect(find.text('ثلج سم'), findsOneWidget);
