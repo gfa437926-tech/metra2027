@@ -113,3 +113,36 @@ jobs:
           if (($installer + $initializer) -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|Remove-Item.*DataDirectory|New-NetFirewallRule') {
             throw "Existing service/database deletion or network exposure is forbidden in this stage."
           }
+
+  publish-api:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore API tests with NuGet audit
+        run: dotnet restore backend/Metra.Api.Tests/Metra.Api.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Run API tests
+        run: dotnet test backend/Metra.Api.Tests/Metra.Api.Tests.csproj --configuration Release --no-restore
+      - name: Publish self-contained Windows x64 API payload
+        run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o scripts/windows-trial/payload/api
+      - name: Verify packaged API executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.exe" -PathType Leaf)) {
+            throw "Self-contained Windows API executable was not published."
+          }
+          if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.runtimeconfig.json" -PathType Leaf)) {
+            throw "Published API runtime configuration is missing."
+          }
+      - name: Upload Windows trial package
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-trial-package
+          path: scripts/windows-trial
+          if-no-files-found: error
+          retention-days: 14
