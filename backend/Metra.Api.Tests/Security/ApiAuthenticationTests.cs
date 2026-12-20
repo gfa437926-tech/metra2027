@@ -210,9 +210,9 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["METRA_BACKEND_MODE"] = "supabase",
-                    ["Supabase:Url"] = "https://tbdnklyxjvbrilvnwgmq.supabase.co",
-                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                    ["METRA_BACKEND_MODE"] = "local",
+                    ["ConnectionStrings:MetraLocal"] =
+                        "Host=127.0.0.1;Port=55432;Database=metra_local;Username=metra_local_api;Password=test-only-placeholder"
                 }));
             builder.ConfigureTestServices(services =>
             {
