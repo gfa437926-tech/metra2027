@@ -535,7 +535,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       if (activeSection == null || activeFields.isEmpty) return;
       widgets.add(
         _FormSectionHeader(
-          title: activeSection!,
+          title: activeSection,
           fieldCount: activeFields.length,
         ),
       );
