@@ -124,6 +124,9 @@ class _LocalCatalogRecordsScreenState extends State<LocalCatalogRecordsScreen> {
         builder: (_) => _LocalCatalogRecordDetailPage(
           recordId: record.id,
           titleAr: widget.titleAr,
+          fields: _formTypeEnum == null
+              ? const []
+              : _fieldsFor(_formTypeEnum!),
           onEdit: () {
             Navigator.of(context).pop();
             _openEdit(record);
@@ -339,11 +342,13 @@ class _LocalCatalogRecordDetailPage extends StatefulWidget {
   const _LocalCatalogRecordDetailPage({
     required this.recordId,
     required this.titleAr,
+    required this.fields,
     required this.onEdit,
   });
 
   final String recordId;
   final String titleAr;
+  final List<MetraObservationField> fields;
   final VoidCallback onEdit;
 
   @override
@@ -367,6 +372,75 @@ class _LocalCatalogRecordDetailPageState
 
   void _onStore() {
     if (mounted) setState(() {});
+  }
+
+  String _statusLabel(LocalCatalogRecordStatus status) => switch (status) {
+        LocalCatalogRecordStatus.localSaved => 'محفوظ محلياً على الجهاز',
+        LocalCatalogRecordStatus.localArchived => 'مؤرشف محلياً على الجهاز',
+      };
+
+  String _formatValue(Object? value) {
+    if (value == null || value.toString().trim().isEmpty) return '—';
+    if (value is bool) return value ? 'نعم' : 'لا';
+    if (value is Map || value is List) return value.toString();
+    return value.toString();
+  }
+
+  Widget _fieldCard(String key, Object? value) {
+    MetraObservationField? definition;
+    for (final field in widget.fields) {
+      if (field.id == key) {
+        definition = field;
+        break;
+      }
+    }
+    final label = definition?.label ?? key;
+    final unit = definition?.unit?.trim();
+    final displayValue = _formatValue(value);
+    final valueWithUnit = unit == null || unit.isEmpty || displayValue == '—'
+        ? displayValue
+        : '$displayValue $unit';
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF475569),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 5),
+            SelectableText(
+              valueWithUnit,
+              style: const TextStyle(
+                color: Color(0xFF061B4A),
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (definition == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'تعذر العثور على تعريف الحقل في الكتالوج الحالي.',
+                  style: TextStyle(
+                    color: Color(0xFF9A6700),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -416,10 +490,10 @@ class _LocalCatalogRecordDetailPageState
                   ),
                   ListTile(
                     title: const Text('الحالة'),
-                    subtitle: Text(record.status.name),
+                    subtitle: Text(_statusLabel(record.status)),
                   ),
                   ListTile(
-                    title: const Text('أُنشئ'),
+                    title: const Text('تاريخ الإنشاء'),
                     subtitle: Text(record.createdAt.toLocal().toString()),
                   ),
                   ListTile(
@@ -428,17 +502,16 @@ class _LocalCatalogRecordDetailPageState
                   ),
                   const Divider(),
                   const Text(
-                    'الحقول',
+                    'تفاصيل القياسات والحقول',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 8),
-                  ...record.values.entries.map(
-                    (e) => ListTile(
-                      dense: true,
-                      title: Text(e.key),
-                      subtitle: Text('${e.value ?? '—'}'),
+                  if (record.values.isEmpty)
+                    const Text('لا توجد قيم محفوظة في هذا السجل.')
+                  else
+                    ...record.values.entries.map(
+                      (entry) => _fieldCard(entry.key, entry.value),
                     ),
-                  ),
                 ],
               ),
       ),
