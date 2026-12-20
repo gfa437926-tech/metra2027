@@ -258,7 +258,7 @@ class _ObservationWorkspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DefaultTabController(
         length: 4,
-        initialIndex: initialTabIndex.clamp(0, 3),
+        initialIndex: initialTabIndex.clamp(0, 3).toInt(),
         child: Column(
           children: [
             const Material(
@@ -493,7 +493,7 @@ class _HomeOverview extends StatelessWidget {
               onTap: onOpenStations,
             ),
             _DashboardAction(
-              icon: Icons.edit_note_outlined,
+              icon: Icons.edit_note,
               title: 'بدء الرصد',
               description: 'فتح النماذج المحلية والساعية واليومية والظواهر.',
               onTap: onOpenObservations,
