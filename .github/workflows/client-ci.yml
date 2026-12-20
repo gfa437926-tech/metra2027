@@ -299,6 +299,11 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner with approved bundle ID
         run: flutter create --platforms=ios --org org.metra2027 --project-name mobile .
+      - name: Set and verify iOS application display name
+        run: |
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName METRA 2027' ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName METRA' ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' ios/Runner/Info.plist | grep -Fx 'METRA 2027'
       - name: Verify iOS bundle identifier
         run: grep -F 'PRODUCT_BUNDLE_IDENTIFIER = org.metra2027.mobile;' ios/Runner.xcodeproj/project.pbxproj
       - name: Audit iOS and Web sources for runtime code loading
