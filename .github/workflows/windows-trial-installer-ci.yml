@@ -167,10 +167,43 @@ jobs:
           if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.exe" -PathType Leaf)) {
             throw "Self-contained Windows API executable was not published."
           }
-      - name: Upload Windows trial package
+      - name: Verify self-contained trial package layout
+        shell: pwsh
+        run: |
+          $required = @(
+            "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
+            "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
+            "scripts/windows-trial/Register-MetraApiTrialService.ps1",
+            "scripts/windows-trial/payload/api/Metra.Api.exe",
+            "database/local/000_create_metra_local.sql",
+            "database/local/001_verify_metra_local_schema.sql",
+            "database/local/002_core_baseline.sql",
+            "database/local/003_verify_operational_baseline.sql",
+            "database/local/004_seed_role_permissions.sql",
+            "database/local/005_registration_workflow.sql",
+            "database/seeds/001_role_catalogue.sql",
+            "scripts/local-postgres/setup-runtime-role.ps1"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Windows installer package is missing required relative path: $path"
+            }
+          }
+          $repoRootFromInstaller = [IO.Path]::GetFullPath((Join-Path (Resolve-Path "scripts/windows-trial").Path "..\.."))
+          if ($repoRootFromInstaller -ne (Get-Location).Path) {
+            throw "The installer/database relative path layout is not rooted at the repository root."
+          }
+      - name: Upload Windows trial package with repository-relative data paths
         uses: actions/upload-artifact@v4
         with:
           name: metra-windows-trial-package
-          path: scripts/windows-trial
+          # The common ancestor (repository root) is preserved. The installer
+          # runs from scripts/windows-trial and resolves database/ and
+          # scripts/local-postgres/ through its ../.. repository root.
+          path: |
+            scripts/windows-trial/
+            database/local/
+            database/seeds/001_role_catalogue.sql
+            scripts/local-postgres/setup-runtime-role.ps1
           if-no-files-found: error
           retention-days: 14
