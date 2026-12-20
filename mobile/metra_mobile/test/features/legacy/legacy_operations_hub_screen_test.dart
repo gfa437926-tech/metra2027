@@ -100,6 +100,7 @@ void main() {
 
     await tester.pumpWidget(
       const MaterialApp(
+        key: ValueKey('local-records-with-station'),
         home: Scaffold(
           body: LegacyOperationsHubScreen(stationId: 'station-test'),
         ),
