@@ -140,6 +140,13 @@ jobs:
           if ($serviceInstaller -notmatch 'Invoke-Sc @\(''config'',\$ServiceName,''depend='',''METRA_PostgreSQL_Trial''\)') {
             throw "The API Windows service must depend on the isolated PostgreSQL service at startup."
           }
+          if ($serviceInstaller -notmatch '\$canRemoveInstallDirectory = \$false' -or
+              $serviceInstaller -notmatch 'if \(\$canRemoveInstallDirectory\)' -or
+              $serviceInstaller -notmatch 'preserving its executable payload' -or
+              $serviceInstaller -notmatch 'preserved because Windows Service Control Manager may still reference it') {
+            throw "Rollback must preserve the API payload unless its matching service is confirmed stopped and removed."
+          }
+
           if (-not $serviceInstaller.Contains('Set-DirectoryTraverseAcl -Path $StateDirectory') -or
               -not $serviceInstaller.Contains('FileSystemRights]::Traverse') -or
               -not $serviceInstaller.Contains('Invoke-Sc @(''delete'',$ServiceName)') -or
