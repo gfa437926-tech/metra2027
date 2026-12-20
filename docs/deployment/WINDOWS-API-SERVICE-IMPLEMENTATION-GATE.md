@@ -15,7 +15,7 @@ The local backend mode is selected only by `METRA_BACKEND_MODE=local`. In that m
 - Operational endpoints retain the authenticated-by-default fallback policy.
 - Local authentication currently issues a short-lived token only for a preconfigured user ID and password, and then verifies that the account is already active in `metra_account_states`.
 - The setup-status endpoint explicitly returns `canCreateAdministrator=false`. It does not provision accounts, roles, authority memberships, station assignments, or permissions.
-- The default backend mode remains Supabase for compatibility; a service installer must set local mode explicitly and must not silently change hosted deployments.
+- In this trial branch, the backend mode defaults to `local`; only an explicit `METRA_BACKEND_MODE=supabase` selects the Supabase provider. Unknown mode values fail closed by clearing Supabase URL/key and authentication-authority configuration. Hosted deployments must set their intended provider mode explicitly rather than relying on an implicit default.
 
 These behaviors are visible in `backend/Metra.Api/Program.cs`, `Security/BackendModeConfiguration.cs`, `Infrastructure/LocalPostgresReadiness.cs`, `Features/Auth/LocalAuthenticationEndpoints.cs`, and `Features/Auth/LocalSetupStatusEndpoints.cs`.
 
