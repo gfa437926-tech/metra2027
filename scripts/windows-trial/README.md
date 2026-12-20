@@ -4,6 +4,8 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 
 ## What it does
 
+- When a self-contained API payload is present under `payload/api`, the main bootstrap automatically continues to `Register-MetraApiTrialService.ps1` after successful database initialization.
+- The API service registration stage uses the Windows LocalService account with a unique per-service SID, grants that SID read/execute access to the API payload and read-only access to the DPAPI vault, sets only non-secret local-mode/vault-path environment values, starts the service, and checks the loopback health endpoint.
 - Requires 64-bit Windows and administrator approval (UAC).
 - Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
 - Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.
@@ -22,7 +24,7 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 
 ## What it does not do yet
 
-The PostgreSQL and database bootstrap stages now create `metra_local`, apply the local schema and reviewed local seeds/workflow SQL, provision the restricted API role, and verify the baseline. The API source now loads the version-2 DPAPI vault in Windows local mode and can run under Windows Service hosting with loopback-only Kestrel binding. The service is not yet registered/installed, the service identity does not yet have a tested vault ACL, the first administrator is not provisioned, and the Flutter desktop client is not packaged. This must not be described as the complete METRA installer.
+The PostgreSQL/database bootstrap and API service registration source are implemented. A Windows CI job now runs API tests, publishes a self-contained Windows x64 API payload, and uploads a trial package artifact. A clean-machine run is still required to verify service registration, service-SID ACLs, DPAPI decryption, and health checks. The first administrator is not provisioned, and the Flutter desktop client is not packaged. This must not be described as the complete METRA installer.
 
 This is deliberate. The current local authentication implementation only accepts one preconfigured bootstrap identity and requires that identity to already exist as an active account. The read-only setup status endpoint currently reports canCreateAdministrator=false. The repository's current runtime-role script also assumes the full schema already exists and prompts interactively for the role password. The new installer path extracts only the reviewed grant SQL from that script and replaces its interactive `\\password` prompt with a generated password streamed to `psql` standard input; the password is not written to a temporary SQL file or process arguments. The older developer script remains interactive; it has not been changed. The installer refuses an existing `metra_local` database and does not apply the Supabase-era migrations.
 
@@ -38,7 +40,7 @@ The script is intended to be packaged into a signed graphical installer. It is n
 - The installer never displays generated database/service passwords.
 - A failed EDB installation is not automatically uninstalled; partial files are left for administrator review rather than destructively cleaned.
 - Uninstalling METRA must not delete the PostgreSQL data directory or encrypted secrets automatically.
-- The API vault reader is implemented, but actual service use still requires service registration under the selected dedicated identity, a narrowly scoped read ACL for that identity, and a clean Windows service-start acceptance test. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
+- The API vault reader and service-registration script are implemented. Actual service use still requires a successful clean Windows service-start acceptance test against the CI-published payload. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
 
 ## Version and integrity source
 
