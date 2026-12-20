@@ -62,7 +62,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('بيانات الحساب غير متاحة'), findsOneWidget);
+    expect(find.text('معرّف الحساب (UUID)'), findsOneWidget);
+    expect(find.text('settings-local-account-id'), findsOneWidget);
     // Sign-out is below the fold in the lazy ListView.
     await tester.drag(find.byType(ListView), const Offset(0, -1000));
     await tester.pumpAndSettle();
