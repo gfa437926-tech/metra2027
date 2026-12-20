@@ -11,15 +11,15 @@ PASSWORD="$(openssl rand -hex 32)"
 ALIAS="metra-ci-only"
 
 echo "::add-mask::$PASSWORD"
-keytool -genkeypair -noprompt \\
-  -alias "$ALIAS" \\
-  -keyalg RSA \\
-  -keysize 2048 \\
-  -validity 30 \\
-  -storetype JKS \\
-  -keystore "$KEYSTORE" \\
-  -storepass "$PASSWORD" \\
-  -keypass "$PASSWORD" \\
+keytool -genkeypair -noprompt \
+  -alias "$ALIAS" \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 30 \
+  -storetype JKS \
+  -keystore "$KEYSTORE" \
+  -storepass "$PASSWORD" \
+  -keypass "$PASSWORD" \
   -dname "CN=METRA CI Temporary, OU=Validation, O=METRA, C=SY" >/dev/null 2>&1
 chmod 600 "$KEYSTORE"
 
@@ -32,4 +32,4 @@ chmod 600 "$KEYSTORE"
 } >> "$GITHUB_ENV"
 
 unset PASSWORD
-printf '%s\\n' "Created a disposable CI-only Android signing identity; it is not a production key."
+printf '%s\n' "Created a disposable CI-only Android signing identity; it is not a production key."

@@ -54,7 +54,7 @@ class ConfigureAndroidReleaseSigningTests(unittest.TestCase):
     def test_fails_closed_when_flutter_template_changes(self):
         with tempfile.TemporaryDirectory() as directory:
             gradle = Path(directory) / "build.gradle.kts"
-            gradle.write_text("plugins { }\\nandroid { buildTypes { release { } } }\\n", encoding="utf-8")
+            gradle.write_text("plugins { }\nandroid { buildTypes { release { } } }\n", encoding="utf-8")
             with self.assertRaises(SystemExit):
                 configure(gradle)
 
@@ -63,7 +63,7 @@ class ConfigureAndroidReleaseSigningTests(unittest.TestCase):
             gradle = Path(directory) / "build.gradle.kts"
             gradle.write_text(
                 'android { signingConfigs { } buildTypes { release { '
-                'signingConfig = signingConfigs.getByName("metraRelease") } } }\\n',
+                'signingConfig = signingConfigs.getByName("metraRelease") } } }\n',
                 encoding="utf-8",
             )
             with self.assertRaises(SystemExit):

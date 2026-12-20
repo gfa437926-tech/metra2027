@@ -8,12 +8,12 @@ import re
 from pathlib import Path
 
 DEBUG_SIGNING_PATTERN = re.compile(
-    r'(?m)^(?P<indent>[ \\t]*)signingConfig\\s*=\\s*signingConfigs\\.getByName\\("debug"\\)\\s*$'
+    r'(?m)^(?P<indent>[ \t]*)signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)\s*$'
 )
-BUILD_TYPES_PATTERN = re.compile(r'(?m)^(?P<indent>[ \\t]*)buildTypes\\s*\\{\\s*$')
+BUILD_TYPES_PATTERN = re.compile(r'(?m)^(?P<indent>[ \t]*)buildTypes\s*\{\s*$')
 LEGACY_DEBUG_SIGNING_COMMENTS = re.compile(
-    r'(?m)^[ \\t]*// TODO: Add your own signing config for the release build\\.\\n'
-    r'[ \\t]*// Signing with the debug keys for now,.*\\n'
+    r'(?m)^[ \t]*// TODO: Add your own signing config for the release build\.\n'
+    r'[ \t]*// Signing with the debug keys for now,.*\n'
 )
 
 REQUIRED_MARKERS = (
