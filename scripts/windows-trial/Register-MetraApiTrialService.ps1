@@ -141,10 +141,3 @@ try {
     throw
 }
 
-Add-Type -AssemblyName System.Windows.Forms
-[Windows.Forms.MessageBox]::Show(
-    'تم تشغيل خدمة API محلياً على هذا الكمبيوتر. المصادقة والوظائف المحمية ستبقى مغلقة حتى إكمال إنشاء المدير الأول بصلاحيات معتمدة.',
-    'METRA Local API',
-    [Windows.Forms.MessageBoxButtons]::OK,
-    [Windows.Forms.MessageBoxIcon]::Information
-) | Out-Null
