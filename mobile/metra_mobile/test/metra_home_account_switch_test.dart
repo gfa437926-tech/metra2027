@@ -62,11 +62,6 @@ void main() {
       client: MockClient((_) async => http.Response('[]', 200)),
     );
     addTearDown(api.close);
-    expect(api.isConfigured, isTrue);
-    final stationProbe = await api.getAllStationDirectory();
-    expect(stationProbe, hasLength(1));
-    expect(stationProbe.single.nameArabic, 'محطة الاختبار');
-
     await tester.pumpWidget(MaterialApp(
       home: MetraHome(api: api, userId: 'account-a'),
     ));
@@ -118,6 +113,10 @@ void main() {
           }),
     );
     addTearDown(api.close);
+    expect(api.isConfigured, isTrue);
+    final stationProbe = await api.getAllStationDirectory();
+    expect(stationProbe, hasLength(1));
+    expect(stationProbe.single.nameArabic, 'محطة الاختبار');
 
     await tester.pumpWidget(MaterialApp(
       home: MetraHome(api: api, userId: 'account-a'),
