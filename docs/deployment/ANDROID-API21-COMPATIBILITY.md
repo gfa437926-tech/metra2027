@@ -36,10 +36,11 @@ The `android-api21` job:
 5. Runs Flutter analysis against the legacy toolchain.
 6. Builds both a release APK and the local-loopback trial debug APK.
 7. Inspects both APK manifests with `aapt` and requires `sdkVersion:'21'`; the release APK must include both `armeabi-v7a` and `x86_64` native libraries.
-8. Installs and launches the release APK on an Android 5.0 / API 21 x86_64 emulator.
-9. Publishes both APKs and the compatibility lockfile as a 14-day CI artifact.
+8. Builds a separate secure-storage probe app using the same resolved dependency graph, then performs an encrypted write/read/delete round-trip on the Android 5.0 / API 21 x86_64 emulator.
+9. Installs and launches the actual METRA release APK on that emulator after the secure-storage probe succeeds.
+10. Publishes the METRA release APK, local-trial debug APK, secure-storage probe APK, and compatibility lockfile as a 14-day CI artifact.
 
-A successful compile and CI emulator launch are necessary but do not replace installation and runtime tests on physical Android 5.0/5.1 ARMv7 devices. Those acceptance tests remain required before claiming fully verified physical-device compatibility.
+A successful compile, encrypted-storage round-trip, and CI emulator launch are necessary but do not replace installation and runtime tests on physical Android 5.0/5.1 ARMv7 devices. Those acceptance tests remain required before claiming fully verified physical-device compatibility.
 
 ## Security and maintenance boundaries
 
