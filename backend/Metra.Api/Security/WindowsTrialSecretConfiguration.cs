@@ -13,7 +13,7 @@ namespace Metra.Api.Security;
 public static class WindowsTrialSecretConfiguration
 {
     private const int SupportedVaultVersion = 2;
-    private const string DefaultVaultPath = @"METRA\\Trial\\postgres-secrets.dpapi";
+    private const string DefaultVaultPath = @"METRA\Trial\postgres-secrets.dpapi";
 
     public static void LoadInto(ConfigurationManager configuration)
     {
