@@ -112,9 +112,6 @@ public static class WindowsTrialSecretConfiguration
 public sealed record WindowsTrialSecretPayload(
     int Version,
     string DatabaseSuperuser,
-    string DatabaseSuperuserPassword,
-    string ServiceAccount,
-    string ServiceAccountPassword,
     string RuntimeRolePassword,
     int Port,
     string DatabaseName,
