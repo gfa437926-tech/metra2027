@@ -402,7 +402,7 @@ BEGIN
     RAISE EXCEPTION 'invalid_station_catalogue_review_identity' USING ERRCODE='22023';
   END IF;
   IF p_expected_status IS DISTINCT FROM 'pending' THEN
-    RAISE EXCEPTION 'invalid_station_catalogue_review_expected_status' USING ERRCODE='22023';
+    RAISE EXCEPTION 'invalid_station_catalogue_review_expected_status: %',COALESCE(p_expected_status,'<null>') USING ERRCODE='22023';
   END IF;
   IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected','changes_requested') THEN
     RAISE EXCEPTION 'invalid_station_catalogue_review_decision' USING ERRCODE='22023';
