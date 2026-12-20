@@ -120,7 +120,7 @@ The following are release blockers, not assumed completed:
 3. Supply production API/Supabase configuration through protected release secrets and verify the deployed HTTPS endpoint, TLS, authentication, and account lifecycle.
 4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
 5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, and instrument/device management before enabling those workflows.
-6. Implement and validate any remaining local operational providers, including station-catalogue review, and determine whether multi-user local authentication is required for the local trial.
+6. Validate the existing direct PostgreSQL station-catalogue review provider end-to-end with an approved authority membership and permission fixture; implement multi-user local authentication and first-administrator provisioning.
 7. Complete deployment, monitoring, backup/restore, incident response and NITC hosting acceptance.
 
 ## Change control
