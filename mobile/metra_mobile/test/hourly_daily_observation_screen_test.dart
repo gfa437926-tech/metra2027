@@ -80,7 +80,19 @@ Future<void> _pumpUntil(
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    // Keep the full observation form and its fixed footer in the viewport.
+    // These tests exercise submission behavior, not nested scroll gestures.
+    binding.window.physicalSizeTestValue = const Size(1440, 5000);
+    binding.window.devicePixelRatioTestValue = 1;
+  });
+
+  tearDown(() {
+    binding.window.clearPhysicalSizeTestValue();
+    binding.window.clearDevicePixelRatioTestValue();
+  });
   SharedPreferences.setMockInitialValues({});
   MetraLocalSecureStore.useSharedPreferencesForTesting();
 
@@ -207,6 +219,9 @@ void main() {
     expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
     expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
     expect(networkCalls, 0);
+    await tester.tap(find.text('إغلاق'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     api.close();
   });
 

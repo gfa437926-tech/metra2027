@@ -1256,7 +1256,7 @@ void main() {
     api.close();
   });
 
-  test('concurrent identical submits share one durable idempotency key', () async {
+  test('concurrent identical submits share one in-flight submission and durable key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
     final api = clientWith((request) async {
@@ -1299,10 +1299,12 @@ void main() {
     ]);
 
     expect(outcomes.every((outcome) => outcome.succeeded), isTrue);
-    expect(submitCalls, 2);
-    expect(submitKeys, hasLength(2));
-    expect(submitKeys.first, isNotEmpty);
-    expect(submitKeys.last, submitKeys.first);
+    // The same flow instance coalesces the identical in-flight operation,
+    // so the client sends one request while retaining its durable retry key.
+    expect(submitCalls, 1);
+    expect(submitKeys, hasLength(1));
+    expect(submitKeys.single, isNotEmpty);
+    expect(identical(outcomes.first, outcomes.last), isTrue);
     api.close();
   });
 

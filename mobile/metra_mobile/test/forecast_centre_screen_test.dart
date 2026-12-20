@@ -203,7 +203,11 @@ void main() {
                   longitude: 0,
                 ),
               ];
-        return http.Response(jsonEncode(rows), 200);
+        return http.Response(
+          jsonEncode(rows),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       }),
     );
     addTearDown(api.close);

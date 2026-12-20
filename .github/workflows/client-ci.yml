@@ -394,16 +394,17 @@ jobs:
           test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
       - name: Publish x64 API for CI liveness smoke test
         run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --output artifacts/metra-api-smoke
-      - name: Smoke test API liveness on the CI runner architecture
+      - name: Smoke test API liveness on the enforced loopback port
         env:
           METRA_BACKEND_MODE: local
-          ASPNETCORE_URLS: http://127.0.0.1:5099
         run: |
+          # Local mode binds Kestrel to 127.0.0.1:5000 in Program.cs.
+          # Probe that trial port instead of an ignored ASPNETCORE_URLS override.
           dotnet artifacts/metra-api-smoke/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:5099/api/v1/health; then
+            if curl --fail --silent --show-error http://127.0.0.1:5000/api/v1/health; then
               exit 0
             fi
             sleep 1

@@ -58,6 +58,11 @@ class ObservationSubmitFlow {
   final ObservationDraftStore _drafts;
   final ObservationSubmissionIdentityStore _identities;
 
+  // Coalesce identical concurrent submissions from this flow instance. The
+  // durable identity store still protects retries after the future completes
+  // or the application restarts.
+  final Map<String, Future<ObservationSubmitOutcome>> _inFlight = {};
+
   /// Durable identities intentionally survive flow recreation and app restart.
   /// This legacy hook remains as a no-op for callers compiled against it.
   void resetPending() {}
@@ -111,18 +116,61 @@ class ObservationSubmitFlow {
     required String successMessageAr,
     required String validationFallbackAr,
     bool Function()? stillCurrent,
-  }) async {
-    // Snapshot the owner before any await. All subsequent cleanup is scoped
-    // to this account, never whichever account happens to be active later.
+  }) {
     final accountAtStart = _drafts.activeAccountKey;
-    // A connected submission must always belong to a verified signed-in
-    // account. Never create drafts or retry identities in a shared anonymous
-    // namespace: that could associate one user's retry with another session.
     if (accountAtStart == null || accountAtStart.isEmpty) {
-      return ObservationSubmitOutcome.failure(
+      return Future.value(ObservationSubmitOutcome.failure(
         'تعذر تحديد الحساب النشط بأمان؛ لم يتم حفظ المسودة أو إرسال الرصد. سجّل الدخول مجدداً ثم أعد المحاولة.',
-      );
+      ));
     }
+
+    late final Map<String, Object?> submissionValues;
+    late final String inFlightKey;
+    try {
+      // Snapshot and canonicalize before registering the in-flight operation.
+      submissionValues =
+          Map<String, Object?>.from(_canonicalize(values) as Map);
+      inFlightKey = jsonEncode([
+        accountAtStart,
+        formType,
+        stationId,
+        _canonicalize(submissionValues),
+      ]);
+    } catch (error) {
+      return Future.value(ObservationSubmitOutcome.failure(
+        MetraErrorPresenter.messageFor(error),
+      ));
+    }
+
+    final existing = _inFlight[inFlightKey];
+    if (existing != null) return existing;
+
+    final operation = _validateAndSubmitSnapshot(
+      accountAtStart: accountAtStart,
+      formType: formType,
+      stationId: stationId,
+      submissionValues: submissionValues,
+      successMessageAr: successMessageAr,
+      validationFallbackAr: validationFallbackAr,
+      stillCurrent: stillCurrent,
+    );
+    _inFlight[inFlightKey] = operation;
+    return operation.whenComplete(() {
+      if (identical(_inFlight[inFlightKey], operation)) {
+        _inFlight.remove(inFlightKey);
+      }
+    });
+  }
+
+  Future<ObservationSubmitOutcome> _validateAndSubmitSnapshot({
+    required String accountAtStart,
+    required String formType,
+    required String stationId,
+    required Map<String, Object?> submissionValues,
+    required String successMessageAr,
+    required String validationFallbackAr,
+    bool Function()? stillCurrent,
+  }) async {
     bool contextIsCurrent() =>
         _drafts.activeAccountKey == accountAtStart &&
         (stillCurrent == null || stillCurrent());
@@ -137,12 +185,6 @@ class ObservationSubmitFlow {
     }
 
     try {
-      // Detach the complete nested payload before the first asynchronous
-      // boundary. A form may continue editing its source map while validation
-      // is pending; validation, draft, fingerprint and submit must all use
-      // this one immutable-in-practice snapshot.
-      final submissionValues =
-          Map<String, Object?>.from(_canonicalize(values) as Map);
       _retainDraft(stationId, formType, submissionValues);
       await _drafts.flush();
       if (!_drafts.isPersistenceHealthy) {
