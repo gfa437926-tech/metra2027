@@ -55,6 +55,30 @@ void main() {
     expect(find.text('المحطة'), findsNothing);
     expect(find.text('تصدير Excel'), findsOneWidget);
     expect(find.text('تصدير PDF'), findsOneWidget);
+    expect(
+      find.byTooltip(
+        'غير متاح: لا توجد واجهة API معتمدة للتقارير المركزية أو ملف Excel موثق.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip(
+        'غير متاح: لا توجد واجهة API معتمدة للتقارير المركزية أو ملف PDF موثق.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<OutlinedButton>(
+        find.byKey(const Key('reports-export-excel-unavailable')),
+      ).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<OutlinedButton>(
+        find.byKey(const Key('reports-export-pdf-unavailable')),
+      ).onPressed,
+      isNull,
+    );
     expect(find.text('إعادة ضبط الاختيارات'), findsOneWidget);
     expect(find.textContaining('لا توجد نتائج أو أرقام أو ملفات تصدير'), findsOneWidget);
   });

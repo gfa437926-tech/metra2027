@@ -868,15 +868,35 @@ class _ObservationReportsScreenState extends State<ObservationReportsScreen> {
                         icon: const Icon(Icons.filter_alt_outlined),
                         label: const Text('تطبيق عوامل التصفية'),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: null,
-                        icon: const Icon(Icons.file_download_outlined),
-                        label: const Text('تصدير Excel'),
+                      Tooltip(
+                        message:
+                            'غير متاح: لا توجد واجهة API معتمدة للتقارير المركزية أو ملف Excel موثق.',
+                        child: Semantics(
+                          enabled: false,
+                          hint:
+                              'تصدير Excel متوقف حتى اعتماد عقد التقرير المركزي.',
+                          child: OutlinedButton.icon(
+                            key: const Key('reports-export-excel-unavailable'),
+                            onPressed: null,
+                            icon: const Icon(Icons.file_download_outlined),
+                            label: const Text('تصدير Excel'),
+                          ),
+                        ),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: null,
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
-                        label: const Text('تصدير PDF'),
+                      Tooltip(
+                        message:
+                            'غير متاح: لا توجد واجهة API معتمدة للتقارير المركزية أو ملف PDF موثق.',
+                        child: Semantics(
+                          enabled: false,
+                          hint:
+                              'تصدير PDF متوقف حتى اعتماد عقد التقرير المركزي.',
+                          child: OutlinedButton.icon(
+                            key: const Key('reports-export-pdf-unavailable'),
+                            onPressed: null,
+                            icon: const Icon(Icons.picture_as_pdf_outlined),
+                            label: const Text('تصدير PDF'),
+                          ),
+                        ),
                       ),
                       TextButton.icon(
                         onPressed: _clearLocalFilters,
