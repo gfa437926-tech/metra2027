@@ -10,6 +10,7 @@ import 'package:metra_mobile/core/api/metra_api_client.dart';
 import 'package:metra_mobile/core/drafts/observation_draft_store.dart';
 import 'package:metra_mobile/core/errors/metra_error_presenter.dart';
 import 'package:metra_mobile/core/observations/observation_submission_identity_store.dart';
+import 'package:metra_mobile/core/observations/observation_submit_flow.dart';
 import 'package:metra_mobile/core/security/metra_local_secure_store.dart';
 import 'package:metra_mobile/core/catalog/observation_field_catalogs.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
@@ -17,6 +18,7 @@ import 'package:metra_mobile/features/observations/daily_observation_screen.dart
 import 'package:metra_mobile/features/observations/hourly_observation_screen.dart';
 
 final _observedApiPaths = <String>[];
+final _submissionPhases = <String>[];
 
 Map<String, Object?> _validValues(List<MetraObservationField> fields) {
   final values = <String, Object?>{};
@@ -89,6 +91,7 @@ Future<void> _pumpUntil(
       'Expected asynchronous observation request did not complete within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
       'Observed API requests: $_observedApiPaths',
+      'Submission phases: $_submissionPhases',
     );
   }
   if (failure != null) {
@@ -102,6 +105,8 @@ void main() {
 
   setUp(() {
     _observedApiPaths.clear();
+    _submissionPhases.clear();
+    ObservationSubmitFlow.phaseObserverForTesting = _submissionPhases.add;
     // Keep the full observation form and its fixed footer in the viewport.
     // These tests exercise submission behavior, not nested scroll gestures.
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
