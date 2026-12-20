@@ -88,6 +88,8 @@ jobs:
               -not $serviceInstaller.Contains('NT SERVICE\$ServiceName') -or
               -not $serviceInstaller.Contains('METRA_TRIAL_SECRET_FILE') -or
               -not $serviceInstaller.Contains('127.0.0.1') -or
+              -not $serviceInstaller.Contains('Get-NetTCPConnection') -or
+              -not $serviceInstaller.Contains('StartName -notmatch') -or
               $serviceInstaller -match 'New-NetFirewallRule|DROP DATABASE|Remove-Item.*DataDirectory') {
             throw "API service installer must use a per-service identity, DPAPI vault ACL, loopback health check, and no LAN exposure."
           }
