@@ -41,7 +41,7 @@ The core baseline and reviewed role seed are idempotent for repeatable local set
 
 The schema baseline is not by itself a completed backend. Direct Npgsql providers are now connected for the read-only station and station-user directories, station audit projection, observation draft/submission, review decision and submitted queue, registration role/status/submission persistence, two-stage station/system registration review, station assignment request/decision/revocation, and authority membership/permission-grant lifecycle and read models. Station catalogue review remains outstanding. Local authentication is still a single configured bootstrap identity, not a multi-user sign-up/login provider and must continue to fail closed with 503 until implemented and verified. Overall API readiness therefore remains closed.
 
-The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account through a reviewed local administration workflow before using protected workflows.
+The local token endpoint only authenticates the configured bootstrap identity. It does not create an account, membership, station assignment, permission grant, or operational record. Seed a real local identity/account through a reviewed local administration workflow before using protected workflows. Station-catalogue review has a direct Npgsql provider and reviewed PostgreSQL decision function; its end-to-end permission and workflow acceptance must still be exercised against an initialized database.
 
 ## Connection settings
 
