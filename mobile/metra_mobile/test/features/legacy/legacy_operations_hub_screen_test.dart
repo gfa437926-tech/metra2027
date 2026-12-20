@@ -141,6 +141,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    // Remove the first pushed Navigator route before mounting the
+    // station-scoped workspace; pumpWidget alone can preserve the old route.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
