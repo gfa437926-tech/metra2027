@@ -14,9 +14,9 @@ The supported path is a signed Windows installer with a graphical setup flow. Th
 The repository now contains a first executable Windows bootstrap slice under `scripts/windows-trial/`:
 
 - `Install-MetraPostgresTrial.ps1` installs a pinned, verified, isolated PostgreSQL 17.12 x64 instance on loopback port 55432, with dedicated service identity and data directory. It refuses collisions rather than modifying an existing PostgreSQL installation.
-- Generated PostgreSQL superuser, Windows service, restricted API-role, local API signing, and bootstrap secrets are stored in a version-2 DPAPI LocalMachine-protected vault under `%ProgramData%\METRA\Trial`. The API configuration receives only the least-privilege runtime-role credential, never the PostgreSQL superuser password.
+- PostgreSQL superuser and Windows service-account passwords are stored in the installer-only `postgres-admin-secrets.dpapi` vault (DPAPI LocalMachine, version 1). The API service is never granted access to that file. A separate `metra-api-secrets.dpapi` vault (version 2) contains only the restricted `metra_local_api` password and local API signing/bootstrap secrets. The API service can read only this API vault.
 - `Initialize-MetraTrialDatabase.ps1` refuses an existing `metra_local` database, applies the approved local SQL baseline/seeds/workflow files in a fixed order, provisions the restricted `metra_local_api` role, streams password-bearing SQL through psql standard input, and verifies schema and least-privilege properties.
-- `Register-MetraApiTrialService.ps1` registers `METRA_API_TRIAL` under LocalService with a unique service SID, grants that SID read-only access to the DPAPI vault, and verifies loopback liveness. The main bootstrap calls it automatically when the API payload is present.
+- `Register-MetraApiTrialService.ps1` registers `METRA_API_TRIAL` under LocalService with a unique service SID, grants that SID read-only access only to `metra-api-secrets.dpapi` (not the installer-only administrator vault), and verifies loopback liveness. The main bootstrap calls it automatically when the API payload is present.
 - `.github/workflows/windows-trial-installer-ci.yml` parses the PowerShell source, checks security invariants, runs API tests, publishes a self-contained Windows x64 API, and uploads a trial package artifact. It does not install PostgreSQL or prove a clean-machine installation.
 - `scripts/windows-trial/README.md` documents the scope and recovery boundaries.
 
@@ -35,7 +35,7 @@ See `docs/deployment/WINDOWS-API-SERVICE-IMPLEMENTATION-GATE.md` for the inspect
 3. Setup installs a pinned, verified PostgreSQL distribution into a new isolated trial cluster, without modifying existing installations.
 4. Setup creates the new trial database and restricted API role using the checked-in local baseline only.
 5. After the first-administrator policy is approved, setup provisions a scoped account through a one-time bootstrap protocol. It must not bypass existing authorization rules.
-6. Setup installs the .NET API Windows service using the per-service SID, loads the DPAPI vault, and binds local trial traffic to loopback only. This source path is implemented but still requires clean-machine acceptance.
+6. Setup installs the .NET API Windows service using the per-service SID, loads the API-only DPAPI vault, and binds local trial traffic to loopback only. This source path is implemented but still requires clean-machine acceptance.
 7. Setup installs the Flutter Windows desktop client, verifies database/schema/authentication/readiness, then launches the application.
 8. On failure, setup provides a safe diagnostic. It never silently deletes or recreates a partially initialized database.
 9. Uninstall preserves the trial database unless the user explicitly chooses a separate data-removal action.

@@ -21,7 +21,7 @@ These behaviors are visible in `backend/Metra.Api/Program.cs`, `Security/Backend
 
 ## Blocking configuration gap
 
-The PostgreSQL bootstrap now writes a version-2 DPAPI LocalMachine vault containing the database superuser/runtime-role credentials plus independently generated local API signing and bootstrap secrets. `WindowsTrialSecretConfiguration` loads and validates that vault into in-memory API configuration on Windows local mode; it constructs the PostgreSQL connection string for loopback `metra_local` / `metra_local_api`, and does not expose the PostgreSQL superuser secret to API configuration. The API loader has validation tests for vault version, target database, password presence, and key lengths. In particular, the API also requires:
+The PostgreSQL bootstrap now writes two DPAPI LocalMachine vaults: `postgres-admin-secrets.dpapi` (version 1) holds the PostgreSQL superuser and Windows service-account passwords for the elevated installer/bootstrap process only; `metra-api-secrets.dpapi` (version 2) holds the restricted runtime-role password and local API signing/bootstrap secrets. `WindowsTrialSecretConfiguration` reads only the API vault into in-memory configuration. The API service SID is granted read access only to that API vault and never to the installer-only administrator vault. The API loader has validation tests for vault version, target database, password presence, and key lengths. In particular, the API also requires:
 
 - `METRA_BACKEND_MODE=local`
 - `ConnectionStrings:MetraLocal` or `METRA_POSTGRES_CONNECTION_STRING`, with loopback host, database `metra_local`, username `metra_local_api`, and the matching runtime password
