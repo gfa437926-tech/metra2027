@@ -118,6 +118,61 @@ public sealed class ObservationSubmissionDomainValidatorTests
             ObservationSubmissionDomainValidator.GetError(Request("daily", payload)));
     }
 
+    [Theory]
+    [InlineData("06utc")]
+    [InlineData("18utc")]
+    public void Accepts_synoptic_daily_bulletins_without_24_hour_only_fields(string reportType)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["reportType"] = reportType,
+            ["currentDate"] = "2026-12-06",
+            ["minTemp"] = "-05.3",
+            ["maxTemp"] = "25.7",
+            ["precipitation"] = "012.5",
+            ["snowThickness"] = "015",
+            ["responsibilityAgreement"] = true
+        };
+
+        Assert.Null(ObservationSubmissionDomainValidator.GetError(Request("daily", payload)));
+    }
+
+    [Fact]
+    public void Resolves_legacy_06_utc_radio_field_without_requiring_24_hour_summary_fields()
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["report06UTC"] = "06utc",
+            ["currentDate"] = "2026-12-06",
+            ["minTemp"] = "-05.3",
+            ["maxTemp"] = "25.7",
+            ["precipitation"] = "012.5",
+            ["snowThickness"] = "015",
+            ["responsibilityAgreement"] = true
+        };
+
+        Assert.Null(ObservationSubmissionDomainValidator.GetError(Request("daily", payload)));
+    }
+
+    [Fact]
+    public void Unknown_daily_report_type_keeps_strict_24_hour_requirements()
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["reportType"] = "unknown",
+            ["currentDate"] = "2026-12-06",
+            ["minTemp"] = "-05.3",
+            ["maxTemp"] = "25.7",
+            ["precipitation"] = "012.5",
+            ["snowThickness"] = "015",
+            ["responsibilityAgreement"] = true
+        };
+
+        Assert.Equal(
+            "invalid_observation_payload",
+            ObservationSubmissionDomainValidator.GetError(Request("daily", payload)));
+    }
+
     [Fact]
     public void Rejects_phenomenon_submit_without_boolean_agreement()
     {
