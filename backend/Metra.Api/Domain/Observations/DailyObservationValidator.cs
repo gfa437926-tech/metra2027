@@ -59,7 +59,8 @@ public static class DailyObservationValidator
 
         // A single legacy selection is unambiguous. Multiple selections or no
         // selection use the strict 24-hour rule until the client is corrected.
-        return selectedLegacyFields.Length == 1 && selectedLegacyFields[0] is "06utc" or "18utc"
+        return selectedLegacyFields.Length == 1 &&
+               (selectedLegacyFields[0] is "06utc" or "18utc")
             ? SynopticBulletinRequiredFields
             : RequiredFields;
     }
