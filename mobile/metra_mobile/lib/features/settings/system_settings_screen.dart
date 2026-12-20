@@ -235,15 +235,15 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                   ListTile(
                     leading: Icon(
                       apiOk
-                          ? Icons.cloud_done_outlined
-                          : Icons.cloud_off_outlined,
+                          ? Icons.link_outlined
+                          : Icons.link_off_outlined,
                       color: apiOk
                           ? const Color(0xFF087CF0)
                           : const Color(0xFFB45309),
                     ),
                     title: const Text('اتصال واجهة البرمجة (API)'),
                     subtitle: Text(
-                      apiOk ? 'مُعد عبر METRA_API_BASE_URL (HTTPS فقط)' : 'غير مُعد — مرّر --dart-define=METRA_API_BASE_URL=https://…',
+                      apiOk ? 'عنوان صالح في إعدادات البناء؛ لم يُختبر الاتصال اللحظي بالخادم.' : 'غير مضبوط — مرّر --dart-define=METRA_API_BASE_URL=https://…',
                     ),
                   ),
                   const Divider(height: 1),
