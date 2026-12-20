@@ -164,7 +164,7 @@ if ($CheckOnly) { exit 0 }
 try {
     Add-Type -AssemblyName System.Windows.Forms
     Install-IsolatedPostgres
-    [Windows.Forms.MessageBox]::Show("تم تثبيت PostgreSQL $Version على المنفذ $Port. لم تُنشأ قاعدة METRA أو خدمة API أو حساب المدير الأول بعد.",'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    [Windows.Forms.MessageBox]::Show("اكتملت تهيئة PostgreSQL وقاعدة metra_local ومخططها ودور API المحدود. لم تُثبت خدمة API أو يُنشأ حساب المدير الأول بعد.",'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 } catch {
     Add-Type -AssemblyName System.Windows.Forms
     [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
