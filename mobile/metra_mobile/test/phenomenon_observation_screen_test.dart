@@ -55,7 +55,7 @@ Future<void> _pumpUntil(
     throw TestFailure(
       'Expected phenomenon submission did not reach the network within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
-      'Observed API requests: $_observedApiPaths',
+      'Observed API requests: $_observedApiPaths. '
       'Submission phases: $_submissionPhases',
     );
   }
