@@ -34,6 +34,8 @@ public sealed class WindowsTrialSecretConfigurationTests
         Assert.Contains("Database=metra_local", values["ConnectionStrings:MetraLocal"]);
         Assert.Contains("Username=metra_local_api", values["ConnectionStrings:MetraLocal"]);
         Assert.Contains("Password=runtime-password-generated-by-installer", values["ConnectionStrings:MetraLocal"]);
+        Assert.DoesNotContain("superuser-secret", values["ConnectionStrings:MetraLocal"]);
+        Assert.DoesNotContain("metra_pg_svc", values["ConnectionStrings:MetraLocal"]);
         Assert.Equal("random-signing-key-generated-by-installer-with-at-least-32-bytes",
             values["Authentication:Local:SigningKey"]);
         Assert.Equal("one-time-bootstrap-secret-generated-by-installer",
