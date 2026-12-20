@@ -85,6 +85,48 @@ Official references:
 - EDB Windows installation and administrator requirement: https://www.enterprisedb.com/docs/supported-open-source/postgresql/installing/windows
 - Official EDB Windows download and checksum listing: https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
 
+
+## METRA Connection Manager (independent deployment selection)
+
+The connection manager is a separate, versioned component/configuration layer. It selects the API endpoint and deployment profile; it is not a second database engine, a database proxy, or a way for Flutter to connect directly to PostgreSQL.
+
+### Responsibilities
+
+- Keep the Flutter client independent of the physical PostgreSQL host. Flutter talks only to the configured HTTPS API.
+- Support named deployment profiles such as `This computer (local trial)`, `Private network server`, and `Institution hosted`.
+- Store the active API base URL and non-secret profile metadata in a versioned configuration. Store credentials/tokens only in OS-protected storage and never in the profile JSON.
+- Validate endpoint scheme, hostname, certificate trust, API health/version compatibility, and authentication readiness before switching.
+- Require an authenticated administrator action to change a deployed endpoint. Do not allow a remote server to silently redirect the client to another host.
+- Keep local and institution profiles separate. Switching profiles must not copy, merge, migrate, or delete PostgreSQL data.
+- Provide a clear connection status and a safe recovery path when the selected endpoint is unavailable. Fail closed rather than silently switching to another database.
+- Permit endpoint changes through configuration/update without rebuilding or reinstalling the Flutter app, provided the new server implements the same supported API contract and version compatibility.
+- Preserve audit identity and permissions on the server. A client-side profile selection must never grant authority.
+
+### Phone-to-Windows trial network mode
+
+For the first real phone acceptance test, PostgreSQL and the .NET API run on the Windows computer, while the Android app connects over a trusted private network.
+
+- PostgreSQL remains bound to loopback on Windows. Do not expose TCP 5432 to the LAN or internet.
+- The API may listen on a selected private LAN interface only after an explicit administrator action in the Windows connection manager.
+- The Windows firewall rule must be limited to the chosen private network profile and required API port; never create a public-network rule.
+- Require HTTPS with a certificate trusted by the phone. Do not use cleartext HTTP for LAN traffic; the existing Android loopback-only debug exception is not a LAN transport policy.
+- Pair the phone with the Windows trial through a short-lived, one-time pairing code or QR payload. The pairing secret must expire, be single-use, and be bound to the intended trial server.
+- Do not put database passwords, PostgreSQL superuser credentials, or API signing keys in the QR code, Android app, or phone configuration.
+- Revoke paired devices from the Windows administrator interface. Record pairing and revocation events in the server audit trail.
+- Verify that the API enforces account, station, role, and operation permissions exactly as in desktop mode.
+- Provide a visible warning that the Windows computer must remain powered on and the API service running while the phone uses the local trial.
+
+### Acceptance tests for the connection manager
+
+- [ ] Switch between two test API endpoints without reinstalling the client.
+- [ ] Reject invalid schemes, untrusted certificates, incompatible API versions, and malformed endpoints.
+- [ ] Confirm profile switching does not move or alter database contents.
+- [ ] Confirm an unavailable endpoint does not trigger an automatic fallback.
+- [ ] Pair and revoke an Android test device using expiring one-time credentials.
+- [ ] Confirm the Windows firewall exposes only the API port on a private profile and never PostgreSQL 5432.
+- [ ] Confirm LAN traffic is HTTPS and no reusable secret is present in QR data, logs, or client files.
+- [ ] Confirm server-side authorization and audit behavior is unchanged after profile switching.
+
 ## Required implementation gates
 
 - [ ] Confirm Flutter Windows desktop platform support and add the Windows runner intentionally; do not overwrite existing project content.
