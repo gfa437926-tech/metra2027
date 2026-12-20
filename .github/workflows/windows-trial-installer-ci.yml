@@ -73,6 +73,18 @@ jobs:
             throw "psql outputs must be compared without calling instance methods on possibly empty output."
           }
 
+          $baseline = Get-Content "database/local/002_core_baseline.sql" -Raw
+          $baselineVerifier = Get-Content "database/local/003_verify_operational_baseline.sql" -Raw
+          $runtimeRole = Get-Content "scripts/local-postgres/setup-runtime-role.ps1" -Raw
+          if ($baseline -notmatch 'CREATE OR REPLACE FUNCTION public\.decide_station_catalogue_review' -or
+              $baseline -notmatch 'SECURITY DEFINER' -or
+              $baseline -notmatch 'metra_user_has_station_owner_authority_permission' -or
+              $baseline -notmatch 'INSERT INTO public\.station_audit_log' -or
+              $baseline -notmatch 'REVOKE ALL ON FUNCTION public\.decide_station_catalogue_review' -or
+              $runtimeRole -notmatch 'GRANT EXECUTE ON FUNCTION public\.decide_station_catalogue_review' -or
+              $baselineVerifier -notmatch 'to_regprocedure\(''public\.decide_station_catalogue_review') {
+            throw "The local station review function must enforce existing scoped permission checks, append audit, and be granted only to the runtime API role."
+          }
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
@@ -442,6 +454,6 @@ jobs:
             $admin = $null
           }
           if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
-            throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
+            throw ("Local setup status mismatch: " + (ConvertTo-Json -InputObject $setup -Compress))
           }
           Write-Output 'Clean Windows installation passed: PostgreSQL, schema, restricted API role, API service, health endpoint, and fail-closed first-run status.'
