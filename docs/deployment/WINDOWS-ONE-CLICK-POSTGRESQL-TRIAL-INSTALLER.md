@@ -23,7 +23,7 @@ The bootstrap intentionally does not apply Supabase-era migrations 003–029, do
 
 ## Remaining implementation gates
 
-The API project now includes the .NET Windows Services hosting integration and binds local-mode Kestrel to `127.0.0.1:5000`. It is not yet registered/installed as a Windows service and cannot currently read the PostgreSQL DPAPI vault. The API's local mode also requires a signing key, a bootstrap password, and the GUID of an already-active account. The current setup-status endpoint reports `canCreateAdministrator=false`; there is no approved first-administrator policy for global, authority, and station scope. Do not invent a global superadministrator, fake authority, or station assignment.
+The API project now includes the .NET Windows Services hosting integration and binds local-mode Kestrel to `127.0.0.1:5000`. It is not yet registered/installed as a Windows service. The API source now loads the version-2 DPAPI vault in Windows local mode and builds its loopback PostgreSQL connection string in memory; actual service-identity vault access still needs the service registration/ACL acceptance test. The API's local mode also requires a signing key, a bootstrap password, and the GUID of an already-active account. The current setup-status endpoint reports `canCreateAdministrator=false`; there is no approved first-administrator policy for global, authority, and station scope. Do not invent a global superadministrator, fake authority, or station assignment.
 
 See `docs/deployment/WINDOWS-API-SERVICE-IMPLEMENTATION-GATE.md` for the inspected runtime requirements and safe implementation sequence.
 
