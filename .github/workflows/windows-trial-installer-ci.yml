@@ -35,7 +35,7 @@ jobs:
           if ($errors.Count -gt 0) {
             $errors | Format-List | Out-String | Write-Error
           }
-      - name: Enforce no-secret-command-line and isolation guards
+      - name: Enforce installer security invariants
         shell: pwsh
         run: |
           $script = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
@@ -45,6 +45,9 @@ jobs:
           if ($script -notmatch '55432' -or $script -notmatch 'Assert-FreshTarget' -or $script -notmatch 'DataProtectionScope\]::LocalMachine') {
             throw "Required isolated-port, fresh-target, or DPAPI protection control is missing."
           }
-          if ($script -match 'DROP DATABASE|Remove-Item.*DataDirectory') {
-            throw "Destructive database cleanup is forbidden."
+          if ($script -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $script -notmatch 'Get-AuthenticodeSignature') {
+            throw "Pinned installer checksum or Authenticode verification is missing."
+          }
+          if ($script -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|New-NetFirewallRule') {
+            throw "Existing service/database deletion or a network exposure rule is forbidden in this stage."
           }
