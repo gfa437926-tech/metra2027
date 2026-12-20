@@ -86,46 +86,50 @@ Official references:
 - Official EDB Windows download and checksum listing: https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
 
 
-## METRA Connection Manager (independent deployment selection)
+## METRA Connection Manager (existing read-only service and remaining scope)
 
-The connection manager is a separate, versioned component/configuration layer. It selects the API endpoint and deployment profile; it is not a second database engine, a database proxy, or a way for Flutter to connect directly to PostgreSQL.
+The repository already contains two separately deployable .NET 10 services:
+- `backend/Metra.ConnectionManager`: lists pre-provisioned target aliases, validates a PostgreSQL connection from the manager host, and requests a read-only validation probe from the API-host agent.
+- `backend/Metra.ApiHostAgent`: validates the database connection already configured on the API host.
 
-### Responsibilities
+These are real executable project slices, not merely a proposal. They are deliberately read-only today. They do **not** apply a target, change the active METRA API connection, create/rotate secrets, run migrations, perform cutover/rollback, or provision a Windows service. Their README files describe direct .NET deployment under an operating-system service manager. The current manager uses protected process environment variables for token/connection-string references; a production installer still needs OS-protected secret provisioning and service ACLs.
 
-- Keep the Flutter client independent of the physical PostgreSQL host. Flutter talks only to the configured HTTPS API.
-- Support named deployment profiles such as `This computer (local trial)`, `Private network server`, and `Institution hosted`.
-- Store the active API base URL and non-secret profile metadata in a versioned configuration. Store credentials/tokens only in OS-protected storage and never in the profile JSON.
-- Validate endpoint scheme, hostname, certificate trust, API health/version compatibility, and authentication readiness before switching.
-- Require an authenticated administrator action to change a deployed endpoint. Do not allow a remote server to silently redirect the client to another host.
-- Keep local and institution profiles separate. Switching profiles must not copy, merge, migrate, or delete PostgreSQL data.
-- Provide a clear connection status and a safe recovery path when the selected endpoint is unavailable. Fail closed rather than silently switching to another database.
-- Permit endpoint changes through configuration/update without rebuilding or reinstalling the Flutter app, provided the new server implements the same supported API contract and version compatibility.
-- Preserve audit identity and permissions on the server. A client-side profile selection must never grant authority.
+### Existing security behavior
+- Target IDs and connection-string environment-variable names come from trusted server configuration. Clients cannot submit arbitrary hosts or connection strings.
+- Administrative endpoints require a bearer token of at least 32 characters.
+- Non-loopback PostgreSQL targets require `SSL Mode=VerifyFull`.
+- Responses suppress connection strings, usernames, hostnames, and raw provider errors.
+- The API-host agent probes the API host's already-configured database and does not change it.
 
-### Phone-to-Windows trial network mode
+### Remaining Connection Manager implementation
+- Add a durable, authenticated operator identity and role/approval model; the current shared bearer token is not a complete institutional admin identity system.
+- Integrate Windows DPAPI or an approved host secret manager instead of relying on manually provisioned process environment variables.
+- Add a narrowly scoped deployment adapter that can apply only approved secret references and restart the API; never expose arbitrary shell execution.
+- Implement staged target selection, explicit approval, audit records, health verification, and rollback to the last known-good API configuration. No cutover is currently implemented.
+- Keep the active API origin stable for Flutter when only the PostgreSQL host changes. The Flutter client must never receive database credentials.
+- Package and supervise the manager and API-host agent as Windows services for the desktop trial, with restricted local administrative access.
 
-For the first real phone acceptance test, PostgreSQL and the .NET API run on the Windows computer, while the Android app connects over a trusted private network.
+### Phone-to-Windows trial network mode (not yet implemented)
+For the first real phone acceptance test, PostgreSQL and the .NET API should run on Windows while Android connects over a trusted private network.
 
-- PostgreSQL remains bound to loopback on Windows. Do not expose TCP 5432 to the LAN or internet.
-- The API may listen on a selected private LAN interface only after an explicit administrator action in the Windows connection manager.
-- The Windows firewall rule must be limited to the chosen private network profile and required API port; never create a public-network rule.
-- Require HTTPS with a certificate trusted by the phone. Do not use cleartext HTTP for LAN traffic; the existing Android loopback-only debug exception is not a LAN transport policy.
-- Pair the phone with the Windows trial through a short-lived, one-time pairing code or QR payload. The pairing secret must expire, be single-use, and be bound to the intended trial server.
-- Do not put database passwords, PostgreSQL superuser credentials, or API signing keys in the QR code, Android app, or phone configuration.
-- Revoke paired devices from the Windows administrator interface. Record pairing and revocation events in the server audit trail.
-- Verify that the API enforces account, station, role, and operation permissions exactly as in desktop mode.
-- Provide a visible warning that the Windows computer must remain powered on and the API service running while the phone uses the local trial.
+- PostgreSQL stays bound to loopback on Windows; never expose TCP 5432 to LAN or internet.
+- Only the API may listen on a selected private LAN interface after explicit administrator action.
+- Restrict the Windows firewall rule to the selected private network profile and API port; never create a public-network rule.
+- Require HTTPS with a certificate trusted by the phone. The Android loopback-only debug HTTP exception is not a LAN transport policy.
+- Add short-lived, single-use device pairing and revocation before accepting phone connections.
+- Never put database passwords, PostgreSQL superuser credentials, or API signing keys in QR data, the Android app, or phone configuration.
+- Display that the Windows computer must remain powered on and the API service running.
+- Verify server-side account, station, role, and operation permissions and audit behavior remain unchanged.
 
-### Acceptance tests for the connection manager
-
-- [ ] Switch between two test API endpoints without reinstalling the client.
+### Acceptance tests still required
+- [ ] Switch between approved API/database deployment profiles without reinstalling Flutter, only after implementing and approving the deployment adapter.
 - [ ] Reject invalid schemes, untrusted certificates, incompatible API versions, and malformed endpoints.
-- [ ] Confirm profile switching does not move or alter database contents.
-- [ ] Confirm an unavailable endpoint does not trigger an automatic fallback.
+- [ ] Confirm profile changes do not copy, merge, migrate, or delete database contents.
+- [ ] Confirm an unavailable endpoint never triggers automatic fallback.
 - [ ] Pair and revoke an Android test device using expiring one-time credentials.
-- [ ] Confirm the Windows firewall exposes only the API port on a private profile and never PostgreSQL 5432.
+- [ ] Confirm Windows firewall exposes only the API port on a private profile and never PostgreSQL 5432.
 - [ ] Confirm LAN traffic is HTTPS and no reusable secret is present in QR data, logs, or client files.
-- [ ] Confirm server-side authorization and audit behavior is unchanged after profile switching.
+- [ ] Confirm server-side authorization and audit behavior is unchanged after a connection change.
 
 ## Required implementation gates
 
