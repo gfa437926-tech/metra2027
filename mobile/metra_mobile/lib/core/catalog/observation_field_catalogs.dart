@@ -790,6 +790,8 @@ class ObservationFieldCatalogs {
       id: 'failureDescription',
       label: 'وصف عطل الجهاز',
       kind: MetraFieldKind.multiline,
+      minLength: 10,
+      maxLength: 1000,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل جهاز']),
     MetraObservationField(
@@ -840,6 +842,7 @@ class ObservationFieldCatalogs {
       id: 'manualMeasurementDescription',
       label: 'وصف مشكلة القياس اليدوي',
       kind: MetraFieldKind.multiline,
+      minLength: 10,
       visibleWhenField: 'reportMode',
       visibleWhenValues: ['بلاغ عطل قياس يدوي']),
     MetraObservationField(
