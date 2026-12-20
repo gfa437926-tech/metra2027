@@ -34,6 +34,13 @@ class ObservationSubmissionIdentityStore {
 
   MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
+
+  /// Test-only observer for locating waits in the durable identity transaction.
+  static void Function(String phase)? phaseObserverForTesting;
+
+  static void _tracePhase(String phase) {
+    phaseObserverForTesting?.call(phase);
+  }
   Future<void>? _loadFuture;
   bool _trusted = true;
 
@@ -50,14 +57,19 @@ class ObservationSubmissionIdentityStore {
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
+    _tracePhase('identity-queue:wait');
     final previous = _globalTail;
     final release = Completer<void>();
     _globalTail = release.future;
     await previous;
+    _tracePhase('identity-queue:acquired');
     try {
-      return await action();
+      final result = await action();
+      _tracePhase('identity-queue:action-done');
+      return result;
     } finally {
       release.complete();
+      _tracePhase('identity-queue:released');
     }
   }
 
@@ -65,7 +77,9 @@ class ObservationSubmissionIdentityStore {
     if (_loadFuture != null) return _loadFuture!;
     final future = () async {
       try {
+        _tracePhase('identity-read:start');
         final raw = await _secureStore.read(key: _storageKey);
+        _tracePhase('identity-read:done');
         if (raw == null || raw.isEmpty) return;
         final decoded = jsonDecode(raw);
         if (decoded is! Map) {
@@ -190,7 +204,9 @@ class ObservationSubmissionIdentityStore {
           'idempotencyKey': created.idempotencyKey,
           'observedAt': created.observedAt.toIso8601String(),
         };
+        _tracePhase('identity-write:start');
         await _secureStore.write(key: _storageKey, value: jsonEncode(next));
+        _tracePhase('identity-write:done');
         _entries[entryKey] = created;
         return created;
       });
