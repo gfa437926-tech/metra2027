@@ -60,7 +60,7 @@ jobs:
               $initializer -notmatch 'database\\local\\003_verify_operational_baseline.sql') {
             throw "Fresh trial schema initialization sequence is incomplete."
           }
-          if ($initializer -notmatch 'metra_local already exists' -or $initializer -notmatch 'ALTER ROLE \$RuntimeRole WITH PASSWORD' -or $initializer -notmatch "\$RuntimeRole = 'metra_local_api'") {
+          if ($initializer -notmatch 'metra_local already exists' -or $initializer -notmatch 'ALTER ROLE \$RuntimeRole WITH PASSWORD' -or $initializer -notmatch '\$RuntimeRole = ''metra_local_api''') {
             throw "Existing database refusal or restricted runtime-role password provisioning is missing."
           }
           if (($installer + $initializer) -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|Remove-Item.*DataDirectory|New-NetFirewallRule') {
