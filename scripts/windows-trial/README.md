@@ -1,0 +1,40 @@
+# METRA Windows PostgreSQL trial bootstrap (stage 1)
+
+This is the first executable Windows setup slice. It installs a new, isolated PostgreSQL 17.12 x64 instance without Docker and without modifying any existing PostgreSQL installation.
+
+## What it does
+
+- Requires 64-bit Windows and administrator approval (UAC).
+- Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
+- Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.
+- Verifies the downloaded file against the EDB SHA-256 value and requires a valid Authenticode signature whose signer is EnterpriseDB Corporation.
+- Installs only the PostgreSQL server and command-line tools. It disables pgAdmin and StackBuilder.
+- Uses a dedicated service name, service account, data directory, and loopback-only port 55432.
+- Generates random PostgreSQL-superuser and Windows-service passwords. They are never placed in process command-line arguments.
+- Uses a short-lived ACL-restricted EDB option file, then deletes the temporary installer and option file.
+- Stores generated secrets encrypted with Windows DPAPI (LocalMachine) under %ProgramData%\METRA\Trial, with a restrictive ACL.
+- Writes a non-secret installation manifest that explicitly marks database creation, API installation, and first-administrator provisioning as incomplete.
+
+## What it does not do yet
+
+This stage does not create metra_local, apply the local schema, create the restricted API role, install the .NET API as a Windows service, provision the first administrator, or install the Flutter desktop client. It must not be described as the complete METRA installer.
+
+This is deliberate. The current local authentication implementation only accepts one preconfigured bootstrap identity and requires that identity to already exist as an active account. The read-only setup status endpoint currently reports canCreateAdministrator=false. The repository's current runtime-role script also assumes the full schema already exists and prompts interactively for the role password. The next installer stage must replace that interactive path with a reviewed, fresh-database-only bootstrap and must not reuse or modify an existing database.
+
+## Launching
+
+The script is intended to be packaged into a signed graphical installer. It is not yet a signed end-user executable. Do not weaken PowerShell execution policy to run it. Until the signed package exists, this source is for review and CI syntax validation only.
+
+## Security and recovery
+
+- No PostgreSQL cluster is stopped, upgraded, reused, or deleted.
+- PostgreSQL uses port 55432 to isolate the trial.
+- No firewall rule opens PostgreSQL to LAN or the internet.
+- The installer never displays generated database/service passwords.
+- A failed EDB installation is not automatically uninstalled; partial files are left for administrator review rather than destructively cleaned.
+- Uninstalling METRA must not delete the PostgreSQL data directory or encrypted secrets automatically.
+- The current API service cannot yet read the DPAPI secret file. A dedicated Windows service host and ACL integration are required before the API can use it.
+
+## Version and integrity source
+
+EDB lists PostgreSQL 17.12 as a current Windows x64 installer version. Its documented installer supports unattended mode and option files; the installer arguments contain only the option-file path, not the generated passwords. The bootstrap downloads the matching .sha256 file at runtime and independently checks the Authenticode publisher before execution.
