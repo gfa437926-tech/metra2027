@@ -28,7 +28,8 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: AccountHubScreen(
-            userEmail: 'local account',
+            userEmail: null,
+            userId: 'local-bootstrap-account-id',
             localAuthMode: true,
           ),
         ),
@@ -36,6 +37,8 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text('معرّف الحساب (UUID)'), findsOneWidget);
+    expect(find.text('local-bootstrap-account-id'), findsOneWidget);
     expect(
       find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم الآمنة'),
       findsOneWidget,
