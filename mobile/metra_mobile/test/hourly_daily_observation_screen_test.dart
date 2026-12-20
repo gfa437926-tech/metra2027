@@ -69,8 +69,18 @@ Future<void> _pumpUntil(
     elapsed += interval;
   }
   if (!completed) {
+    final validationMessages = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.contains('مطلوب') ||
+            value.startsWith('أدخل') ||
+            value.contains('يجب') ||
+            value.contains('الحد الأدنى') ||
+            value.contains('الحد الأقصى'))
+        .toList(growable: false);
     throw TestFailure(
-      'Expected asynchronous observation request did not complete within $timeout',
+      'Expected asynchronous observation request did not complete within $timeout. '
+      'Visible local validation messages: $validationMessages',
     );
   }
   if (failure != null) {
@@ -218,7 +228,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
-    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('درجة الحرارة الصغرى'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
     expect(networkCalls, 0);
     await tester.tap(find.text('إغلاق'));
