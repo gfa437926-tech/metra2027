@@ -47,13 +47,11 @@ void main() {
     expect(LocalNotificationStore.instance.activeAccountKey, 'account-b');
   });
 
-  testWidgets('configuration screen explains missing secure environment values', (tester) async {
+  testWidgets('configuration screen explains missing PostgreSQL auth configuration', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
-    expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
-    expect(find.textContaining('لا تُدخل مفاتيح Supabase'), findsOneWidget);
-    expect(find.textContaining('METRA_SUPABASE_URL'), findsNothing);
-    expect(find.textContaining('service_role'), findsNothing);
+    expect(find.textContaining('مزود مصادقة PostgreSQL البعيد غير مهيأ'), findsOneWidget);
+    expect(find.textContaining('بيانات اعتماد قاعدة البيانات'), findsOneWidget);
   });
 
   testWidgets('station directory displays classic and automatic records together', (tester) async {
@@ -112,12 +110,17 @@ void main() {
     expect(selected, '22222222-2222-4222-8222-222222222222');
     api.close();
   });
-  testWidgets('login exposes password recovery and validates email before request', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: MetraLoginScreen()));
-    expect(find.text('نسيت كلمة المرور؟'), findsOneWidget);
-    await tester.tap(find.text('نسيت كلمة المرور؟'));
-    await tester.pump();
-    expect(find.text('أدخل البريد الإلكتروني أولاً لاستلام رابط الاستعادة.'), findsOneWidget);
+  testWidgets('local login remains locked until PostgreSQL server authorizes the account', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: MetraLoginScreen(
+        onLocalSignIn: null,
+        localSetupStatusMessage: 'تهيئة خادم PostgreSQL غير جاهزة.',
+      ),
+    ));
+    expect(find.text('نسيت كلمة المرور؟'), findsNothing);
+    expect(find.text('البريد الإلكتروني'), findsNothing);
+    expect(find.text('تسجيل الدخول'), findsNothing);
+    expect(find.text('تهيئة خادم PostgreSQL غير جاهزة.'), findsOneWidget);
   });
 
 
