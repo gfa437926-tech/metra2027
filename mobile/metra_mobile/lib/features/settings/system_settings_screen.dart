@@ -17,9 +17,11 @@ class SystemSettingsScreen extends StatefulWidget {
     required this.userEmail,
     required this.onSignOut,
     this.api,
+    this.userId,
   });
 
   final String? userEmail;
+  final String? userId;
   final Future<void> Function()? onSignOut;
   final MetraApiClient? api;
 
@@ -78,6 +80,18 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final apiOk = ApiConfig.isConfigured;
+    final email = widget.userEmail?.trim();
+    final accountId = widget.userId?.trim();
+    final identityLabel = email != null && email.isNotEmpty
+        ? 'البريد الإلكتروني'
+        : accountId != null && accountId.isNotEmpty
+            ? 'معرّف الحساب (UUID)'
+            : 'الحساب الحالي';
+    final identityValue = email != null && email.isNotEmpty
+        ? email
+        : accountId != null && accountId.isNotEmpty
+            ? accountId
+            : 'بيانات الحساب غير متاحة';
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -103,8 +117,8 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               elevation: 0,
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                title: const Text('الحساب الحالي'),
-                subtitle: Text(widget.userEmail ?? 'بيانات الحساب غير متاحة'),
+                title: Text(identityLabel),
+                subtitle: SelectableText(identityValue),
               ),
             ),
             const SizedBox(height: 12),
@@ -149,6 +163,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                             appBar: AppBar(title: const Text('الحساب الشخصي')),
                             body: AccountHubScreen(
                               userEmail: widget.userEmail,
+                              userId: widget.userId,
                               api: widget.api,
                               onOpenNotifications: () {
                                 Navigator.of(context).push(
