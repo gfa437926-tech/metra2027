@@ -25,15 +25,19 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 
 `Initialize-MetraTrialDatabase.ps1` is called automatically by the PostgreSQL bootstrap after the isolated service accepts connections. It refuses to continue if `metra_local` already exists, applies the checked-in local SQL files in a fixed order, creates the restricted `metra_local_api` login, assigns its generated password from the API-only protected secret vault by streaming the password-bearing SQL through the `psql` process standard input (not a file or process argument), and runs the repository's operational schema verification. It intentionally does not apply `database/migrations/003-029`: those are Supabase-era migrations and are not part of the local baseline. It also does not run the transactional smoke fixture as persistent data.
 
-## What it does not do yet
+## Verified Windows installation status
 
-The PostgreSQL/database bootstrap and API service registration source are implemented. A Windows CI job now runs API tests, publishes a self-contained Windows x64 API payload, and uploads a trial package artifact. A clean-machine run is still required to verify service registration, service-SID ACLs, DPAPI decryption, and health checks. The first administrator is not provisioned, and the Flutter desktop client is not packaged. This must not be described as the complete METRA installer.
+The clean-machine Windows end-to-end job passed on commit `b0da180383c91eebeeea86e97e9f633dd8944e1b` in [GitHub Actions run 50655697378](https://github.com/gfa437926-tech/metra2027/actions/runs/50655697378). The passing job executed the isolated PostgreSQL installation, fresh `metra_local` initialization, restricted runtime-role setup, API Windows-service registration, and local health/setup checks on a disposable Windows runner. This is genuine CI clean-machine evidence, not a test on the end user's PC.
+
+The Client CI Windows desktop build also succeeded and uploaded the unified `metra-windows-desktop-postgresql-trial-unsigned` artifact in [run 50655697389](https://github.com/gfa437926-tech/metra2027/actions/runs/50655697389). The overall Client CI run was later cancelled because the Android validation jobs did not complete successfully. The combined desktop artifact remains unsigned and is not a production release.
+
+The first METRA administrator is still not provisioned. The setup status endpoint continues to return `canCreateAdministrator=false`, so sign-in and operational permissions remain unavailable until an approved, authority-scoped first-administrator workflow is implemented and verified. This must not be described as the complete METRA production installer.
 
 This is deliberate. The current local authentication implementation only accepts one preconfigured bootstrap identity and requires that identity to already exist as an active account. The read-only setup status endpoint currently reports canCreateAdministrator=false. The repository's current runtime-role script also assumes the full schema already exists and prompts interactively for the role password. The new installer path extracts only the reviewed grant SQL from that script and replaces its interactive `\\password` prompt with a generated password streamed to `psql` standard input; the password is not written to a temporary SQL file or process arguments. The older developer script remains interactive; it has not been changed. The installer refuses an existing `metra_local` database and does not apply the Supabase-era migrations.
 
 ## Launching
 
-The script is intended to be packaged into a signed graphical installer. It is not yet a signed end-user executable. Do not weaken PowerShell execution policy to run it. Until the signed package exists, this source is for review and CI syntax validation only.
+The current CI artifact is a combined unsigned Windows desktop/PostgreSQL/API trial bundle. It includes `Install-METRA-2027.cmd`, the Flutter desktop release output, the self-contained .NET API payload, and the PostgreSQL/bootstrap dependencies. It is suitable only for controlled technical evaluation by an administrator; it is not a signed end-user installer or production release. Do not weaken PowerShell execution policy to run it.
 
 ## Security and recovery
 
@@ -43,7 +47,7 @@ The script is intended to be packaged into a signed graphical installer. It is n
 - The installer never displays generated database/service passwords.
 - A failed EDB installation is not automatically uninstalled; partial files are left for administrator review rather than destructively cleaned.
 - Uninstalling METRA must not delete the PostgreSQL data directory or encrypted secrets automatically.
-- The API vault reader and service-registration script are implemented. Actual service use still requires a successful clean Windows service-start acceptance test against the CI-published payload. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
+- The API vault reader and service-registration script passed the clean Windows CI end-to-end job on run 50655697378. This proves the workflow on the disposable CI runner; acceptance on supported customer hardware remains separate. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
 
 ## Version and integrity source
 
