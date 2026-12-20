@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "scripts/windows-trial/**"
       - "backend/**"
       - "database/migrations/**"
       - "database/tests/**"
