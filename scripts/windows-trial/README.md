@@ -11,10 +11,10 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - Verifies the downloaded file against the EDB SHA-256 value and requires a valid Authenticode signature whose signer is EnterpriseDB Corporation.
 - Installs only the PostgreSQL server and command-line tools. It disables pgAdmin and StackBuilder.
 - Uses a dedicated service name, service account, data directory, and loopback-only port 55432.
-- Generates random PostgreSQL-superuser and Windows-service passwords. They are never placed in process command-line arguments.
+- Generates independent random PostgreSQL-superuser, Windows-service, and restricted API-role passwords. They are never placed in process command-line arguments.
 - Uses a short-lived ACL-restricted EDB option file, then deletes the temporary installer and option file.
 - Stores generated secrets encrypted with Windows DPAPI (LocalMachine) under %ProgramData%\METRA\Trial, with a restrictive ACL.
-- Writes a non-secret installation manifest that explicitly marks database creation, API installation, and first-administrator provisioning as incomplete.
+- Writes a non-secret installation manifest. Database/schema/runtime-role flags are marked complete only after verification; API installation and first-administrator provisioning remain incomplete.
 
 ## Database initialization stage
 
@@ -22,9 +22,9 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 
 ## What it does not do yet
 
-This stage does not create metra_local, apply the local schema, create the restricted API role, install the .NET API as a Windows service, provision the first administrator, or install the Flutter desktop client. It must not be described as the complete METRA installer.
+The PostgreSQL and database bootstrap stages now create `metra_local`, apply the local schema and reviewed local seeds/workflow SQL, provision the restricted API role, and verify the baseline. They do not yet install the .NET API as a Windows service, provision the first administrator, or install the Flutter desktop client. This must not be described as the complete METRA installer.
 
-This is deliberate. The current local authentication implementation only accepts one preconfigured bootstrap identity and requires that identity to already exist as an active account. The read-only setup status endpoint currently reports canCreateAdministrator=false. The repository's current runtime-role script also assumes the full schema already exists and prompts interactively for the role password. The next installer stage must replace that interactive path with a reviewed, fresh-database-only bootstrap and must not reuse or modify an existing database.
+This is deliberate. The current local authentication implementation only accepts one preconfigured bootstrap identity and requires that identity to already exist as an active account. The read-only setup status endpoint currently reports canCreateAdministrator=false. The repository's current runtime-role script also assumes the full schema already exists and prompts interactively for the role password. The new installer path extracts only the reviewed grant SQL from that script and replaces its interactive `\\password` prompt with a generated password in a short-lived ACL-protected SQL file. The older developer script remains interactive; it has not been changed. The installer refuses an existing `metra_local` database and does not apply the Supabase-era migrations.
 
 ## Launching
 
