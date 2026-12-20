@@ -88,6 +88,11 @@ jobs:
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner with approved application ID
         run: flutter create --platforms=android --org org.metra2027 --project-name mobile .
+      - name: Require explicit Android Release signing configuration
+        run: python3 tool/configure_android_release_signing.py android/app/build.gradle.kts
+      - name: Create disposable CI-only Android signing identity
+        shell: bash
+        run: bash tool/create_ci_android_signing_identity.sh
       - name: Verify Android application ID
         run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
@@ -108,7 +113,7 @@ jobs:
           EOF
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
-      - name: Build modern Android API 24+ release smoke APK (template signing only)
+      - name: Build modern Android API 24+ release smoke APK (temporary CI signing only)
         timeout-minutes: 25
         run: |
           set -e
@@ -182,6 +187,11 @@ jobs:
           python3 tool/check_bundled_runtime_dependencies.py
       - name: Generate Android runner
         run: flutter create --platforms=android --org org.metra2027 --project-name mobile .
+      - name: Require explicit Android Release signing configuration
+        run: python3 tool/configure_android_release_signing.py android/app/build.gradle.kts
+      - name: Create disposable CI-only Android signing identity
+        shell: bash
+        run: bash tool/create_ci_android_signing_identity.sh
       - name: Enforce app and plugin minSdk 21
         run: python3 tool/check_android_api21_compatibility.py .
       - name: Harden Android manifest storage backup policy
