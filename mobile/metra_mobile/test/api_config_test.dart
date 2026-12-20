@@ -1,8 +1,67 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/api_config.dart';
 
 void main() {
   group('METRA API origin configuration', () {
+    test('allows local mode in release only for native Windows desktop', () {
+      expect(
+        ApiConfig.supportsLocalMode(
+          mode: 'local',
+          releaseBuild: true,
+          isWeb: false,
+          platform: TargetPlatform.windows,
+        ),
+        isTrue,
+      );
+      for (final platform in [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+        TargetPlatform.linux,
+      ]) {
+        expect(
+          ApiConfig.supportsLocalMode(
+            mode: 'local',
+            releaseBuild: true,
+            isWeb: false,
+            platform: platform,
+          ),
+          isFalse,
+          reason: '$platform release must not accept local HTTP',
+        );
+      }
+      expect(
+        ApiConfig.supportsLocalMode(
+          mode: 'local',
+          releaseBuild: true,
+          isWeb: true,
+          platform: TargetPlatform.windows,
+        ),
+        isFalse,
+      );
+    });
+
+    test('allows loopback local mode in non-release native development', () {
+      expect(
+        ApiConfig.supportsLocalMode(
+          mode: 'local',
+          releaseBuild: false,
+          isWeb: false,
+          platform: TargetPlatform.android,
+        ),
+        isTrue,
+      );
+      expect(
+        ApiConfig.supportsLocalMode(
+          mode: 'supabase',
+          releaseBuild: false,
+          isWeb: false,
+          platform: TargetPlatform.windows,
+        ),
+        isFalse,
+      );
+    });
     test('defaults to PostgreSQL local mode unless a provider is explicitly selected', () {
       expect(ApiConfig.backendMode, 'local');
       expect(ApiConfig.isLocalMode, isTrue);

@@ -12,8 +12,27 @@ class ApiConfig {
   static const String backendMode =
       String.fromEnvironment('METRA_BACKEND_MODE', defaultValue: 'local');
 
-  /// Local mode is deliberately unavailable in release builds.
-  static bool get isLocalMode => backendMode == 'local' && !kReleaseMode;
+  /// Local HTTP is allowed only for native clients. Release builds may use it
+  /// solely on Windows desktop, where the trial API is installed as a
+  /// loopback-only Windows service. Android/iOS/Web release builds stay HTTPS-only.
+  static bool get isLocalMode => supportsLocalMode(
+        mode: backendMode,
+        releaseBuild: kReleaseMode,
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      );
+
+  /// Centralizes the local-mode boundary so release-target policy is testable.
+  static bool supportsLocalMode({
+    required String mode,
+    required bool releaseBuild,
+    required bool isWeb,
+    required TargetPlatform platform,
+  }) {
+    if (mode != 'local' || isWeb) return false;
+    if (!releaseBuild) return true;
+    return platform == TargetPlatform.windows;
+  }
 
   static bool get isConfigured =>
       isValidUrl(baseUrl, allowLocalHttp: isLocalMode);
