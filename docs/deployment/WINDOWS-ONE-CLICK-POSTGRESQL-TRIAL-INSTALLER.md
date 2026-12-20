@@ -133,26 +133,28 @@ For the first real phone acceptance test, PostgreSQL and the .NET API should run
 
 ## Implemented first Windows bootstrap slice (PostgreSQL only)
 
-Added `scripts/windows-trial/Install-MetraPostgresTrial.ps1` and its Windows CI syntax/security checks.
+Added `scripts/windows-trial/Install-MetraPostgresTrial.ps1`, `scripts/windows-trial/Initialize-MetraTrialDatabase.ps1`, and Windows CI syntax/security checks.
 
 This source currently:
 - Pins EDB PostgreSQL 17.12 x64 and its reviewed SHA-256, then requires the live EDB `.sha256` endpoint to match that pin before downloading/running the installer.
 - Requires a valid EnterpriseDB Corporation Authenticode signature.
 - Refuses existing PostgreSQL Windows services/installation registry entries, occupied trial port, existing target data paths, or an existing dedicated service account. It never stops, upgrades, reuses, or deletes an existing cluster.
 - Installs a new instance using a dedicated service name/account, data directory, and loopback port 55432. It does not add a firewall rule or expose PostgreSQL to LAN.
-- Generates superuser and service-account passwords and puts them only in a short-lived ACL-restricted EDB option file, never process command-line arguments.
-- Stores the recovery secrets encrypted with Windows DPAPI LocalMachine and restrictive ACLs before invoking EDB, so an interrupted install does not strand a partially created cluster with an unknown password.
-- Writes a non-secret state manifest.
+- Generates independent superuser, Windows service-account, and restricted API-role passwords and places the EDB credentials only in a short-lived ACL-restricted option file, never process command-line arguments.
+- Stores recovery secrets encrypted with Windows DPAPI LocalMachine and restrictive ACLs before invoking EDB, so an interrupted install does not strand a partially created cluster with unknown credentials.
+- After PostgreSQL readiness, refuses an existing `metra_local` database, creates the fresh database, applies only the local core baseline, schema verification, reviewed role catalogue and permission seeds, and local registration workflow. It does not apply Supabase-era migrations 003–029.
+- Reuses the reviewed runtime-role grants but streams the generated password-bearing SQL to `psql` standard input; it does not write that password to a temporary SQL file or command-line argument. It verifies the local operational baseline and that `metra_local_api` is a non-superuser login without database/role creation privileges.
+- Writes a non-secret state manifest that records database/schema/runtime-role completion only after successful verification.
 
-This is an implementation slice, not the completed METRA installer. It does not yet create `metra_local`, apply the local schema, provision the API role, host the .NET API as a Windows service, create the first administrator, or install the Flutter desktop app. It is not yet a signed end-user package and has not been executed on a clean Windows acceptance machine. The workflow parses the PowerShell source and checks safety invariants; it deliberately does not install PostgreSQL in CI.
+This is an implementation slice, not the completed METRA installer. It does not yet host the .NET API as a Windows service, provision the first administrator, or install the Flutter desktop app. It is not yet a signed end-user package and has not been executed on a clean Windows acceptance machine. The workflow parses the PowerShell source and checks safety invariants; it deliberately does not install PostgreSQL in CI.
 
 ## Required implementation gates
 
 - [ ] Confirm Flutter Windows desktop platform support and add the Windows runner intentionally; do not overwrite existing project content.
 - [ ] Pin and verify PostgreSQL distribution, checksum/signature, license, and unattended install contract.
 - [ ] Implement a safe installer state machine with rollback boundaries and resumable provisioning.
-- [ ] Implement dedicated Windows service identity and secure secret storage.
-- [ ] Implement isolated trial-cluster initialization and versioned schema provisioning without touching existing databases.
+- [x] Generate a dedicated PostgreSQL Windows service identity and protect PostgreSQL/runtime-role secrets with DPAPI; API service identity and API secret access remain outstanding.
+- [x] Implement isolated trial-cluster initialization and local-only schema provisioning without touching existing databases (PowerShell source added; clean-Windows execution and acceptance still pending).
 - [ ] Implement one-time administrator bootstrap, forced credential rotation, and recovery.
 - [ ] Implement API service installation, loopback binding, startup ordering, health/readiness checks, and graceful shutdown.
 - [ ] Add tests for interrupted install, existing PostgreSQL detection, wrong cluster target, permission failures, secret leakage, restart, backup/restore, and uninstall retention.
@@ -164,7 +166,7 @@ This is an implementation slice, not the completed METRA installer. It does not 
 ### Already present
 - `.github/workflows/client-ci.yml` contains a `windows-desktop` job. It generates the Flutter Windows runner on a Windows GitHub runner, builds an unsigned Release desktop output, and uploads a smoke artifact. This is CI build validation, not a user installer or a tested desktop release.
 - `scripts/local-postgres/create-database.ps1` can create an empty `metra_local` database after a PostgreSQL server is already installed and reachable. It deliberately refuses non-loopback hosts and does not overwrite an existing database.
-- `scripts/local-postgres/setup-runtime-role.ps1` defines grants for the existing local API role, but currently prompts interactively for its password via `psql \\password`; it is not a non-interactive secure provisioning component and must not be called by a GUI installer as-is.
+- `scripts/local-postgres/setup-runtime-role.ps1` defines the reviewed local API grants but still prompts interactively via `psql \\password`. The Windows trial initializer reuses only its reviewed grant SQL and streams a generated password through stdin; the developer script itself remains unchanged.
 - `scripts/local-postgres/verify-database.ps1` verifies the local baseline and operational schema against an already configured PostgreSQL server.
 - The backend has a read-only local setup status endpoint. It reports that administrator setup is required, but explicitly returns `canCreateAdministrator: false`.
 
