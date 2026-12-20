@@ -58,6 +58,13 @@ class ObservationSubmitFlow {
   final ObservationDraftStore _drafts;
   final ObservationSubmissionIdentityStore _identities;
 
+  /// Test-only phase observer; emits no user data or payload contents.
+  static void Function(String phase)? phaseObserverForTesting;
+
+  void _tracePhase(String phase) {
+    phaseObserverForTesting?.call(phase);
+  }
+
   // Coalesce identical concurrent submissions from this flow instance. The
   // durable identity store still protects retries after the future completes
   // or the application restarts.
@@ -185,8 +192,11 @@ class ObservationSubmitFlow {
     }
 
     try {
+      _tracePhase('draft-save:start');
       _retainDraft(stationId, formType, submissionValues);
+      _tracePhase('draft-flush:start');
       await _drafts.flush();
+      _tracePhase('draft-flush:done');
       if (!_drafts.isPersistenceHealthy) {
         return ObservationSubmitOutcome.failure(
           'تعذر حفظ المسودة في التخزين المحلي الآمن؛ لم يتم إرسال الرصد. تحقق من مساحة الجهاز وإعدادات التخزين ثم أعد المحاولة.',
@@ -211,18 +221,22 @@ class ObservationSubmitFlow {
       // Pin both validation and submission to the same authenticated session.
       // Otherwise a token refresh/account switch between requests could submit
       // the payload under a different user's credentials.
+      _tracePhase('token:start');
       final accessToken = await api.requireAccessToken();
+      _tracePhase('token:done');
       if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
           'تغيّر الحساب أو سياق المحطة أثناء تجهيز الجلسة؛ لم يبدأ التحقق أو الإرسال.',
         );
       }
 
+      _tracePhase('validation:start');
       final validation = await api.validateObservation(
         observationType: formType,
         values: submissionValues,
         accessToken: accessToken,
       );
+      _tracePhase('validation:done(valid=${validation.isValid})');
       if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
           'تغيّر الحساب أو سياق المحطة أثناء التحقق؛ لم يتم إرسال الرصد.',
@@ -252,12 +266,14 @@ class ObservationSubmitFlow {
         'values': _canonicalize(submissionValues),
       });
       final accountScope = accountAtStart;
+      _tracePhase('identity:start');
       final pending = await _identities.getOrCreate(
         accountScope: accountScope,
         fingerprint: fingerprint,
         formType: formType,
         stationId: stationId,
       );
+      _tracePhase('identity:done');
 
       if (!contextIsCurrent()) {
         return ObservationSubmitOutcome.failure(
@@ -265,6 +281,7 @@ class ObservationSubmitFlow {
         );
       }
 
+      _tracePhase('submit:start');
       await api.submitObservation(
         stationId: stationId,
         idempotencyKey: pending.idempotencyKey,
@@ -274,6 +291,7 @@ class ObservationSubmitFlow {
         submit: true,
         accessToken: accessToken,
       );
+      _tracePhase('submit:done');
 
       // The request may have completed while the user switched accounts or
       // stations. Preserve the original draft and retry identity in that case.
