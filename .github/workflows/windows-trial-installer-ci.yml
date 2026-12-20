@@ -140,6 +140,11 @@ jobs:
           if ($serviceInstaller -notmatch 'Invoke-Sc @\(''config'',\$ServiceName,''depend='',''METRA_PostgreSQL_Trial''\)') {
             throw "The API Windows service must depend on the isolated PostgreSQL service at startup."
           }
+          if ($serviceInstaller -notmatch 'A service with the METRA API service name exists but does not match this installer payload' -or
+              $serviceInstaller -notmatch 'if \(\$registered\)') {
+            throw "Rollback must preserve an unrecognized service and its referenced payload rather than deleting uncertain files."
+          }
+
           if ($serviceInstaller -notmatch 'Get-CimInstance Win32_Service -Filter "Name=\x27\$ServiceName\x27" -ErrorAction Stop') {
             throw "Rollback must fail closed when Service Control Manager state cannot be inspected."
           }
