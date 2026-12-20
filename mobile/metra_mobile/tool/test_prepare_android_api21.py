@@ -15,7 +15,6 @@ class PrepareAndroidApi21Tests(unittest.TestCase):
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: 2.18.2
   flutter_secure_storage: 10.3.4
   shared_preferences: ^2.5.6
   flutter_map: ^8.2.1
@@ -63,7 +62,6 @@ dependencies:
 
             self.assertEqual(result, 0)
             rewritten = pubspec.read_text(encoding="utf-8")
-            self.assertIn("supabase_flutter: 2.15.4", rewritten)
             self.assertIn("flutter_secure_storage: 9.2.4", rewritten)
             self.assertIn("shared_preferences: 2.5.3", rewritten)
             self.assertIn("flutter_map: ^8.2.1", rewritten)
@@ -84,8 +82,8 @@ dependencies:
             pubspec = root / "pubspec.yaml"
             lockfile = root / "pubspec.lock"
             original = self._pubspec().replace(
-                "supabase_flutter: 2.18.2",
-                "supabase_flutter: 2.19.0",
+                "flutter_secure_storage: 10.3.4",
+                "flutter_secure_storage: 10.4.0",
             )
             pubspec.write_text(original, encoding="utf-8")
             lockfile.write_text("keep this lock", encoding="utf-8")
@@ -99,7 +97,7 @@ dependencies:
             self.assertEqual(result, 1)
             self.assertEqual(pubspec.read_text(encoding="utf-8"), original)
             self.assertEqual(lockfile.read_text(encoding="utf-8"), "keep this lock")
-            self.assertIn("Expected exactly one supabase_flutter", output.getvalue())
+            self.assertIn("Expected exactly one flutter_secure_storage", output.getvalue())
             for relative, expected in source_originals.items():
                 self.assertEqual((root / relative).read_text(), expected)
 
