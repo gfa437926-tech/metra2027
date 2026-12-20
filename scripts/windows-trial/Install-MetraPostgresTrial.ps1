@@ -158,7 +158,7 @@ function Install-IsolatedPostgres {
         # When the signed/package build includes the self-contained API payload,
         # continue automatically to service registration. Source-only runs stop
         # safely after database initialization and clearly report that limitation.
-        $apiExecutable = Join-Path $PSScriptRoot 'payload\\api\\Metra.Api.exe'
+        $apiExecutable = Join-Path $PSScriptRoot 'payload\api\Metra.Api.exe'
         if (Test-Path -LiteralPath $apiExecutable -PathType Leaf) {
             $apiServiceInstaller = Join-Path $PSScriptRoot 'Register-MetraApiTrialService.ps1'
             if (-not (Test-Path -LiteralPath $apiServiceInstaller -PathType Leaf)) {
