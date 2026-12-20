@@ -93,12 +93,14 @@ void main() {
     binding.window.clearPhysicalSizeTestValue();
     binding.window.clearDevicePixelRatioTestValue();
   });
-  SharedPreferences.setMockInitialValues({});
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
-
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
+    // Each widget test gets its own secure-store adapter and persistence queue.
+    // A pending write in one fake-async zone must not block the next test.
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    ObservationDraftStore.resetForTesting();
     await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
