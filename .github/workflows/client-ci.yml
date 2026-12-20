@@ -410,6 +410,8 @@ jobs:
           Copy-Item -Path (Join-Path $flutterRelease '*') -Destination (Join-Path $stage 'app') -Recurse -Force
           Copy-Item -LiteralPath 'Install-METRA-2027.cmd' -Destination $stage
           Copy-Item -LiteralPath 'Launch-METRA-Installer.ps1' -Destination $stage
+          New-Item -ItemType Directory -Path (Join-Path $stage 'scripts') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $stage 'database') -Force | Out-Null
           Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
           Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
           New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
