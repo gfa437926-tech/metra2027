@@ -61,6 +61,9 @@ jobs:
               $initializer -notmatch 'database\\local\\003_verify_operational_baseline.sql') {
             throw "Fresh trial schema initialization sequence is incomplete."
           }
+          if ($initializer -notmatch 'RedirectStandardInput = \$true' -or $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
+            throw "Runtime-role password must be streamed through stdin, not persisted or passed as an argument."
+          }
           if ($initializer -notmatch 'metra_local already exists' -or $initializer -notmatch 'ALTER ROLE \$RuntimeRole WITH PASSWORD' -or $initializer -notmatch '\$RuntimeRole = ''metra_local_api''') {
             throw "Existing database refusal or restricted runtime-role password provisioning is missing."
           }
