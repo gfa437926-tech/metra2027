@@ -238,28 +238,14 @@ jobs:
             adb logcat -c
             adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-api21-secure-storage-smoke.apk"
             adb shell monkey -p org.metra2027.mobile 1
-            for attempt in $(seq 1 20); do
-              if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_OK' >/dev/null; then
-                break
-              fi
-              if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_FAILED' >/dev/null; then
-                adb logcat -d
-                exit 1
-              fi
-              sleep 1
-            done
+            for attempt in $(seq 1 20); do if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_OK' >/dev/null; then break; fi; if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_FAILED' >/dev/null; then adb logcat -d; exit 1; fi; sleep 1; done
             if ! adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_OK' >/dev/null; then
               adb logcat -d
               exit 1
             fi
             adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk"
             adb shell monkey -p org.metra2027.mobile 1
-            for attempt in $(seq 1 20); do
-              if adb shell dumpsys activity activities | grep -F 'org.metra2027.mobile/.MainActivity' >/dev/null; then
-                exit 0
-              fi
-              sleep 1
-            done
+            for attempt in $(seq 1 20); do if adb shell dumpsys activity activities | grep -F 'org.metra2027.mobile/.MainActivity' >/dev/null; then exit 0; fi; sleep 1; done
             adb logcat -d -s AndroidRuntime:E
             exit 1
       - name: Restore the application APK after the secure-storage probe
