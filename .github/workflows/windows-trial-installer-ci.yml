@@ -72,6 +72,7 @@ jobs:
               $launcher -notmatch 'Verb RunAs' -or
               $launcher -notmatch 'Wait' -or
               $launcher -notmatch 'Install-MetraPostgresTrial.ps1' -or
+              $launcher -notmatch 'app\\mobile\.exe' -or
               $clickLauncher -notmatch 'Launch-METRA-Installer.ps1') {
             throw "The double-click Windows installer launcher must elevate through UAC and wait for the real installer result."
           }

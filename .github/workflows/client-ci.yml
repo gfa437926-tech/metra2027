@@ -365,6 +365,97 @@ jobs:
           path: mobile/metra_mobile/build/windows/x64/runner/Release/
           if-no-files-found: warn
           retention-days: 14
+      - name: Setup .NET 10 for the local Windows API
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore Windows x64 API runtime assets
+        working-directory: ${{ github.workspace }}
+        run: dotnet restore backend/Metra.Api/Metra.Api.csproj --runtime win-x64
+      - name: Publish self-contained Windows x64 API payload
+        working-directory: ${{ github.workspace }}
+        run: >-
+          dotnet publish backend/Metra.Api/Metra.Api.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --no-restore
+          -p:PublishSingleFile=true
+          -p:IncludeAllContentForSelfExtract=true
+          -p:DebugType=None
+          -p:DebugSymbols=false
+          --output scripts/windows-trial/payload/api
+      - name: Stage a unified Windows desktop, .NET API, and PostgreSQL trial bundle
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $workspace = (Get-Location).Path
+          $stage = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial'
+          $flutterRelease = Join-Path $workspace 'mobile\metra_mobile\build\windows\x64\runner\Release'
+          $apiExecutable = Join-Path $workspace 'scripts\windows-trial\payload\api\Metra.Api.exe'
+          if (-not (Test-Path -LiteralPath $flutterRelease -PathType Container)) {
+            throw 'Flutter Windows Release output is missing.'
+          }
+          if (-not (Test-Path -LiteralPath $apiExecutable -PathType Leaf)) {
+            throw 'The self-contained .NET API executable is missing.'
+          }
+          $appExecutables = @(Get-ChildItem -LiteralPath $flutterRelease -Filter '*.exe' -File)
+          if ($appExecutables.Count -ne 1) {
+            throw "Expected exactly one Flutter desktop executable; found $($appExecutables.Count)."
+          }
+
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $stage 'app') -Force | Out-Null
+          Copy-Item -Path (Join-Path $flutterRelease '*') -Destination (Join-Path $stage 'app') -Recurse -Force
+          Copy-Item -LiteralPath 'Install-METRA-2027.cmd' -Destination $stage
+          Copy-Item -LiteralPath 'Launch-METRA-Installer.ps1' -Destination $stage
+          Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
+          Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
+          New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
+          Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
+          New-Item -ItemType Directory -Path (Join-Path $stage 'scripts\local-postgres') -Force | Out-Null
+          Copy-Item -LiteralPath 'scripts\local-postgres\setup-runtime-role.ps1' -Destination (Join-Path $stage 'scripts\local-postgres')
+
+          $readme = @'
+METRA 2027 — Windows PostgreSQL local trial
+
+1. Extract this entire package into a new folder.
+2. Double-click Install-METRA-2027.cmd.
+3. Approve the Windows administrator prompt.
+4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,
+   and starts the Flutter desktop application after successful setup.
+
+Keep the app, scripts, and database folders together. Do not move individual files.
+The first METRA administrator is not provisioned by this trial package. The sign-in
+screen remains locked until an approved administrator identity and authority are set up.
+This package is unsigned and intended for controlled trial testing, not production release.
+'@
+          [IO.File]::WriteAllText((Join-Path $stage 'README-INSTALL.txt'), $readme, [Text.UTF8Encoding]::new($false))
+
+          $required = @(
+            'app\mobile.exe',
+            'scripts\windows-trial\Install-MetraPostgresTrial.ps1',
+            'scripts\windows-trial\payload\api\Metra.Api.exe',
+            'database\local\002_core_baseline.sql',
+            'database\seeds\001_role_catalogue.sql',
+            'scripts\local-postgres\setup-runtime-role.ps1',
+            'Install-METRA-2027.cmd',
+            'Launch-METRA-Installer.ps1'
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
+              throw "Unified Windows package is missing: $relative"
+            }
+          }
+      - name: Upload unified Windows desktop and PostgreSQL trial bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-desktop-postgresql-trial-unsigned
+          path: ${{ runner.temp }}/METRA-Windows-Trial/
+          if-no-files-found: error
+          retention-days: 14
+
 
   local-api-arm64:
     name: Publish local METRA API for Android ARM64

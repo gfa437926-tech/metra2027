@@ -20,7 +20,14 @@ if (-not $isAdministrator) {
 }
 
 & $installer
-if ($LASTEXITCODE -is [int]) {
+if ($LASTEXITCODE -is [int] -and $LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
+}
+
+# The same launcher also serves the unified Flutter + PostgreSQL trial bundle.
+# Database-only source artifacts simply omit app/mobile.exe and remain valid.
+$desktopApp = Join-Path $PSScriptRoot 'app\mobile.exe'
+if (Test-Path -LiteralPath $desktopApp -PathType Leaf) {
+    Start-Process -FilePath $desktopApp -WorkingDirectory (Split-Path -Parent $desktopApp)
 }
 exit 0

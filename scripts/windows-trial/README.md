@@ -53,3 +53,8 @@ EDB lists PostgreSQL 17.12 as a current Windows x64 installer version. Its docum
 ## Double-click Windows installer
 
 The complete `metra-windows-trial-package` artifact preserves the repository-relative package tree. Extract the entire artifact to a new folder, then double-click `Install-METRA-2027.cmd`. It opens PowerShell, requests Windows administrator approval through UAC, waits for the installation result, and returns the actual exit code. Do not move the `scripts` or `database` folders out of the extracted package. The installer provisions the isolated PostgreSQL trial only; the first METRA administrator remains a separate approved provisioning step.
+
+
+## Unified Windows desktop bundle
+
+The Client CI workflow also assembles `metra-windows-desktop-postgresql-trial-unsigned`, which contains the Flutter Desktop Release output, the self-contained .NET 10 API service payload, PostgreSQL installer/bootstrap scripts, and the complete relative SQL/runtime-role dependencies. Extract the artifact as a whole and double-click `Install-METRA-2027.cmd`. Following successful PostgreSQL and API service setup, the launcher starts `app/mobile.exe`. First-administrator provisioning is still deliberately gated and is not included in this trial bundle.
