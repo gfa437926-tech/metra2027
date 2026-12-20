@@ -54,6 +54,7 @@ jobs:
             throw "DPAPI vault must contain the generated runtime-role secret."
           }
           if ($initializer -notmatch 'database\\local\\002_core_baseline.sql' -or
+              $initializer -notmatch 'database\\local\\001_verify_metra_local_schema.sql' -or
               $initializer -notmatch 'database\\seeds\\001_role_catalogue.sql' -or
               $initializer -notmatch 'database\\local\\004_seed_role_permissions.sql' -or
               $initializer -notmatch 'database\\local\\005_registration_workflow.sql' -or
