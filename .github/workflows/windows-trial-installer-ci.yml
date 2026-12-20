@@ -76,6 +76,11 @@ jobs:
               $clickLauncher -notmatch 'Launch-METRA-Installer.ps1') {
             throw "The double-click Windows installer launcher must elevate through UAC and wait for the real installer result."
           }
+          if ($installer -notmatch '\[switch\]\$NonInteractive' -or
+              $installer -notmatch 'if \(\$NonInteractive\)' -or
+              $installer -notmatch 'Install-IsolatedPostgres') {
+            throw "The Windows installer must support a noninteractive execution path for clean-machine integration testing."
+          }
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
@@ -225,6 +230,13 @@ jobs:
           if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.exe" -PathType Leaf)) {
             throw "Self-contained Windows API executable was not published."
           }
+      - name: Upload self-contained Windows API payload for clean-machine E2E
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-api-payload
+          path: scripts/windows-trial/payload/api/Metra.Api.exe
+          if-no-files-found: error
+          retention-days: 2
       - name: Verify self-contained trial package layout
         shell: pwsh
         run: |
@@ -269,3 +281,89 @@ jobs:
             scripts/local-postgres/setup-runtime-role.ps1
           if-no-files-found: error
           retention-days: 14
+  clean-windows-install-e2e:
+    needs: publish-api
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Download the self-contained API payload
+        uses: actions/download-artifact@v4
+        with:
+          name: metra-windows-api-payload
+          path: scripts/windows-trial/payload/api
+      - name: Install isolated PostgreSQL, initialize METRA, and register API service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $api = Resolve-Path 'scripts/windows-trial/payload/api/Metra.Api.exe'
+          if (-not (Test-Path -LiteralPath $api -PathType Leaf)) {
+            throw 'The self-contained Windows API payload was not downloaded.'
+          }
+          & (Resolve-Path 'scripts/windows-trial/Install-MetraPostgresTrial.ps1') -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw 'The noninteractive METRA PostgreSQL installer returned a failure code.' }
+
+          $postgres = Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction Stop
+          $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction Stop
+          if ($postgres.Status -ne 'Running' -or $apiService.Status -ne 'Running') {
+            throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
+          }
+
+          $stateDirectory = Join-Path $env:ProgramData 'METRA\\Trial'
+          $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
+          if ($metadata.databaseCreated -ne $true -or
+              $metadata.schemaVerified -ne $true -or
+              $metadata.runtimeRoleProvisioned -ne $true -or
+              $metadata.apiServiceVerified -ne $true -or
+              $metadata.localApiAuthenticationReady -ne $false -or
+              $metadata.firstAdministratorProvisioned -ne $false) {
+            throw 'The clean-install manifest does not match the fail-closed first-run contract.'
+          }
+
+          $health = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health' -TimeoutSec 15
+          if ($health.status -ne 'healthy') { throw 'The installed local API did not pass its health check.' }
+          $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 15
+          if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
+            throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
+          }
+
+          $psql = Join-Path $env:ProgramFiles 'METRA\\PostgreSQL\\17.12\\bin\\psql.exe'
+          $vaultPath = Join-Path $stateDirectory 'postgres-admin-secrets.dpapi'
+          $encrypted = [IO.File]::ReadAllBytes($vaultPath)
+          $plain = $null
+          try {
+            $plain = [Security.Cryptography.ProtectedData]::Unprotect(
+              $encrypted,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            $admin = [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+            $env:PGPASSWORD = [string]$admin.databaseSuperuserPassword
+            $env:PGHOST = '127.0.0.1'
+            $env:PGPORT = '55432'
+            $env:PGUSER = 'postgres'
+            $env:PGDATABASE = 'metra_local'
+            $env:PGCONNECT_TIMEOUT = '5'
+            $env:PGSSLMODE = 'disable'
+            $sql = @'
+          SELECT
+              (SELECT count(*) = 0 FROM public.metra_account_states)
+          AND (SELECT count(*) = 0 FROM public.metra_user_profiles)
+          AND (SELECT count(*) = 0 FROM public.authority_memberships)
+          AND (SELECT count(*) = 0 FROM public.station_assignments)
+          AND (SELECT count(*) = 0 FROM public.permission_grants)
+          AND EXISTS (
+              SELECT 1 FROM pg_roles WHERE rolname = 'metra_local_api'
+                AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
+                AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls
+          );
+          '@
+            $check = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $sql
+            if ($LASTEXITCODE -ne 0 -or $check.Trim() -ne 't') {
+              throw 'PostgreSQL clean-install verification failed: expected an empty identity/authority state and a least-privilege API role.'
+            }
+          } finally {
+            Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGDATABASE,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
+            if ($plain) { [Array]::Clear($plain,0,$plain.Length) }
+            if ($encrypted) { [Array]::Clear($encrypted,0,$encrypted.Length) }
+            $admin = $null
+          }
+          Write-Output 'Clean Windows installation passed: PostgreSQL, schema, restricted API role, API service, health endpoint, and fail-closed first-run status.'
