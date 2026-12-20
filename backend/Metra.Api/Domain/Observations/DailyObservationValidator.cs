@@ -31,21 +31,23 @@ public static class DailyObservationValidator
         };
 
     /// <summary>
-    /// Resolves the required fields from the selected legacy daily report.
-    /// Unknown or absent report types deliberately fall back to the stricter
-    /// 24-hour set; a caller cannot weaken validation with an unrecognized value.
-    /// Supports the explicit reportType key and the old per-radio field names.
+    /// Resolves required fields from the selected report. If the explicit
+    /// reportType key is present, it is authoritative: unknown/empty values
+    /// fail closed and cannot be overridden by stale legacy radio keys.
+    /// Legacy radio keys are considered only when reportType is absent.
     /// </summary>
     public static IReadOnlySet<string> GetRequiredFields(
         IReadOnlyDictionary<string, string?> values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var reportType = GetValue(values, "reportType")?.Trim().ToLowerInvariant();
 
-        if (reportType is "06utc" or "18utc")
-            return SynopticBulletinRequiredFields;
-        if (reportType == "24h")
-            return RequiredFields;
+        if (values.TryGetValue("reportType", out var explicitReportType))
+        {
+            var reportType = explicitReportType?.Trim().ToLowerInvariant();
+            return reportType is "06utc" or "18utc"
+                ? SynopticBulletinRequiredFields
+                : RequiredFields;
+        }
 
         var selectedLegacyFields = new[]
         {
@@ -64,6 +66,7 @@ public static class DailyObservationValidator
             ? SynopticBulletinRequiredFields
             : RequiredFields;
     }
+
     private static readonly IReadOnlyDictionary<string, FieldRule> Rules =
         new Dictionary<string, FieldRule>(StringComparer.Ordinal)
         {
