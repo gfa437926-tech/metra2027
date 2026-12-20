@@ -82,13 +82,25 @@ jobs:
           if ($installer -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $installer -notmatch 'Get-AuthenticodeSignature') {
             throw "Pinned installer checksum or Authenticode verification is missing."
           }
-          if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or $installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword') {
-            throw "DPAPI vault must contain the generated runtime-role secret."
+          if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or
+              $installer -notmatch 'postgres-admin-secrets\.dpapi' -or
+              $installer -notmatch 'metra-api-secrets\.dpapi' -or
+              $installer -notmatch 'databaseSuperuserPassword=\$SuperPassword' -or
+              $installer -notmatch 'serviceAccountPassword=\$ServicePassword') {
+            throw "PostgreSQL administrator secrets must be stored in a separate installer-only DPAPI vault."
           }
-          if ($installer -notmatch 'version=2' -or
+          if ($installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword' -or
               $installer -notmatch 'localApiSigningKey=\$LocalApiSigningKey' -or
               $installer -notmatch 'localApiBootstrapPassword=\$LocalApiBootstrapPassword') {
-            throw "Version-2 DPAPI vault must contain independent local API secrets."
+            throw "The API-only DPAPI vault must contain only runtime-role and local API credentials."
+          }
+          $apiPayloadStart = $installer.IndexOf('$apiPayload =')
+          if ($apiPayloadStart -lt 0) { throw "API-only DPAPI payload is missing." }
+          $apiPayloadEnd = $installer.IndexOf('ConvertTo-Json -Compress', $apiPayloadStart)
+          if ($apiPayloadEnd -lt $apiPayloadStart) { throw "API-only DPAPI payload is malformed." }
+          $apiPayloadDefinition = $installer.Substring($apiPayloadStart, $apiPayloadEnd - $apiPayloadStart)
+          if ($apiPayloadDefinition -match 'databaseSuperuserPassword|serviceAccountPassword') {
+            throw "The API-only DPAPI vault must never contain PostgreSQL administrator credentials."
           }
           if ($apiSecrets -notmatch 'ProtectedData\.Unprotect' -or
               $apiSecrets -notmatch 'DataProtectionScope\.LocalMachine' -or
@@ -107,7 +119,9 @@ jobs:
           if ($apiProgram -notmatch 'WindowsTrialSecretConfiguration\.LoadInto') {
             throw "API startup must load the Windows trial DPAPI configuration before backend selection."
           }
-          if (-not $serviceInstaller.Contains('METRA_API_TRIAL') -or
+          if (-not $serviceInstaller.Contains('metra-api-secrets.dpapi') -or
+              $serviceInstaller.Contains('postgres-admin-secrets.dpapi') -or
+              -not $serviceInstaller.Contains('METRA_API_TRIAL') -or
               -not $serviceInstaller.Contains('NT AUTHORITY\LocalService') -or
               -not $serviceInstaller.Contains('sidtype') -or
               -not $serviceInstaller.Contains('NT SERVICE\$ServiceName') -or
@@ -139,12 +153,18 @@ jobs:
               $initializer -notmatch 'database\\local\\003_verify_operational_baseline.sql') {
             throw "Fresh trial schema initialization sequence is incomplete."
           }
-          if ($initializer -notmatch 'RedirectStandardInput = \$true' -or $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
+          if ($initializer -notmatch 'postgres-admin-secrets\.dpapi' -or
+              $initializer -notmatch 'metra-api-secrets\.dpapi' -or
+              $initializer -notmatch 'adminSecret\.databaseSuperuserPassword' -or
+              $initializer -notmatch 'apiSecret\.runtimeRolePassword' -or
+              $initializer -notmatch 'RedirectStandardInput = \$true' -or
+              $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
             throw "Runtime-role password must be streamed through stdin, not persisted or passed as an argument."
           }
           if ($initializer -notmatch 'WaitForExit\(120000\)' -or
               $initializer -notmatch '\$process\.Dispose\(\)' -or
-              $initializer -notmatch '\[Array\]::Clear\(\$plain') {
+              $initializer -notmatch '\[Array\]::Clear\(\$adminPlain' -or
+              $initializer -notmatch '\[Array\]::Clear\(\$apiPlain') {
             throw "The psql child process must be bounded/disposed and decrypted byte buffers cleared."
           }
           if ($initializer -notmatch 'metra_local already exists' -or $initializer -notmatch 'ALTER ROLE \$RuntimeRole WITH PASSWORD' -or $initializer -notmatch '\$RuntimeRole = ''metra_local_api''') {

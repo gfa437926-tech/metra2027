@@ -7,13 +7,13 @@ using Npgsql;
 namespace Metra.Api.Security;
 
 /// <summary>
-/// Loads the isolated Windows trial's DPAPI LocalMachine vault into in-memory
+/// Loads the isolated Windows trial's API-only DPAPI LocalMachine vault into in-memory
 /// configuration. It never writes secrets, logs values, or creates identities.
 /// </summary>
 public static class WindowsTrialSecretConfiguration
 {
     private const int SupportedVaultVersion = 2;
-    private const string DefaultVaultPath = @"METRA\Trial\postgres-secrets.dpapi";
+    private const string DefaultVaultPath = @"METRA\Trial\metra-api-secrets.dpapi";
 
     public static void LoadInto(ConfigurationManager configuration)
     {

@@ -89,13 +89,69 @@ function Get-VerifiedInstaller([string]$Destination) {
 function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword,[string]$RuntimeRolePassword,[string]$LocalApiSigningKey,[string]$LocalApiBootstrapPassword) {
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
     Set-PrivateDirectoryAcl -Path $StateDirectory
-    $payload = [ordered]@{version=2;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;runtimeRolePassword=$RuntimeRolePassword;port=$Port;databaseName='metra_local';localApiSigningKey=$LocalApiSigningKey;localApiBootstrapPassword=$LocalApiBootstrapPassword} | ConvertTo-Json -Compress
-    $plain = [Text.Encoding]::UTF8.GetBytes($payload)
-    $protected = [Security.Cryptography.ProtectedData]::Protect($plain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
-    $secretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
-    [IO.File]::WriteAllBytes($secretPath,$protected)
-    Set-PrivateFileAcl -Path $secretPath
-    $metadata = [ordered]@{product='METRA PostgreSQL trial';postgresVersion=$Version;windowsService=$ServiceName;port=$Port;installDirectory=$InstallDirectory;dataDirectory=$DataDirectory;secretFile=$secretPath;databaseCreated=$false;apiInstalled=$false;firstAdministratorProvisioned=$false;postgresServiceVerified=$false} | ConvertTo-Json -Depth 4
+
+    # Administrative installer secrets are protected separately and are never
+    # readable by the METRA API Windows service identity.
+    $adminPayload = [ordered]@{
+        version=1
+        databaseSuperuser='postgres'
+        databaseSuperuserPassword=$SuperPassword
+        serviceAccount=$ServiceAccount
+        serviceAccountPassword=$ServicePassword
+        port=$Port
+        databaseName='metra_local'
+    } | ConvertTo-Json -Compress
+
+    # The API vault contains only its least-privilege PostgreSQL role and API keys.
+    $apiPayload = [ordered]@{
+        version=2
+        databaseSuperuser='postgres'
+        runtimeRolePassword=$RuntimeRolePassword
+        port=$Port
+        databaseName='metra_local'
+        localApiSigningKey=$LocalApiSigningKey
+        localApiBootstrapPassword=$LocalApiBootstrapPassword
+    } | ConvertTo-Json -Compress
+
+    $adminPlain = [Text.Encoding]::UTF8.GetBytes($adminPayload)
+    $apiPlain = [Text.Encoding]::UTF8.GetBytes($apiPayload)
+    $adminProtected = $null
+    $apiProtected = $null
+    try {
+        $adminProtected = [Security.Cryptography.ProtectedData]::Protect(
+            $adminPlain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+        $apiProtected = [Security.Cryptography.ProtectedData]::Protect(
+            $apiPlain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+
+        $adminSecretPath = Join-Path $StateDirectory 'postgres-admin-secrets.dpapi'
+        $apiSecretPath = Join-Path $StateDirectory 'metra-api-secrets.dpapi'
+        [IO.File]::WriteAllBytes($adminSecretPath,$adminProtected)
+        [IO.File]::WriteAllBytes($apiSecretPath,$apiProtected)
+        Set-PrivateFileAcl -Path $adminSecretPath
+        Set-PrivateFileAcl -Path $apiSecretPath
+    } finally {
+        if ($adminPlain) { [Array]::Clear($adminPlain,0,$adminPlain.Length) }
+        if ($apiPlain) { [Array]::Clear($apiPlain,0,$apiPlain.Length) }
+        if ($adminProtected) { [Array]::Clear($adminProtected,0,$adminProtected.Length) }
+        if ($apiProtected) { [Array]::Clear($apiProtected,0,$apiProtected.Length) }
+        $adminPayload = $null
+        $apiPayload = $null
+    }
+
+    $metadata = [ordered]@{
+        product='METRA PostgreSQL trial'
+        postgresVersion=$Version
+        windowsService=$ServiceName
+        port=$Port
+        installDirectory=$InstallDirectory
+        dataDirectory=$DataDirectory
+        adminSecretFile=(Join-Path $StateDirectory 'postgres-admin-secrets.dpapi')
+        secretFile=(Join-Path $StateDirectory 'metra-api-secrets.dpapi')
+        databaseCreated=$false
+        apiInstalled=$false
+        firstAdministratorProvisioned=$false
+        postgresServiceVerified=$false
+    } | ConvertTo-Json -Depth 4
     $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
     [IO.File]::WriteAllText($metadataPath,$metadata,[Text.UTF8Encoding]::new($false))
     Set-PrivateFileAcl -Path $metadataPath

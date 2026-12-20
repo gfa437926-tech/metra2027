@@ -8,7 +8,8 @@ $Database = 'metra_local'
 $Superuser = 'postgres'
 $RuntimeRole = 'metra_local_api'
 $StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
-$SecretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
+$AdminSecretPath = Join-Path $StateDirectory 'postgres-admin-secrets.dpapi'
+$ApiSecretPath = Join-Path $StateDirectory 'metra-api-secrets.dpapi'
 $InstallDirectory = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12'
 $Psql = Join-Path $InstallDirectory 'bin\psql.exe'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -34,19 +35,32 @@ function Invoke-PsqlFile([string]$Path,[string]$DatabaseName) {
 }
 
 if (-not (Test-Path -LiteralPath $Psql -PathType Leaf)) { throw 'The isolated PostgreSQL psql client is missing.' }
-if (-not (Test-Path -LiteralPath $SecretPath -PathType Leaf)) { throw 'The protected PostgreSQL secret file is missing.' }
+if (-not (Test-Path -LiteralPath $AdminSecretPath -PathType Leaf)) { throw 'The protected PostgreSQL administrator vault is missing.' }
+if (-not (Test-Path -LiteralPath $ApiSecretPath -PathType Leaf)) { throw 'The restricted METRA API vault is missing.' }
 if ((Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction Stop).Status -ne 'Running') { throw 'The isolated METRA PostgreSQL service is not running.' }
 
-$encrypted = [IO.File]::ReadAllBytes($SecretPath)
-$plain = $null
+$encryptedAdmin = [IO.File]::ReadAllBytes($AdminSecretPath)
+$encryptedApi = [IO.File]::ReadAllBytes($ApiSecretPath)
+$adminPlain = $null
+$apiPlain = $null
 $process = $null
 try {
-    $plain = [Security.Cryptography.ProtectedData]::Unprotect($encrypted,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
-    $secret = [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
-    if ($secret.databaseName -ne $Database -or $secret.port -ne $Port -or $secret.databaseSuperuser -ne $Superuser) {
-        throw 'Protected PostgreSQL metadata does not match the expected isolated trial target.'
+    $adminPlain = [Security.Cryptography.ProtectedData]::Unprotect($encryptedAdmin,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+    $apiPlain = [Security.Cryptography.ProtectedData]::Unprotect($encryptedApi,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+    $adminSecret = [Text.Encoding]::UTF8.GetString($adminPlain) | ConvertFrom-Json
+    $apiSecret = [Text.Encoding]::UTF8.GetString($apiPlain) | ConvertFrom-Json
+    if ($adminSecret.version -ne 1 -or $adminSecret.databaseName -ne $Database -or
+        $adminSecret.port -ne $Port -or $adminSecret.databaseSuperuser -ne $Superuser -or
+        [string]::IsNullOrWhiteSpace([string]$adminSecret.databaseSuperuserPassword) -or
+        [string]::IsNullOrWhiteSpace([string]$adminSecret.serviceAccountPassword)) {
+        throw 'Protected PostgreSQL administrator metadata is incomplete or does not match the isolated trial target.'
     }
-    $env:PGPASSWORD = [string]$secret.databaseSuperuserPassword
+    if ($apiSecret.version -ne 2 -or $apiSecret.databaseName -ne $Database -or
+        $apiSecret.port -ne $Port -or $apiSecret.databaseSuperuser -ne $Superuser -or
+        [string]::IsNullOrWhiteSpace([string]$apiSecret.runtimeRolePassword)) {
+        throw 'Protected METRA API metadata is incomplete or does not match the isolated trial target.'
+    }
+    $env:PGPASSWORD = [string]$adminSecret.databaseSuperuserPassword
     $env:PGHOST = '127.0.0.1'
     $env:PGPORT = [string]$Port
     $env:PGUSER = $Superuser
@@ -70,7 +84,7 @@ try {
     $match = [regex]::Match($roleScript, [string]::Concat('(?s)\$sql\s*=\s*@', [char]39, '\s*(.*?)\s*', [char]39, '@'))
     if (-not $match.Success) { throw 'Could not locate the reviewed runtime-role grant block.' }
     $grantSql = $match.Groups[1].Value
-    $runtimePassword = [string]$secret.runtimeRolePassword
+    $runtimePassword = [string]$apiSecret.runtimeRolePassword
     if ([string]::IsNullOrWhiteSpace($runtimePassword)) { throw 'Protected runtime-role password is not provisioned.' }
     $escapedPassword = $runtimePassword.Replace("'","''")
     $grantSql += [Environment]::NewLine + "ALTER ROLE $RuntimeRole WITH PASSWORD '$escapedPassword';" + [Environment]::NewLine
@@ -138,9 +152,12 @@ SELECT
         $process.Dispose()
     }
     Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
-    if ($plain) { [Array]::Clear($plain,0,$plain.Length) }
-    if ($encrypted) { [Array]::Clear($encrypted,0,$encrypted.Length) }
-    $secret = $null
+    if ($adminPlain) { [Array]::Clear($adminPlain,0,$adminPlain.Length) }
+    if ($apiPlain) { [Array]::Clear($apiPlain,0,$apiPlain.Length) }
+    if ($encryptedAdmin) { [Array]::Clear($encryptedAdmin,0,$encryptedAdmin.Length) }
+    if ($encryptedApi) { [Array]::Clear($encryptedApi,0,$encryptedApi.Length) }
+    $adminSecret = $null
+    $apiSecret = $null
     $runtimePassword = $null
     $escapedPassword = $null
     $grantSql = $null

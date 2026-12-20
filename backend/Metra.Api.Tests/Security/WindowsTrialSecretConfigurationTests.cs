@@ -59,7 +59,7 @@ public sealed class WindowsTrialSecretConfigurationTests
     }
 
     [Fact]
-    public void Vault_payload_contract_does_not_deserialize_superuser_or_service_account_passwords()
+    public void API_vault_payload_contract_does_not_expose_superuser_or_service_account_passwords()
     {
         Assert.Null(typeof(WindowsTrialSecretPayload).GetProperty("DatabaseSuperuserPassword"));
         Assert.Null(typeof(WindowsTrialSecretPayload).GetProperty("ServiceAccountPassword"));

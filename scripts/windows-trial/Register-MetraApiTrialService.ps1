@@ -6,7 +6,7 @@ $ServiceName = 'METRA_API_TRIAL'
 $ServiceDisplayName = 'METRA Local API Trial'
 $InstallDirectory = Join-Path $env:ProgramFiles 'METRA\Api\Trial'
 $StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
-$SecretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
+$SecretPath = Join-Path $StateDirectory 'metra-api-secrets.dpapi'
 $MetadataPath = Join-Path $StateDirectory 'postgres-installation.json'
 $PayloadDirectory = Join-Path $PSScriptRoot 'payload\api'
 $Executable = Join-Path $InstallDirectory 'Metra.Api.exe'
@@ -86,7 +86,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $PayloadDirectory 'Metra.Api.exe') -
 }
 if (-not (Test-Path -LiteralPath $SecretPath -PathType Leaf) -or
     -not (Test-Path -LiteralPath $MetadataPath -PathType Leaf)) {
-    throw 'The protected PostgreSQL trial vault or installation manifest is missing.'
+    throw 'The restricted METRA API vault or installation manifest is missing.'
 }
 if ((Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction Stop).Status -ne 'Running') {
     throw 'The isolated METRA PostgreSQL service must be running before API service registration.'
