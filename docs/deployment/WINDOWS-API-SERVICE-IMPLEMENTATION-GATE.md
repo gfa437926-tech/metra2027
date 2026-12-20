@@ -21,7 +21,7 @@ These behaviors are visible in `backend/Metra.Api/Program.cs`, `Security/Backend
 
 ## Blocking configuration gap
 
-The PostgreSQL bootstrap currently protects the database superuser and `metra_local_api` password in a DPAPI LocalMachine vault. It does not yet provision the complete API local-authentication configuration. In particular, the API also requires:
+The PostgreSQL bootstrap now writes a version-2 DPAPI LocalMachine vault containing the database superuser/runtime-role credentials plus independently generated local API signing and bootstrap secrets. `WindowsTrialSecretConfiguration` loads and validates that vault into in-memory API configuration on Windows local mode; it constructs the PostgreSQL connection string for loopback `metra_local` / `metra_local_api`, and does not expose the PostgreSQL superuser secret to API configuration. The API loader has validation tests for vault version, target database, password presence, and key lengths. In particular, the API also requires:
 
 - `METRA_BACKEND_MODE=local`
 - `ConnectionStrings:MetraLocal` or `METRA_POSTGRES_CONNECTION_STRING`, with loopback host, database `metra_local`, username `metra_local_api`, and the matching runtime password
@@ -29,7 +29,7 @@ The PostgreSQL bootstrap currently protects the database superuser and `metra_lo
 - `Authentication:Local:BootstrapPassword` (16–256 characters)
 - `Authentication:Local:BootstrapUserId` (a non-empty GUID for an already-active account)
 
-The current bootstrap does not create the bootstrap account or determine its authority/station scope. Generating a GUID or assigning a broad role would not create a valid authorized METRA identity and is prohibited.
+The current bootstrap still does not create the bootstrap account or determine its authority/station scope, and intentionally does not populate `Authentication:Local:BootstrapUserId`. Generating a GUID or assigning a broad role would not create a valid authorized METRA identity and is prohibited. Therefore local token issuance remains disabled until an approved bootstrap workflow creates/activates the scoped account and supplies its real GUID.
 
 ## Required implementation sequence
 
@@ -37,7 +37,7 @@ The current bootstrap does not create the bootstrap account or determine its aut
 2. Implement a one-time bootstrap protocol that is bound to the local machine, requires an elevated installer action, is rate-limited, is replay-resistant, and writes account + authority membership + scoped grants transactionally using existing reviewed server-side rules. It must not bypass the API's authorization model.
 3. Generate an independent API signing key and one-time activation secret with a cryptographically secure RNG. Store them in the protected vault; never put them in appsettings, command-line arguments, logs, or installer properties. Store only a password hash in the account system.
 4. Complete Windows service installation/registration around the now-added .NET Windows Services hosting integration. Run under a dedicated virtual service identity, grant that identity read access only to the required protected secret material, and keep PostgreSQL superuser secrets inaccessible to the API service.
-5. Load the DPAPI vault at service startup, validate all required values, construct the Npgsql connection string in memory, and fail startup/readiness closed if any field is absent or invalid. Do not log connection strings or secret values.
+5. The API now loads the DPAPI vault at Windows local-mode startup, validates the vault version/target/secret lengths, constructs the Npgsql connection string in memory, and does not populate a bootstrap user ID. Complete the service identity ACL grant and clean-machine DPAPI read test; service startup must fail closed if the vault is missing, inaccessible, undecryptable, or invalid. Do not log connection strings or secret values.
 6. The API source now binds local-mode Kestrel to `127.0.0.1:5000` and retains request-level loopback checks. Verify this in an actual Windows service acceptance test. Do not create a LAN firewall exception in this stage. Phone-to-PC access is a separate stage requiring authenticated pairing, revocation, TLS certificate validation, and a narrowly scoped private-network firewall rule.
 7. Add tests for service identity/secret access, DPAPI failure, missing and malformed configuration, loopback-only binding, startup failure, and clean uninstall/data retention.
 8. Package the Flutter Windows desktop client only after its build and API integration are verified. A successful API service install alone is not a complete user-facing application.
