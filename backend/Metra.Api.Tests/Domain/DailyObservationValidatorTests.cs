@@ -115,4 +115,73 @@ public sealed class DailyObservationValidatorTests
 
         Assert.Contains(issues, issue => issue.Field == "minTemp");
     }
+
+    [Theory]
+    [InlineData("24h", false)]
+    [InlineData("06utc", true)]
+    [InlineData("18utc", true)]
+    [InlineData("unknown", false)]
+    public void Resolves_required_fields_from_explicit_report_type(
+        string reportType,
+        bool isSynoptic)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["reportType"] = reportType
+        };
+
+        var required = DailyObservationValidator.GetRequiredFields(values);
+
+        Assert.Equal(
+            isSynoptic
+                ? DailyObservationValidator.SynopticBulletinRequiredFields
+                : DailyObservationValidator.RequiredFields,
+            required);
+    }
+
+    [Theory]
+    [InlineData("report06UTC", true)]
+    [InlineData("report18UTC", true)]
+    [InlineData("report24h", false)]
+    public void Resolves_legacy_radio_fields_without_weakening_unknown_or_ambiguous_input(
+        string selectedField,
+        bool isSynoptic)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            [selectedField] = "selected"
+        };
+
+        var required = DailyObservationValidator.GetRequiredFields(values);
+
+        Assert.Equal(
+            isSynoptic
+                ? DailyObservationValidator.SynopticBulletinRequiredFields
+                : DailyObservationValidator.RequiredFields,
+            required);
+    }
+
+    [Fact]
+    public void Multiple_legacy_daily_selectors_fall_back_to_strict_24_hour_rules()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["report06UTC"] = "selected",
+            ["report18UTC"] = "selected"
+        };
+
+        Assert.Equal(
+            DailyObservationValidator.RequiredFields,
+            DailyObservationValidator.GetRequiredFields(values));
+    }
+
+    [Fact]
+    public void Missing_report_type_falls_back_to_strict_24_hour_rules()
+    {
+        Assert.Equal(
+            DailyObservationValidator.RequiredFields,
+            DailyObservationValidator.GetRequiredFields(
+                new Dictionary<string, string?>()));
+    }
+
 }
