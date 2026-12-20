@@ -16,6 +16,8 @@ import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/daily_observation_screen.dart';
 import 'package:metra_mobile/features/observations/hourly_observation_screen.dart';
 
+final _observedApiPaths = <String>[];
+
 Map<String, Object?> _validValues(List<MetraObservationField> fields) {
   final values = <String, Object?>{};
   for (final field in fields) {
@@ -85,7 +87,8 @@ Future<void> _pumpUntil(
         .toList(growable: false);
     throw TestFailure(
       'Expected asynchronous observation request did not complete within $timeout. '
-      'Visible field/operation messages: $visibleMessages',
+      'Visible field/operation messages: $visibleMessages. '
+      'Observed API requests: $_observedApiPaths',
     );
   }
   if (failure != null) {
@@ -98,6 +101,7 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    _observedApiPaths.clear();
     // Keep the full observation form and its fixed footer in the viewport.
     // These tests exercise submission behavior, not nested scroll gestures.
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
@@ -126,7 +130,10 @@ void main() {
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
     baseUrl: 'https://api.example.test',
     accessTokenProvider: () async => 'token',
-    client: MockClient(handler),
+    client: MockClient((request) async {
+      _observedApiPaths.add('${request.method} ${request.url.path}');
+      return handler(request);
+    }),
   );
 
   testWidgets('hourly screen shows title and configured submit label', (
