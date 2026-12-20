@@ -137,7 +137,15 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
     const validTypes = {'24h', '06utc', '18utc'};
     final currentType = values['reportType']?.toString().trim().toLowerCase();
 
-    if (currentType == null || !validTypes.contains(currentType)) {
+    if (values.containsKey('reportType')) {
+      // An explicit but invalid selector is not eligible for legacy fallback.
+      // Default to the strict 24-hour rule so stale draft keys cannot weaken
+      // validation after a partially completed migration.
+      values['reportType'] =
+          currentType != null && validTypes.contains(currentType)
+          ? currentType
+          : '24h';
+    } else {
       const legacySelectors = {
         'report24h': '24h',
         'report06UTC': '06utc',
@@ -151,8 +159,6 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
           .map((entry) => entry.value)
           .toList();
       values['reportType'] = selected.length == 1 ? selected.single : '24h';
-    } else {
-      values['reportType'] = currentType;
     }
 
     // Migrate old draft selector keys to the single typed selector.
