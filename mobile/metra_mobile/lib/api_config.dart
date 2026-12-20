@@ -10,7 +10,7 @@ class ApiConfig {
 
   static const String baseUrl = String.fromEnvironment('METRA_API_BASE_URL');
   static const String backendMode =
-      String.fromEnvironment('METRA_BACKEND_MODE', defaultValue: 'supabase');
+      String.fromEnvironment('METRA_BACKEND_MODE', defaultValue: 'local');
 
   /// Local mode is deliberately unavailable in release builds.
   static bool get isLocalMode => backendMode == 'local' && !kReleaseMode;
