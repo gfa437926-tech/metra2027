@@ -138,6 +138,8 @@ try {
         "METRA_TRIAL_SECRET_FILE=$SecretPath"
     ) -Force | Out-Null
 
+    # SCM must start PostgreSQL before the API after every machine restart.
+    Invoke-Sc @('config',$ServiceName,'depend=','METRA_PostgreSQL_Trial')
     Invoke-Sc @('failure',$ServiceName,'reset=','86400','actions=','restart/60000/restart/60000/restart/60000')
     Invoke-Sc @('start',$ServiceName)
     $service = Get-Service -Name $ServiceName
