@@ -118,7 +118,7 @@ function Install-IsolatedPostgres {
     $runtimeRolePassword = New-Secret
     try {
         Get-VerifiedInstaller -Destination $installer
-        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'enable-components=server,commandlinetools','disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
+        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
         [IO.File]::WriteAllText($optionFile,$options,[Text.UTF8Encoding]::new($false))
         Set-PrivateFileAcl -Path $optionFile
 
