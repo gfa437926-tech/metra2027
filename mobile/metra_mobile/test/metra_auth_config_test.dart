@@ -8,7 +8,7 @@ void main() {
     });
 
     test('hosted and unknown providers fail closed without a remote PG identity provider', () {
-      for (final mode in ['', 'nitc', 'production', 'supabase', 'typo']) {
+      for (final mode in ['', 'nitc', 'production', 'hosted', 'typo']) {
         expect(
           isLocalAuthEnabledForMode(mode, isWeb: false),
           isFalse,
