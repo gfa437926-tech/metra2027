@@ -34,6 +34,8 @@ jobs:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -55,6 +57,28 @@ jobs:
           path: mobile/metra_mobile/pubspec.lock
           if-no-files-found: warn
           retention-days: 14
+      - name: Persist resolved lockfile to this same-repository pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        shell: bash
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          cp pubspec.lock "$RUNNER_TEMP/metra-postgres-only-pubspec.lock"
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin "$PR_HEAD_REF"
+          git checkout -B "$PR_HEAD_REF" "origin/$PR_HEAD_REF"
+          cp "$RUNNER_TEMP/metra-postgres-only-pubspec.lock" mobile/metra_mobile/pubspec.lock
+          git add mobile/metra_mobile/pubspec.lock
+          if git diff --cached --quiet; then
+            echo "The PostgreSQL-only lockfile is already committed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(flutter): refresh PostgreSQL-only dependency lockfile"
+            git push origin "HEAD:$PR_HEAD_REF"
+          fi
       - run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests serially with bounded test/process timeouts
         timeout-minutes: 25
