@@ -16,6 +16,10 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - Stores generated secrets encrypted with Windows DPAPI (LocalMachine) under %ProgramData%\METRA\Trial, with a restrictive ACL.
 - Writes a non-secret installation manifest that explicitly marks database creation, API installation, and first-administrator provisioning as incomplete.
 
+## Database initialization stage
+
+`Initialize-MetraTrialDatabase.ps1` is called automatically by the PostgreSQL bootstrap after the isolated service accepts connections. It refuses to continue if `metra_local` already exists, applies the checked-in local SQL files in a fixed order, creates the restricted `metra_local_api` login, assigns its generated password from the protected secret vault through a temporary ACL-restricted SQL file, and runs the repository's operational schema verification. It intentionally does not apply `database/migrations/003-029`: those are Supabase-era migrations and are not part of the local baseline. It also does not run the transactional smoke fixture as persistent data.
+
 ## What it does not do yet
 
 This stage does not create metra_local, apply the local schema, create the restricted API role, install the .NET API as a Windows service, provision the first administrator, or install the Flutter desktop client. It must not be described as the complete METRA installer.
