@@ -1,7 +1,7 @@
 # METRA Windows one-click PostgreSQL trial installer
 
 Date: 2026-12-20
-Status: staged source implementation. PostgreSQL installation/database bootstrap source exists; API Windows service, first-administrator provisioning, Flutter desktop packaging, and clean-machine end-to-end acceptance remain incomplete.
+Status: staged source implementation. PostgreSQL installation/database bootstrap source exists; API Windows Service hosting integration and local loopback binding are now in source, but service registration/installation, DPAPI vault loading by the API, first-administrator provisioning, Flutter desktop packaging, and clean-machine end-to-end acceptance remain incomplete.
 
 ## User experience requirement
 
@@ -19,11 +19,11 @@ The repository now contains a first executable Windows bootstrap slice under `sc
 - `.github/workflows/windows-trial-installer-ci.yml` parses the PowerShell source and checks security invariants. It is source validation only; it does not install PostgreSQL or prove a clean-machine installation.
 - `scripts/windows-trial/README.md` documents the scope and recovery boundaries.
 
-The bootstrap intentionally does not apply Supabase-era migrations 003–029, does not reset an existing database, and does not install or expose the API service.
+The bootstrap intentionally does not apply Supabase-era migrations 003–029, does not reset an existing database, and does not register or install the API service.
 
 ## Remaining implementation gates
 
-The API is not yet registered as a Windows service and cannot currently read the PostgreSQL DPAPI vault. The API's local mode also requires a signing key, a bootstrap password, and the GUID of an already-active account. The current setup-status endpoint reports `canCreateAdministrator=false`; there is no approved first-administrator policy for global, authority, and station scope. Do not invent a global superadministrator, fake authority, or station assignment.
+The API project now includes the .NET Windows Services hosting integration and binds local-mode Kestrel to `127.0.0.1:5000`. It is not yet registered/installed as a Windows service and cannot currently read the PostgreSQL DPAPI vault. The API's local mode also requires a signing key, a bootstrap password, and the GUID of an already-active account. The current setup-status endpoint reports `canCreateAdministrator=false`; there is no approved first-administrator policy for global, authority, and station scope. Do not invent a global superadministrator, fake authority, or station assignment.
 
 See `docs/deployment/WINDOWS-API-SERVICE-IMPLEMENTATION-GATE.md` for the inspected runtime requirements and safe implementation sequence.
 
