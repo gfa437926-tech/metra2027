@@ -653,6 +653,21 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
     );
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final body = _formBody();
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: widget.embedded
+          ? body
+          : Scaffold(
+              appBar: AppBar(title: Text(widget.title)),
+              body: body,
+            ),
+    );
+  }
+}
+
 class _FormSectionHeader extends StatelessWidget {
   const _FormSectionHeader({
     required this.title,
@@ -719,19 +734,4 @@ class _FormErrorSummary extends StatelessWidget {
           ],
         ),
       );
-}
-
-  @override
-  Widget build(BuildContext context) {
-    final body = _formBody();
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: widget.embedded
-          ? body
-          : Scaffold(
-              appBar: AppBar(title: Text(widget.title)),
-              body: body,
-            ),
-    );
-  }
 }
