@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Security
 $Version = '17.12'
 $File = 'postgresql-17.12-1-windows-x64.exe'
 $Url = "https://get.enterprisedb.com/postgresql/$File"
@@ -24,6 +25,9 @@ function Assert-FreshTarget {
             if (@(Get-ChildItem -LiteralPath $path -Force).Count -gt 0) { throw "METRA target path is not empty: $path" }
         }
     }
+    $drive = [IO.Path]::GetPathRoot($env:ProgramData)
+    $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($drive.Substring(0,2))'"
+    if ($disk -and $disk.FreeSpace -lt 3GB) { throw 'At least 3 GB of free disk space is required.' }
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
     try { $listener.Start() } catch { throw "Port $Port is already in use." } finally { $listener.Stop() }
 }
@@ -40,7 +44,7 @@ function Set-PrivateDirectoryAcl([string]$Path) {
     $acl.SetAccessRuleProtection($true,$false)
     foreach ($sid in @('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
         $identity = [Security.Principal.SecurityIdentifier]::new($sid)
-        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($identity,[System.Security.AccessControl.FileSystemRights]::FullControl,([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit),[System.Security.AccessControl.PropagationFlags]::None,[System.Security.AccessControl.AccessControlType]::Allow)
         [void]$acl.AddAccessRule($rule)
     }
     Set-Acl -LiteralPath $Path -AclObject $acl
@@ -51,7 +55,7 @@ function Set-PrivateFileAcl([string]$Path) {
     $acl.SetAccessRuleProtection($true,$false)
     foreach ($sid in @('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
         $identity = [Security.Principal.SecurityIdentifier]::new($sid)
-        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','Allow')
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($identity,[System.Security.AccessControl.FileSystemRights]::FullControl,[System.Security.AccessControl.AccessControlType]::Allow)
         [void]$acl.AddAccessRule($rule)
     }
     Set-Acl -LiteralPath $Path -AclObject $acl
