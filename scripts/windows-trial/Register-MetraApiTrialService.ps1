@@ -41,6 +41,19 @@ function Set-DirectoryServiceAcl([string]$Path,[Security.Principal.SecurityIdent
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
+function Set-DirectoryTraverseAcl([string]$Path,[Security.Principal.SecurityIdentifier]$ServiceSid) {
+    # The service needs path traversal only. Do not grant directory listing or inherited
+    # read access to the installation manifest or any future files in this directory.
+    $acl = Get-Acl -LiteralPath $Path
+    $serviceRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+        $ServiceSid,[System.Security.AccessControl.FileSystemRights]::Traverse,
+        [System.Security.AccessControl.InheritanceFlags]::None,
+        [System.Security.AccessControl.PropagationFlags]::None,
+        [System.Security.AccessControl.AccessControlType]::Allow)
+    [void]$acl.AddAccessRule($serviceRule)
+    Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
 function Set-FileServiceAcl([string]$Path,[Security.Principal.SecurityIdentifier]$ServiceSid) {
     $acl = [System.Security.AccessControl.FileSecurity]::new()
     $acl.SetAccessRuleProtection($true,$false)
@@ -87,35 +100,39 @@ if ($metadata.databaseCreated -ne $true -or
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
     throw 'METRA API trial service already exists. Refusing to replace or reconfigure it.'
 }
-foreach ($path in @($InstallDirectory)) {
-    if (Test-Path -LiteralPath $path) {
-        if (@(Get-ChildItem -LiteralPath $path -Force).Count -gt 0) {
-            throw "API installation target is not empty: $path"
-        }
-    }
+if (Test-Path -LiteralPath $InstallDirectory) {
+    throw "API installation target already exists; refusing to replace or reconfigure it: $InstallDirectory"
 }
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
 try { $listener.Start() } catch { throw "Local API port $Port is already in use." } finally { $listener.Stop() }
 
-New-Item -ItemType Directory -Path (Split-Path -Parent $InstallDirectory) -Force | Out-Null
-New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
-Copy-Item -Path (Join-Path $PayloadDirectory '*') -Destination $InstallDirectory -Recurse -Force
-if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
-    throw 'The API executable was not copied to the protected installation directory.'
-}
-
+# Save the pre-service ACLs so a failed registration can restore the original secret boundary.
+$originalStateDirectoryAcl = Get-Acl -LiteralPath $StateDirectory
+$originalSecretFileAcl = Get-Acl -LiteralPath $SecretPath
+$installDirectoryCreated = $false
+$serviceRegistrationAttempted = $false
+$serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
 $binaryPath = '"' + $Executable + '"'
-Invoke-Sc @('create',$ServiceName,'binPath=',$binaryPath,'start=','auto','obj=','NT AUTHORITY\LocalService','DisplayName=',$ServiceDisplayName)
+
 try {
+    New-Item -ItemType Directory -Path (Split-Path -Parent $InstallDirectory) -Force | Out-Null
+    New-Item -ItemType Directory -Path $InstallDirectory -ErrorAction Stop | Out-Null
+    $installDirectoryCreated = $true
+    Copy-Item -Path (Join-Path $PayloadDirectory '*') -Destination $InstallDirectory -Recurse -Force
+    if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
+        throw 'The API executable was not copied to the protected installation directory.'
+    }
+
+    $serviceRegistrationAttempted = $true
+    Invoke-Sc @('create',$ServiceName,'binPath=',$binaryPath,'start=','auto','obj=','NT AUTHORITY\LocalService','DisplayName=',$ServiceDisplayName)
     Invoke-Sc @('sidtype',$ServiceName,'unrestricted')
     $serviceAccount = [Security.Principal.NTAccount]::new("NT SERVICE\$ServiceName")
     $serviceSid = $serviceAccount.Translate([Security.Principal.SecurityIdentifier])
 
     Set-DirectoryServiceAcl -Path $InstallDirectory -ServiceSid $serviceSid
-    Set-DirectoryServiceAcl -Path $StateDirectory -ServiceSid $serviceSid
+    Set-DirectoryTraverseAcl -Path $StateDirectory -ServiceSid $serviceSid
     Set-FileServiceAcl -Path $SecretPath -ServiceSid $serviceSid
 
-    $serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
     New-ItemProperty -LiteralPath $serviceRegistryPath -Name Environment -PropertyType MultiString -Value @(
         'METRA_BACKEND_MODE=local',
         "METRA_TRIAL_SECRET_FILE=$SecretPath"
@@ -145,7 +162,48 @@ try {
     $metadata | Add-Member -NotePropertyName localApiAuthenticationReady -NotePropertyValue $false -Force
     [IO.File]::WriteAllText($MetadataPath,($metadata | ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
 } catch {
-    try { Invoke-Sc @('stop',$ServiceName) } catch {}
-    throw
-}
+    $failure = $_
 
+    # Roll back only a service whose executable path matches the payload created above.
+    # Never touch PostgreSQL, the database, the DPAPI vault, or user data.
+    if ($serviceRegistrationAttempted) {
+        try {
+            $registered = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+            if ($registered -and $registered.PathName -and
+                $registered.PathName.IndexOf($Executable,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                try {
+                    $currentService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+                    if ($currentService -and $currentService.Status -ne 'Stopped') {
+                        Invoke-Sc @('stop',$ServiceName)
+                        $currentService = Get-Service -Name $ServiceName
+                        $currentService.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
+                    }
+                } catch {
+                    Write-Warning 'The failed METRA API service could not be confirmed stopped; service deletion will still be attempted.'
+                }
+                try {
+                    if (Test-Path -LiteralPath $serviceRegistryPath) {
+                        Remove-ItemProperty -LiteralPath $serviceRegistryPath -Name Environment -ErrorAction SilentlyContinue
+                    }
+                    Invoke-Sc @('delete',$ServiceName)
+                } catch {
+                    Write-Warning 'The failed METRA API service could not be fully removed; inspect Windows Services before retrying.'
+                }
+            }
+        } catch {
+            Write-Warning 'The failed METRA API service could not be inspected during rollback.'
+        }
+    }
+
+    try { Set-Acl -LiteralPath $SecretPath -AclObject $originalSecretFileAcl }
+    catch { Write-Warning 'The original DPAPI vault file ACL could not be restored automatically.' }
+    try { Set-Acl -LiteralPath $StateDirectory -AclObject $originalStateDirectoryAcl }
+    catch { Write-Warning 'The original METRA trial state-directory ACL could not be restored automatically.' }
+
+    if ($installDirectoryCreated -and (Test-Path -LiteralPath $InstallDirectory)) {
+        try { Remove-Item -LiteralPath $InstallDirectory -Recurse -Force }
+        catch { Write-Warning 'The failed API payload directory could not be fully removed; inspect it before retrying.' }
+    }
+
+    throw $failure
+}

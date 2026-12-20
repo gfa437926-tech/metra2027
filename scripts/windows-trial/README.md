@@ -5,7 +5,8 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 ## What it does
 
 - When a self-contained API payload is present under `payload/api`, the main bootstrap automatically continues to `Register-MetraApiTrialService.ps1` after successful database initialization.
-- The API service registration stage uses the Windows LocalService account with a unique per-service SID, grants that SID read/execute access to the API payload and read-only access to the DPAPI vault, sets only non-secret local-mode/vault-path environment values, starts the service, and checks the loopback health endpoint.
+- The API service registration stage uses the Windows LocalService account with a unique per-service SID, grants that SID read/execute access to the API payload, traversal-only access to the trial state directory, and read access only to the DPAPI vault file. It sets only non-secret local-mode/vault-path environment values, starts the service, and checks the loopback health endpoint.
+- If API registration or its health checks fail, the script best-effort removes only the API service and payload created by that attempt, and restores the original vault/directory ACLs. It never removes or changes the PostgreSQL service, database, data directory, or DPAPI vault.
 - Requires 64-bit Windows and administrator approval (UAC).
 - Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
 - Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.

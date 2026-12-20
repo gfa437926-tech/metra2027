@@ -107,6 +107,16 @@ jobs:
               $serviceInstaller -match 'New-NetFirewallRule|DROP DATABASE|Remove-Item.*DataDirectory') {
             throw "API service installer must use a per-service identity, DPAPI vault ACL, loopback health check, and no LAN exposure."
           }
+          if (-not $serviceInstaller.Contains('Set-DirectoryTraverseAcl -Path $StateDirectory') -or
+              -not $serviceInstaller.Contains('FileSystemRights]::Traverse') -or
+              -not $serviceInstaller.Contains('Invoke-Sc @( ''delete'',$ServiceName)') -or
+              -not $serviceInstaller.Contains('$originalStateDirectoryAcl') -or
+              -not $serviceInstaller.Contains('$originalSecretFileAcl') -or
+              -not $serviceInstaller.Contains('Remove-Item -LiteralPath $InstallDirectory -Recurse -Force') -or
+              $serviceInstaller.Contains('Set-DirectoryServiceAcl -Path $StateDirectory')) {
+            throw "The API service must use traversal-only state-directory access and restore ACLs/its own payload on failed registration."
+          }
+
           if ($initializer -notmatch 'database\\local\\002_core_baseline.sql' -or
               $initializer -notmatch 'database\\local\\001_verify_metra_local_schema.sql' -or
               $initializer -notmatch 'database\\seeds\\001_role_catalogue.sql' -or
