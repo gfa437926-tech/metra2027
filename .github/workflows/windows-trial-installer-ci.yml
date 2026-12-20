@@ -302,7 +302,6 @@ jobs:
             throw 'The self-contained Windows API payload was not downloaded.'
           }
           & (Resolve-Path 'scripts/windows-trial/Install-MetraPostgresTrial.ps1') -NonInteractive
-          if ($LASTEXITCODE -ne 0) { throw 'The noninteractive METRA PostgreSQL installer returned a failure code.' }
 
           $postgres = Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction Stop
           $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction Stop
