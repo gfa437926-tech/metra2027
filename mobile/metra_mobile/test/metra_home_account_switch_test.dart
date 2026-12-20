@@ -114,8 +114,9 @@ void main() {
     );
     addTearDown(api.close);
     expect(api.isConfigured, isTrue);
-    final stationProbe = await api.getAllStationDirectory();
-    expect(stationProbe, hasLength(1));
+    final stationProbe = await tester.runAsync(api.getAllStationDirectory);
+    expect(stationProbe, isNotNull);
+    expect(stationProbe!, hasLength(1));
     expect(stationProbe.single.nameArabic, 'محطة الاختبار');
 
     await tester.pumpWidget(MaterialApp(
