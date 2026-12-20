@@ -71,9 +71,6 @@ if (-not (Test-Path -LiteralPath $PayloadDirectory -PathType Container)) {
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadDirectory 'Metra.Api.exe') -PathType Leaf)) {
     throw 'Metra.Api.exe is missing from the Windows API publish payload.'
 }
-if (-not (Test-Path -LiteralPath (Join-Path $PayloadDirectory 'Metra.Api.runtimeconfig.json') -PathType Leaf)) {
-    throw 'The self-contained API runtime configuration is missing from the publish payload.'
-}
 if (-not (Test-Path -LiteralPath $SecretPath -PathType Leaf) -or
     -not (Test-Path -LiteralPath $MetadataPath -PathType Leaf)) {
     throw 'The protected PostgreSQL trial vault or installation manifest is missing.'
