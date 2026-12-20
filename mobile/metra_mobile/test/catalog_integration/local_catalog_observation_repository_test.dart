@@ -83,6 +83,43 @@ void main() {
 
 
 
+  test('hourly, daily, and rainfall catalogues preserve legacy field IDs', () {
+    final hourlyObservation = ObservationFieldCatalogs.hourly.map((field) => field.id).toSet();
+    final daily = ObservationFieldCatalogs.daily.map((field) => field.id).toSet();
+    final rainfall = ObservationFieldCatalogs.rainfall.map((field) => field.id).toSet();
+
+    expect(hourlyObservation, containsAll([
+      'currentDate', 'currentTime', 'utcTime',
+      'dryTemp', 'wetTemp', 'stationPressure', 'seaLevelPressure',
+      'pressureSlope', 'pressureShape', 'relativeHumidity',
+      'vaporPressure', 'dewPoint', 'vaporPressureDiff',
+      'windDirection', 'windSpeed', 'avgWindDirection', 'avgWindSpeed',
+      'visibility', 'currentWeather', 'pastWeather', 'precipitationAmount',
+      'totalCloudCover', 'cloud1Amount', 'cloud1Type', 'cloud1Height',
+      'cloud2Amount', 'cloud2Type', 'cloud2Height',
+      'cloud3Amount', 'cloud3Type', 'cloud3Height',
+      'cloud4Amount', 'cover12', 'cover123',
+      'observerNotes', 'responsibilityAgreement',
+    ]));
+    expect(hourlyObservation.length, 36);
+    expect(daily, containsAll([
+      'currentDate', 'report24h', 'report06UTC', 'report18UTC',
+      'minTemp', 'maxTemp', 'precipitation', 'snowThickness',
+      'precipitationTrace', 'thunderstorm', 'hail', 'snow', 'rain',
+      'frost', 'fog', 'mist', 'dustStorm', 'blowingDust', 'haze',
+      'stormyWind', 'evaporation', 'sunshineDuration', 'sunshinePercentage',
+      'maxGustSpeed', 'maxGustDirection', 'maxGustTime',
+      'maxHumidity', 'maxHumidityTime', 'minHumidity', 'minHumidityTime',
+      'observerNotes', 'responsibilityAgreement',
+    ]));
+    expect(daily.length, 32);
+    expect(rainfall, containsAll([
+      'currentDate', 'localTime', 'utcTime', 'rainAmount',
+      'snowDepth', 'observationDate', 'responsibilityAgreement',
+    ]));
+    expect(rainfall.length, 7);
+  });
+
   test('IT fault catalogue preserves the original conditional legacy fields', () {
     final ids = ObservationFieldCatalogs.faultit.map((field) => field.id).toSet();
     expect(ids, containsAll([
