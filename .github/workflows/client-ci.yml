@@ -104,10 +104,10 @@ jobs:
           EOF
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
-      - name: Build Android release smoke APK (template signing only)
+      - name: Build modern Android API 24+ release smoke APK (template signing only)
         timeout-minutes: 20
         run: flutter build apk --release
-      - name: Build installable Android debug APK for on-device local PostgreSQL trial
+      - name: Build modern Android API 24+ debug APK for local PostgreSQL trial
         timeout-minutes: 20
         run: >-
           flutter build apk --debug
