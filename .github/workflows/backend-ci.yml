@@ -34,7 +34,7 @@ permissions:
 
 concurrency:
   group: backend-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

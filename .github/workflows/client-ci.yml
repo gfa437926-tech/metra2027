@@ -25,9 +25,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep only the newest validation attempt for a PR/branch; do not queue every superseded commit.
+  # Serialize validation per PR so a documentation/source push does not cancel a running platform build.
   group: client-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   flutter:
