@@ -172,10 +172,13 @@ This is an implementation slice, not the completed METRA installer. It does not 
 - The current Flutter deployment guide describes manual PowerShell environment variables and `dotnet run` for local PostgreSQL mode. This is developer setup, not the requested installer.
 - The API's local authentication flow expects an already active account GUID and a configured bootstrap password. It only issues a short-lived token; it does not create the first administrator, activate an account, or grant permissions.
 - The database creation script creates an empty database; the role script assumes the expected schema objects already exist. These scripts do not constitute a complete first-run schema provisioning sequence.
-- There is no installer executable/GUI, PostgreSQL Windows installation/bootstrap orchestration, Windows API service package, protected secret provisioning, or verified Windows end-to-end acceptance run.
+- A PowerShell source bootstrap now performs the first PostgreSQL-only installation stage, but there is still no signed installer executable/GUI package. The source has not yet been executed on a clean Windows acceptance machine.
+- The bootstrap protects PostgreSQL installation secrets with DPAPI, but there is no Windows API service package or service-account ACL integration for the API's own connection/authentication secrets.
+- The trial database/schema and restricted runtime role are not yet automatically provisioned; the existing role script still prompts interactively.
+- The first administrator bootstrap is still absent. The current local authentication flow requires an existing active account and does not assign roles, memberships, station assignments, or permissions.
 - CI's PostgreSQL integration tests create disposable PostgreSQL roles/databases on the CI runner. They are not an end-user installer.
-- No installable Windows package or APK is present or claimed by this milestone.
+- No installable Windows package or ready-to-install APK is present or claimed by this milestone.
 
 ## Scope and safety
 
-This document defines the target user experience and implementation gates. It does not claim the installer exists. Do not add a SQLite dependency. Do not alter production database objects or existing local user clusters. Do not merge this draft without the user's explicit approval.
+This document defines the target user experience and implementation gates. It records a first PostgreSQL bootstrap source slice, not a complete or signed end-user installer. Do not add a SQLite dependency. Do not alter production database objects or existing local user clusters. Do not merge this draft without the user's explicit approval.
