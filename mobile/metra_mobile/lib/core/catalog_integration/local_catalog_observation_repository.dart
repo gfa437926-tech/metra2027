@@ -143,22 +143,24 @@ class LocalCatalogObservationRepository
       }
       final problemType = values['problemType']?.toString().trim();
       const requiredByProblemType = <String, List<String>>{
-        'اسم الحقل': ['correctFieldName'],
-        'قيمة الحقل': ['minValue', 'maxValue'],
-        'الوحدة المستخدمة': ['correctUnit'],
-        'قناع الإدخال': ['inputMask'],
-        'الشروط الخاصة بالحقل': ['missingConditions'],
-        'حقل زائد': ['extraFieldDetails'],
-        'حقل ناقص': ['missingFieldDetails'],
-        'مشكلة أخرى': ['otherProblemDetails'],
+        'اسم الحقل': ['fieldName', 'suggestedName'],
+        'قيمة الحقل': ['currentValue', 'expectedValue'],
+        'الوحدة المستخدمة': ['currentUnit', 'correctUnit'],
+        'قناع الإدخال': ['currentMask', 'suggestedMask'],
+        'الشروط الخاصة بالحقل': ['fieldConditions', 'conditionIssue'],
+        'حقل زائد': ['extraFieldName', 'whyExtra'],
+        'حقل ناقص': ['missingFieldName', 'fieldImportance'],
+        // The legacy form's "other" branch has optional extraDetails only.
+        'مشكلة أخرى': const [],
       };
-      final requiredDetails = requiredByProblemType[problemType] ?? const <String>[];
-      if (requiredDetails.isEmpty) {
+      final requiredDetails = requiredByProblemType[problemType];
+      if (requiredDetails == null) {
         errors['problemType'] = 'اختر نوع المشكلة التقنية';
-      }
-      for (final fieldId in requiredDetails) {
-        if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
-          errors[fieldId] = 'هذا الحقل مطلوب لنوع المشكلة المختار';
+      } else {
+        for (final fieldId in requiredDetails) {
+          if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
+            errors[fieldId] = 'هذا الحقل مطلوب لنوع المشكلة المختار';
+          }
         }
       }
     } else if (type == CatalogFormType.faultTelecom) {
