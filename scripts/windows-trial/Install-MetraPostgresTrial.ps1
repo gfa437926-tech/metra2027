@@ -118,6 +118,9 @@ function Install-IsolatedPostgres {
         $start.FileName = $installer
         $start.UseShellExecute = $false
         $start.Arguments = '--mode unattended --optionfile "' + $optionFile + '"'
+        # Persist the DPAPI-protected recovery secret before installation starts;
+        # a failed or interrupted installer must not strand a cluster with an unknown password.
+        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword
         $process = [Diagnostics.Process]::Start($start)
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) { throw "EDB installer failed with exit code $($process.ExitCode)." }
@@ -132,7 +135,11 @@ function Install-IsolatedPostgres {
             if (-not $connect.AsyncWaitHandle.WaitOne(5000)) { throw 'PostgreSQL did not accept a loopback connection on the trial port.' }
             $tcp.EndConnect($connect)
         } finally { $tcp.Dispose() }
-        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword
+        $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
+        $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
+        $metadata | Add-Member -NotePropertyName postgresServiceVerified -NotePropertyValue $true -Force
+        [IO.File]::WriteAllText($metadataPath,($metadata | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+        Set-PrivateFileAcl -Path $metadataPath
     } finally {
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         $superPassword = $null
