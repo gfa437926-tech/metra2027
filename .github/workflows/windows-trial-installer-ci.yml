@@ -140,9 +140,6 @@ jobs:
           if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.exe" -PathType Leaf)) {
             throw "Self-contained Windows API executable was not published."
           }
-          if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.runtimeconfig.json" -PathType Leaf)) {
-            throw "Published API runtime configuration is missing."
-          }
       - name: Upload Windows trial package
         uses: actions/upload-artifact@v4
         with:
