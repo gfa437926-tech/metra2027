@@ -82,6 +82,11 @@ jobs:
           if ($installer -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $installer -notmatch 'Get-AuthenticodeSignature') {
             throw "Pinned installer checksum or Authenticode verification is missing."
           }
+          if ($installer -notmatch '\$process\.WaitForExit\(1800000\)' -or
+              $installer -notmatch '\$process\.Kill\(\)' -or
+              $installer -notmatch '\$process\.Dispose\(\)') {
+            throw "The PostgreSQL installer process must have a bounded runtime and deterministic process-handle cleanup."
+          }
           if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or
               $installer -notmatch 'postgres-admin-secrets\.dpapi' -or
               $installer -notmatch 'metra-api-secrets\.dpapi' -or
