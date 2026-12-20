@@ -283,7 +283,16 @@ try {
     }
 } catch {
     if ($NonInteractive) {
-        Write-Error $_.Exception.Message
+        $failure = $_
+        $diagnostic = [System.Text.StringBuilder]::new()
+        [void]$diagnostic.AppendLine($failure.Exception.Message)
+        if ($failure.InvocationInfo -and $failure.InvocationInfo.PositionMessage) {
+            [void]$diagnostic.AppendLine($failure.InvocationInfo.PositionMessage)
+        }
+        if ($failure.ScriptStackTrace) {
+            [void]$diagnostic.AppendLine($failure.ScriptStackTrace)
+        }
+        Write-Error $diagnostic.ToString()
     } else {
         Add-Type -AssemblyName System.Windows.Forms
         [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
