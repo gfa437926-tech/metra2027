@@ -20,6 +20,8 @@ class SecureAndroidManifestTests(unittest.TestCase):
             harden_manifest(manifest)
             result = manifest.read_text(encoding="utf-8")
             self.assertIn('android:name=".App"', result)
+            self.assertIn('android:label="METRA 2027"', result)
+            self.assertNotIn('android:label="mobile"', result)
             self.assertIn('android:allowBackup="false"', result)
             self.assertIn('android:usesCleartextTraffic="false"', result)
             self.assertIn(
