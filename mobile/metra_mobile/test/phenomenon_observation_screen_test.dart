@@ -14,6 +14,7 @@ import 'package:metra_mobile/features/observations/phenomenon_observation_screen
 
 final _observedApiPaths = <String>[];
 final _submissionPhases = <String>[];
+final _identityPhases = <String>[];
 
 Future<void> _pumpUntil(
   WidgetTester tester,
@@ -56,7 +57,8 @@ Future<void> _pumpUntil(
       'Expected phenomenon submission did not reach the network within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
       'Observed API requests: $_observedApiPaths. '
-      'Submission phases: $_submissionPhases',
+      'Submission phases: $_submissionPhases. '
+      'Identity store phases: $_identityPhases',
     );
   }
   if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
@@ -71,7 +73,9 @@ void main() {
   setUp(() async {
     _observedApiPaths.clear();
     _submissionPhases.clear();
+    _identityPhases.clear();
     ObservationSubmitFlow.phaseObserverForTesting = _submissionPhases.add;
+    ObservationSubmissionIdentityStore.phaseObserverForTesting = _identityPhases.add;
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     ObservationDraftStore.resetForTesting();
