@@ -377,6 +377,13 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               (candidate) => candidate.visibleWhenField == field.id,
             )) {
               _choices.remove(dependent.id);
+              // Match the legacy daily form: values in a section hidden by a
+              // report-type change are cleared, not silently reused if that
+              // section becomes visible again later.
+              _controllers[dependent.id]?.clear();
+              if (_booleans.containsKey(dependent.id)) {
+                _booleans[dependent.id] = false;
+              }
             }
           });
           _notifyValuesChanged();
