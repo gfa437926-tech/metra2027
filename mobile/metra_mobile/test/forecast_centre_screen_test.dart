@@ -75,7 +75,7 @@ void main() {
           ),
         ]),
         200,
-        headers: {'content-type': 'application/json'},
+        headers: {'content-type': 'application/json; charset=utf-8'}
       );
     });
     final api = MetraApiClient(
@@ -142,7 +142,7 @@ void main() {
       client: MockClient((request) async => http.Response(
         request.url.queryParameters['offset'] == '0' ? jsonEncode(rows) : '[]',
         200,
-        headers: {'content-type': 'application/json'},
+        headers: {'content-type': 'application/json; charset=utf-8'}
       )),
     );
     addTearDown(api.close);
@@ -206,11 +206,18 @@ void main() {
         return http.Response(
           jsonEncode(rows),
           200,
-          headers: {'content-type': 'application/json'},
+          headers: {'content-type': 'application/json; charset=utf-8'}
         );
       }),
     );
     addTearDown(api.close);
+
+    // Assert the mocked API payload is accepted before exercising the widget.
+    // This keeps a malformed fixture distinct from a rendering/reload failure.
+    final initialDirectory = await api.getAllStationDirectory();
+    expect(initialDirectory.map((station) => station.nameArabic),
+        containsAll(['محطة أولى', 'محطة ثانية']));
+    requestCount = 0;
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ForecastCentreScreen(api: api)),

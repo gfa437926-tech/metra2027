@@ -1259,6 +1259,8 @@ void main() {
   test('concurrent identical submits share one in-flight submission and durable key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
+    final submitStarted = Completer<void>();
+    final submitResponse = Completer<http.Response>();
     final api = clientWith((request) async {
       if (request.url.path.contains('/validate')) {
         return http.Response(
@@ -1272,35 +1274,41 @@ void main() {
           (body['idempotency_key'] ?? body['idempotencyKey']).toString(),
         );
         submitCalls++;
-        return http.Response(
-          jsonEncode({'id': 'obs-concurrent', 'status': 'submitted'}),
-          200,
-        );
+        if (!submitStarted.isCompleted) submitStarted.complete();
+        return submitResponse.future;
       }
       return http.Response('not found', 404);
     });
     final flow = ObservationSubmitFlow(api: api);
 
-    final outcomes = await Future.wait([
-      flow.validateAndSubmit(
-        formType: 'hourly',
-        stationId: stationId,
-        values: const {'temp': 28},
-        successMessageAr: 'تم',
-        validationFallbackAr: 'فشل',
+    final first = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    // Wait until the first request is already in flight before invoking the
+    // identical operation again. This verifies true overlap, not scheduling.
+    await submitStarted.future;
+    final second = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(submitCalls, 1);
+    submitResponse.complete(
+      http.Response(
+        jsonEncode({'id': 'obs-concurrent', 'status': 'submitted'}),
+        200,
       ),
-      flow.validateAndSubmit(
-        formType: 'hourly',
-        stationId: stationId,
-        values: const {'temp': 28},
-        successMessageAr: 'تم',
-        validationFallbackAr: 'فشل',
-      ),
-    ]);
+    );
+    final outcomes = await Future.wait([first, second]);
 
     expect(outcomes.every((outcome) => outcome.succeeded), isTrue);
-    // The same flow instance coalesces the identical in-flight operation,
-    // so the client sends one request while retaining its durable retry key.
     expect(submitCalls, 1);
     expect(submitKeys, hasLength(1));
     expect(submitKeys.single, isNotEmpty);
