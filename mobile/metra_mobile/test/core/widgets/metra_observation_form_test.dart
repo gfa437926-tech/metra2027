@@ -3,6 +3,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 
 void main() {
+  testWidgets('required file field blocks submit while secure upload is unavailable',
+      (tester) async {
+    var submitCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار المرفق الإلزامي',
+            fields: const [
+              MetraObservationField(
+                id: 'recorderChart',
+                label: 'صورة مخطط المسجل',
+                kind: MetraFieldKind.file,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async => submitCount++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(submitCount, 0);
+    expect(
+      find.textContaining('رفع المرفق الإلزامي غير متاح في هذه النسخة'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('لم يتم إرسال النموذج'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 
   testWidgets('groups meteorological fields and displays required field guidance',
       (tester) async {

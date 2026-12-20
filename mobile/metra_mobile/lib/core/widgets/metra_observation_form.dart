@@ -319,22 +319,29 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
   Widget _buildField(MetraObservationField field) {
     if (field.kind == MetraFieldKind.file) {
-      return InputDecorator(
-        decoration: InputDecoration(
-          labelText: field.label,
-          helperText: field.required ? 'حقل إلزامي' : null,
-          border: const OutlineInputBorder(),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.attach_file),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'اختيار الملفات غير متاح حتى اعتماد واجهة الرفع والتخزين الآمن.',
+      return FormField<bool>(
+        initialValue: false,
+        validator: (_) => field.required
+            ? 'رفع المرفق الإلزامي غير متاح في هذه النسخة؛ لم يتم إرسال النموذج.'
+            : null,
+        builder: (state) => InputDecorator(
+          decoration: InputDecoration(
+            labelText: field.label,
+            helperText: field.required ? 'مرفق إلزامي' : 'مرفق اختياري',
+            errorText: state.errorText,
+            border: const OutlineInputBorder(),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.attach_file),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'اختيار الملفات ورفعها غير متاح حتى اعتماد واجهة الرفع والتخزين الآمن.',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -553,7 +560,9 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
             (_choices[field.id] == null || _choices[field.id]!.isEmpty)) {
           count++;
         }
-      } else if (field.kind != MetraFieldKind.file) {
+      } else if (field.kind == MetraFieldKind.file) {
+        if (field.required) count++;
+      } else {
         final controller = _controllers[field.id];
         if (controller != null && _validate(field, controller.text) != null) {
           count++;
