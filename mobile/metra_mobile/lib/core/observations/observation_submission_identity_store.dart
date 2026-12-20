@@ -39,6 +39,11 @@ class ObservationSubmissionIdentityStore {
 
   /// Test-only: clear in-memory state so suites do not leak untrusted flags.
   void resetForTesting() {
+    // Widget tests run in isolated fake-async zones. A previous test may
+    // leave the static transaction tail waiting on a future owned by its
+    // zone; reset the queue as well as this instance's cached state so the
+    // next test cannot inherit that unresolved transaction.
+    _globalTail = Future<void>.value();
     _entries.clear();
     _trusted = true;
     _loadFuture = null;
