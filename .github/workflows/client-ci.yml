@@ -48,7 +48,7 @@ jobs:
           cache: true
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Upload resolved PostgreSQL-only Flutter lockfile
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,7 +110,7 @@ jobs:
           cache: true
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Build Flutter Web smoke artifact
         timeout-minutes: 15
         run: flutter build web --release --no-web-resources-cdn
@@ -323,7 +323,7 @@ jobs:
           cache: true
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Analyze Flutter source on iOS runner
         timeout-minutes: 10
         run: flutter analyze --no-fatal-infos
@@ -376,7 +376,7 @@ jobs:
       - name: Enforce bundled runtime dependency policy
         run: python tool/check_bundled_runtime_dependencies.py
       - name: Resolve locked Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Analyze Flutter source on Windows runner
         run: flutter analyze --no-fatal-infos
       - name: Generate Windows desktop runner
