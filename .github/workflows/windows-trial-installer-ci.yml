@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "scripts/windows-trial/**"
+      - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
+      - "backend/Metra.Api/Program.cs"
+      - "backend/Metra.Api/Metra.Api.csproj"
       - ".github/workflows/windows-trial-installer-ci.yml"
   pull_request:
     paths:
@@ -44,6 +47,8 @@ jobs:
         run: |
           $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
+          $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
+          $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
@@ -52,6 +57,25 @@ jobs:
           }
           if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or $installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword') {
             throw "DPAPI vault must contain the generated runtime-role secret."
+          }
+          if ($installer -notmatch 'version=2' -or
+              $installer -notmatch 'localApiSigningKey=\$LocalApiSigningKey' -or
+              $installer -notmatch 'localApiBootstrapPassword=\$LocalApiBootstrapPassword') {
+            throw "Version-2 DPAPI vault must contain independent local API secrets."
+          }
+          if ($apiSecrets -notmatch 'ProtectedData\.Unprotect' -or
+              $apiSecrets -notmatch 'DataProtectionScope\.LocalMachine' -or
+              $apiSecrets -notmatch 'Host = "127\.0\.0\.1"' -or
+              $apiSecrets -notmatch 'metra_local_api' -or
+              $apiSecrets -notmatch 'Authentication:Local:SigningKey' -or
+              $apiSecrets -notmatch 'Authentication:Local:BootstrapPassword') {
+            throw "API must load the machine-protected vault and build a loopback-only least-privilege connection."
+          }
+          if ($apiSecrets.Contains('Authentication:Local:BootstrapUserId')) {
+            throw "The installer must not invent or inject a first-administrator GUID."
+          }
+          if ($apiProgram -notmatch 'WindowsTrialSecretConfiguration\.LoadInto') {
+            throw "API startup must load the Windows trial DPAPI configuration before backend selection."
           }
           if ($initializer -notmatch 'database\\local\\002_core_baseline.sql' -or
               $initializer -notmatch 'database\\local\\001_verify_metra_local_schema.sql' -or
