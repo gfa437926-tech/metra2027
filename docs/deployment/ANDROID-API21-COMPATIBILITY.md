@@ -52,4 +52,4 @@ A successful compile, encrypted-storage round-trip, and CI emulator launch are n
 
 ## Current status
 
-Source-level compatibility lane and CI checks have been added. Android 5 support is not marked verified until the dedicated CI job succeeds and APKs are installed and exercised on API 21 devices.
+The dedicated Android API 21 CI job passed on PR #94 head `e11ffe4b0823bd83d8d09f7dc8ff1a2de405d0a7` in [Client CI run `50657518105`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518105). It built the Release and local-trial Debug APKs, passed the encrypted secure-storage write/read/delete round-trip, verified `minSdk=21` and the required release ABIs, then installed and launched the actual METRA Release APK on an Android 5.0/API 21 x86_64 emulator. This verifies the CI/emulator compatibility gate. Physical Android 5.0/5.1 ARMv7 device acceptance, production signing, and the older Flutter 3.32.8 security-maintenance policy remain outstanding; therefore this is not a production-signed Android release or a claim of physical-device acceptance.

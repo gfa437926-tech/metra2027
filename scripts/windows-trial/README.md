@@ -27,9 +27,9 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 
 ## Verified Windows installation status
 
-The clean-machine Windows end-to-end job passed on commit `b0da180383c91eebeeea86e97e9f633dd8944e1b` in [GitHub Actions run 50655697378](https://github.com/gfa437926-tech/metra2027/actions/runs/50655697378). The passing job executed the isolated PostgreSQL installation, fresh `metra_local` initialization, restricted runtime-role setup, API Windows-service registration, and local health/setup checks on a disposable Windows runner. This is genuine CI clean-machine evidence, not a test on the end user's PC.
+The clean-machine Windows end-to-end job passed on PR #94 head `e11ffe4b0823bd83d8d09f7dc8ff1a2de405d0a7` in [GitHub Actions run `50657518188`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518188). The passing job executed isolated PostgreSQL installation, fresh `metra_local` initialization, restricted runtime-role setup, API Windows-service registration, and local health/setup checks on a disposable Windows runner. It also detected an unrelated existing PostgreSQL installation and verified it remained unchanged. Setup correctly returned `administrator_setup_required` and `canCreateAdministrator=false`; this is intentional fail-closed behavior, not successful administrator provisioning. This is CI clean-machine evidence, not a test on the end user's PC.
 
-The Client CI Windows desktop build also succeeded and uploaded the unified `metra-windows-desktop-postgresql-trial-unsigned` artifact in [run 50655697389](https://github.com/gfa437926-tech/metra2027/actions/runs/50655697389). The overall Client CI run was later cancelled because the Android validation jobs did not complete successfully. The combined desktop artifact remains unsigned and is not a production release.
+The Client CI Windows desktop build also succeeded and uploaded the unified `metra-windows-desktop-postgresql-trial-unsigned` artifact in [Client CI run `50657518105`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518105). All six Client CI jobs passed on this head, including Android 5/API 21 emulator validation. The combined Windows desktop artifact remains unsigned and is not a production release.
 
 The first METRA administrator is still not provisioned. The setup status endpoint continues to return `canCreateAdministrator=false`, so sign-in and operational permissions remain unavailable until an approved, authority-scoped first-administrator workflow is implemented and verified. This must not be described as the complete METRA production installer.
 
@@ -47,7 +47,7 @@ The current CI artifact is a combined unsigned Windows desktop/PostgreSQL/API tr
 - The installer never displays generated database/service passwords.
 - A failed EDB installation is not automatically uninstalled; partial files are left for administrator review rather than destructively cleaned.
 - Uninstalling METRA must not delete the PostgreSQL data directory or encrypted secrets automatically.
-- The API vault reader and service-registration script passed the clean Windows CI end-to-end job on run 50655697378. This proves the workflow on the disposable CI runner; acceptance on supported customer hardware remains separate. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
+- The API vault reader and service-registration script passed the clean Windows CI end-to-end job on run `50657518188` against head `e11ffe4`. This proves the workflow on the disposable CI runner; acceptance on supported customer hardware remains separate. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
 
 ## Version and integrity source
 
