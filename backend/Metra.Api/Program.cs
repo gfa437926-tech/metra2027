@@ -17,9 +17,9 @@ var builder = WebApplication.CreateBuilder(args);
 // The vault loader is Windows-only and leaves hosted/Supabase deployments untouched.
 WindowsTrialSecretConfiguration.LoadInto(builder.Configuration);
 
-// Backend mode is an explicit isolation boundary. The legacy default remains
-// Supabase for existing deployments. Local/unknown modes fail closed until a
-// local PostgreSQL observation providers and authentication are registered; other local workflows remain fail-closed.
+// Backend mode is an explicit isolation boundary. Local PostgreSQL is the
+// default for this trial branch; only explicit "supabase" mode may consume
+// Supabase credentials. Unknown modes have those credentials stripped and fail closed.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
 

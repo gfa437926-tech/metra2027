@@ -33,11 +33,16 @@ public static class LocalSetupStatusEndpoints
             if (!await postgres.IsOperationalSchemaReadyAsync(cancellationToken))
                 return Results.Ok(new { state = "schema_incompatible", canCreateAdministrator = false });
 
-            // The current bootstrap-token flow only authenticates an existing
-            // account; it is not first-administrator provisioning.
+            // A configured JWT issuer is not enough: the bootstrap identity must
+            // still exist as an active METRA account in the selected PostgreSQL DB.
+            var bootstrapAccountActive =
+                localTokens.IsConfigured &&
+                localTokens.BootstrapUserId is { } userId &&
+                await postgres.IsActiveAccountAsync(userId, cancellationToken);
+
             return Results.Ok(new
             {
-                state = localTokens.IsConfigured ? "legacy_auth_configured" : "administrator_setup_required",
+                state = ResolveAuthenticationState(localTokens.IsConfigured, bootstrapAccountActive),
                 canCreateAdministrator = false
             });
         })
@@ -46,5 +51,19 @@ public static class LocalSetupStatusEndpoints
         .WithName("GetLocalSetupStatus");
 
         return endpoints;
+    }
+
+    /// <summary>
+    /// Describes whether local authentication is usable without implying that
+    /// this diagnostic endpoint can provision the first METRA administrator.
+    /// </summary>
+    public static string ResolveAuthenticationState(bool tokenIssuerConfigured, bool bootstrapAccountActive)
+    {
+        if (!tokenIssuerConfigured)
+            return "administrator_setup_required";
+
+        return bootstrapAccountActive
+            ? "legacy_auth_configured"
+            : "bootstrap_account_unavailable";
     }
 }
