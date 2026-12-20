@@ -15,6 +15,32 @@ void main() {
     'faultit': ObservationFieldCatalogs.faultit,
   };
 
+  test('daily report selector has the three legacy report types', () {
+    final selector = ObservationFieldCatalogs.daily
+        .singleWhere((field) => field.id == 'reportType');
+    expect(selector.kind, MetraFieldKind.choice);
+    expect(selector.required, isTrue);
+    expect(selector.choices, ['24h', '06utc', '18utc']);
+  });
+
+  test('24-hour-only daily fields depend on the report type', () {
+    final fields = ObservationFieldCatalogs.daily
+        .where((field) => field.visibleWhenField == 'reportType')
+        .toList();
+    expect(fields, isNotEmpty);
+    for (final field in fields) {
+      expect(field.visibleWhenValues, ['24h'], reason: field.id);
+    }
+    expect(fields.map((field) => field.id), containsAll([
+      'thunderstorm',
+      'evaporation',
+      'sunshineDuration',
+      'maxGustSpeed',
+      'maxHumidity',
+      'minHumidity',
+    ]));
+  });
+
   for (final entry in catalogs.entries) {
     group('${entry.key} field catalogue integrity', () {
       final fields = entry.value;
