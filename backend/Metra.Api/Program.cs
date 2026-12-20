@@ -19,6 +19,18 @@ var builder = WebApplication.CreateBuilder(args);
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
 
+// Windows deployments run under the Service Control Manager when installed as a service.
+// Local mode is deliberately bound to IPv4 loopback only; phone pairing is a separate,
+// explicitly authorized future operation and must not expose this bootstrap API to a LAN.
+if (OperatingSystem.IsWindows())
+    builder.Host.UseWindowsService();
+
+if (localMode)
+{
+    builder.WebHost.ConfigureKestrel(options =>
+        options.Listen(IPAddress.Loopback, 5000));
+}
+
 // Register local-only services in every mode so the local endpoints can return
 // a controlled 404 when disabled instead of failing dependency resolution.
 builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
