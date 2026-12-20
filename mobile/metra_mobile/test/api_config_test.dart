@@ -3,6 +3,11 @@ import 'package:metra_mobile/api_config.dart';
 
 void main() {
   group('METRA API origin configuration', () {
+    test('defaults to PostgreSQL local mode unless a provider is explicitly selected', () {
+      expect(ApiConfig.backendMode, 'local');
+      expect(ApiConfig.isLocalMode, isTrue);
+    });
+
     test('accepts HTTPS origins for every backend mode', () {
       expect(ApiConfig.isValidUrl('https://api.metra.example'), isTrue);
       expect(ApiConfig.isValidUrl(' https://api.metra.example/ '), isTrue);
