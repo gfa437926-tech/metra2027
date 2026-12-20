@@ -70,7 +70,7 @@ try {
     # Refuse retries against any existing database: never reset or migrate an existing target.
     $existing = & $Psql -X -A -t -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$Database';"
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the isolated PostgreSQL maintenance database.' }
-    if (([string]$existing).Trim() -eq '1') { throw 'metra_local already exists. Automatic initialization stops without changing it.' }
+    if ($existing -eq '1') { throw 'metra_local already exists. Automatic initialization stops without changing it.' }
 
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\000_create_metra_local.sql') 'postgres'
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\002_core_baseline.sql') $Database
