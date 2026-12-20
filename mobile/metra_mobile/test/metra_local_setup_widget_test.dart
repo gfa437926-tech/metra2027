@@ -30,6 +30,30 @@ void main() {
     expect(refreshed, isTrue);
   });
 
+  testWidgets('validates the local password length before calling the API',
+      (tester) async {
+    var signInCalled = false;
+    await tester.pumpWidget(MaterialApp(
+      home: MetraLoginScreen(
+        onLocalSignIn: (_) async {
+          signInCalled = true;
+        },
+        localSetupStatus: MetraLocalSetupStatus.fromJson({
+          'state': 'legacy_auth_configured',
+          'canCreateAdministrator': false,
+        }),
+      ),
+    ));
+
+    await tester.enterText(find.byType(TextFormField), 'short');
+    await tester.tap(find.text('تسجيل الدخول'));
+    await tester.pump();
+
+    expect(find.text('يجب أن تتراوح كلمة مرور الدخول المحلي بين 16 و256 محرفاً.'),
+        findsOneWidget);
+    expect(signInCalled, isFalse);
+  });
+
   testWidgets('shows local password entry only for a verified active bootstrap account',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

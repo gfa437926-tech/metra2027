@@ -390,8 +390,15 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                               icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
                             ),
                           ),
-                          validator: (value) =>
-                              (value?.isNotEmpty ?? false) ? null : 'أدخل كلمة المرور',
+                          validator: (value) {
+                            final password = value ?? '';
+                            if (password.isEmpty) return 'أدخل كلمة المرور';
+                            if (widget.onLocalSignIn != null &&
+                                (password.length < 16 || password.length > 256)) {
+                              return 'يجب أن تتراوح كلمة مرور الدخول المحلي بين 16 و256 محرفاً.';
+                            }
+                            return null;
+                          },
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 12),
