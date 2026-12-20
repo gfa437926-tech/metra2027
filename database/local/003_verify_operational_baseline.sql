@@ -78,6 +78,9 @@ BEGIN
      OR to_regprocedure('public.get_authority_access_queue(uuid,text,uuid,integer)') IS NULL THEN
     missing := array_append(missing,'local authority access lifecycle and read-model functions');
   END IF;
+  IF to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz)') IS NULL THEN
+    missing := array_append(missing,'public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz)');
+  END IF;
   IF to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NULL THEN
     missing := array_append(missing,'public.get_station_audit_log(uuid,integer)');
   END IF;
