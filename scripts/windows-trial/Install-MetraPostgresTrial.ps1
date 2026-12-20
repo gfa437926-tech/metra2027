@@ -17,12 +17,26 @@ $DataDirectory = Join-Path $env:ProgramData 'METRA\PostgreSQL\17.12\data'
 $StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
 
 function Assert-FreshTarget {
-    $services = @(Get-CimInstance Win32_Service | Where-Object {
-        $_.Name -match '^(postgresql|METRA_PostgreSQL_Trial)' -or $_.PathName -match '(?i)postgres'
+    # An unrelated PostgreSQL installation is not a conflict: METRA owns a separate
+    # service name, install/data directories, service account, and loopback port.
+    # Refuse only collisions with resources reserved by this isolated METRA instance.
+    $targetServices = @(Get-CimInstance Win32_Service | Where-Object {
+        $pathName = [string]$_.PathName
+        $_.Name -eq $ServiceName -or
+        ($pathName -and (
+            $pathName.IndexOf($InstallDirectory,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+            $pathName.IndexOf($DataDirectory,[StringComparison]::OrdinalIgnoreCase) -ge 0
+        ))
     })
-    $registryPaths = @('HKLM:\SOFTWARE\PostgreSQL\Installations','HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations')
-    $registry = @($registryPaths | Where-Object { Test-Path -LiteralPath $_ })
-    if ($services.Count -gt 0 -or $registry.Count -gt 0) { throw 'Existing PostgreSQL detected. No existing cluster will be reused or changed.' }
+    if ($targetServices.Count -gt 0) {
+        throw 'A Windows service already references the reserved METRA PostgreSQL service or data paths. No existing service or cluster will be reused or changed.'
+    }
+    $otherPostgresServices = @(Get-CimInstance Win32_Service | Where-Object {
+        $_.PathName -match '(?i)postgres' -and $_.Name -ne $ServiceName
+    })
+    if ($otherPostgresServices.Count -gt 0) {
+        Write-Host 'An unrelated PostgreSQL installation was detected. It will be left untouched; METRA will use its own service, paths, and port.' -ForegroundColor Yellow
+    }
     $existingAccount = Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True AND Name='$ServiceAccount'"
     if ($existingAccount) { throw 'METRA service account already exists; refusing to change it.' }
     foreach ($path in @($InstallDirectory,$DataDirectory,$StateDirectory)) {
