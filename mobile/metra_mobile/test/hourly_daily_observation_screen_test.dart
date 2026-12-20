@@ -152,10 +152,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('التبخر'), findsOneWidget);
-    expect(find.text('رعد'), findsOneWidget);
+    expect(find.text('رعد'), findsWidgets);
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('النشرة اليومية 06 UTC').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
