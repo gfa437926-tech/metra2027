@@ -19,6 +19,16 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
     await tester.pump(interval);
     elapsed += interval;
   }
+  if (finder.evaluate().isEmpty) {
+    final visibleText = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.trim().isNotEmpty)
+        .toList(growable: false);
+    throw TestFailure(
+      'Expected widget was not found: $finder. Visible text: $visibleText',
+    );
+  }
   expect(finder, findsOneWidget);
 }
 
