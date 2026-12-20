@@ -50,7 +50,7 @@ void main() {
   testWidgets('configuration screen explains missing PostgreSQL auth configuration', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MetraConfigurationScreen()));
     expect(find.textContaining('إعداد تطبيق METRA 2027'), findsOneWidget);
-    expect(find.textContaining('مزود مصادقة PostgreSQL البعيد غير مهيأ'), findsOneWidget);
+    expect(find.textContaining('METRA_API_BASE_URL'), findsOneWidget);
     expect(find.textContaining('بيانات اعتماد قاعدة البيانات'), findsOneWidget);
   });
 
