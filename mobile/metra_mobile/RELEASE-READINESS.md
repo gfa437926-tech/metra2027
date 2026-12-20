@@ -4,12 +4,13 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 
 ## Current application boundaries
 
-- Hosted mode: the Flutter client authenticates through Supabase and sends operational requests to the .NET API.
-- Local development mode: the .NET API can use direct Npgsql PostgreSQL providers against the loopback-only `metra_local` database for the implemented operational workflows. This is a development baseline, not a production hosting configuration.
+- Explicit legacy hosted mode: the Flutter client can authenticate through Supabase and send operational requests to the .NET API; this is not the requested PostgreSQL-only target.
+- Default provider selection is now `local` in Flutter and .NET. Stale Supabase credentials are cleared unless `METRA_BACKEND_MODE=supabase` is explicitly selected. This is a fail-closed transition guard, not proof that all Supabase code/dependencies have been removed.
+- Local development mode uses direct Npgsql providers against the loopback-only `metra_local` database for implemented workflows. Its bootstrap-token endpoint only accepts loopback callers and the release Flutter client intentionally disables this local HTTP mode. A secure remote PostgreSQL identity provider is still missing.
 - Deployed API origins must use HTTPS. HTTP is accepted only for loopback hosts in an explicit non-release local build. Embedded credentials, paths, query strings and fragments are rejected.
-- Use a Supabase publishable key or the legacy `anon` JWT key. Never embed a Supabase `service_role` key or any server secret in a mobile/web client.
+- Supabase publishable/anon credentials are only for the explicitly selected legacy Supabase mode. The PostgreSQL-only release must not embed Supabase keys or any server secret in a client.
 - The client does not contain production API credentials. Configuration is supplied at build time.
-- Local catalogue records and local notifications remain device-local features. They are not server synchronization, push delivery, or an operational server archive. The local station-catalogue review provider is not implemented and fails closed.
+- Seven catalogue families and local notifications remain device-local features; they are not server synchronization or a central archive. Station-catalogue review does have a direct Npgsql provider and a reviewed PostgreSQL decision function, but end-to-end acceptance against an initialized authority/permission fixture is still pending.
 - Local authentication currently supports one configured bootstrap identity; it is not a multi-user local signup/login system.
 - CLIMATOL currently provides job setup/QC preparation only. It does not claim to run the R homogenization engine.
 - Forecast-only screens are excluded from the METRA observation workflow and main navigation; METRA is for observation collection, validation, review, reporting and archiving.
@@ -46,13 +47,13 @@ The owner approved `org.metra2027.mobile` as the permanent Android application I
 
 ## Required hosted build-time configuration
 
-Provide these values through a protected CI/release environment; do not commit secrets:
+All release values must be supplied through a protected CI/release environment; never commit secrets:
 
 - `METRA_API_BASE_URL`: HTTPS origin of the deployed .NET API.
-- `METRA_SUPABASE_URL`: HTTPS Supabase project origin.
-- `METRA_SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key, or a legacy anon JWT key whose role claim is `anon`.
+- `METRA_BACKEND_MODE`: the selected backend provider. PostgreSQL is now the default selection in source.
+- `METRA_SUPABASE_URL` and `METRA_SUPABASE_PUBLISHABLE_KEY`: legacy-only values; omit them for the PostgreSQL-only product.
 
-Never use a Supabase secret/service-role key in Flutter. Never use a localhost, emulator-only, or plaintext HTTP endpoint for a production build.
+Never use a Supabase secret/service-role key in Flutter. Production clients must use HTTPS. The currently implemented bootstrap-token endpoint remains loopback-only, so a production HTTPS PostgreSQL authentication endpoint must still be implemented before a deployed API can support remote clients.
 
 ## Local/CI build commands
 
@@ -65,7 +66,7 @@ flutter test
 flutter build web --release --no-web-resources-cdn
 ```
 
-Hosted release builds must additionally receive real protected API/Supabase values. Local development builds must use the documented local-mode settings and loopback URL for the relevant target. Placeholder credentials must never be shipped.
+Legacy Supabase-mode builds require protected Supabase values. PostgreSQL-only production builds are not yet releasable: a remote .NET token/session provider and multi-user account lifecycle are missing. Local trial builds use the loopback API path. Placeholder credentials must never be shipped.
 
 ## Verified in repository/CI
 
@@ -74,7 +75,7 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 - Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
 - Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
 - Authenticated API calls have bounded token/send/read waits and do not follow redirects.
-- API and Supabase client configuration are validated before the authenticated application is opened.
+- API origin configuration is validated before the authenticated application is opened; absent backend-mode selection now defaults to PostgreSQL and does not initialize Supabase.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
 - Historical CI evidence only (candidate commit `531dca954a121d53ce769ae15d5ae5e31e20313e`): Backend build and local PostgreSQL schema/smoke workflows passed (runs `48950498740` and `48950498842`); Flutter analyze and Web/Android smoke build plus unsigned iOS validation passed in Client CI run `48950498757`. The serial Flutter test step was still running, so it was not counted as passed. These historical runs do not validate the current PR #94 head or prove a production release.
 
@@ -117,7 +118,7 @@ The following are release blockers, not assumed completed:
 
 1. Review and commit the generated Android/iOS runner projects, then verify reproducible builds from a clean checkout.
 2. Produce and verify a production-signed Android APK/AAB and iOS archive/IPA with approved signing identities and provisioning profiles.
-3. Supply production API/Supabase configuration through protected release secrets and verify the deployed HTTPS endpoint, TLS, authentication, and account lifecycle.
+3. Implement a remote HTTPS PostgreSQL authentication/session provider, remove the Supabase Flutter runtime dependency and legacy hosted provider wiring from the final build, then verify multi-user registration, sign-in, recovery, and account lifecycle.
 4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
 5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, and instrument/device management before enabling those workflows.
 6. Validate the existing direct PostgreSQL station-catalogue review provider end-to-end with an approved authority membership and permission fixture; implement multi-user local authentication and first-administrator provisioning.
