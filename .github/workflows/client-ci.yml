@@ -194,6 +194,7 @@ jobs:
           "$AAPT" dump badging build/app/outputs/flutter-apk/app-release.apk | tee /tmp/metra-api21-badging.txt
           grep -F "sdkVersion:'21'" /tmp/metra-api21-badging.txt
           grep -E "native-code:.*'armeabi-v7a'" /tmp/metra-api21-badging.txt
+          grep -E "native-code:.*'x86_64'" /tmp/metra-api21-badging.txt
       - name: Build Android 5.0+ local trial debug APK
         timeout-minutes: 20
         run: >-
@@ -205,6 +206,24 @@ jobs:
         run: |
           AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "sdkVersion:'21'"
+      - name: Install and launch release APK on Android 5.0 API 21 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 21
+          arch: x86_64
+          profile: Nexus 5
+          disable-animations: true
+          script: |
+            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk"
+            adb shell monkey -p org.metra2027.mobile 1
+            for attempt in $(seq 1 20); do
+              if adb shell ps | grep -F 'org.metra2027.mobile' >/dev/null; then
+                exit 0
+              fi
+              sleep 1
+            done
+            adb logcat -d -s AndroidRuntime:E
+            exit 1
       - name: Upload Android 5.0+ APKs and resolved legacy dependency lock
         uses: actions/upload-artifact@v4
         with:
