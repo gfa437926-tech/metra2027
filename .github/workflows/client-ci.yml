@@ -247,47 +247,7 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           disable-animations: true
-          script: |
-            set -eu
-            adb wait-for-device
-            adb logcat -c
-            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-api21-secure-storage-smoke.apk"
-            adb shell monkey -p org.metra2027.mobile 1
-            secure_ok=false
-            for attempt in $(seq 1 30); do
-              if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_OK' >/dev/null; then secure_ok=true; break; fi
-              if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_FAILED' >/dev/null; then
-                echo "Android 5 secure-storage round-trip reported failure."
-                adb logcat -d -v time
-                exit 1
-              fi
-              sleep 1
-            done
-            if [ "$secure_ok" != true ]; then
-              echo "Android 5 secure-storage success marker was not observed."
-              adb logcat -d -v time
-              exit 1
-            fi
-            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk"
-            adb shell monkey -p org.metra2027.mobile 1
-            app_active=false
-            for attempt in $(seq 1 30); do
-              if adb shell ps | grep -F 'org.metra2027.mobile' >/dev/null && adb shell dumpsys activity activities | grep -F 'org.metra2027.mobile' >/dev/null; then
-                app_active=true
-                break
-              fi
-              sleep 1
-            done
-            if [ "$app_active" != true ]; then
-              echo "METRA did not remain active in the Android 5 activity stack after launch."
-              adb shell pm list packages | grep -F 'org.metra2027.mobile' || true
-              adb shell ps || true
-              adb shell dumpsys activity activities || true
-              adb shell dumpsys window windows || true
-              adb logcat -d -v time || true
-              exit 1
-            fi
-            echo "METRA_ANDROID_API21_APP_LAUNCH_OK"
+          script: bash "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
       - name: Restore the application APK after the secure-storage probe
         if: always()
         run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
