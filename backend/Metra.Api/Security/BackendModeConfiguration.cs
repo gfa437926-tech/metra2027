@@ -10,7 +10,7 @@ public static class BackendModeConfiguration
 {
     public static string Apply(ConfigurationManager configuration)
     {
-        var backendMode = configuration["METRA_BACKEND_MODE"] ?? "supabase";
+        var backendMode = configuration["METRA_BACKEND_MODE"] ?? "local";
         if (backendMode != "supabase")
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
