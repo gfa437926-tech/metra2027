@@ -185,12 +185,15 @@ jobs:
       - name: Build Android 5.0+ release APK
         timeout-minutes: 20
         run: flutter build apk --release
+      - name: Preserve Android 5 application APK before secure-storage probe build
+        run: |
+          mkdir -p build/api21-artifacts
+          cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-android-api21-release.apk
       - name: Build Android 5 secure-storage round-trip smoke APK
         timeout-minutes: 15
-        run: >-
-          flutter build apk --release
-          --target tool/android_api21_secure_storage_smoke.dart
-          --output build/api21-secure-storage-smoke
+        run: flutter build apk --release --target tool/android_api21_secure_storage_smoke.dart
+      - name: Preserve secure-storage probe APK separately
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk
       - name: Verify release APK declares minSdk 21
         shell: bash
         run: |
@@ -226,7 +229,7 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c
-            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-secure-storage-smoke/app-release.apk"
+            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-api21-secure-storage-smoke.apk"
             adb shell monkey -p org.metra2027.mobile 1
             for attempt in $(seq 1 20); do
               if adb logcat -d | grep -F 'METRA_ANDROID_API21_SECURE_STORAGE_OK' >/dev/null; then
@@ -242,7 +245,7 @@ jobs:
               adb logcat -d
               exit 1
             fi
-            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk"
+            adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk"
             adb shell monkey -p org.metra2027.mobile 1
             for attempt in $(seq 1 20); do
               if adb shell ps | grep -F 'org.metra2027.mobile' >/dev/null; then
@@ -252,11 +255,15 @@ jobs:
             done
             adb logcat -d -s AndroidRuntime:E
             exit 1
+      - name: Restore the application APK after the secure-storage probe
+        run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
       - name: Upload Android 5.0+ APKs and resolved legacy dependency lock
         uses: actions/upload-artifact@v4
         with:
           name: metra-android-api21-android-5-plus
           path: |
+            mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk
+            mobile/metra_mobile/build/api21-artifacts/metra-api21-secure-storage-smoke.apk
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
             mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
             mobile/metra_mobile/pubspec.lock
