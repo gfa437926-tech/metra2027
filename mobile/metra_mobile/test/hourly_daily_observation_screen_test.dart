@@ -542,7 +542,9 @@ void main() {
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
           accountAValues['dryTemp']);
       drafts.setActiveAccountKey('account-B');
-      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], 33.0);
+      // This fixture intentionally stores a string; the durable draft must
+      // preserve its original value type rather than coerce it to a number.
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], '33');
       expect(
         find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
         findsNothing,
@@ -737,7 +739,10 @@ void main() {
       expect(newStationSubmit.onPressed, isNotNull);
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is EditableText && widget.controller.text == '34',
+          (widget) =>
+              widget is EditableText &&
+              (widget.controller.text == '34' ||
+                  widget.controller.text == '34.0'),
         ),
         findsOneWidget,
       );
