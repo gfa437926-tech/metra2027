@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../api_config.dart';
-import '../../core/auth/metra_auth.dart';
 import '../../core/api/metra_api_client.dart';
 import '../account/account_hub_screen.dart';
 import '../notifications/notifications_center_screen.dart';
@@ -79,7 +78,6 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final apiOk = ApiConfig.isConfigured;
-    final supabaseOk = isMetraSupabaseConfigured;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -251,18 +249,18 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                   const Divider(height: 1),
                   ListTile(
                     leading: Icon(
-                      supabaseOk
-                          ? Icons.verified_user_outlined
-                          : Icons.gpp_bad_outlined,
-                      color: supabaseOk
+                      ApiConfig.backendMode == 'local'
+                          ? Icons.storage_outlined
+                          : Icons.cloud_outlined,
+                      color: ApiConfig.backendMode == 'local'
                           ? const Color(0xFF087CF0)
                           : const Color(0xFFB45309),
                     ),
-                    title: const Text('مصادقة Supabase'),
+                    title: const Text('موفر قاعدة البيانات'),
                     subtitle: Text(
-                      supabaseOk
-                          ? 'مُعدة بمفتاح النشر العام فقط (لا Service Role في العميل)'
-                          : 'غير مُعدة — يتطلب METRA_SUPABASE_URL وPUBLISHABLE_KEY',
+                      ApiConfig.backendMode == 'local'
+                          ? 'PostgreSQL محلي عبر واجهة .NET على loopback.'
+                          : 'مصادقة PostgreSQL المستضافة غير متاحة حتى اكتمال مزود الهوية البعيد.',
                     ),
                   ),
                   const Divider(height: 1),
