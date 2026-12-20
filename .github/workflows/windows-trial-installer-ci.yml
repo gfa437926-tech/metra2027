@@ -351,6 +351,7 @@ jobs:
           $health = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health' -TimeoutSec 15
           if ($health.status -ne 'healthy') { throw 'The installed local API did not pass its health check.' }
           $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 15
+          Write-Output ('Local setup status response: ' + ($setup | ConvertTo-Json -Compress))
           if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
             throw 'The unapproved first administrator must remain unavailable and must not receive implicit METRA permissions.'
           }
