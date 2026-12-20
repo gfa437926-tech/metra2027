@@ -33,7 +33,8 @@ jobs:
         run: |
           $files = @(
             "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
-            "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1"
+            "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
+            "scripts/windows-trial/Register-MetraApiTrialService.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -50,6 +51,7 @@ jobs:
         run: |
           $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
+          $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
@@ -79,6 +81,15 @@ jobs:
           }
           if ($apiProgram -notmatch 'WindowsTrialSecretConfiguration\.LoadInto') {
             throw "API startup must load the Windows trial DPAPI configuration before backend selection."
+          }
+          if ($serviceInstaller -notmatch "METRA_API_TRIAL" -or
+              $serviceInstaller -notmatch "NT AUTHORITY\\LocalService" -or
+              $serviceInstaller -notmatch "sidtype" -or
+              $serviceInstaller -notmatch "NT SERVICE\\$ServiceName" -or
+              $serviceInstaller -notmatch "METRA_TRIAL_SECRET_FILE" -or
+              $serviceInstaller -notmatch "127\.0\.0\.1" -or
+              $serviceInstaller -match "New-NetFirewallRule|DROP DATABASE|Remove-Item.*DataDirectory") {
+            throw "API service installer must use a per-service identity, DPAPI vault ACL, loopback health check, and no LAN exposure."
           }
           if ($initializer -notmatch 'database\\local\\002_core_baseline.sql' -or
               $initializer -notmatch 'database\\local\\001_verify_metra_local_schema.sql' -or
