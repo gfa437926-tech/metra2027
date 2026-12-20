@@ -66,7 +66,7 @@ jobs:
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
           $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
           if ($initializer -notmatch '\$existing -eq ''1''' -or
-              $initializer -notmatch '\$check -eq ''t''' -or
+              $initializer -notmatch '\$check -ne ''t''' -or
               $databaseCreator -notmatch '\$exists -eq ''1''' -or
               $initializer -match '\$existing\.Trim\(\)|\$check\.Trim\(\)' -or
               $databaseCreator -match '\$exists\.Trim\(\)') {
