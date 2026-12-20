@@ -106,6 +106,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   final Map<String, bool> _booleans = {};
   bool _saving = false;
   bool _attemptedSubmit = false;
+  bool _resettingDependentFields = false;
 
   static final RegExp _dateYmd = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static final RegExp _timeHm = RegExp(r'^\d{2}:\d{2}$');
@@ -158,6 +159,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
   }
 
   void _notifyValuesChanged() {
+    if (_resettingDependentFields) return;
     if (mounted) setState(() {});
     widget.onValuesChanged?.call(_collectValues());
   }
@@ -373,17 +375,24 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           setState(() {
             _choices[field.id] = v;
             // Dependent selections are invalidated when their source changes.
-            for (final dependent in widget.fields.where(
-              (candidate) => candidate.visibleWhenField == field.id,
-            )) {
-              _choices.remove(dependent.id);
-              // Match the legacy daily form: values in a section hidden by a
-              // report-type change are cleared, not silently reused if that
-              // section becomes visible again later.
-              _controllers[dependent.id]?.clear();
-              if (_booleans.containsKey(dependent.id)) {
-                _booleans[dependent.id] = false;
+            // Suppress controller listeners during the reset so one selection
+            // change produces one coherent draft update.
+            _resettingDependentFields = true;
+            try {
+              for (final dependent in widget.fields.where(
+                (candidate) => candidate.visibleWhenField == field.id,
+              )) {
+                _choices.remove(dependent.id);
+                // Match the legacy daily form: values in a section hidden by a
+                // report-type change are cleared, not silently reused if that
+                // section becomes visible again later.
+                _controllers[dependent.id]?.clear();
+                if (_booleans.containsKey(dependent.id)) {
+                  _booleans[dependent.id] = false;
+                }
               }
+            } finally {
+              _resettingDependentFields = false;
             }
           });
           _notifyValuesChanged();
