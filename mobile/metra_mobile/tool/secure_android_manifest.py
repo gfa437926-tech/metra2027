@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
+def _set_attribute(tag: str, name: str, value: str) -> str:
     marker = f'android:{name}="'
     if marker in tag:
         prefix, remainder = tag.split(marker, 1)
@@ -14,6 +14,10 @@ def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
             raise SystemExit(f"Malformed android:{name} attribute")
         return prefix + marker + value + '"' + suffix
     return tag + f' android:{name}="{value}"'
+
+
+def _set_boolean_attribute(tag: str, name: str, value: str) -> str:
+    return _set_attribute(tag, name, value)
 
 
 def harden_manifest(path: Path) -> None:
@@ -42,12 +46,15 @@ def harden_manifest(path: Path) -> None:
         raise SystemExit("AndroidManifest.xml has an unterminated <application> element")
 
     tag = content[application_start:application_end]
+    tag = _set_attribute(tag, "label", "METRA 2027")
     tag = _set_boolean_attribute(tag, "allowBackup", "false")
     tag = _set_boolean_attribute(tag, "usesCleartextTraffic", "false")
     hardened = content[:application_start] + tag + content[application_end:]
 
     if "android.permission.INTERNET" not in hardened:
         raise SystemExit("Failed to add Android INTERNET permission")
+    if 'android:label="METRA 2027"' not in hardened:
+        raise SystemExit("Failed to set the METRA application label")
     if 'android:allowBackup="false"' not in hardened:
         raise SystemExit("Failed to disable Android app backup")
     if 'android:usesCleartextTraffic="false"' not in hardened:
@@ -62,4 +69,4 @@ if __name__ == "__main__":
     if not manifest_path.is_file():
         raise SystemExit(f"Manifest not found: {manifest_path}")
     harden_manifest(manifest_path)
-    print("Android network access enabled; backups and cleartext traffic disabled.")
+    print("METRA 2027 app label set; network access enabled; backups and cleartext traffic disabled.")
