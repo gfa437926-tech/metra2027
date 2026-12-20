@@ -1,0 +1,62 @@
+name: Read-only legacy RAR inspection
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/inspect-legacy-rar.yml"
+      - "*.rar"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install 7-Zip reader
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes 7zip
+          7zz --help >/dev/null
+
+      - name: List and extract the original archive without executing its contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$(find . -maxdepth 1 -type f -iname '*.rar' -print -quit)"
+          test -n "$ARCHIVE"
+          mkdir -p archive-inspection/extracted
+          7zz l -slt "$ARCHIVE" > archive-inspection/archive-list.txt
+          7zz x -y "-o$PWD/archive-inspection/extracted" "$ARCHIVE" >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          root = Path("archive-inspection/extracted")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          counts = Counter(p.suffix.lower() or "[no extension]" for p in files)
+          lines = [
+              f"Extracted files: {len(files)}",
+              "",
+              "Counts by extension:",
+              *[f"{ext}: {count}" for ext, count in sorted(counts.items())],
+              "",
+              "File inventory (relative path | bytes):",
+              *[f"{p.relative_to(root).as_posix()} | {p.stat().st_size}" for p in files],
+          ]
+          Path("archive-inspection/file-inventory.txt").write_text(
+              "\n".join(lines) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload extracted source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-original-rar-inspection
+          path: archive-inspection/
+          if-no-files-found: error
+          retention-days: 1
