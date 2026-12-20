@@ -20,7 +20,8 @@ function Assert-FreshTarget {
     $registryPaths = @('HKLM:\SOFTWARE\PostgreSQL\Installations','HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations')
     $registry = @($registryPaths | Where-Object { Test-Path -LiteralPath $_ })
     if ($services.Count -gt 0 -or $registry.Count -gt 0) { throw 'Existing PostgreSQL detected. No existing cluster will be reused or changed.' }
-    if (Get-LocalUser -Name $ServiceAccount -ErrorAction SilentlyContinue) { throw 'METRA service account already exists; refusing to change it.' }
+    $existingAccount = Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True AND Name='$ServiceAccount'"
+    if ($existingAccount) { throw 'METRA service account already exists; refusing to change it.' }
     foreach ($path in @($InstallDirectory,$DataDirectory,$StateDirectory)) {
         if (Test-Path -LiteralPath $path) {
             if (@(Get-ChildItem -LiteralPath $path -Force).Count -gt 0) { throw "METRA target path is not empty: $path" }
@@ -64,7 +65,7 @@ function Set-PrivateFileAcl([string]$Path) {
 
 function Get-VerifiedInstaller([string]$Destination) {
     $handler = [Net.Http.HttpClientHandler]::new()
-    $handler.AllowAutoRedirect = $false
+    # Redirects are acceptable here because the installer is pinned by SHA-256 and Authenticode.
     $client = [Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromMinutes(5)
     try {
@@ -116,7 +117,7 @@ function Install-IsolatedPostgres {
     $servicePassword = New-Secret
     try {
         Get-VerifiedInstaller -Destination $installer
-        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'enable-components=server,commandlinetools','disable-components=pgAdmin,stackbuilder','locale=C') -join [Environment]::NewLine
+        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'enable-components=server,commandlinetools','disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
         [IO.File]::WriteAllText($optionFile,$options,[Text.UTF8Encoding]::new($false))
         Set-PrivateFileAcl -Path $optionFile
 
