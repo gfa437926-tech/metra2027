@@ -12,6 +12,9 @@ on:
   pull_request:
     paths:
       - "scripts/windows-trial/**"
+      - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
+      - "backend/Metra.Api/Program.cs"
+      - "backend/Metra.Api/Metra.Api.csproj"
       - ".github/workflows/windows-trial-installer-ci.yml"
   workflow_dispatch:
 
