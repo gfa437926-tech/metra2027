@@ -76,7 +76,7 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 - Authenticated API calls have bounded token/send/read waits and do not follow redirects.
 - API and Supabase client configuration are validated before the authenticated application is opened.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
-- Latest candidate commit `531dca954a121d53ce769ae15d5ae5e31e20313e`: Backend build and local PostgreSQL schema/smoke workflows passed (runs `48950498740` and `48950498842`). Flutter analyze passed; Web/Android smoke build and iOS unsigned validation passed in Client CI run `48950498757`. The serial Flutter test step was still running at the time this note was written and is not counted as passed.
+- Historical CI evidence only (candidate commit `531dca954a121d53ce769ae15d5ae5e31e20313e`): Backend build and local PostgreSQL schema/smoke workflows passed (runs `48950498740` and `48950498842`); Flutter analyze and Web/Android smoke build plus unsigned iOS validation passed in Client CI run `48950498757`. The serial Flutter test step was still running, so it was not counted as passed. These historical runs do not validate the current PR #94 head or prove a production release.
 
 ## Additional hardening in the current PR
 
@@ -85,7 +85,7 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 - Named privileged Supabase HTTP clients disable automatic redirects so service-role credentials are not forwarded to a redirect destination.
 - The draft sanitizer preserves legitimate meteorological names such as `refreshRate` while rejecting decorated credential names such as `refreshToken` and `access_token_expires_at`.
 - Android CI hardening adds the release INTERNET permission, disables app backup for Keystore-bound values, and disables cleartext traffic; a standard-library XML test checks the generated manifest.
-- Client CI pins Flutter 3.47.5 to the committed lockfile and runs widget tests serially with bounded test/process timeouts. It generates temporary Android/iOS runners for build validation and uploads Web/Android smoke artifacts even when the test step fails. The Android artifact uses template signing only and is not a production-signed release; native runner projects are not yet committed.
+- Client CI uses Flutter 3.47.9 for current-platform analysis/builds and Flutter 3.32.8 in the separate Android API 21 compatibility job; widget tests run serially with bounded test/process timeouts. It generates temporary Android/iOS runners for build validation and uploads Web/Android smoke artifacts even when the test step fails. The Android artifact uses template signing only and is not a production-signed release; native runner projects are not yet committed.
 - CI enforces the bundled runtime dependency policy and verifies the Web renderer assets are packaged locally.
 
 ## Runtime code-loading guard
@@ -93,6 +93,23 @@ Hosted release builds must additionally receive real protected API/Supabase valu
 The client CI workflow runs `tool/check_no_runtime_code_loading.dart` after generating the temporary Android and iOS runners.
 
 The Flutter Web CI and release command use `--no-web-resources-cdn` and a checked-in `web/flutter_bootstrap.js` that sets `canvasKitBaseUrl` to the local `canvaskit/` directory. Client CI verifies that the generated Web output contains the bootstrap, `canvaskit.js`, and `canvaskit.wasm`, and that `index.html` loads that bootstrap. This prevents Flutter's CanvasKit renderer from falling back to Google's CDN. It does not prohibit network access for API requests, hosted authentication, map tiles, or other application data, and it is not a complete network-isolation proof. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
+
+## Current delivery blockers — 2026-12-20
+
+The following are confirmed from the current source tree and must be closed before the requested PostgreSQL-only, all-platform delivery can be called complete:
+
+- **PostgreSQL-only target is not yet achieved.** supabase_flutter remains a direct Flutter runtime dependency; hosted authentication, reset-password flow, and multiple .NET service providers still use Supabase. ApiConfig defaults to the Supabase mode. Local PostgreSQL mode is a development/trial path restricted to loopback and is disabled for release builds; it is not a production hosting mode.
+- **First administrator and account lifecycle are not implemented.** Local setup diagnostics currently return canCreateAdministrator=false. The local token endpoint only issues a short-lived token for one pre-existing, active bootstrap user; it does not create an account, first administrator, authority membership, or permissions. There is no complete local multi-user login/recovery lifecycle.
+- **Seven catalogue families are not server-integrated.** Rainfall, soil, hourly climate, agriculture, equipment faults, telecom faults, and IT faults currently save to device-local records/drafts. The user interface explicitly does not claim that these records were sent to the .NET API or PostgreSQL.
+- **Central report/archive workflow remains incomplete.** The reports screen distinguishes local records from central reports; it does not provide a complete central archive API workflow.
+- **CLIMATOL does not execute homogenization.** The current Flutter workspace only prepares a local job draft and a QC checklist. The R worker/engine, approved job transport contract, execution, result files, and versioned output archive are absent.
+- **Recorder charts, image upload/matching, and AI analysis are not implemented.** RECORDER_CHART_AI_FOUNDATION.md is architecture preparation only. It does not add image picking/upload, protected evidence storage, chart digitization, AI models, or matching APIs.
+- **Native platform sources are not committed.** Current CI generates Android, iOS, and Windows runners in temporary workspaces. A clean checkout does not yet contain all native runner projects required for reproducible release builds.
+- **Current PR #94 CI is not release evidence.** At the latest inspected head 10772502124d3973143cf576e66effee1f07ba19, Client CI (50567005806), Backend build (50567005756), and Windows PostgreSQL trial validation (50567005774) were queued. No final APK, Web deployment, Windows installer, or signed iOS IPA artifact was available.
+- **Windows installer is not a final self-contained GUI installer.** The scripts install/configure a local PostgreSQL trial and optionally register a prebuilt API service; clean-machine end-to-end installation and first-admin provisioning have not passed acceptance.
+- **iOS requires Apple signing assets.** The existing iOS job is an unsigned validation build; it does not produce a device-installable signed IPA. Windows smoke archives are not a signed installation package. Flutter Web CI output is a smoke artifact, not proof that Flutter Web is the deployed production site.
+
+These are blockers rather than claims about future work. No schema, migration, RPC, permission, or identity-provider contract has been invented to bypass them.
 
 ## Not yet a production release
 
