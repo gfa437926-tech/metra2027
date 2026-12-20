@@ -19,6 +19,7 @@ import 'package:metra_mobile/features/observations/hourly_observation_screen.dar
 
 final _observedApiPaths = <String>[];
 final _submissionPhases = <String>[];
+final _identityPhases = <String>[];
 
 Map<String, Object?> _validValues(List<MetraObservationField> fields) {
   final values = <String, Object?>{};
@@ -91,7 +92,8 @@ Future<void> _pumpUntil(
       'Expected asynchronous observation request did not complete within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
       'Observed API requests: $_observedApiPaths. '
-      'Submission phases: $_submissionPhases',
+      'Submission phases: $_submissionPhases. '
+      'Identity store phases: $_identityPhases',
     );
   }
   if (failure != null) {
@@ -106,7 +108,9 @@ void main() {
   setUp(() {
     _observedApiPaths.clear();
     _submissionPhases.clear();
+    _identityPhases.clear();
     ObservationSubmitFlow.phaseObserverForTesting = _submissionPhases.add;
+    ObservationSubmissionIdentityStore.phaseObserverForTesting = _identityPhases.add;
     // Keep the full observation form and its fixed footer in the viewport.
     // These tests exercise submission behavior, not nested scroll gestures.
     binding.window.physicalSizeTestValue = const Size(1440, 5000);
