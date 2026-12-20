@@ -33,6 +33,13 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
   expect(finder, findsOneWidget);
 }
 
+http.Response _jsonResponse(Object? value, {int statusCode = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(value)),
+      statusCode,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
+
 void main() {
   testWidgets('padded auth subject is not normalized into a local account scope',
       (tester) async {
@@ -95,7 +102,7 @@ void main() {
             if (request.url.queryParameters['offset'] != '0') {
               return http.Response('[]', 200);
             }
-            return http.Response(jsonEncode([
+            return _jsonResponse([
               {
                 'id': '11111111-1111-4111-8111-111111111111',
                 'local_station_code': 'ST-01',
@@ -109,7 +116,7 @@ void main() {
                   {'latitude': 35.0, 'longitude': 36.0}
                 ],
               }
-            ]), 200);
+            ]);
           }),
     );
     addTearDown(api.close);
@@ -239,8 +246,8 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((request) async => http.Response(
-        request.url.queryParameters['offset'] == '0' ? jsonEncode([
+      client: MockClient((request) async => _jsonResponse(
+        request.url.queryParameters['offset'] == '0' ? [
           {
             'id': '11111111-1111-4111-8111-111111111111',
             'local_station_code': 'ST-01',
@@ -254,8 +261,7 @@ void main() {
               {'latitude': 35.0, 'longitude': 36.0}
             ],
           }
-        ]) : '[]',
-        200,
+        ] : [],
       )),
     );
     addTearDown(api.close);
