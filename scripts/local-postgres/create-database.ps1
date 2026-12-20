@@ -20,7 +20,7 @@ $env:PGSSLMODE = 'disable'
 try {
     $exists = & $psql.Source -X -A -t -v ON_ERROR_STOP=1 -c "SELECT 1 FROM pg_database WHERE datname = '$DatabaseName';"
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the local PostgreSQL server.' }
-    if (([string]$exists).Trim() -eq '1') {
+    if ($exists -eq '1') {
         Write-Host "Database '$DatabaseName' already exists. No changes were made." -ForegroundColor Yellow
         Write-Host 'This script never drops, resets, or overwrites an existing database.'
         exit 0
