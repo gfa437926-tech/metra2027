@@ -18,6 +18,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
+    LocalCatalogRecordStore.instance.setActiveAccountKey('legacy-hub-test-account');
   });
   tearDown(() {
     binding.window.clearPhysicalSizeTestValue();
@@ -479,7 +480,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
-    await tester.tap(find.text('مقارنة مراكز التنبؤ والمحطات'));
+    final forecastModule = find.text('مقارنة مراكز التنبؤ والمحطات');
+    await tester.scrollUntilVisible(
+      forecastModule,
+      320,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(forecastModule);
     await tester.pumpAndSettle();
 
     expect(
@@ -499,7 +506,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
-    await tester.tap(find.text('مراجعة وصول السلطات'));
+    final authorityModule = find.text('مراجعة وصول السلطات');
+    await tester.scrollUntilVisible(
+      authorityModule,
+      320,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(authorityModule);
     await tester.pumpAndSettle();
 
     expect(
