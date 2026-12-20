@@ -43,7 +43,7 @@ public static class WindowsTrialSecretConfiguration
                 optionalEntropy: null,
                 scope: DataProtectionScope.LocalMachine);
 
-            var payload = JsonSerializer.Deserialize<WindowsTrialSecretPayload>(plaintext)
+            var payload = JsonSerializer.Deserialize<WindowsTrialSecretPayload>(plaintext, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                 ?? throw new InvalidOperationException("The METRA Windows service DPAPI vault is invalid.");
 
             var values = CreateConfigurationValues(payload);
@@ -66,7 +66,7 @@ public static class WindowsTrialSecretConfiguration
         }
     }
 
-    internal static Dictionary<string, string?> CreateConfigurationValues(WindowsTrialSecretPayload payload)
+    public static Dictionary<string, string?> CreateConfigurationValues(WindowsTrialSecretPayload payload)
     {
         ArgumentNullException.ThrowIfNull(payload);
 
@@ -109,7 +109,7 @@ public static class WindowsTrialSecretConfiguration
     }
 }
 
-internal sealed record WindowsTrialSecretPayload(
+public sealed record WindowsTrialSecretPayload(
     int Version,
     string DatabaseSuperuser,
     string DatabaseSuperuserPassword,
