@@ -154,6 +154,18 @@ function Install-IsolatedPostgres {
         if (-not (Test-Path -LiteralPath $databaseInitializer -PathType Leaf)) { throw 'METRA database initializer is missing from the installer payload.' }
         & $databaseInitializer
         if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'METRA database initialization failed.' }
+
+        # When the signed/package build includes the self-contained API payload,
+        # continue automatically to service registration. Source-only runs stop
+        # safely after database initialization and clearly report that limitation.
+        $apiExecutable = Join-Path $PSScriptRoot 'payload\\api\\Metra.Api.exe'
+        if (Test-Path -LiteralPath $apiExecutable -PathType Leaf) {
+            $apiServiceInstaller = Join-Path $PSScriptRoot 'Register-MetraApiTrialService.ps1'
+            if (-not (Test-Path -LiteralPath $apiServiceInstaller -PathType Leaf)) {
+                throw 'METRA API service registration script is missing from the installer payload.'
+            }
+            & $apiServiceInstaller
+        }
     } finally {
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         $superPassword = $null
@@ -168,7 +180,13 @@ if ($CheckOnly) { exit 0 }
 try {
     Add-Type -AssemblyName System.Windows.Forms
     Install-IsolatedPostgres
-    [Windows.Forms.MessageBox]::Show("اكتملت تهيئة PostgreSQL وقاعدة metra_local ومخططها ودور API المحدود. لم تُثبت خدمة API أو يُنشأ حساب المدير الأول بعد.",'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction SilentlyContinue
+    if ($apiService -and $apiService.Status -eq 'Running') {
+        $completionMessage = "اكتملت تهيئة PostgreSQL وقاعدة metra_local وتشغيل خدمة API المحلية. المصادقة والوظائف المحمية ستبقى مغلقة حتى إكمال إنشاء المدير الأول بصلاحيات معتمدة."
+    } else {
+        $completionMessage = "اكتملت تهيئة PostgreSQL وقاعدة metra_local ومخططها ودور API المحدود. لم تتضمن حزمة التثبيت بعد ملفات API المنشورة؛ لذلك لم تُثبت الخدمة أو يُنشأ حساب المدير الأول."
+    }
+    [Windows.Forms.MessageBox]::Show($completionMessage,'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
 } catch {
     Add-Type -AssemblyName System.Windows.Forms
     [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
