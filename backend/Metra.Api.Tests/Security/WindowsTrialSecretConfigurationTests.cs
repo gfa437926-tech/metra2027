@@ -14,9 +14,6 @@ public sealed class WindowsTrialSecretConfigurationTests
         => new(
             version,
             "postgres",
-            "superuser-secret",
-            "metra_pg_svc",
-            "service-secret",
             runtimePassword,
             55432,
             databaseName,
