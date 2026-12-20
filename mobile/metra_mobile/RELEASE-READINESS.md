@@ -22,7 +22,7 @@ The app must not download, install, interpret, or execute application libraries 
 
 Current direct runtime packages in `pubspec.yaml`:
 - `http`: compiled client-side API transport; it does not install code or create a server.
-- `supabase_flutter`: compiled authentication/client integration; it still communicates with the configured Supabase service in hosted mode.
+- `supabase_flutter`: remains a compiled runtime dependency because the legacy explicit Supabase auth path is still present. Default mode now suppresses that provider, but the package and legacy provider code have not yet been removed; this blocks a strict PostgreSQL-only binary.
 - `flutter_secure_storage`: compiled plugin integration with platform secure storage.
 - `shared_preferences`: compiled plugin integration for local preferences.
 - `flutter_map` and `latlong2`: compiled map rendering and coordinate support. Map tiles, if enabled, are data fetched from the configured tile source and are not executable libraries.
@@ -37,7 +37,7 @@ For Web, build with `flutter build web --release --no-web-resources-cdn` so Flut
 
 The local API mode is intended for a developer workstation with PostgreSQL installed directly (Docker is not required). The documented database name is `metra_local`; the API connects through a loopback connection string using a dedicated non-superuser role. Local mode requires the development environment, a local signing key of at least 32 bytes, a bootstrap password, and the GUID of an existing active account. It is restricted to loopback and is not a Web or production release mode.
 
-Implemented local providers cover the defined station authorization/directory, station user directory/audit, observation draft/submission/review/queue, registration review, station assignment, and authority membership/permission-grant workflows. The station catalogue review provider remains unavailable and fails closed. Local authentication is a single bootstrap identity; do not describe it as general multi-user account lifecycle support.
+Implemented local providers cover the defined station authorization/directory, station user directory/audit, observation draft/submission/review/queue, registration review, station assignment, authority membership/permission-grant workflows, and station-catalogue review. The station-catalogue review provider and reviewed PostgreSQL function exist, but end-to-end acceptance against an initialized authority/permission fixture is pending. Local authentication is a single bootstrap identity; do not describe it as general multi-user account lifecycle support.
 
 The database/schema smoke workflow is guarded to the local `metra_local` target and loopback. No production database, hosted database, or unrelated database is an authorized target.
 
