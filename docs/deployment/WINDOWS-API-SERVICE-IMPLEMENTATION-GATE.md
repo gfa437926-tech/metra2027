@@ -5,7 +5,7 @@ Status: design and source inspection; no Windows API service is installed or cla
 
 ## Verified current API behavior
 
-The current API project is an ASP.NET Core .NET 10 web application. Its project file does not currently reference the Windows Services hosting package, and `Program.cs` does not call `UseWindowsService`. It therefore must not be represented as a registered Windows service.
+The API project is an ASP.NET Core .NET 10 web application. It now references `Microsoft.Extensions.Hosting.WindowsServices` and calls `UseWindowsService()` on Windows, so it can participate in Service Control Manager hosting when installed in service context. This is hosting integration only: no Windows service is registered, installed, or claimed operational yet. In local backend mode, Kestrel is explicitly bound to IPv4 loopback `127.0.0.1:5000`; this prevents the local bootstrap API from listening on LAN interfaces. Phone access remains a separate pairing stage.
 
 The local backend mode is selected only by `METRA_BACKEND_MODE=local`. In that mode:
 
@@ -36,9 +36,9 @@ The current bootstrap does not create the bootstrap account or determine its aut
 1. Define and approve the first-administrator identity and authorization policy. It must explicitly decide whether the initial administrator belongs to a named meteorological authority, which station scope applies, and which permissions are granted. No global superadministrator is inferred from the role catalogue.
 2. Implement a one-time bootstrap protocol that is bound to the local machine, requires an elevated installer action, is rate-limited, is replay-resistant, and writes account + authority membership + scoped grants transactionally using existing reviewed server-side rules. It must not bypass the API's authorization model.
 3. Generate an independent API signing key and one-time activation secret with a cryptographically secure RNG. Store them in the protected vault; never put them in appsettings, command-line arguments, logs, or installer properties. Store only a password hash in the account system.
-4. Add a Windows service host using the supported .NET Windows Services hosting integration. Run under a dedicated virtual service identity, grant that identity read access only to the required protected secret material, and keep PostgreSQL superuser secrets inaccessible to the API service.
+4. Complete Windows service installation/registration around the now-added .NET Windows Services hosting integration. Run under a dedicated virtual service identity, grant that identity read access only to the required protected secret material, and keep PostgreSQL superuser secrets inaccessible to the API service.
 5. Load the DPAPI vault at service startup, validate all required values, construct the Npgsql connection string in memory, and fail startup/readiness closed if any field is absent or invalid. Do not log connection strings or secret values.
-6. Bind the local trial API to loopback only. Do not create a LAN firewall exception in this stage. Phone-to-PC access is a separate stage requiring authenticated pairing, revocation, TLS certificate validation, and a narrowly scoped private-network firewall rule.
+6. The API source now binds local-mode Kestrel to `127.0.0.1:5000` and retains request-level loopback checks. Verify this in an actual Windows service acceptance test. Do not create a LAN firewall exception in this stage. Phone-to-PC access is a separate stage requiring authenticated pairing, revocation, TLS certificate validation, and a narrowly scoped private-network firewall rule.
 7. Add tests for service identity/secret access, DPAPI failure, missing and malformed configuration, loopback-only binding, startup failure, and clean uninstall/data retention.
 8. Package the Flutter Windows desktop client only after its build and API integration are verified. A successful API service install alone is not a complete user-facing application.
 
