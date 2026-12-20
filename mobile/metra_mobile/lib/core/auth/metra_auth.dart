@@ -122,15 +122,28 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
       } catch (_) {}
     }
 
-    if (!_localSession!.isSignedIn) {
-      try {
-        _localSetupStatus = await _localSession!.fetchSetupStatus();
-      } on MetraLocalAuthException {
-        _localSetupStatusMessage =
-            'تعذر التحقق من حالة الخادم المحلي. تحقق من تشغيل PostgreSQL وواجهة METRA المحلية.';
-      } catch (_) {
-        _localSetupStatusMessage = 'تعذر قراءة حالة التهيئة المحلية.';
+    // Never trust a locally stored token as proof that the account remains
+    // active. Re-check the configured PostgreSQL identity on every app start.
+    try {
+      _localSetupStatus = await _localSession!.fetchSetupStatus();
+      if (_localSession!.isSignedIn &&
+          _localSetupStatus?.canSignIn != true) {
+        await _localSession!.signOut();
       }
+    } on MetraLocalAuthException {
+      _localSetupStatus = null;
+      _localSetupStatusMessage =
+          'تعذر التحقق من حالة الخادم المحلي. أُغلقت الجلسة المحلية حتى يعود الاتصال الآمن.';
+      try {
+        await _localSession!.signOut();
+      } catch (_) {}
+    } catch (_) {
+      _localSetupStatus = null;
+      _localSetupStatusMessage =
+          'تعذر قراءة حالة التهيئة المحلية. أُغلقت الجلسة المحلية حتى يكتمل التحقق.';
+      try {
+        await _localSession!.signOut();
+      } catch (_) {}
     }
 
     if (!mounted) return;
