@@ -28,6 +28,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -700));
       await tester.pumpAndSettle();
       expect(find.textContaining('اتصال واجهة البرمجة'), findsOneWidget);
+      expect(find.textContaining('لم يُختبر الاتصال اللحظي بالخادم'), findsOneWidget);
       expect(find.textContaining('موفر قاعدة البيانات'), findsOneWidget);
       expect(find.textContaining('Supabase'), findsNothing);
       expect(find.textContaining('حماية الجلسة'), findsOneWidget);
