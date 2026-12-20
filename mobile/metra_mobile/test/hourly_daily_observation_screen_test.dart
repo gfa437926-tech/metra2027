@@ -90,7 +90,7 @@ Future<void> _pumpUntil(
     throw TestFailure(
       'Expected asynchronous observation request did not complete within $timeout. '
       'Visible field/operation messages: $visibleMessages. '
-      'Observed API requests: $_observedApiPaths',
+      'Observed API requests: $_observedApiPaths. '
       'Submission phases: $_submissionPhases',
     );
   }
