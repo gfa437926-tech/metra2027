@@ -13,6 +13,10 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Load machine-protected local trial credentials before selecting the backend.
+// The vault loader is Windows-only and leaves hosted/Supabase deployments untouched.
+WindowsTrialSecretConfiguration.LoadInto(builder.Configuration);
+
 // Backend mode is an explicit isolation boundary. The legacy default remains
 // Supabase for existing deployments. Local/unknown modes fail closed until a
 // local PostgreSQL observation providers and authentication are registered; other local workflows remain fail-closed.
