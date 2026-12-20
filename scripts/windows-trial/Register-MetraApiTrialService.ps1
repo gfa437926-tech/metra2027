@@ -111,6 +111,7 @@ $originalStateDirectoryAcl = Get-Acl -LiteralPath $StateDirectory
 $originalSecretFileAcl = Get-Acl -LiteralPath $SecretPath
 $installDirectoryCreated = $false
 $serviceRegistrationAttempted = $false
+$canRemoveInstallDirectory = $true
 $serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
 $binaryPath = '"' + $Executable + '"'
 
@@ -173,27 +174,38 @@ try {
             $registered = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
             if ($registered -and $registered.PathName -and
                 $registered.PathName.IndexOf($Executable,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $serviceStopped = $false
                 try {
-                    $currentService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-                    if ($currentService -and $currentService.Status -ne 'Stopped') {
+                    $currentService = Get-Service -Name $ServiceName -ErrorAction Stop
+                    if ($currentService.Status -ne 'Stopped') {
                         Invoke-Sc @('stop',$ServiceName)
-                        $currentService = Get-Service -Name $ServiceName
+                        $currentService = Get-Service -Name $ServiceName -ErrorAction Stop
                         $currentService.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(30))
                     }
-                } catch {
-                    Write-Warning 'The failed METRA API service could not be confirmed stopped; service deletion will still be attempted.'
-                }
-                try {
-                    if (Test-Path -LiteralPath $serviceRegistryPath) {
-                        Remove-ItemProperty -LiteralPath $serviceRegistryPath -Name Environment -ErrorAction SilentlyContinue
+                    $currentService = Get-Service -Name $ServiceName -ErrorAction Stop
+                    if ($currentService.Status -ne 'Stopped') {
+                        throw 'The METRA API service did not reach the stopped state during rollback.'
                     }
-                    Invoke-Sc @('delete',$ServiceName)
+                    $serviceStopped = $true
                 } catch {
-                    Write-Warning 'The failed METRA API service could not be fully removed; inspect Windows Services before retrying.'
+                    $canRemoveInstallDirectory = $false
+                    Write-Warning 'The failed METRA API service could not be confirmed stopped; preserving its executable payload.'
+                }
+                if ($serviceStopped) {
+                    try {
+                        if (Test-Path -LiteralPath $serviceRegistryPath) {
+                            Remove-ItemProperty -LiteralPath $serviceRegistryPath -Name Environment -ErrorAction SilentlyContinue
+                        }
+                        Invoke-Sc @('delete',$ServiceName)
+                    } catch {
+                        $canRemoveInstallDirectory = $false
+                        Write-Warning 'The failed METRA API service registration remains; preserving its executable payload for safe recovery.'
+                    }
                 }
             }
         } catch {
-            Write-Warning 'The failed METRA API service could not be inspected during rollback.'
+            $canRemoveInstallDirectory = $false
+            Write-Warning 'The failed METRA API service could not be inspected during rollback; preserving its executable payload.'
         }
     }
 
@@ -203,8 +215,12 @@ try {
     catch { Write-Warning 'The original METRA trial state-directory ACL could not be restored automatically.' }
 
     if ($installDirectoryCreated -and (Test-Path -LiteralPath $InstallDirectory)) {
-        try { Remove-Item -LiteralPath $InstallDirectory -Recurse -Force }
-        catch { Write-Warning 'The failed API payload directory could not be fully removed; inspect it before retrying.' }
+        if ($canRemoveInstallDirectory) {
+            try { Remove-Item -LiteralPath $InstallDirectory -Recurse -Force }
+            catch { Write-Warning 'The failed API payload directory could not be fully removed; inspect it before retrying.' }
+        } else {
+            Write-Warning 'The API executable directory was preserved because Windows Service Control Manager may still reference it.'
+        }
     }
 
     throw $failure
