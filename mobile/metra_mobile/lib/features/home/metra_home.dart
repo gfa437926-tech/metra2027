@@ -924,13 +924,4 @@ class _StatusCard extends StatelessWidget {
       const SizedBox(height: 8), Text(description, style: const TextStyle(color: Color(0xFF64748B), height: 1.6)),
     ])));
 }
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.title, required this.description, required this.onTap});
-  final IconData icon; final String title; final String description; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Card(elevation: 0, color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      leading: Icon(icon, color: _blue, size: 28), title: Text(title, style: const TextStyle(color: _navy, fontWeight: FontWeight.bold)),
-      subtitle: Text(description), trailing: const Icon(Icons.chevron_left), onTap: onTap));
-}
+
