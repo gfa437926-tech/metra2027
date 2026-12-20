@@ -87,6 +87,8 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
   StreamSubscription<AuthState>? _subscription;
   bool _signedIn = false;
   bool _restoring = false;
+  MetraLocalSetupStatus? _localSetupStatus;
+  String? _localSetupStatusMessage;
 
   @override
   void initState() {
@@ -119,6 +121,18 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
         await _localSession!.signOut();
       } catch (_) {}
     }
+
+    if (!_localSession!.isSignedIn) {
+      try {
+        _localSetupStatus = await _localSession!.fetchSetupStatus();
+      } on MetraLocalAuthException {
+        _localSetupStatusMessage =
+            'تعذر التحقق من حالة الخادم المحلي. تحقق من تشغيل PostgreSQL وواجهة METRA المحلية.';
+      } catch (_) {
+        _localSetupStatusMessage = 'تعذر قراءة حالة التهيئة المحلية.';
+      }
+    }
+
     if (!mounted) return;
     setState(() {
       _signedIn = _localSession!.isSignedIn;
@@ -157,6 +171,8 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
     if (!_signedIn) {
       return MetraLoginScreen(
         onLocalSignIn: isMetraLocalAuthConfigured ? _signInLocal : null,
+        localSetupStatus: _localSetupStatus,
+        localSetupStatusMessage: _localSetupStatusMessage,
       );
     }
     return MetraHome(
@@ -174,8 +190,15 @@ class _MetraAuthGateState extends State<MetraAuthGate> {
 }
 
 class MetraLoginScreen extends StatefulWidget {
-  const MetraLoginScreen({super.key, this.onLocalSignIn});
+  const MetraLoginScreen({
+    super.key,
+    this.onLocalSignIn,
+    this.localSetupStatus,
+    this.localSetupStatusMessage,
+  });
   final Future<void> Function(String password)? onLocalSignIn;
+  final MetraLocalSetupStatus? localSetupStatus;
+  final String? localSetupStatusMessage;
   @override
   State<MetraLoginScreen> createState() => _MetraLoginScreenState();
 }
@@ -277,6 +300,16 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                               : 'سجّل الدخول بحسابك المعتمد للوصول إلى المحطات والرصد.',
                           textAlign: TextAlign.center,
                         ),
+                        if (widget.onLocalSignIn != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            widget.localSetupStatus?.userMessage ??
+                                widget.localSetupStatusMessage ??
+                                'جارٍ التحقق من حالة الخادم المحلي...',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         if (widget.onLocalSignIn == null)
                           TextFormField(

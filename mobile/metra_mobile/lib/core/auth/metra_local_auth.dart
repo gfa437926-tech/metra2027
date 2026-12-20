@@ -14,6 +14,44 @@ class MetraLocalAuthException implements Exception {
   final String code;
 }
 
+/// Read-only result from the loopback first-run diagnostics endpoint.
+class MetraLocalSetupStatus {
+  const MetraLocalSetupStatus({
+    required this.state,
+    required this.canCreateAdministrator,
+  });
+
+  final String state;
+  final bool canCreateAdministrator;
+
+  factory MetraLocalSetupStatus.fromJson(Map<String, dynamic> json) {
+    final state = json['state'];
+    if (state is! String || state.trim().isEmpty) {
+      throw const FormatException('Local setup status is missing its state.');
+    }
+    return MetraLocalSetupStatus(
+      state: state,
+      canCreateAdministrator: json['canCreateAdministrator'] == true,
+    );
+  }
+
+  String get userMessage => switch (state) {
+        'dependencies_missing' =>
+          'مكوّنات الخادم المحلي أو إعداد اتصال PostgreSQL غير مكتملة.',
+        'database_unavailable' =>
+          'خدمة PostgreSQL غير متاحة حالياً. لم يتم تعديل أي بيانات.',
+        'schema_incompatible' =>
+          'قاعدة PostgreSQL موجودة، لكن مخططها لا يطابق متطلبات إصدار METRA الحالي.',
+        'administrator_setup_required' =>
+          'قاعدة البيانات جاهزة، لكن تهيئة المدير الأول غير مكتملة. تسجيل الدخول غير متاح حتى تُنفّذ تهيئة معتمدة على الخادم.',
+        'bootstrap_account_unavailable' =>
+          'حساب الدخول المحلي غير موجود أو غير نشط في PostgreSQL. يلزم استكمال تهيئة الحساب على الخادم.',
+        'legacy_auth_configured' =>
+          'تم التحقق من حساب الدخول المحلي. أدخل كلمة المرور التي أعدّها مسؤول الخادم.',
+        _ => 'أعاد الخادم حالة تهيئة غير معروفة: $state',
+      };
+}
+
 /// Local bootstrap session for a loopback-only METRA API.
 /// The bearer token is stored only in platform secure storage; no password is
 /// persisted and no token is written to browser storage.
@@ -26,6 +64,7 @@ class MetraLocalAuthSession {
 
   static const _sessionKey = 'metra2027_local_api_access_token';
   static const _requestTimeout = Duration(seconds: 12);
+  static const _setupStatusTimeout = Duration(seconds: 5);
   final FlutterSecureStorage _storage;
   final http.Client _client;
   String? _token;
@@ -44,6 +83,47 @@ class MetraLocalAuthSession {
       return;
     }
     _token = stored;
+  }
+
+  Future<MetraLocalSetupStatus> fetchSetupStatus() async {
+    if (kIsWeb || !ApiConfig.isLocalMode || !ApiConfig.isConfigured) {
+      throw const MetraLocalAuthException(503, 'local_setup_unavailable');
+    }
+
+    final uri = Uri.parse(ApiConfig.baseUrl.trim()).resolve(
+      '/api/v1/setup/local/status',
+    );
+    late final http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(_setupStatusTimeout);
+    } on TimeoutException {
+      throw const MetraLocalAuthException(408, 'local_setup_timeout');
+    } on http.ClientException {
+      throw const MetraLocalAuthException(503, 'local_setup_network_error');
+    }
+
+    if (response.statusCode != 200) {
+      throw MetraLocalAuthException(
+        response.statusCode,
+        'local_setup_status_failed',
+      );
+    }
+
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) {
+        throw const FormatException('Invalid local setup status response.');
+      }
+      return MetraLocalSetupStatus.fromJson(
+        Map<String, dynamic>.from(decoded),
+      );
+    } on FormatException {
+      throw const MetraLocalAuthException(502, 'invalid_local_setup_status');
+    } on TypeError {
+      throw const MetraLocalAuthException(502, 'invalid_local_setup_status');
+    }
   }
 
   Future<void> signIn(String password) async {
