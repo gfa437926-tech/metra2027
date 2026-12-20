@@ -12,7 +12,6 @@ import sys
 from pathlib import Path
 
 PINS = {
-    "supabase_flutter": ("2.18.2", "2.15.4"),
     "flutter_secure_storage": ("10.3.4", "9.2.4"),
     "shared_preferences": ("^2.5.6", "2.5.3"),
 }
