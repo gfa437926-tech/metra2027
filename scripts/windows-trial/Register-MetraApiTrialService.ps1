@@ -173,9 +173,17 @@ try {
     if ($serviceRegistrationAttempted) {
         try {
             $registered = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction Stop
-            if ($registered -and $registered.PathName -and
-                $registered.PathName.IndexOf($Executable,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                $serviceStopped = $false
+            if ($registered) {
+                if (-not $registered.PathName -or
+                    $registered.PathName.IndexOf($Executable,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                    # A service with the reserved name exists, but its executable
+                    # cannot be proven to be this installation. Preserve both the
+                    # payload and service-readable vault ACL rather than guessing.
+                    $canRemoveInstallDirectory = $false
+                    $canRestoreOriginalAcl = $false
+                    Write-Warning 'A service with the METRA API service name exists but does not match this installer payload; preserving all service-referenced files and restricted vault access.'
+                } else {
+                    $serviceStopped = $false
                 try {
                     $currentService = Get-Service -Name $ServiceName -ErrorAction Stop
                     if ($currentService.Status -ne 'Stopped') {
@@ -204,6 +212,7 @@ try {
                         $canRestoreOriginalAcl = $false
                         Write-Warning 'The failed METRA API service registration remains; preserving its executable payload for safe recovery.'
                     }
+                }
                 }
             }
         } catch {
