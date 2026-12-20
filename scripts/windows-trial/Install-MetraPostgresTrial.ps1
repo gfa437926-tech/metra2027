@@ -188,7 +188,12 @@ function Install-IsolatedPostgres {
         # a failed or interrupted installer must not strand a cluster with an unknown password.
         Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword -RuntimeRolePassword $runtimeRolePassword -LocalApiSigningKey $localApiSigningKey -LocalApiBootstrapPassword $localApiBootstrapPassword
         $process = [Diagnostics.Process]::Start($start)
-        $process.WaitForExit()
+        if ($null -eq $process) { throw 'Could not start the EDB PostgreSQL installer process.' }
+        if (-not $process.WaitForExit(1800000)) {
+            try { $process.Kill() } catch {}
+            try { $null = $process.WaitForExit(30000) } catch {}
+            throw 'EDB PostgreSQL installer exceeded the 30-minute execution limit. No database or existing user data was removed; inspect any partial installation before retrying.'
+        }
         if ($process.ExitCode -ne 0) { throw "EDB installer failed with exit code $($process.ExitCode)." }
 
         $service = Get-Service -Name $ServiceName -ErrorAction Stop
@@ -223,6 +228,18 @@ function Install-IsolatedPostgres {
             & $apiServiceInstaller
         }
     } finally {
+        if ($process) {
+            try {
+                if (-not $process.HasExited) {
+                    try { $process.Kill() } catch {}
+                    try { $null = $process.WaitForExit(30000) } catch {}
+                }
+            } catch {
+                Write-Warning 'The EDB installer process could not be confirmed stopped; inspect Windows process state before retrying.'
+            }
+            try { $process.Dispose() } catch {}
+            $process = $null
+        }
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         $superPassword = $null
         $servicePassword = $null
