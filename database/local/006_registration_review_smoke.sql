@@ -172,6 +172,20 @@ DECLARE
   v_review_result text;
   v_review_status text;
 BEGIN
+  -- An active account without the authority membership and individual grant
+  -- must be denied while the station is still pending. Run before the approved
+  -- review below so status validation does not mask the authorization result.
+  BEGIN
+    PERFORM * FROM public.decide_station_catalogue_review(
+      '30000000-0000-0000-0000-000000000002','pending',
+      '40000000-0000-0000-0000-000000000006',
+      'rejected','CI unauthorized review',statement_timestamp()
+    );
+    RAISE EXCEPTION 'station catalogue review allowed an actor without scoped permission';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
   SELECT result_status,resulting_status INTO v_review_result,v_review_status
   FROM public.decide_station_catalogue_review(
     '30000000-0000-0000-0000-000000000002','pending',
@@ -201,17 +215,6 @@ BEGIN
   IF v_review_result <> 'conflict' OR v_review_status <> 'approved' THEN
     RAISE EXCEPTION 'stale station catalogue review was not rejected as a conflict';
   END IF;
-
-  BEGIN
-    PERFORM * FROM public.decide_station_catalogue_review(
-      '30000000-0000-0000-0000-000000000002','approved',
-      '40000000-0000-0000-0000-000000000006',
-      'rejected','CI unauthorized review',statement_timestamp()
-    );
-    RAISE EXCEPTION 'station catalogue review allowed an actor without scoped permission';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
 
   IF NOT public.metra_user_has_station_permission(
     '40000000-0000-0000-0000-000000000001',
