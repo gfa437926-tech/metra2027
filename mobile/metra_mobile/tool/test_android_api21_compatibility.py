@@ -33,6 +33,24 @@ class AndroidApi21CompatibilityTests(unittest.TestCase):
             errors = check_plugins(root)
             self.assertTrue(any("requires Android API 23" in error for error in errors))
 
+    def test_accepts_inline_min_sdk_21_and_rejects_inline_min_sdk_24(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plugin = root / "plugin" / "android"
+            plugin.mkdir(parents=True)
+            gradle = plugin / "build.gradle"
+            metadata = root / ".flutter-plugins-dependencies"
+            metadata.write_text(json.dumps({
+                "plugins": {"android": [{"name": "plugin", "path": str(root / "plugin")}]}
+            }))
+
+            gradle.write_text("android { defaultConfig { minSdk = 21 } }")
+            self.assertEqual(check_plugins(root), [])
+
+            gradle.write_text("android { defaultConfig { minSdk = 24 } }")
+            errors = check_plugins(root)
+            self.assertTrue(any("requires Android API 24" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

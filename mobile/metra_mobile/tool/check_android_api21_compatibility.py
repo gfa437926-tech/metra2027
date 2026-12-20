@@ -38,8 +38,10 @@ def _numeric_min_sdk_from_gradle(path: Path) -> list[int]:
     text = path.read_text(encoding="utf-8", errors="replace")
     values: list[int] = []
     patterns = (
-        r"(?m)^\s*minSdk(?:Version)?\s*(?:=\s*)?(\d+)\b",
-        r"(?m)^\s*minSdkVersion\s*\(\s*(\d+)\s*\)",
+        # Gradle commonly nests minSdk inside defaultConfig on the same line.
+        # Do not anchor at line start: both Groovy and Kotlin DSL permit inline blocks.
+        r"(?<![A-Za-z0-9_])minSdk(?:Version)?\s*(?:=\s*)?(\d+)\b",
+        r"(?<![A-Za-z0-9_])minSdkVersion\s*\(\s*(\d+)\s*\)",
     )
     for pattern in patterns:
         values.extend(int(value) for value in re.findall(pattern, text))
