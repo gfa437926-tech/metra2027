@@ -34,8 +34,18 @@ Future<void> _pumpUntil(
     elapsed += interval;
   }
   if (!completed) {
+    final validationMessages = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.contains('مطلوب') ||
+            value.startsWith('أدخل') ||
+            value.contains('يجب') ||
+            value.contains('الحد الأدنى') ||
+            value.contains('الحد الأقصى'))
+        .toList(growable: false);
     throw TestFailure(
-      'Expected phenomenon submission did not reach the network within $timeout',
+      'Expected phenomenon submission did not reach the network within $timeout. '
+      'Visible local validation messages: $validationMessages',
     );
   }
   if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
