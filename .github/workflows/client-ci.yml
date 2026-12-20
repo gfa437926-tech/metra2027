@@ -419,20 +419,20 @@ jobs:
           New-Item -ItemType Directory -Path (Join-Path $stage 'scripts\local-postgres') -Force | Out-Null
           Copy-Item -LiteralPath 'scripts\local-postgres\setup-runtime-role.ps1' -Destination (Join-Path $stage 'scripts\local-postgres')
 
-          $readme = @'
-METRA 2027 — Windows PostgreSQL local trial
-
-1. Extract this entire package into a new folder.
-2. Double-click Install-METRA-2027.cmd.
-3. Approve the Windows administrator prompt.
-4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,
-   and starts the Flutter desktop application after successful setup.
-
-Keep the app, scripts, and database folders together. Do not move individual files.
-The first METRA administrator is not provisioned by this trial package. The sign-in
-screen remains locked until an approved administrator identity and authority are set up.
-This package is unsigned and intended for controlled trial testing, not production release.
-'@
+          $readme = @(
+            'METRA 2027 — Windows PostgreSQL local trial',
+            '',
+            '1. Extract this entire package into a new folder.',
+            '2. Double-click Install-METRA-2027.cmd.',
+            '3. Approve the Windows administrator prompt.',
+            '4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,',
+            '   and starts the Flutter desktop application after successful setup.',
+            '',
+            'Keep the app, scripts, and database folders together. Do not move individual files.',
+            'The first METRA administrator is not provisioned by this trial package. The sign-in',
+            'screen remains locked until an approved administrator identity and authority are set up.',
+            'This package is unsigned and intended for controlled trial testing, not production release.'
+          ) -join [Environment]::NewLine
           [IO.File]::WriteAllText((Join-Path $stage 'README-INSTALL.txt'), $readme, [Text.UTF8Encoding]::new($false))
 
           $required = @(
