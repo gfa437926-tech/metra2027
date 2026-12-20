@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $Version = '17.12'
 $File = 'postgresql-17.12-1-windows-x64.exe'
+$ExpectedSha256 = '23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC'
 $Url = "https://get.enterprisedb.com/postgresql/$File"
 $ServiceName = 'METRA_PostgreSQL_Trial'
 $ServiceAccount = 'metra_pg_svc'
@@ -72,6 +73,7 @@ function Get-VerifiedInstaller([string]$Destination) {
         $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         if ($checksumText -notmatch '(?i)\b([a-f0-9]{64})\b') { throw 'Invalid EDB SHA-256 response.' }
         $expected = $Matches[1].ToUpperInvariant()
+        if ($expected -ne $ExpectedSha256) { throw 'The publisher checksum changed from the reviewed PostgreSQL 17.12 release pin. Update and review the installer release manifest before proceeding.' }
         $fileResponse = $client.GetAsync($Url).GetAwaiter().GetResult()
         if (-not $fileResponse.IsSuccessStatusCode) { throw 'EDB installer download failed.' }
         [IO.File]::WriteAllBytes($Destination,$fileResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
@@ -92,7 +94,7 @@ function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword) 
     $secretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
     [IO.File]::WriteAllBytes($secretPath,$protected)
     Set-PrivateFileAcl -Path $secretPath
-    $metadata = [ordered]@{product='METRA PostgreSQL trial';postgresVersion=$Version;windowsService=$ServiceName;port=$Port;installDirectory=$InstallDirectory;dataDirectory=$DataDirectory;secretFile=$secretPath;databaseCreated=$false;apiInstalled=$false;firstAdministratorProvisioned=$false} | ConvertTo-Json -Depth 4
+    $metadata = [ordered]@{product='METRA PostgreSQL trial';postgresVersion=$Version;windowsService=$ServiceName;port=$Port;installDirectory=$InstallDirectory;dataDirectory=$DataDirectory;secretFile=$secretPath;databaseCreated=$false;apiInstalled=$false;firstAdministratorProvisioned=$false;postgresServiceVerified=$false} | ConvertTo-Json -Depth 4
     $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
     [IO.File]::WriteAllText($metadataPath,$metadata,[Text.UTF8Encoding]::new($false))
     Set-PrivateFileAcl -Path $metadataPath
