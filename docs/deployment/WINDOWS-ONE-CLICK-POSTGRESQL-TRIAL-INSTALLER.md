@@ -131,6 +131,21 @@ For the first real phone acceptance test, PostgreSQL and the .NET API should run
 - [ ] Confirm LAN traffic is HTTPS and no reusable secret is present in QR data, logs, or client files.
 - [ ] Confirm server-side authorization and audit behavior is unchanged after a connection change.
 
+## Implemented first Windows bootstrap slice (PostgreSQL only)
+
+Added `scripts/windows-trial/Install-MetraPostgresTrial.ps1` and its Windows CI syntax/security checks.
+
+This source currently:
+- Pins EDB PostgreSQL 17.12 x64 and its reviewed SHA-256, then requires the live EDB `.sha256` endpoint to match that pin before downloading/running the installer.
+- Requires a valid EnterpriseDB Corporation Authenticode signature.
+- Refuses existing PostgreSQL Windows services/installation registry entries, occupied trial port, existing target data paths, or an existing dedicated service account. It never stops, upgrades, reuses, or deletes an existing cluster.
+- Installs a new instance using a dedicated service name/account, data directory, and loopback port 55432. It does not add a firewall rule or expose PostgreSQL to LAN.
+- Generates superuser and service-account passwords and puts them only in a short-lived ACL-restricted EDB option file, never process command-line arguments.
+- Stores the recovery secrets encrypted with Windows DPAPI LocalMachine and restrictive ACLs before invoking EDB, so an interrupted install does not strand a partially created cluster with an unknown password.
+- Writes a non-secret state manifest.
+
+This is an implementation slice, not the completed METRA installer. It does not yet create `metra_local`, apply the local schema, provision the API role, host the .NET API as a Windows service, create the first administrator, or install the Flutter desktop app. It is not yet a signed end-user package and has not been executed on a clean Windows acceptance machine. The workflow parses the PowerShell source and checks safety invariants; it deliberately does not install PostgreSQL in CI.
+
 ## Required implementation gates
 
 - [ ] Confirm Flutter Windows desktop platform support and add the Windows runner intentionally; do not overwrite existing project content.
