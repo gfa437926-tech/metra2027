@@ -132,7 +132,7 @@ jobs:
               $serviceInstaller -match 'New-NetFirewallRule|DROP DATABASE|Remove-Item.*DataDirectory') {
             throw "API service installer must use a per-service identity, DPAPI vault ACL, loopback health check, and no LAN exposure."
           }
-          if (-not $serviceInstaller.Contains("'config',$ServiceName,'depend=','METRA_PostgreSQL_Trial'")) {
+          if ($serviceInstaller -notmatch 'Invoke-Sc @\(''config'',\$ServiceName,''depend='',''METRA_PostgreSQL_Trial''\)') {
             throw "The API Windows service must depend on the isolated PostgreSQL service at startup."
           }
           if (-not $serviceInstaller.Contains('Set-DirectoryTraverseAcl -Path $StateDirectory') -or
