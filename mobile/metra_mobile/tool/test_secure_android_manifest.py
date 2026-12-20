@@ -12,7 +12,7 @@ class SecureAndroidManifestTests(unittest.TestCase):
             manifest = Path(directory) / "AndroidManifest.xml"
             manifest.write_text(
                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
-                '<application android:name=".App" '
+                '<application android:name=".App" android:label="mobile" '
                 'android:allowBackup="true" android:usesCleartextTraffic="true">'
                 '</application></manifest>',
                 encoding="utf-8",
