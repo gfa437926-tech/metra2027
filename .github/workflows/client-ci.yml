@@ -194,16 +194,18 @@ jobs:
         run: flutter build apk --release --target tool/android_api21_secure_storage_smoke.dart
       - name: Preserve secure-storage probe APK separately
         run: cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk
-      - name: Verify release APK declares minSdk 21
+      - name: Verify application and secure-storage APKs declare minSdk 21 and legacy ABIs
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging build/app/outputs/flutter-apk/app-release.apk | tee /tmp/metra-api21-badging.txt
-          grep -F "sdkVersion:'21'" /tmp/metra-api21-badging.txt
-          grep -E "native-code:.*'armeabi-v7a'" /tmp/metra-api21-badging.txt
-          grep -E "native-code:.*'x86_64'" /tmp/metra-api21-badging.txt
+          for APK in build/api21-artifacts/metra-android-api21-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk; do
+            "$AAPT" dump badging "$APK" > /tmp/metra-api21-badging.txt
+            grep -F "sdkVersion:'21'" /tmp/metra-api21-badging.txt
+            grep -E "native-code:.*'armeabi-v7a'" /tmp/metra-api21-badging.txt
+            grep -E "native-code:.*'x86_64'" /tmp/metra-api21-badging.txt
+          done
       - name: Build Android 5.0+ local trial debug APK
         timeout-minutes: 20
         run: >-
@@ -213,7 +215,8 @@ jobs:
       - name: Verify debug APK declares minSdk 21
         shell: bash
         run: |
-          AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "sdkVersion:'21'"
       - name: Enable KVM for Android 5 emulator
         run: |
