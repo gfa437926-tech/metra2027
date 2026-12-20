@@ -60,6 +60,7 @@ try {
 
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\000_create_metra_local.sql') 'postgres'
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\002_core_baseline.sql') $Database
+    Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\001_verify_metra_local_schema.sql') $Database
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\seeds\001_role_catalogue.sql') $Database
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\004_seed_role_permissions.sql') $Database
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\005_registration_workflow.sql') $Database
