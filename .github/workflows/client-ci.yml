@@ -247,7 +247,7 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           disable-animations: true
-          script: bash "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
+          script: bash -x "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
       - name: Restore the application APK after the secure-storage probe
         if: always()
         run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
