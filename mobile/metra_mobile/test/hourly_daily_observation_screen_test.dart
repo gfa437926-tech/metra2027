@@ -69,18 +69,23 @@ Future<void> _pumpUntil(
     elapsed += interval;
   }
   if (!completed) {
-    final validationMessages = tester
+    final visibleMessages = tester
         .widgetList<Text>(find.byType(Text))
         .map((widget) => widget.data ?? '')
         .where((value) => value.contains('مطلوب') ||
             value.startsWith('أدخل') ||
             value.contains('يجب') ||
             value.contains('الحد الأدنى') ||
-            value.contains('الحد الأقصى'))
+            value.contains('الحد الأقصى') ||
+            value.contains('تعذر') ||
+            value.contains('لم يتم') ||
+            value.contains('تغيّر') ||
+            value.contains('انتهت') ||
+            value.contains('رفض'))
         .toList(growable: false);
     throw TestFailure(
       'Expected asynchronous observation request did not complete within $timeout. '
-      'Visible local validation messages: $validationMessages',
+      'Visible field/operation messages: $visibleMessages',
     );
   }
   if (failure != null) {
