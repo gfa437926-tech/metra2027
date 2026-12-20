@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "backend/Metra.Api/Features/Auth/**"
       - "scripts/windows-trial/**"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
