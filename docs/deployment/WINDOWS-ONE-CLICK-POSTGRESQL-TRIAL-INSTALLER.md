@@ -174,7 +174,7 @@ This is an implementation slice, not the completed METRA installer. It does not 
 - The database creation script creates an empty database; the role script assumes the expected schema objects already exist. These scripts do not constitute a complete first-run schema provisioning sequence.
 - A PowerShell source bootstrap now performs the first PostgreSQL-only installation stage, but there is still no signed installer executable/GUI package. The source has not yet been executed on a clean Windows acceptance machine.
 - The bootstrap protects PostgreSQL installation secrets with DPAPI, but there is no Windows API service package or service-account ACL integration for the API's own connection/authentication secrets.
-- The trial database/schema and restricted runtime role are not yet automatically provisioned; the existing role script still prompts interactively.
+- Added `scripts/windows-trial/Initialize-MetraTrialDatabase.ps1`, invoked automatically after the isolated PostgreSQL service is ready. It refuses an existing `metra_local` database, applies the local-only baseline and reviewed seeds/workflow SQL, provisions the `metra_local_api` login from a DPAPI-protected generated secret, and verifies the operational baseline and least-privilege role flags. It deliberately does not apply Supabase-era migrations 003–029.
 - The first administrator bootstrap is still absent. The current local authentication flow requires an existing active account and does not assign roles, memberships, station assignments, or permissions.
 - CI's PostgreSQL integration tests create disposable PostgreSQL roles/databases on the CI runner. They are not an end-user installer.
 - No installable Windows package or ready-to-install APK is present or claimed by this milestone.
