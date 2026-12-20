@@ -136,7 +136,7 @@ SELECT
     AND has_function_privilege('$RuntimeRole', 'public.get_station_registration_queue(uuid,text,integer)', 'EXECUTE');
 "@
     $check = & $Psql -X -A -t -v ON_ERROR_STOP=1 -d $Database -c $checkSql
-    if ($LASTEXITCODE -ne 0 -or $check.Trim() -ne 't') { throw 'Post-install database or least-privilege runtime-role verification failed.' }
+    if ($LASTEXITCODE -ne 0 -or ([string]$check).Trim() -ne 't') { throw 'Post-install database or least-privilege runtime-role verification failed.' }
 
     $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
     $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
