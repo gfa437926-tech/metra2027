@@ -11,7 +11,7 @@ $StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
 $SecretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
 $InstallDirectory = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12'
 $Psql = Join-Path $InstallDirectory 'bin\psql.exe'
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 function Set-PrivateFileAcl([string]$Path) {
     $acl = New-Object System.Security.AccessControl.FileSecurity
@@ -66,7 +66,7 @@ try {
 
     # Reuse the reviewed runtime-role grant list, replacing its interactive password prompt.
     $roleScript = Get-Content -LiteralPath (Join-Path $RepoRoot 'scripts\local-postgres\setup-runtime-role.ps1') -Raw
-    $match = [regex]::Match($roleScript,"(?s)\$sql\s*=\s*@'\s*(.*?)\s*'@")
+    $match = [regex]::Match($roleScript, [string]::Concat('(?s)\$sql\s*=\s*@', [char]39, '\s*(.*?)\s*', [char]39, '@'))
     if (-not $match.Success) { throw 'Could not locate the reviewed runtime-role grant block.' }
     $grantSql = $match.Groups[1].Value
     $runtimePassword = [string]$secret.runtimeRolePassword
