@@ -96,7 +96,18 @@ try {
 
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\003_verify_operational_baseline.sql') $Database
 
-    $check = & $Psql -X -A -t -v ON_ERROR_STOP=1 -d $Database -c "SELECT (SELECT count(*) FROM information_schema.tables WHERE table_schema='public') > 0 AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname='$RuntimeRole' AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole);"
+    $checkSql = @"
+SELECT
+    EXISTS (SELECT 1 FROM pg_roles WHERE rolname='$RuntimeRole'
+        AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
+        AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls)
+    AND has_database_privilege('$RuntimeRole', '$Database', 'CONNECT')
+    AND has_schema_privilege('$RuntimeRole', 'public', 'USAGE')
+    AND has_table_privilege('$RuntimeRole', 'public.station_catalogue', 'SELECT')
+    AND has_function_privilege('$RuntimeRole', 'public.metra_user_has_station_permission(uuid,uuid,text)', 'EXECUTE')
+    AND has_function_privilege('$RuntimeRole', 'public.get_station_registration_queue(uuid,text,integer)', 'EXECUTE');
+"@
+    $check = & $Psql -X -A -t -v ON_ERROR_STOP=1 -d $Database -c $checkSql
     if ($LASTEXITCODE -ne 0 -or $check.Trim() -ne 't') { throw 'Post-install database or least-privilege runtime-role verification failed.' }
 
     $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
