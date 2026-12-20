@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([switch]$CheckOnly)
+param(
+    [switch]$CheckOnly,
+    [switch]$NonInteractive
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $Version = '17.12'
@@ -251,7 +254,6 @@ function Install-IsolatedPostgres {
 
 if ($CheckOnly) { exit 0 }
 try {
-    Add-Type -AssemblyName System.Windows.Forms
     Install-IsolatedPostgres
     $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction SilentlyContinue
     if ($apiService -and $apiService.Status -eq 'Running') {
@@ -259,9 +261,18 @@ try {
     } else {
         $completionMessage = "اكتملت تهيئة PostgreSQL وقاعدة metra_local ومخططها ودور API المحدود. لم تتضمن حزمة التثبيت بعد ملفات API المنشورة؛ لذلك لم تُثبت الخدمة أو يُنشأ حساب المدير الأول."
     }
-    [Windows.Forms.MessageBox]::Show($completionMessage,'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    if ($NonInteractive) {
+        Write-Output $completionMessage
+    } else {
+        Add-Type -AssemblyName System.Windows.Forms
+        [Windows.Forms.MessageBox]::Show($completionMessage,'METRA PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) | Out-Null
+    }
 } catch {
-    Add-Type -AssemblyName System.Windows.Forms
-    [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+    if ($NonInteractive) {
+        Write-Error $_.Exception.Message
+    } else {
+        Add-Type -AssemblyName System.Windows.Forms
+        [Windows.Forms.MessageBox]::Show($_.Exception.Message,'تعذر إعداد PostgreSQL',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+    }
     exit 1
 }
