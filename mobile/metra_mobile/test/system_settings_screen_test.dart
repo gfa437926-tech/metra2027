@@ -56,7 +56,11 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: SystemSettingsScreen(userEmail: null, onSignOut: null),
+          body: SystemSettingsScreen(
+            userEmail: null,
+            userId: 'settings-local-account-id',
+            onSignOut: null,
+          ),
         ),
       ),
     );

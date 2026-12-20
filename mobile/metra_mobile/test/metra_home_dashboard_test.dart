@@ -41,7 +41,7 @@ void main() {
     expect(find.text('CLIMATOL'), findsOneWidget);
     expect(find.text('التقارير'), findsNWidgets(2));
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
-    expect(find.text('الإشعارات'), findsOneWidget);
+    expect(find.text('الإشعارات'), findsNWidgets(2));
     expect(find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'), findsOneWidget);
     expect(find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'), findsOneWidget);
   });
@@ -55,6 +55,8 @@ void main() {
     );
     await tester.pump();
 
+    await tester.ensureVisible(find.text('مراجعة الرصدات'));
+    await tester.pump();
     await tester.tap(find.text('مراجعة الرصدات'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
