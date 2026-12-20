@@ -11,6 +11,10 @@ on:
       - ".github/workflows/windows-trial-installer-ci.yml"
   pull_request:
     paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "backend/Metra.Api/Features/Auth/**"
+      - ".github/workflows/**"
       - "scripts/windows-trial/**"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
