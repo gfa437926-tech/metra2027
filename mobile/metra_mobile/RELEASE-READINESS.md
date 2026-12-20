@@ -4,11 +4,11 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 
 ## Current application boundaries
 
-- Explicit legacy hosted mode: the Flutter client can authenticate through Supabase and send operational requests to the .NET API; this is not the requested PostgreSQL-only target.
-- Default provider selection is now `local` in Flutter and .NET. Stale Supabase credentials are cleared unless `METRA_BACKEND_MODE=supabase` is explicitly selected. This is a fail-closed transition guard, not proof that all Supabase code/dependencies have been removed.
+- The Flutter source no longer includes the Supabase runtime dependency or hosted Supabase authentication/reset-password UI. Local PostgreSQL bootstrap authentication remains the only wired Flutter identity flow; a remote PostgreSQL identity/session provider and general multi-user lifecycle are still missing. The .NET solution still contains legacy Supabase provider implementation/configuration, so the overall backend binary is not yet PostgreSQL-only.
+- Default provider selection is `local` in Flutter and .NET. Flutter hosted/unknown provider modes fail closed; they do not fall back to local bootstrap credentials. Backend legacy providers remain a separate removal/isolation task.
 - Local mode uses direct Npgsql providers against the loopback-only `metra_local` database for implemented workflows. Its bootstrap-token endpoint only accepts loopback callers. Native Windows desktop Release may use the explicitly configured loopback HTTP trial API; Android/iOS/Web Release remain HTTPS-only. A secure remote PostgreSQL identity provider is still missing, and the Android app-managed PostgreSQL/API runtime is not implemented.
 - Deployed API origins must use HTTPS. HTTP is accepted only for loopback hosts in non-release native development or the explicitly configured Windows desktop Release trial. Web and Android/iOS Release remain HTTPS-only; embedded credentials, paths, query strings and fragments are rejected.
-- Supabase publishable/anon credentials are only for the explicitly selected legacy Supabase mode. The PostgreSQL-only release must not embed Supabase keys or any server secret in a client.
+- The Flutter client must not embed database connection strings, database passwords, API signing secrets, or other server-side credentials.
 - The client does not contain production API credentials. Configuration is supplied at build time.
 - Seven catalogue families and local notifications remain device-local features; they are not server synchronization or a central archive. Station-catalogue review now has a direct Npgsql provider and a local PostgreSQL decision function; the rolled-back schema smoke verifies scoped reviewer authorization, stale-state conflicts, append-only audit, and no implicit station activation.
 - Local authentication currently supports one configured bootstrap identity; it is not a multi-user local signup/login system.
@@ -22,7 +22,7 @@ The app must not download, install, interpret, or execute application libraries 
 
 Current direct runtime packages in `pubspec.yaml`:
 - `http`: compiled client-side API transport; it does not install code or create a server.
-- `supabase_flutter`: remains a compiled runtime dependency because the legacy explicit Supabase auth path is still present. Default mode now suppresses that provider, but the package and legacy provider code have not yet been removed; this blocks a strict PostgreSQL-only binary.
+- `flutter_secure_storage`: compiled plugin integration with platform secure storage. The Flutter Supabase package and auth UI have been removed from the client source; the lockfile refresh is still being verified by CI.
 - `flutter_secure_storage`: compiled plugin integration with platform secure storage.
 - `shared_preferences`: compiled plugin integration for local preferences.
 - `flutter_map` and `latlong2`: compiled map rendering and coordinate support. Map tiles, if enabled, are data fetched from the configured tile source and are not executable libraries.
@@ -51,7 +51,7 @@ All release values must be supplied through a protected CI/release environment; 
 
 - `METRA_API_BASE_URL`: HTTPS origin of the deployed .NET API.
 - `METRA_BACKEND_MODE`: the selected backend provider. PostgreSQL is now the default selection in source.
-- `METRA_SUPABASE_URL` and `METRA_SUPABASE_PUBLISHABLE_KEY`: legacy-only values; omit them for the PostgreSQL-only product.
+- No Supabase build variables are part of the Flutter client configuration. Hosted PostgreSQL identity/session configuration is not available until the remote .NET identity provider is implemented.
 
 Never use a Supabase secret/service-role key in Flutter. Production clients must use HTTPS. The currently implemented bootstrap-token endpoint remains loopback-only, so a production HTTPS PostgreSQL authentication endpoint must still be implemented before a deployed API can support remote clients.
 
@@ -66,7 +66,7 @@ flutter test
 flutter build web --release --no-web-resources-cdn
 ```
 
-Legacy Supabase-mode builds require protected Supabase values. PostgreSQL-only production builds are not yet releasable: a remote .NET token/session provider and multi-user account lifecycle are missing. Local trial builds use the loopback API path. Placeholder credentials must never be shipped.
+PostgreSQL-only production builds are not yet releasable: the remote .NET token/session provider, multi-user account lifecycle, approved first administrator, and backend legacy-provider removal/isolation remain outstanding. Local trial builds use the loopback API path. Placeholder credentials must never be shipped.
 
 ## Verified in repository/CI
 
@@ -75,7 +75,7 @@ Legacy Supabase-mode builds require protected Supabase values. PostgreSQL-only p
 - Draft and idempotency state is stored through the secure local-store abstraction with account/station isolation and concurrency regression tests.
 - Account changes clear the selected station and key station/observation/admin workspaces to discard stale page state; forecast workflows are excluded from METRA.
 - Authenticated API calls have bounded token/send/read waits and do not follow redirects.
-- API origin configuration is validated before the authenticated application is opened; absent backend-mode selection now defaults to PostgreSQL and does not initialize Supabase.
+- API origin configuration is validated before the authenticated application is opened; the Flutter client has no Supabase initialization path and fails closed when remote PostgreSQL authentication is selected but unavailable.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
 - Current PR #94 verification (head `e11ffe4b0823bd83d8d09f7dc8ff1a2de405d0a7`): PostgreSQL local schema/smoke passed ([run `50657518131`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518131)); .NET backend build/tests passed ([run `50657518123`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518123)); Windows PostgreSQL bootstrap, API service publish, and clean Windows installation E2E passed ([run `50657518188`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518188)); and every Client CI job passed ([run `50657518105`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518105)). Client CI includes Flutter analyze/tests, Windows desktop build, unsigned iOS validation, Web and modern Android builds, and the Android 5/API 21 lane. The API 21 lane built the Release APK, passed encrypted secure-storage round-trip and manifest/ABI checks, and installed/launched the app on an Android 5.0/API 21 x86_64 emulator. The clean Windows install verified PostgreSQL 17.12, fresh `metra_local`, restricted API role, API Windows service and health endpoint, while preserving an unrelated existing PostgreSQL service. Setup correctly remains fail-closed with `administrator_setup_required` and `canCreateAdministrator=false`. These CI results do not establish customer-hardware acceptance, signed production installers, or complete product functionality.
 
@@ -99,16 +99,16 @@ The Flutter Web CI and release command use `--no-web-resources-cdn` and a checke
 
 The following are confirmed from the current source tree and must be closed before the requested PostgreSQL-only, all-platform delivery can be called complete:
 
-- **PostgreSQL-only target is not yet achieved.** `supabase_flutter` remains a direct Flutter runtime dependency; the legacy hosted authentication/reset-password path and multiple .NET service providers still use Supabase. Flutter and .NET now default to `local` provider selection, and Supabase must be explicitly selected; this transition does not remove the legacy package or providers. Local PostgreSQL is currently a loopback-only trial/development mode, not a remote production identity provider. Windows desktop Release may use the explicitly configured `http://127.0.0.1:5000` trial API; Android/iOS/Web Release remain HTTPS-only.
+- **PostgreSQL-only target is not yet achieved.** The Flutter Supabase runtime package and authentication UI have been removed in the current source. The .NET solution still contains legacy Supabase service providers, and the current branch is refreshing the Flutter lockfile and revalidating all UI builds. Local PostgreSQL remains a loopback-only trial/development mode, not a remote production identity provider. Windows desktop Release may use the explicitly configured `http://127.0.0.1:5000` trial API; Android/iOS/Web Release remain HTTPS-only.
 - **First administrator and account lifecycle are not implemented.** Local setup diagnostics currently return canCreateAdministrator=false. The local token endpoint only issues a short-lived token for one pre-existing, active bootstrap user; it does not create an account, first administrator, authority membership, or permissions. There is no complete local multi-user login/recovery lifecycle.
 - **Seven catalogue families are not server-integrated.** Rainfall, soil, hourly climate, agriculture, equipment faults, telecom faults, and IT faults currently save to device-local records/drafts. The user interface explicitly does not claim that these records were sent to the .NET API or PostgreSQL.
 - **Central report/archive workflow remains incomplete.** The reports screen distinguishes local records from central reports; it does not provide a complete central archive API workflow.
 - **CLIMATOL does not execute homogenization.** The current Flutter workspace only prepares a local job draft and a QC checklist. The R worker/engine, approved job transport contract, execution, result files, and versioned output archive are absent.
 - **Recorder charts, image upload/matching, and AI analysis are not implemented.** RECORDER_CHART_AI_FOUNDATION.md is architecture preparation only. It does not add image picking/upload, protected evidence storage, chart digitization, AI models, or matching APIs.
 - **Native platform sources are not committed.** Current CI generates Android, iOS, and Windows runners in temporary workspaces. A clean checkout does not yet contain all native runner projects required for reproducible release builds.
-- **Current CI artifacts are not production releases.** All PostgreSQL schema, .NET backend, Windows clean-install, and Flutter platform CI jobs passed on head `e11ffe4`. The uploaded Windows, Android, iOS and Web files remain validation artifacts: Windows and iOS are unsigned, Android uses CI/template or debug signing rather than an approved production key, and Web is a smoke bundle rather than a deployed production site.
+- **Current CI artifacts are not production releases.** Successful schema, backend and clean Windows-install results on earlier heads are validation evidence only. The latest Flutter UI and PostgreSQL-only changes are being revalidated. CI mobile/desktop bundles still use validation-only signing, iOS is unsigned, and Web is a smoke bundle rather than a deployed production site.
 - **Windows installer is not yet a signed final GUI installer.** The clean-machine E2E now installs PostgreSQL, initializes the new METRA database, registers and starts the API service, checks its health and first-run state, and verifies unrelated PostgreSQL services remain unchanged. A signed graphical installer, first-administrator provisioning, and final Flutter desktop packaging remain incomplete.
-- **Production signing and delivery remain unavailable.** The iOS job is an unsigned validation build and does not produce a device-installable signed IPA. Windows desktop bundle is unsigned. Android API 21 and modern APKs use CI signing and are not signed with the owner's approved production key. Flutter Web CI output is a smoke artifact, not proof that Flutter Web is the deployed production site. Physical Android 5.0/5.1 ARMv7 device acceptance remains outstanding even though the API 21 x86_64 emulator test passed.
+- **Production signing and delivery remain unavailable.** The iOS job is an unsigned validation build and does not produce a device-installable signed IPA. Windows desktop bundle is unsigned. Android Release CI artifacts use disposable CI-only signing and are not signed with the owner's approved production key. Flutter Web CI output is a smoke artifact, not proof that Flutter Web is the deployed production site. Physical Android 5.0/5.1 ARMv7 device acceptance remains outstanding even though the earlier API 21 x86_64 emulator test passed.
 
 These are blockers rather than claims about future work. No schema, migration, RPC, permission, or identity-provider contract has been invented to bypass them.
 

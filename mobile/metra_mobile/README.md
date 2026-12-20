@@ -4,7 +4,7 @@ Independent Flutter client for Android, iOS and Web. The active project is this 
 
 ## Requirements
 
-- Flutter SDK pinned by `.github/workflows/client-ci.yml` (3.47.5) and the committed `pubspec.lock`.
+- Flutter SDK pinned by `.github/workflows/client-ci.yml` (3.47.9 for standard builds; Android API 21 uses its separately pinned compatibility toolchain) and the committed `pubspec.lock`.
 - Android Studio / Android SDK for Android builds.
 - Xcode on macOS for iOS builds.
 - .NET SDK and PostgreSQL 17 only when running the local backend.
@@ -13,7 +13,7 @@ Independent Flutter client for Android, iOS and Web. The active project is this 
 
 Flutter/Dart packages are resolved at build time and compiled or packaged into the application. The CI guard `tool/check_bundled_runtime_dependencies.py` enforces the approved dependency policy, and the Web build uses `--no-web-resources-cdn` so its CanvasKit/bootstrap resources are bundled locally. The app must not download executable libraries, plugins, scripts, or code updates at runtime.
 
-This does **not** mean the app is fully offline: authenticated API requests, Supabase authentication in hosted mode, and map tiles require network access. Do not put database credentials or Supabase service-role/secret keys in the client.
+This does **not** mean the app is fully offline: authenticated API requests and map tiles require network access. Never embed PostgreSQL connection strings, database passwords, signing secrets, or other server credentials in the Flutter client.
 
 ## Repository setup and native runners
 
@@ -29,18 +29,11 @@ flutter analyze --no-fatal-infos
 flutter test --concurrency=1
 ```
 
-## Hosted Supabase mode
+## Hosted PostgreSQL mode
 
-Use the approved deployed HTTPS API origin and Supabase project settings through protected build configuration:
+A remote PostgreSQL deployment is accessed only through the .NET API over HTTPS. The Flutter client must never connect directly to a remote PostgreSQL port or embed a database password. The remote PostgreSQL identity/session provider and multi-user account lifecycle are not implemented yet; selecting a hosted backend therefore fails closed and displays the configuration screen rather than attempting local credentials.
 
-```bash
-flutter run \
-  --dart-define=METRA_API_BASE_URL=https://your-api-host \
-  --dart-define=METRA_SUPABASE_URL=https://your-project.supabase.co \
-  --dart-define=METRA_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-```
-
-The values are placeholders. Never embed a Supabase service-role/secret key in Flutter.
+Do not put database usernames, passwords, connection strings, private signing keys, or server-side API secrets in source files or build-time defines.
 
 ## Local PostgreSQL development mode
 
@@ -73,7 +66,7 @@ flutter run \
   --dart-define=METRA_API_BASE_URL=http://10.0.2.2:5000
 ```
 
-Replace port 5000 with the actual local API listening port. The local Flutter auth flow is currently a single configured bootstrap identity, not multi-user registration/login. Local mode is unavailable in release builds and on Flutter Web.
+Replace port 5000 with the actual local API listening port. The local Flutter auth flow is currently a single configured bootstrap identity, not multi-user registration/login. It is a workstation/Windows desktop trial flow only; Android Release does not include a managed PostgreSQL/API server runtime, and Flutter Web does not support this local token flow.
 
 ## Implemented client and backend scope
 
@@ -82,6 +75,7 @@ Client capabilities include station directory/workspaces, hourly/daily/phenomeno
 Local PostgreSQL providers currently cover station authorization/directory, station user directory/audit, observation submission/review/queue, registration submission and two-stage review, station assignment, and authority membership/permission-grant read/write workflows. Server-side permissions and validation remain authoritative.
 
 Known limitations that must not be represented as complete:
+- The Flutter client no longer includes the Supabase runtime dependency or Supabase authentication UI. The .NET solution still contains legacy provider implementation/configuration that must be isolated or removed before claiming a PostgreSQL-only backend binary.
 - Seven catalogue forms remain device-local because approved server contracts are not available.
 - Local notifications are not push notifications or server-synchronized alerts.
 - Local authentication is one bootstrap identity, not multi-user local account management.
