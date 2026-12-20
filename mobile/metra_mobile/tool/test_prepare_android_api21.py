@@ -25,18 +25,18 @@ dependencies:
         sources = {
             "lib/core/security/metra_local_secure_store.dart": (
                 "const AndroidOptions(\n"
-                "  migrateWithBackup: true,\n"
-                "  resetOnError: false,\n"
+                "            migrateWithBackup: true,\n"
+                "            resetOnError: false,\n"
                 ");\n"
             ),
             "lib/core/widgets/metra_observation_form.dart": (
                 "DropdownButtonFormField<String>(\n"
-                "  initialValue: _choices[field.id],\n"
+                "        initialValue: _choices[field.id],\n"
                 ");\n"
             ),
             "lib/features/account/registration_request_screen.dart": (
                 "DropdownButtonFormField<String>(\n"
-                "  initialValue: _roleCode,\n"
+                "                      initialValue: _roleCode,\n"
                 ");\n"
             ),
         }
