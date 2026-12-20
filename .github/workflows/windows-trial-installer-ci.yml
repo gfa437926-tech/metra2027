@@ -45,7 +45,8 @@ jobs:
           $files = @(
             "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
             "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
-            "scripts/windows-trial/Register-MetraApiTrialService.ps1"
+            "scripts/windows-trial/Register-MetraApiTrialService.ps1",
+            "Launch-METRA-Installer.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -65,6 +66,15 @@ jobs:
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
+          $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
+          $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
+          if ($launcher -notmatch 'Start-Process' -or
+              $launcher -notmatch 'Verb RunAs' -or
+              $launcher -notmatch 'Wait' -or
+              $launcher -notmatch 'Install-MetraPostgresTrial.ps1' -or
+              $clickLauncher -notmatch 'Launch-METRA-Installer.ps1') {
+            throw "The double-click Windows installer launcher must elevate through UAC and wait for the real installer result."
+          }
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
@@ -175,6 +185,8 @@ jobs:
             "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
             "scripts/windows-trial/Register-MetraApiTrialService.ps1",
             "scripts/windows-trial/payload/api/Metra.Api.exe",
+            "Launch-METRA-Installer.ps1",
+            "Install-METRA-2027.cmd",
             "database/local/000_create_metra_local.sql",
             "database/local/001_verify_metra_local_schema.sql",
             "database/local/002_core_baseline.sql",
@@ -201,6 +213,8 @@ jobs:
           # runs from scripts/windows-trial and resolves database/ and
           # scripts/local-postgres/ through its ../.. repository root.
           path: |
+            Install-METRA-2027.cmd
+            Launch-METRA-Installer.ps1
             scripts/windows-trial/
             database/local/
             database/seeds/001_role_catalogue.sql

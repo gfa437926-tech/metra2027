@@ -48,3 +48,8 @@ The script is intended to be packaged into a signed graphical installer. It is n
 ## Version and integrity source
 
 EDB lists PostgreSQL 17.12 as a current Windows x64 installer version. Its documented installer supports unattended mode and option files; the installer arguments contain only the option-file path, not the generated passwords. The bootstrap downloads the matching .sha256 file at runtime and independently checks the Authenticode publisher before execution.
+
+
+## Double-click Windows installer
+
+The complete `metra-windows-trial-package` artifact preserves the repository-relative package tree. Extract the entire artifact to a new folder, then double-click `Install-METRA-2027.cmd`. It opens PowerShell, requests Windows administrator approval through UAC, waits for the installation result, and returns the actual exit code. Do not move the `scripts` or `database` folders out of the extracted package. The installer provisions the isolated PostgreSQL trial only; the first METRA administrator remains a separate approved provisioning step.
