@@ -79,6 +79,9 @@ jobs:
           if ($apiSecrets.Contains('Authentication:Local:BootstrapUserId')) {
             throw "The installer must not invent or inject a first-administrator GUID."
           }
+          if ($apiSecrets -match 'DatabaseSuperuserPassword|ServiceAccountPassword') {
+            throw "The API vault DTO must not deserialize PostgreSQL superuser or installer service-account passwords."
+          }
           if ($apiProgram -notmatch 'WindowsTrialSecretConfiguration\.LoadInto') {
             throw "API startup must load the Windows trial DPAPI configuration before backend selection."
           }
