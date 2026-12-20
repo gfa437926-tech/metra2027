@@ -50,8 +50,6 @@ $env:PGUSER = $Superuser
 $env:PGCONNECT_TIMEOUT = '5'
 $env:PGSSLMODE = 'disable'
 
-$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('metra-db-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tempRoot | Out-Null
 try {
     # Refuse retries against any existing database: never reset or migrate an existing target.
     $existing = & $Psql -X -A -t -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$Database';"
@@ -74,10 +72,27 @@ try {
     if ([string]::IsNullOrWhiteSpace($runtimePassword)) { throw 'Protected runtime-role password is not provisioned.' }
     $escapedPassword = $runtimePassword.Replace("'","''")
     $grantSql += [Environment]::NewLine + "ALTER ROLE $RuntimeRole WITH PASSWORD '$escapedPassword';" + [Environment]::NewLine
-    $roleSqlPath = Join-Path $tempRoot 'runtime-role.sql'
-    [IO.File]::WriteAllText($roleSqlPath,$grantSql,[Text.UTF8Encoding]::new($false))
-    Set-PrivateFileAcl -Path $roleSqlPath
-    Invoke-PsqlFile $roleSqlPath $Database
+    # Send the password-bearing SQL through the child process stdin. Never persist
+    # the generated runtime password in a temporary SQL file or process arguments.
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Psql
+    $start.Arguments = "-X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $Port -U $Superuser -d $Database -f -"
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    if (-not $process.Start()) { throw 'Could not start psql to provision the restricted runtime role.' }
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+    $process.StandardInput.Write($grantSql)
+    $process.StandardInput.Close()
+    $process.WaitForExit()
+    $stdout = $stdoutTask.GetAwaiter().GetResult()
+    $stderr = $stderrTask.GetAwaiter().GetResult()
+    if ($process.ExitCode -ne 0) { throw 'Restricted runtime-role SQL provisioning failed. See protected installer diagnostics.' }
+    $process.Dispose()
 
     Invoke-PsqlFile (Join-Path $RepoRoot 'database\local\003_verify_operational_baseline.sql') $Database
 
@@ -92,7 +107,6 @@ try {
     [IO.File]::WriteAllText($metadataPath,($metadata | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
     Set-PrivateFileAcl -Path $metadataPath
 } finally {
-    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
     $plain = $null
     $secret = $null
