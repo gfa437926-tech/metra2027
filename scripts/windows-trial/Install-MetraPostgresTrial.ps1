@@ -89,7 +89,7 @@ function Get-VerifiedInstaller([string]$Destination) {
 function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword) {
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
     Set-PrivateDirectoryAcl -Path $StateDirectory
-    $payload = [ordered]@{version=1;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;port=$Port;databaseName='metra_local'} | ConvertTo-Json -Compress
+    $payload = [ordered]@{version=1;databaseSuperuser='postgres';databaseSuperuserPassword=$SuperPassword;serviceAccount=$ServiceAccount;serviceAccountPassword=$ServicePassword;runtimeRolePassword=$runtimeRolePassword;port=$Port;databaseName='metra_local'} | ConvertTo-Json -Compress
     $plain = [Text.Encoding]::UTF8.GetBytes($payload)
     $protected = [Security.Cryptography.ProtectedData]::Protect($plain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
     $secretPath = Join-Path $StateDirectory 'postgres-secrets.dpapi'
@@ -115,6 +115,7 @@ function Install-IsolatedPostgres {
     $optionFile = Join-Path $temp 'postgresql.options'
     $superPassword = New-Secret
     $servicePassword = New-Secret
+    $runtimeRolePassword = New-Secret
     try {
         Get-VerifiedInstaller -Destination $installer
         $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'enable-components=server,commandlinetools','disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
@@ -147,10 +148,15 @@ function Install-IsolatedPostgres {
         $metadata | Add-Member -NotePropertyName postgresServiceVerified -NotePropertyValue $true -Force
         [IO.File]::WriteAllText($metadataPath,($metadata | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
         Set-PrivateFileAcl -Path $metadataPath
+        $databaseInitializer = Join-Path $PSScriptRoot 'Initialize-MetraTrialDatabase.ps1'
+        if (-not (Test-Path -LiteralPath $databaseInitializer -PathType Leaf)) { throw 'METRA database initializer is missing from the installer payload.' }
+        & $databaseInitializer
+        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'METRA database initialization failed.' }
     } finally {
         Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         $superPassword = $null
         $servicePassword = $null
+        $runtimeRolePassword = $null
     }
 }
 
