@@ -35,10 +35,11 @@ The `android-api21` job:
 4. Scans resolved Android plugin Gradle files and manifests for a minimum SDK above 21.
 5. Runs Flutter analysis against the legacy toolchain.
 6. Builds both a release APK and the local-loopback trial debug APK.
-7. Inspects both APK manifests with `aapt` and requires `sdkVersion:'21'`.
-8. Publishes both APKs and the compatibility lockfile as a 14-day CI artifact.
+7. Inspects both APK manifests with `aapt` and requires `sdkVersion:'21'`; the release APK must include both `armeabi-v7a` and `x86_64` native libraries.
+8. Installs and launches the release APK on an Android 5.0 / API 21 x86_64 emulator.
+9. Publishes both APKs and the compatibility lockfile as a 14-day CI artifact.
 
-A successful compile is necessary but does not replace installation and runtime tests on physical Android 5.0/5.1 devices or API 21 emulators. Those acceptance tests remain required before claiming fully verified device compatibility.
+A successful compile and CI emulator launch are necessary but do not replace installation and runtime tests on physical Android 5.0/5.1 ARMv7 devices. Those acceptance tests remain required before claiming fully verified physical-device compatibility.
 
 ## Security and maintenance boundaries
 
