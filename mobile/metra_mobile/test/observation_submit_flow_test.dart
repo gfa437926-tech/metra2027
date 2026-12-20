@@ -70,6 +70,23 @@ class _FailingSecureBackend implements MetraLocalSecureBackend {
   Future<void> delete(String key) async {}
 }
 
+class _MemorySecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
@@ -89,6 +106,36 @@ void main() {
     client: MockClient(handler),
     requestTimeout: const Duration(seconds: 5),
   );
+
+  test('identity singleton reset rebinds the current protected store', () async {
+    final identities = ObservationSubmissionIdentityStore.instance;
+    final firstBackend = _MemorySecureBackend();
+    identities.resetForTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: firstBackend),
+    );
+
+    final first = await identities.getOrCreate(
+      accountScope: 'identity-reset-test-account',
+      fingerprint: 'stable-observation-payload',
+      formType: 'hourly',
+      stationId: stationId,
+    );
+
+    final secondBackend = _MemorySecureBackend();
+    identities.resetForTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: secondBackend),
+    );
+    final second = await identities.getOrCreate(
+      accountScope: 'identity-reset-test-account',
+      fingerprint: 'stable-observation-payload',
+      formType: 'daily',
+      stationId: '22222222-2222-4222-8222-222222222222',
+    );
+
+    expect(second.idempotencyKey, isNot(first.idempotencyKey));
+    expect(firstBackend.values, contains('metra2027.observation_submission_identities.v1'));
+    expect(secondBackend.values, contains('metra2027.observation_submission_identities.v1'));
+  });
 
   test('missing active account fails closed before draft or network', () async {
     var networkCalls = 0;
