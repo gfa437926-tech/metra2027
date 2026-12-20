@@ -13,6 +13,10 @@ on:
       - ".github/workflows/backend-ci.yml"
   pull_request:
     paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "scripts/windows-trial/**"
+      - ".github/workflows/**"
       - "backend/**"
       - "database/migrations/**"
       - "database/tests/**"
