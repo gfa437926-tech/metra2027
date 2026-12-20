@@ -121,21 +121,13 @@ public sealed class DailyObservationValidatorTests
     [InlineData("06utc", true)]
     [InlineData("18utc", true)]
     [InlineData("unknown", false)]
-    public void Resolves_required_fields_from_explicit_report_type(
-        string reportType,
-        bool isSynoptic)
+    public void Resolves_required_fields_from_explicit_report_type(string reportType, bool isSynoptic)
     {
-        var values = new Dictionary<string, string?>
-        {
-            ["reportType"] = reportType
-        };
-
+        var values = new Dictionary<string, string?> { ["reportType"] = reportType };
         var required = DailyObservationValidator.GetRequiredFields(values);
 
         Assert.Equal(
-            isSynoptic
-                ? DailyObservationValidator.SynopticBulletinRequiredFields
-                : DailyObservationValidator.RequiredFields,
+            isSynoptic ? DailyObservationValidator.SynopticBulletinRequiredFields : DailyObservationValidator.RequiredFields,
             required);
     }
 
@@ -143,22 +135,42 @@ public sealed class DailyObservationValidatorTests
     [InlineData("report06UTC", true)]
     [InlineData("report18UTC", true)]
     [InlineData("report24h", false)]
-    public void Resolves_legacy_radio_fields_without_weakening_unknown_or_ambiguous_input(
-        string selectedField,
-        bool isSynoptic)
+    public void Resolves_legacy_radio_fields_without_weakening_unknown_or_ambiguous_input(string selectedField, bool isSynoptic)
     {
-        var values = new Dictionary<string, string?>
-        {
-            [selectedField] = "selected"
-        };
-
+        var values = new Dictionary<string, string?> { [selectedField] = "selected" };
         var required = DailyObservationValidator.GetRequiredFields(values);
 
         Assert.Equal(
-            isSynoptic
-                ? DailyObservationValidator.SynopticBulletinRequiredFields
-                : DailyObservationValidator.RequiredFields,
+            isSynoptic ? DailyObservationValidator.SynopticBulletinRequiredFields : DailyObservationValidator.RequiredFields,
             required);
+    }
+
+    [Fact]
+    public void Explicit_unknown_report_type_cannot_be_overridden_by_stale_legacy_selector()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["reportType"] = "unknown",
+            ["report06UTC"] = "selected"
+        };
+
+        Assert.Equal(
+            DailyObservationValidator.RequiredFields,
+            DailyObservationValidator.GetRequiredFields(values));
+    }
+
+    [Fact]
+    public void Explicit_empty_report_type_cannot_be_overridden_by_stale_legacy_selector()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["reportType"] = "",
+            ["report18UTC"] = "selected"
+        };
+
+        Assert.Equal(
+            DailyObservationValidator.RequiredFields,
+            DailyObservationValidator.GetRequiredFields(values));
     }
 
     [Fact]
@@ -180,8 +192,6 @@ public sealed class DailyObservationValidatorTests
     {
         Assert.Equal(
             DailyObservationValidator.RequiredFields,
-            DailyObservationValidator.GetRequiredFields(
-                new Dictionary<string, string?>()));
+            DailyObservationValidator.GetRequiredFields(new Dictionary<string, string?>()));
     }
-
 }
