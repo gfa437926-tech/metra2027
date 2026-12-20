@@ -130,6 +130,44 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
 
   Widget? _draftBanner() => ObservationDraftUi.banner(_draft);
 
+  Map<String, Object?> _initialValues() {
+    final values = Map<String, Object?>.from(
+      _draft?.values ?? const <String, Object?>{},
+    );
+    const validTypes = {'24h', '06utc', '18utc'};
+    final currentType = values['reportType']?.toString().trim().toLowerCase();
+
+    if (values.containsKey('reportType')) {
+      // An explicit but invalid selector is not eligible for legacy fallback.
+      // Default to the strict 24-hour rule so stale draft keys cannot weaken
+      // validation after a partially completed migration.
+      values['reportType'] =
+          currentType != null && validTypes.contains(currentType)
+          ? currentType
+          : '24h';
+    } else {
+      const legacySelectors = {
+        'report24h': '24h',
+        'report06UTC': '06utc',
+        'report18UTC': '18utc',
+      };
+      final selected = legacySelectors.entries
+          .where((entry) {
+            final value = values[entry.key];
+            return value != null && value.toString().trim().isNotEmpty;
+          })
+          .map((entry) => entry.value)
+          .toList();
+      values['reportType'] = selected.length == 1 ? selected.single : '24h';
+    }
+
+    // Migrate old draft selector keys to the single typed selector.
+    values.remove('report24h');
+    values.remove('report06UTC');
+    values.remove('report18UTC');
+    return values;
+  }
+
   Future<void> _submit(Map<String, Object?> values) async {
     if (_submitting) return;
 
@@ -330,7 +368,7 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
       key: ValueKey('daily-form-${widget.stationId}-$_formGeneration'),
       title: 'الرصد اليومي',
       fields: ObservationFieldCatalogs.daily,
-      initialValues: _draft?.values ?? const {},
+      initialValues: _initialValues(),
       fieldErrors: _fieldErrors,
       onSubmit: _submit,
       onValuesChanged: (values) {
