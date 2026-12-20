@@ -1,0 +1,50 @@
+name: Windows PostgreSQL trial bootstrap validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/windows-trial/**"
+      - ".github/workflows/windows-trial-installer-ci.yml"
+  pull_request:
+    paths:
+      - "scripts/windows-trial/**"
+      - ".github/workflows/windows-trial-installer-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Parse setup script without executing installation
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path "scripts/windows-trial/Install-MetraPostgresTrial.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+          }
+      - name: Enforce no-secret-command-line and isolation guards
+        shell: pwsh
+        run: |
+          $script = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
+          if ($script -match 'ArgumentList\.Add\(''--superpassword''|ArgumentList\.Add\(''--servicepassword''') {
+            throw "Generated secrets must never be placed in process arguments."
+          }
+          if ($script -notmatch '55432' -or $script -notmatch 'Assert-FreshTarget' -or $script -notmatch 'ProtectedDataScope\]::LocalMachine') {
+            throw "Required isolated-port, fresh-target, or DPAPI protection control is missing."
+          }
+          if ($script -match 'DROP DATABASE|Remove-Item.*DataDirectory') {
+            throw "Destructive database cleanup is forbidden."
+          }
