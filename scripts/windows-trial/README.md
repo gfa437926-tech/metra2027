@@ -7,6 +7,7 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - Requires 64-bit Windows and administrator approval (UAC).
 - Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
 - Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.
+- Pins the reviewed installer SHA-256 to 23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC and requires the live EDB checksum endpoint to match that pin.
 - Verifies the downloaded file against the EDB SHA-256 value and requires a valid Authenticode signature whose signer is EnterpriseDB Corporation.
 - Installs only the PostgreSQL server and command-line tools. It disables pgAdmin and StackBuilder.
 - Uses a dedicated service name, service account, data directory, and loopback-only port 55432.
