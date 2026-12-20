@@ -137,6 +137,45 @@ void main() {
     expect(secondBackend.values, contains('metra2027.observation_submission_identities.v1'));
   });
 
+  test('identity stores sharing one secure backend serialize snapshot updates', () async {
+    final backend = _MemorySecureBackend();
+    final firstStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    final secondStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    final identities = await Future.wait([
+      firstStore.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-a',
+        formType: 'hourly',
+        stationId: stationId,
+      ),
+      secondStore.getOrCreate(
+        accountScope: 'account-b',
+        fingerprint: 'payload-b',
+        formType: 'daily',
+        stationId: '22222222-2222-4222-8222-222222222222',
+      ),
+    ]);
+
+    expect(identities, hasLength(2));
+    final snapshot = jsonDecode(
+      backend.values['metra2027.observation_submission_identities.v1']!,
+    ) as Map<String, dynamic>;
+    expect(snapshot, hasLength(2));
+    expect(
+      snapshot.keys.any((key) => key.contains('account-a')),
+      isTrue,
+    );
+    expect(
+      snapshot.keys.any((key) => key.contains('account-b')),
+      isTrue,
+    );
+  });
+
   test('missing active account fails closed before draft or network', () async {
     var networkCalls = 0;
     final api = clientWith((request) async {
