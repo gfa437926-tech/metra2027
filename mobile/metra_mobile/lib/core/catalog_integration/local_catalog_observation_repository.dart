@@ -98,6 +98,16 @@ class LocalCatalogObservationRepository
         errors['reportMode'] = 'اختر نوع البلاغ أولاً';
       }
       if (mode == 'بلاغ عطل جهاز') {
+        final failureDateText = values['failureDate']?.toString().trim() ?? '';
+        final failureDate = DateTime.tryParse(failureDateText);
+        if (failureDate != null) {
+          final now = DateTime.now();
+          if (failureDate.isAfter(now.add(const Duration(hours: 24)))) {
+            errors['failureDate'] = 'لا يمكن إدخال تاريخ مستقبلي أكثر من 24 ساعة';
+          } else if (failureDate.isBefore(now.subtract(const Duration(days: 30)))) {
+            errors['failureDate'] = 'لا يمكن إدخال تاريخ أقدم من 30 يوماً';
+          }
+        }
         const measurementTypesByStation = <String, Set<String>>{
           'automatic': {
             'temperature_sensor', 'humidity_sensor', 'pressure_sensor',
@@ -229,6 +239,11 @@ class LocalCatalogObservationRepository
         continue;
       }
       if (text.isEmpty) continue;
+      if (field.kind == MetraFieldKind.datetime &&
+          DateTime.tryParse(text) == null) {
+        errors[field.id] = 'أدخل تاريخاً ووقتاً صالحين';
+        continue;
+      }
       if (field.specialValues.contains(text)) continue;
       if (text.length < field.minLength) {
         errors[field.id] = 'الحد الأدنى ${field.minLength} محرف';
