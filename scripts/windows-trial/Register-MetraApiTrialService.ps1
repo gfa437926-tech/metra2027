@@ -71,6 +71,9 @@ if (-not (Test-Path -LiteralPath $PayloadDirectory -PathType Container)) {
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadDirectory 'Metra.Api.exe') -PathType Leaf)) {
     throw 'Metra.Api.exe is missing from the Windows API publish payload.'
 }
+if (-not (Test-Path -LiteralPath (Join-Path $PayloadDirectory 'Metra.Api.runtimeconfig.json') -PathType Leaf)) {
+    throw 'The self-contained API runtime configuration is missing from the publish payload.'
+}
 if (-not (Test-Path -LiteralPath $SecretPath -PathType Leaf) -or
     -not (Test-Path -LiteralPath $MetadataPath -PathType Leaf)) {
     throw 'The protected PostgreSQL trial vault or installation manifest is missing.'
@@ -129,6 +132,14 @@ try {
     $health = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/v1/health" -UseBasicParsing -TimeoutSec 10
     if ($health.StatusCode -ne 200 -or $health.Content -notmatch '"status"\s*:\s*"healthy"') {
         throw 'The API Windows service started but its loopback health check did not pass.'
+    }
+    $serviceDetails = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'"
+    if ($null -eq $serviceDetails -or $serviceDetails.StartName -notmatch 'LocalService') {
+        throw 'The API service is not running under the expected Windows LocalService identity.'
+    }
+    $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop)
+    if ($listeners.Count -eq 0 -or @($listeners | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count -gt 0) {
+        throw 'The API listener is not restricted exclusively to IPv4 loopback.'
     }
 
     $metadata | Add-Member -NotePropertyName apiInstalled -NotePropertyValue $true -Force
