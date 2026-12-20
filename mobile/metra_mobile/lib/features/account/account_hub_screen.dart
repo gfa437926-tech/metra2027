@@ -12,19 +12,32 @@ class AccountHubScreen extends StatelessWidget {
   const AccountHubScreen({
     super.key,
     required this.userEmail,
+    this.userId,
     this.api,
     this.onOpenNotifications,
     this.localAuthMode = false,
   });
 
   final String? userEmail;
+  final String? userId;
   final MetraApiClient? api;
   final VoidCallback? onOpenNotifications;
   final bool localAuthMode;
 
   @override
   Widget build(BuildContext context) {
-    final email = userEmail ?? 'غير متاح';
+    final email = userEmail?.trim();
+    final accountId = userId?.trim();
+    final identityLabel = email != null && email.isNotEmpty
+        ? 'البريد الإلكتروني'
+        : accountId != null && accountId.isNotEmpty
+            ? 'معرّف الحساب (UUID)'
+            : 'بيانات الحساب';
+    final identityValue = email != null && email.isNotEmpty
+        ? email
+        : accountId != null && accountId.isNotEmpty
+            ? accountId
+            : 'غير متاح';
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Material(
@@ -52,8 +65,8 @@ class AccountHubScreen extends StatelessWidget {
                     leading: const CircleAvatar(
                       child: Icon(Icons.person_outline),
                     ),
-                    title: const Text('معرّف الحساب'),
-                    subtitle: Text(email),
+                    title: Text(identityLabel),
+                    subtitle: SelectableText(identityValue),
                   ),
                 ),
                 const SizedBox(height: 8),
