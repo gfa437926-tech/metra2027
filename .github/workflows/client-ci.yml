@@ -251,7 +251,7 @@ jobs:
             adb install -r "$GITHUB_WORKSPACE/mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk"
             adb shell monkey -p org.metra2027.mobile 1
             for attempt in $(seq 1 20); do
-              if adb shell ps | grep -F 'org.metra2027.mobile' >/dev/null; then
+              if adb shell dumpsys activity activities | grep -F 'org.metra2027.mobile/.MainActivity' >/dev/null; then
                 exit 0
               fi
               sleep 1
