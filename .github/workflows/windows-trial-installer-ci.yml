@@ -81,6 +81,12 @@ jobs:
               $installer -notmatch 'Install-IsolatedPostgres') {
             throw "The Windows installer must support a noninteractive execution path for clean-machine integration testing."
           }
+          if ($installer -notmatch '\$targetServices' -or
+              $installer -notmatch 'reserved METRA PostgreSQL service or data paths' -or
+              $installer -notmatch '\$otherPostgresServices' -or
+              $installer -notmatch 'will be left untouched') {
+            throw "The installer must isolate its own PostgreSQL instance while preserving unrelated local PostgreSQL services."
+          }
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
@@ -297,6 +303,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $existingPostgresServices = @(Get-CimInstance Win32_Service | Where-Object {
+            $_.PathName -match '(?i)postgres' -and $_.Name -ne 'METRA_PostgreSQL_Trial'
+          } | Select-Object Name,PathName,State)
           $api = Resolve-Path 'scripts/windows-trial/payload/api/Metra.Api.exe'
           if (-not (Test-Path -LiteralPath $api -PathType Leaf)) {
             throw 'The self-contained Windows API payload was not downloaded.'
@@ -307,6 +316,15 @@ jobs:
           $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction Stop
           if ($postgres.Status -ne 'Running' -or $apiService.Status -ne 'Running') {
             throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
+          }
+          $servicesAfterInstall = @(Get-CimInstance Win32_Service)
+          foreach ($previousService in $existingPostgresServices) {
+            $currentService = $servicesAfterInstall | Where-Object { $_.Name -eq $previousService.Name } | Select-Object -First 1
+            if ($null -eq $currentService -or
+                $currentService.PathName -ne $previousService.PathName -or
+                $currentService.State -ne $previousService.State) {
+              throw "The unrelated PostgreSQL service '$($previousService.Name)' changed during METRA installation."
+            }
           }
 
           $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
