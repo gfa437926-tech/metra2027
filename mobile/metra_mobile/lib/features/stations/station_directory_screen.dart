@@ -12,9 +12,44 @@ class StationDirectoryScreen extends StatefulWidget {
 class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   String? _type;
   bool _showMap = true;
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
   late Future<List<StationDirectoryItem>> _stations;
+
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<StationDirectoryItem> _filterRows(
+    List<StationDirectoryItem> rows,
+  ) {
+    final query = _query.trim().toLowerCase();
+    if (query.isEmpty) return rows;
+    return rows.where((station) {
+      final searchable = <String>[
+        station.nameArabic,
+        station.nameEnglish,
+        station.localCode,
+        station.wmoStationId ?? '',
+      ];
+      return searchable.any(
+        (value) => value.toLowerCase().contains(query),
+      );
+    }).toList(growable: false);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
 
   @override
   void didUpdateWidget(covariant StationDirectoryScreen oldWidget) {
@@ -32,6 +67,27 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
         _chip('الكل', null), _chip('الكلاسيكية', 'classic'),
         _chip('الآلية', 'automatic'), _chip('السينوبتيكية', 'synoptic'),
       ]),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          labelText: 'بحث في دليل المحطات',
+          hintText: 'الاسم أو الرمز المحلي أو معرف WMO',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('station-directory-clear-search'),
+                  tooltip: 'مسح البحث',
+                  onPressed: _clearSearch,
+                  icon: const Icon(Icons.close),
+                ),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        onChanged: (value) => setState(() => _query = value),
+      ),
       const SizedBox(height: 8),
       SegmentedButton<bool>(segments: const [
         ButtonSegment(value: true, icon: Icon(Icons.map_outlined), label: Text('الخريطة')),
@@ -45,14 +101,59 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
           'تحقق من تسجيل الدخول والاتصال بواجهة API.',
           TextButton(onPressed: () => setState(_load), child: const Text('إعادة المحاولة')));
       }
-      final rows = snapshot.data ?? const <StationDirectoryItem>[];
-      if (rows.isEmpty) return _empty(Icons.location_off, 'لا توجد محطات', 'لا توجد سجلات مطابقة.');
+      final allRows = snapshot.data ?? const <StationDirectoryItem>[];
+      if (allRows.isEmpty) {
+        return _empty(
+          Icons.location_off,
+          'لا توجد محطات',
+          'لم يُرجع دليل المحطات أي سجلات متاحة لهذا الحساب.',
+        );
+      }
+      final rows = _filterRows(allRows);
+      if (rows.isEmpty) {
+        return _empty(
+          Icons.search_off,
+          'لا توجد نتائج مطابقة',
+          'لم يطابق البحث الاسم أو الرمز المحلي أو معرف WMO ضمن المحطات التي يسمح الخادم بعرضها.',
+          OutlinedButton.icon(
+            onPressed: _clearSearch,
+            icon: const Icon(Icons.clear),
+            label: const Text('مسح البحث'),
+          ),
+        );
+      }
       final located = rows.where((s) => s.hasValidCoordinates).toList();
-      if (_showMap) return _map(rows, located);
-      return RefreshIndicator(onRefresh: () async => setState(_load),
-        child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: rows.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (context, i) => _card(rows[i])));
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'المحطات المعروضة: ${rows.length} من ${allRows.length}',
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _showMap
+                ? _map(rows, located)
+                : RefreshIndicator(
+                    onRefresh: () async => setState(_load),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: rows.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (context, i) => _card(rows[i]),
+                    ),
+                  ),
+          ),
+        ],
+      );
     })),
   ]);
   Widget _map(List<StationDirectoryItem> rows, List<StationDirectoryItem> located) {
