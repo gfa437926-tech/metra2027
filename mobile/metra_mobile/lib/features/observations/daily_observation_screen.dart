@@ -139,7 +139,7 @@ class _DailyObservationScreenState extends State<DailyObservationScreen> {
 
     if (currentType == null || !validTypes.contains(currentType)) {
       const legacySelectors = {
-        'reportType': '24h',
+        'report24h': '24h',
         'report06UTC': '06utc',
         'report18UTC': '18utc',
       };
