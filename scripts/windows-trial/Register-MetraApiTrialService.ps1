@@ -112,6 +112,7 @@ $originalSecretFileAcl = Get-Acl -LiteralPath $SecretPath
 $installDirectoryCreated = $false
 $serviceRegistrationAttempted = $false
 $canRemoveInstallDirectory = $true
+$canRestoreOriginalAcl = $true
 $serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName"
 $binaryPath = '"' + $Executable + '"'
 
@@ -189,6 +190,7 @@ try {
                     $serviceStopped = $true
                 } catch {
                     $canRemoveInstallDirectory = $false
+                    $canRestoreOriginalAcl = $false
                     Write-Warning 'The failed METRA API service could not be confirmed stopped; preserving its executable payload.'
                 }
                 if ($serviceStopped) {
@@ -199,6 +201,7 @@ try {
                         Invoke-Sc @('delete',$ServiceName)
                     } catch {
                         $canRemoveInstallDirectory = $false
+                        $canRestoreOriginalAcl = $false
                         Write-Warning 'The failed METRA API service registration remains; preserving its executable payload for safe recovery.'
                     }
                 }
@@ -209,10 +212,14 @@ try {
         }
     }
 
-    try { Set-Acl -LiteralPath $SecretPath -AclObject $originalSecretFileAcl }
-    catch { Write-Warning 'The original DPAPI vault file ACL could not be restored automatically.' }
-    try { Set-Acl -LiteralPath $StateDirectory -AclObject $originalStateDirectoryAcl }
-    catch { Write-Warning 'The original METRA trial state-directory ACL could not be restored automatically.' }
+    if ($canRestoreOriginalAcl) {
+        try { Set-Acl -LiteralPath $SecretPath -AclObject $originalSecretFileAcl }
+        catch { Write-Warning 'The original DPAPI vault file ACL could not be restored automatically.' }
+        try { Set-Acl -LiteralPath $StateDirectory -AclObject $originalStateDirectoryAcl }
+        catch { Write-Warning 'The original METRA trial state-directory ACL could not be restored automatically.' }
+    } else {
+        Write-Warning 'The API service may still be registered; retaining its restricted service-SID vault and directory ACLs for safe recovery.'
+    }
 
     if ($installDirectoryCreated -and (Test-Path -LiteralPath $InstallDirectory)) {
         if ($canRemoveInstallDirectory) {
