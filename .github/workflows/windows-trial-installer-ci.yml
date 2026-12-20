@@ -65,13 +65,12 @@ jobs:
           $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
           $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
-          if ($initializer -notmatch '\(\[string\]\$existing\)\.Trim\(\)' -or
-              $initializer -notmatch '\(\[string\]\$check\)\.Trim\(\)' -or
-              $databaseCreator -notmatch '\(\[string\]\$exists\)\.Trim\(\)' -or
-              $initializer -match '\$existing\.Trim\(\)' -or
-              $initializer -match '\$check\.Trim\(\)' -or
+          if ($initializer -notmatch '\$existing -eq ''1''' -or
+              $initializer -notmatch '\$check -eq ''t''' -or
+              $databaseCreator -notmatch '\$exists -eq ''1''' -or
+              $initializer -match '\$existing\.Trim\(\)|\$check\.Trim\(\)' -or
               $databaseCreator -match '\$exists\.Trim\(\)') {
-            throw "Empty psql query output must be handled as an empty string before trimming."
+            throw "psql outputs must be compared without calling instance methods on possibly empty output."
           }
 
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
