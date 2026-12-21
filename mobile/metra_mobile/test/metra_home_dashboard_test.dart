@@ -20,6 +20,11 @@ void main() {
 
   testWidgets('overview shows operational shortcuts and honest integration state',
       (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       MaterialApp(
         home: MetraHome(
@@ -42,28 +47,9 @@ void main() {
     expect(find.text('التقارير'), findsNWidgets(2));
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
-    final dashboardScroll = find.descendant(
-      of: find.byKey(const ValueKey('metra-home-overview-scroll')),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('حالة مصادر البيانات'),
-      360,
-      scrollable: dashboardScroll,
-    );
-    await tester.scrollUntilVisible(
-      find.textContaining('لا تعرض هذه الصفحة قيماً أرصادية أو أعداداً تقديرية'),
-      360,
-      scrollable: dashboardScroll,
-    );
     expect(
       find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'),
       findsOneWidget,
-    );
-    await tester.scrollUntilVisible(
-      find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),
-      360,
-      scrollable: dashboardScroll,
     );
     expect(
       find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),

@@ -5,6 +5,11 @@ import 'package:metra_mobile/features/climatol/climatol_workspace_screen.dart';
 void main() {
   testWidgets('invalid reference IDs are visible and reset clears the local draft',
       (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -19,25 +24,11 @@ void main() {
     final references = find.byKey(
       const Key('climatol-reference-station-ids'),
     );
-    final setupList = find.descendant(
-      of: find.byKey(const ValueKey('climatol-setup-list')),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      references,
-      220,
-      scrollable: setupList,
-    );
     await tester.enterText(references, 'not-a-uuid');
     await tester.pumpAndSettle();
 
     final readinessText = find.textContaining(
       'لن تعتبر المسودة جاهزة: معرفات UUID المرجعية غير صالحة',
-    );
-    await tester.scrollUntilVisible(
-      readinessText,
-      220,
-      scrollable: setupList,
     );
     expect(find.textContaining('معرّف غير صالح'), findsOneWidget);
     expect(readinessText, findsOneWidget);
@@ -46,20 +37,10 @@ void main() {
       FilledButton,
       'إرسال مهمة التجانس إلى المحرك',
     );
-    await tester.scrollUntilVisible(
-      engineFinder,
-      220,
-      scrollable: setupList,
-    );
     final engineButton = tester.widget<FilledButton>(engineFinder);
     expect(engineButton.onPressed, isNull);
 
     final reset = find.byKey(const Key('climatol-reset-job-draft'));
-    await tester.scrollUntilVisible(
-      reset,
-      220,
-      scrollable: setupList,
-    );
     await tester.tap(reset);
     await tester.pumpAndSettle();
 
@@ -68,11 +49,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('معرّف غير صالح'), findsNothing);
-    await tester.scrollUntilVisible(
-      references,
-      220,
-      scrollable: setupList,
-    );
     expect(
       tester.widget<TextField>(references).controller?.text,
       isEmpty,
