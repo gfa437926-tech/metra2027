@@ -156,14 +156,14 @@ $btnCheck.Add_Click({
         if ($response.status -eq 'healthy') { $healthText = 'يعمل' }
     } catch {}
     try {
-        $database = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health/local-postgres' -TimeoutSec 6
-        if ($database.status -eq 'connected' -and $database.database -eq 'metra_local') {
-            $databaseText = 'metra_local متصلة'
-        }
-    } catch {}
-    try {
         $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 6
         $setupText = [string]$setup.state
+        $readyStates = @('administrator_setup_required', 'legacy_auth_configured', 'bootstrap_account_unavailable')
+        if ($readyStates -contains $setup.state) {
+            $databaseText = 'metra_local والمخطط جاهزان'
+        } else {
+            $databaseText = "قاعدة البيانات غير جاهزة: $($setup.state)"
+        }
         if ($setup.state -eq 'administrator_setup_required' -or
             $setup.state -eq 'bootstrap_account_unavailable' -or
             $setup.canCreateAdministrator -eq $false) {
@@ -171,6 +171,7 @@ $btnCheck.Add_Click({
         }
     } catch {
         $setupText = 'فشل فحص الإعداد الأولي'
+        $databaseText = 'تعذر التحقق من قاعدة البيانات'
     }
 
     $pcStatus.Text = "PostgreSQL: $pgText    .NET API: $apiText    API: $healthText    DB: $databaseText"
