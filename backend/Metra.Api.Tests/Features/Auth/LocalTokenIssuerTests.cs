@@ -88,7 +88,7 @@ public sealed class LocalTokenIssuerTests
         Assert.True(missingSigningKey.HasBootstrapPassword);
         Assert.True(missingSigningKey.HasBootstrapUserId);
         Assert.False(missingSigningKey.IsConfigured);
-        Assert.Equal(Guid.Parse(UserId), missingSigningKey.BootstrapUserId);
+        Assert.Null(missingSigningKey.BootstrapUserId);
     }
 
     [Theory]

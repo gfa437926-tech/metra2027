@@ -80,7 +80,7 @@ public sealed class LocalSetupStatusEndpointsTests
         Assert.Contains("local_signing_key_missing", status.AuthenticationBlockers);
         Assert.Contains("local_bootstrap_password_missing", status.AuthenticationBlockers);
         Assert.Contains("bootstrap_user_id_not_provisioned", status.AuthenticationBlockers);
-        Assert.DoesNotContain(Password, string.Join('|', status.AuthenticationBlockers));
+        Assert.DoesNotContain(Password, string.Join("|", status.AuthenticationBlockers));
         Assert.DoesNotContain(SigningKey, string.Join('|', status.AuthenticationBlockers));
     }
 

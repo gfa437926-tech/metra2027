@@ -65,7 +65,7 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
         !string.IsNullOrWhiteSpace(_audience);
 
     public Guid? BootstrapUserId =>
-        Guid.TryParse(_userId, out var userId) && userId != Guid.Empty ? userId : null;
+        IsConfigured && Guid.TryParse(_userId, out var userId) ? userId : null;
 
     public bool IsConfigured =>
         HasSigningKey &&
