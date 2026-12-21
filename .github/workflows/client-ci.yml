@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Serialize validation per PR so a documentation/source push does not cancel a running platform build.
-  group: client-ci-${{ github.event.pull_request.number || github.ref }}
+  # v2 retires an older PR queue held by a stalled macOS iOS job. New runs remain serialized per PR.
+  group: client-ci-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
