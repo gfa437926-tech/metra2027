@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  # v4 separates the latest client validation from older stalled Android API 21 queue entries; new runs remain serialized per PR.
-  group: client-ci-v4-${{ github.event.pull_request.number || github.ref }}
+  # v5 retires older client jobs waiting on unavailable platform runners; latest validation remains serialized within this group.
+  group: client-ci-v5-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
