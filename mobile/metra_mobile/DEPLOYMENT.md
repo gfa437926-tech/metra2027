@@ -22,7 +22,7 @@ Set these environment variables on the API process (PowerShell example):
 
 ```powershell
 $env:METRA_BACKEND_MODE = "local"
-$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_api;Password=<local-secret>"
+$env:METRA_POSTGRES_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=<local-secret>"
 $env:Authentication__Local__SigningKey = "<random-secret-at-least-32-bytes>"
 $env:Authentication__Local__BootstrapPassword = "<local-password-at-least-16-characters>"
 $env:Authentication__Local__BootstrapUserId = "<existing-active-account-guid>"

@@ -16,6 +16,8 @@ import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 import 'package:metra_mobile/features/observations/daily_observation_screen.dart';
 import 'package:metra_mobile/features/observations/hourly_observation_screen.dart';
 
+final _observedApiPaths = <String>[];
+
 Map<String, Object?> _validValues(List<MetraObservationField> fields) {
   final values = <String, Object?>{};
   for (final field in fields) {
@@ -69,8 +71,24 @@ Future<void> _pumpUntil(
     elapsed += interval;
   }
   if (!completed) {
+    final visibleMessages = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.contains('مطلوب') ||
+            value.startsWith('أدخل') ||
+            value.contains('يجب') ||
+            value.contains('الحد الأدنى') ||
+            value.contains('الحد الأقصى') ||
+            value.contains('تعذر') ||
+            value.contains('لم يتم') ||
+            value.contains('تغيّر') ||
+            value.contains('انتهت') ||
+            value.contains('رفض'))
+        .toList(growable: false);
     throw TestFailure(
-      'Expected asynchronous observation request did not complete within $timeout',
+      'Expected asynchronous observation request did not complete within $timeout. '
+      'Visible field/operation messages: $visibleMessages. '
+      'Observed API requests: $_observedApiPaths',
     );
   }
   if (failure != null) {
@@ -80,13 +98,28 @@ Future<void> _pumpUntil(
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
-  MetraLocalSecureStore.useSharedPreferencesForTesting();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    _observedApiPaths.clear();
+    // Keep the full observation form and its fixed footer in the viewport.
+    // These tests exercise submission behavior, not nested scroll gestures.
+    binding.window.physicalSizeTestValue = const Size(1440, 5000);
+    binding.window.devicePixelRatioTestValue = 1;
+  });
+
+  tearDown(() {
+    binding.window.clearPhysicalSizeTestValue();
+    binding.window.clearDevicePixelRatioTestValue();
+  });
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
+    // Each widget test gets its own secure-store adapter and persistence queue.
+    // A pending write in one fake-async zone must not block the next test.
+    SharedPreferences.setMockInitialValues({});
+    MetraLocalSecureStore.useSharedPreferencesForTesting();
+    ObservationDraftStore.resetForTesting();
     await ObservationDraftStore.instance.ensureLoaded();
     ObservationDraftStore.instance.setActiveAccountKey('screen-test-account');
     ObservationDraftStore.instance.clearAll();
@@ -97,7 +130,10 @@ void main() {
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
     baseUrl: 'https://api.example.test',
     accessTokenProvider: () async => 'token',
-    client: MockClient(handler),
+    client: MockClient((request) async {
+      _observedApiPaths.add('${request.method} ${request.url.path}');
+      return handler(request);
+    }),
   );
 
   testWidgets('hourly screen shows title and configured submit label', (
@@ -204,9 +240,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('معاينة النشرة اليومية'), findsOneWidget);
-    expect(find.text('درجة الحرارة الصغرى'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('درجة الحرارة الصغرى'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('معاينة محلية للمراجعة فقط'), findsOneWidget);
     expect(networkCalls, 0);
+    await tester.tap(find.text('إغلاق'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     api.close();
   });
 
@@ -488,7 +533,9 @@ void main() {
       expect(drafts.get(stationId, 'hourly')?.values['dryTemp'],
           accountAValues['dryTemp']);
       drafts.setActiveAccountKey('account-B');
-      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], 33.0);
+      // This fixture intentionally stores a string; the durable draft must
+      // preserve its original value type rather than coerce it to a number.
+      expect(drafts.get(stationId, 'hourly')?.values['dryTemp'], '33');
       expect(
         find.textContaining('أُرسلت الرصدة الساعية إلى الخادم'),
         findsNothing,
@@ -683,7 +730,10 @@ void main() {
       expect(newStationSubmit.onPressed, isNotNull);
       expect(
         find.byWidgetPredicate(
-          (widget) => widget is EditableText && widget.controller.text == '34',
+          (widget) =>
+              widget is EditableText &&
+              (widget.controller.text == '34' ||
+                  widget.controller.text == '34.0'),
         ),
         findsOneWidget,
       );

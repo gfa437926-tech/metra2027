@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../api_config.dart';
-import '../../core/auth/metra_auth.dart';
 import '../../core/api/metra_api_client.dart';
 import '../account/account_hub_screen.dart';
 import '../notifications/notifications_center_screen.dart';
@@ -18,9 +17,11 @@ class SystemSettingsScreen extends StatefulWidget {
     required this.userEmail,
     required this.onSignOut,
     this.api,
+    this.userId,
   });
 
   final String? userEmail;
+  final String? userId;
   final Future<void> Function()? onSignOut;
   final MetraApiClient? api;
 
@@ -79,7 +80,18 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final apiOk = ApiConfig.isConfigured;
-    final supabaseOk = isMetraSupabaseConfigured;
+    final email = widget.userEmail?.trim();
+    final accountId = widget.userId?.trim();
+    final identityLabel = email != null && email.isNotEmpty
+        ? 'البريد الإلكتروني'
+        : accountId != null && accountId.isNotEmpty
+            ? 'معرّف الحساب (UUID)'
+            : 'الحساب الحالي';
+    final identityValue = email != null && email.isNotEmpty
+        ? email
+        : accountId != null && accountId.isNotEmpty
+            ? accountId
+            : 'بيانات الحساب غير متاحة';
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -105,8 +117,8 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
               elevation: 0,
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                title: const Text('الحساب الحالي'),
-                subtitle: Text(widget.userEmail ?? 'بيانات الحساب غير متاحة'),
+                title: Text(identityLabel),
+                subtitle: SelectableText(identityValue),
               ),
             ),
             const SizedBox(height: 12),
@@ -151,6 +163,7 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                             appBar: AppBar(title: const Text('الحساب الشخصي')),
                             body: AccountHubScreen(
                               userEmail: widget.userEmail,
+                              userId: widget.userId,
                               api: widget.api,
                               onOpenNotifications: () {
                                 Navigator.of(context).push(
@@ -237,32 +250,32 @@ class _SystemSettingsScreenState extends State<SystemSettingsScreen> {
                   ListTile(
                     leading: Icon(
                       apiOk
-                          ? Icons.cloud_done_outlined
-                          : Icons.cloud_off_outlined,
+                          ? Icons.link_outlined
+                          : Icons.link_off_outlined,
                       color: apiOk
                           ? const Color(0xFF087CF0)
                           : const Color(0xFFB45309),
                     ),
                     title: const Text('اتصال واجهة البرمجة (API)'),
                     subtitle: Text(
-                      apiOk ? 'مُعد عبر METRA_API_BASE_URL (HTTPS فقط)' : 'غير مُعد — مرّر --dart-define=METRA_API_BASE_URL=https://…',
+                      apiOk ? 'عنوان صالح في إعدادات البناء؛ لم يُختبر الاتصال اللحظي بالخادم.' : 'غير مضبوط — مرّر --dart-define=METRA_API_BASE_URL=https://…',
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: Icon(
-                      supabaseOk
-                          ? Icons.verified_user_outlined
-                          : Icons.gpp_bad_outlined,
-                      color: supabaseOk
+                      ApiConfig.backendMode == 'local'
+                          ? Icons.storage_outlined
+                          : Icons.cloud_outlined,
+                      color: ApiConfig.backendMode == 'local'
                           ? const Color(0xFF087CF0)
                           : const Color(0xFFB45309),
                     ),
-                    title: const Text('مصادقة Supabase'),
+                    title: const Text('موفر قاعدة البيانات'),
                     subtitle: Text(
-                      supabaseOk
-                          ? 'مُعدة بمفتاح النشر العام فقط (لا Service Role في العميل)'
-                          : 'غير مُعدة — يتطلب METRA_SUPABASE_URL وPUBLISHABLE_KEY',
+                      ApiConfig.backendMode == 'local'
+                          ? 'PostgreSQL محلي عبر واجهة .NET على loopback.'
+                          : 'مصادقة PostgreSQL المستضافة غير متاحة حتى اكتمال مزود الهوية البعيد.',
                     ),
                   ),
                   const Divider(height: 1),

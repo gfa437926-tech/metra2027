@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:metra_mobile/features/settings/system_settings_screen.dart';
+import 'package:metra_mobile/api_config.dart';
 
 void main() {
   testWidgets(
@@ -28,7 +29,19 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -700));
       await tester.pumpAndSettle();
       expect(find.textContaining('اتصال واجهة البرمجة'), findsOneWidget);
-      expect(find.textContaining('مصادقة Supabase'), findsOneWidget);
+      if (ApiConfig.isConfigured) {
+        expect(
+          find.textContaining('عنوان صالح في إعدادات البناء'),
+          findsOneWidget,
+        );
+      } else {
+        expect(
+          find.textContaining('غير مضبوط — مرّر --dart-define=METRA_API_BASE_URL'),
+          findsOneWidget,
+        );
+      }
+      expect(find.textContaining('موفر قاعدة البيانات'), findsOneWidget);
+      expect(find.textContaining('Supabase'), findsNothing);
       expect(find.textContaining('حماية الجلسة'), findsOneWidget);
       expect(find.textContaining('التخزين الآمن للجهاز'), findsOneWidget);
 
@@ -43,13 +56,18 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: SystemSettingsScreen(userEmail: null, onSignOut: null),
+          body: SystemSettingsScreen(
+            userEmail: null,
+            userId: 'settings-local-account-id',
+            onSignOut: null,
+          ),
         ),
       ),
     );
     await tester.pump();
 
-    expect(find.textContaining('بيانات الحساب غير متاحة'), findsOneWidget);
+    expect(find.text('معرّف الحساب (UUID)'), findsOneWidget);
+    expect(find.text('settings-local-account-id'), findsOneWidget);
     // Sign-out is below the fold in the lazy ListView.
     await tester.drag(find.byType(ListView), const Offset(0, -1000));
     await tester.pumpAndSettle();

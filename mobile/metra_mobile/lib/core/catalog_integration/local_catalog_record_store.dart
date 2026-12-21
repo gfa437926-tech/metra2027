@@ -36,6 +36,10 @@ class LocalCatalogRecordStore extends ChangeNotifier {
 
   @visibleForTesting
   static void resetForTesting() {
+    // Each widget test receives a fresh protected-store adapter and fake-async
+    // zone. Discard stale queued writes from the preceding test so a new
+    // store cannot await a Future owned by that earlier zone.
+    _persistTails.clear();
     _instance = LocalCatalogRecordStore._();
   }
 

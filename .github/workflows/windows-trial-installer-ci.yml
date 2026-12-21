@@ -1,0 +1,459 @@
+name: Windows PostgreSQL trial bootstrap validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "backend/Metra.Api/Features/Auth/**"
+      - "scripts/windows-trial/**"
+      - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
+      - "backend/Metra.Api/Program.cs"
+      - "backend/Metra.Api/Metra.Api.csproj"
+      - ".github/workflows/windows-trial-installer-ci.yml"
+  pull_request:
+    paths:
+      - "database/local/**"
+      - "database/seeds/**"
+      - "backend/Metra.Api/Features/Auth/**"
+      - ".github/workflows/**"
+      - "scripts/windows-trial/**"
+      - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
+      - "backend/Metra.Api/Program.cs"
+      - "backend/Metra.Api/Metra.Api.csproj"
+      - ".github/workflows/windows-trial-installer-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-trial-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Parse PowerShell scripts without installing PostgreSQL
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
+            "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
+            "scripts/windows-trial/Register-MetraApiTrialService.ps1",
+            "scripts/local-postgres/create-database.ps1",
+            "Launch-METRA-Installer.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              throw ("PowerShell parse errors: " + $file + " " + ($errors -join "; "))
+            }
+          }
+      - name: Enforce installer security and initialization invariants
+        shell: pwsh
+        run: |
+          $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
+          $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
+          $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
+          if ($initializer -notmatch '\$existing -eq ''1''' -or
+              $initializer -notmatch '\$check -ne ''t''' -or
+              $databaseCreator -notmatch '\$exists -eq ''1''' -or
+              $initializer -match '\$existing\.Trim\(\)|\$check\.Trim\(\)' -or
+              $databaseCreator -match '\$exists\.Trim\(\)') {
+            throw "psql outputs must be compared without calling instance methods on possibly empty output."
+          }
+
+          $baseline = Get-Content "database/local/002_core_baseline.sql" -Raw
+          $baselineVerifier = Get-Content "database/local/003_verify_operational_baseline.sql" -Raw
+          $runtimeRole = Get-Content "scripts/local-postgres/setup-runtime-role.ps1" -Raw
+          if ($baseline -notmatch 'CREATE OR REPLACE FUNCTION public\.decide_station_catalogue_review' -or
+              $baseline -notmatch 'SECURITY DEFINER' -or
+              $baseline -notmatch 'metra_user_has_station_owner_authority_permission' -or
+              $baseline -notmatch 'INSERT INTO public\.station_audit_log' -or
+              $baseline -notmatch 'REVOKE ALL ON FUNCTION public\.decide_station_catalogue_review' -or
+              $runtimeRole -notmatch 'GRANT EXECUTE ON FUNCTION public\.decide_station_catalogue_review' -or
+              $baselineVerifier -notmatch 'to_regprocedure\(''public\.decide_station_catalogue_review') {
+            throw "The local station review function must enforce existing scoped permission checks, append audit, and be granted only to the runtime API role."
+          }
+          $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
+          $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
+          $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
+          $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
+          $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
+          if ($launcher -notmatch 'Start-Process' -or
+              $launcher -notmatch 'Verb RunAs' -or
+              $launcher -notmatch 'Wait' -or
+              $launcher -notmatch 'Install-MetraPostgresTrial.ps1' -or
+              $launcher -notmatch 'app\\mobile\.exe' -or
+              $clickLauncher -notmatch 'Launch-METRA-Installer.ps1') {
+            throw "The double-click Windows installer launcher must elevate through UAC and wait for the real installer result."
+          }
+          if ($installer -notmatch '\[switch\]\$NonInteractive' -or
+              $installer -notmatch 'if \(\$NonInteractive\)' -or
+              $installer -notmatch 'Install-IsolatedPostgres') {
+            throw "The Windows installer must support a noninteractive execution path for clean-machine integration testing."
+          }
+          if ($installer -notmatch '\$targetServices' -or
+              $installer -notmatch 'reserved METRA PostgreSQL service or data paths' -or
+              $installer -notmatch '\$otherPostgresServices' -or
+              $installer -notmatch 'will be left untouched') {
+            throw "The installer must isolate its own PostgreSQL instance while preserving unrelated local PostgreSQL services."
+          }
+          if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
+            throw "Generated secrets must never be placed in process arguments."
+          }
+          if ($installer -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $installer -notmatch 'Get-AuthenticodeSignature') {
+            throw "Pinned installer checksum or Authenticode verification is missing."
+          }
+          if ($installer -notmatch '\$process\.WaitForExit\(1800000\)' -or
+              $installer -notmatch '\$process\.Kill\(\)' -or
+              $installer -notmatch '\$process\.Dispose\(\)') {
+            throw "The PostgreSQL installer process must have a bounded runtime and deterministic process-handle cleanup."
+          }
+          if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or
+              $installer -notmatch 'postgres-admin-secrets\.dpapi' -or
+              $installer -notmatch 'metra-api-secrets\.dpapi' -or
+              $installer -notmatch 'databaseSuperuserPassword=\$SuperPassword' -or
+              $installer -notmatch 'serviceAccountPassword=\$ServicePassword') {
+            throw "PostgreSQL administrator secrets must be stored in a separate installer-only DPAPI vault."
+          }
+          if ($installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword' -or
+              $installer -notmatch 'localApiSigningKey=\$LocalApiSigningKey' -or
+              $installer -notmatch 'localApiBootstrapPassword=\$LocalApiBootstrapPassword') {
+            throw "The API-only DPAPI vault must contain only runtime-role and local API credentials."
+          }
+          $apiPayloadStart = $installer.IndexOf('$apiPayload =')
+          if ($apiPayloadStart -lt 0) { throw "API-only DPAPI payload is missing." }
+          $apiPayloadEnd = $installer.IndexOf('ConvertTo-Json -Compress', $apiPayloadStart)
+          if ($apiPayloadEnd -lt $apiPayloadStart) { throw "API-only DPAPI payload is malformed." }
+          $apiPayloadDefinition = $installer.Substring($apiPayloadStart, $apiPayloadEnd - $apiPayloadStart)
+          if ($apiPayloadDefinition -match 'databaseSuperuserPassword|serviceAccountPassword') {
+            throw "The API-only DPAPI vault must never contain PostgreSQL administrator credentials."
+          }
+          if ($apiSecrets -notmatch 'ProtectedData\.Unprotect' -or
+              $apiSecrets -notmatch 'DataProtectionScope\.LocalMachine' -or
+              $apiSecrets -notmatch 'Host = "127\.0\.0\.1"' -or
+              $apiSecrets -notmatch 'metra_local_api' -or
+              $apiSecrets -notmatch 'Authentication:Local:SigningKey' -or
+              $apiSecrets -notmatch 'Authentication:Local:BootstrapPassword') {
+            throw "API must load the machine-protected vault and build a loopback-only least-privilege connection."
+          }
+          if ($apiSecrets.Contains('Authentication:Local:BootstrapUserId')) {
+            throw "The installer must not invent or inject a first-administrator GUID."
+          }
+          if ($apiSecrets -match 'DatabaseSuperuserPassword|ServiceAccountPassword') {
+            throw "The API vault DTO must not deserialize PostgreSQL superuser or installer service-account passwords."
+          }
+          if ($apiProgram -notmatch 'WindowsTrialSecretConfiguration\.LoadInto') {
+            throw "API startup must load the Windows trial DPAPI configuration before backend selection."
+          }
+          if (-not $serviceInstaller.Contains('metra-api-secrets.dpapi') -or
+              $serviceInstaller.Contains('postgres-admin-secrets.dpapi') -or
+              -not $serviceInstaller.Contains('METRA_API_TRIAL') -or
+              -not $serviceInstaller.Contains('NT AUTHORITY\LocalService') -or
+              -not $serviceInstaller.Contains('sidtype') -or
+              -not $serviceInstaller.Contains('NT SERVICE\$ServiceName') -or
+              -not $serviceInstaller.Contains('METRA_TRIAL_SECRET_FILE') -or
+              -not $serviceInstaller.Contains('127.0.0.1') -or
+              -not $serviceInstaller.Contains('Get-NetTCPConnection') -or
+              -not $serviceInstaller.Contains('StartName -notmatch') -or
+              $serviceInstaller -match 'New-NetFirewallRule|DROP DATABASE|Remove-Item.*DataDirectory') {
+            throw "API service installer must use a per-service identity, DPAPI vault ACL, loopback health check, and no LAN exposure."
+          }
+          if ($serviceInstaller -notmatch 'Invoke-Sc @\(''config'',\$ServiceName,''depend='',''METRA_PostgreSQL_Trial''\)') {
+            throw "The API Windows service must depend on the isolated PostgreSQL service at startup."
+          }
+          if ($serviceInstaller -notmatch 'A service with the METRA API service name exists but does not match this installer payload' -or
+              $serviceInstaller -notmatch 'if \(\$registered\)') {
+            throw "Rollback must preserve an unrecognized service and its referenced payload rather than deleting uncertain files."
+          }
+
+          if ($serviceInstaller -notmatch 'Get-CimInstance Win32_Service -Filter "Name=\x27\$ServiceName\x27" -ErrorAction Stop') {
+            throw "Rollback must fail closed when Service Control Manager state cannot be inspected."
+          }
+
+          if ($serviceInstaller -notmatch '\$canRestoreOriginalAcl = \$false' -or
+              $serviceInstaller -notmatch 'if \(\$canRestoreOriginalAcl\)' -or
+              $serviceInstaller -notmatch 'retaining its restricted service-SID vault and directory ACLs') {
+            throw "A possibly registered API service must retain only its restricted vault and traversal ACLs during rollback recovery."
+          }
+
+          if ($serviceInstaller -notmatch '\$canRemoveInstallDirectory = \$false' -or
+              $serviceInstaller -notmatch 'if \(\$canRemoveInstallDirectory\)' -or
+              $serviceInstaller -notmatch 'preserving its executable payload' -or
+              $serviceInstaller -notmatch 'preserved because Windows Service Control Manager may still reference it') {
+            throw "Rollback must preserve the API payload unless its matching service is confirmed stopped and removed."
+          }
+
+          if (-not $serviceInstaller.Contains('Set-DirectoryTraverseAcl -Path $StateDirectory') -or
+              -not $serviceInstaller.Contains('FileSystemRights]::Traverse') -or
+              -not $serviceInstaller.Contains('Invoke-Sc @(''delete'',$ServiceName)') -or
+              -not $serviceInstaller.Contains('$originalStateDirectoryAcl') -or
+              -not $serviceInstaller.Contains('$originalSecretFileAcl') -or
+              -not $serviceInstaller.Contains('Remove-Item -LiteralPath $InstallDirectory -Recurse -Force') -or
+              $serviceInstaller.Contains('Set-DirectoryServiceAcl -Path $StateDirectory')) {
+            throw "The API service must use traversal-only state-directory access and restore ACLs/its own payload on failed registration."
+          }
+
+          if ($initializer -notmatch 'database\\local\\002_core_baseline.sql' -or
+              $initializer -notmatch 'database\\local\\001_verify_metra_local_schema.sql' -or
+              $initializer -notmatch 'database\\seeds\\001_role_catalogue.sql' -or
+              $initializer -notmatch 'database\\local\\004_seed_role_permissions.sql' -or
+              $initializer -notmatch 'database\\local\\005_registration_workflow.sql' -or
+              $initializer -notmatch 'database\\local\\003_verify_operational_baseline.sql') {
+            throw "Fresh trial schema initialization sequence is incomplete."
+          }
+          if ($initializer -notmatch 'postgres-admin-secrets\.dpapi' -or
+              $initializer -notmatch 'metra-api-secrets\.dpapi' -or
+              $initializer -notmatch 'adminSecret\.databaseSuperuserPassword' -or
+              $initializer -notmatch 'apiSecret\.runtimeRolePassword' -or
+              $initializer -notmatch 'RedirectStandardInput = \$true' -or
+              $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
+            throw "Runtime-role password must be streamed through stdin, not persisted or passed as an argument."
+          }
+          if ($initializer -notmatch 'WaitForExit\(120000\)' -or
+              $initializer -notmatch '\$process\.Dispose\(\)' -or
+              $initializer -notmatch '\[Array\]::Clear\(\$adminPlain' -or
+              $initializer -notmatch '\[Array\]::Clear\(\$apiPlain') {
+            throw "The psql child process must be bounded/disposed and decrypted byte buffers cleared."
+          }
+          if ($initializer -notmatch 'metra_local already exists' -or $initializer -notmatch 'ALTER ROLE \$RuntimeRole WITH PASSWORD' -or $initializer -notmatch '\$RuntimeRole = ''metra_local_api''') {
+            throw "Existing database refusal or restricted runtime-role password provisioning is missing."
+          }
+          if (($installer + $initializer) -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|Remove-Item.*DataDirectory|New-NetFirewallRule') {
+            throw "Existing service/database deletion or network exposure is forbidden in this stage."
+          }
+
+  publish-api:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore API tests with NuGet audit
+        run: dotnet restore backend/Metra.Api.Tests/Metra.Api.Tests.csproj -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Run API tests
+        run: dotnet test backend/Metra.Api.Tests/Metra.Api.Tests.csproj --configuration Release --no-restore
+      - name: Restore Windows x64 API runtime assets
+        run: dotnet restore backend/Metra.Api/Metra.Api.csproj --runtime win-x64 -p:SelfContained=true -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+      - name: Publish self-contained Windows x64 API payload
+        run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o scripts/windows-trial/payload/api
+      - name: Verify packaged API executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "scripts/windows-trial/payload/api/Metra.Api.exe" -PathType Leaf)) {
+            throw "Self-contained Windows API executable was not published."
+          }
+      - name: Upload self-contained Windows API payload for clean-machine E2E
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-api-payload
+          path: scripts/windows-trial/payload/api/Metra.Api.exe
+          if-no-files-found: error
+          retention-days: 2
+      - name: Verify self-contained trial package layout
+        shell: pwsh
+        run: |
+          $required = @(
+            "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
+            "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
+            "scripts/windows-trial/Register-MetraApiTrialService.ps1",
+            "scripts/windows-trial/payload/api/Metra.Api.exe",
+            "Launch-METRA-Installer.ps1",
+            "Install-METRA-2027.cmd",
+            "database/local/000_create_metra_local.sql",
+            "database/local/001_verify_metra_local_schema.sql",
+            "database/local/002_core_baseline.sql",
+            "database/local/003_verify_operational_baseline.sql",
+            "database/local/004_seed_role_permissions.sql",
+            "database/local/005_registration_workflow.sql",
+            "database/seeds/001_role_catalogue.sql",
+            "scripts/local-postgres/setup-runtime-role.ps1"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Windows installer package is missing required relative path: $path"
+            }
+          }
+          $repoRootFromInstaller = [IO.Path]::GetFullPath((Join-Path (Resolve-Path "scripts/windows-trial").Path "..\.."))
+          if ($repoRootFromInstaller -ne (Get-Location).Path) {
+            throw "The installer/database relative path layout is not rooted at the repository root."
+          }
+      - name: Upload Windows trial package with repository-relative data paths
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-trial-package
+          # The common ancestor (repository root) is preserved. The installer
+          # runs from scripts/windows-trial and resolves database/ and
+          # scripts/local-postgres/ through its ../.. repository root.
+          path: |
+            Install-METRA-2027.cmd
+            Launch-METRA-Installer.ps1
+            scripts/windows-trial/
+            database/local/
+            database/seeds/001_role_catalogue.sql
+            scripts/local-postgres/setup-runtime-role.ps1
+          if-no-files-found: error
+          retention-days: 14
+  clean-windows-install-e2e:
+    needs: publish-api
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Download the self-contained API payload
+        uses: actions/download-artifact@v4
+        with:
+          name: metra-windows-api-payload
+          path: scripts/windows-trial/payload/api
+      - name: Install isolated PostgreSQL, initialize METRA, and register API service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $existingPostgresServices = @(Get-CimInstance Win32_Service | Where-Object {
+            $_.PathName -match '(?i)postgres' -and $_.Name -ne 'METRA_PostgreSQL_Trial'
+          } | Select-Object Name,PathName,State)
+          $api = Resolve-Path 'scripts/windows-trial/payload/api/Metra.Api.exe'
+          if (-not (Test-Path -LiteralPath $api -PathType Leaf)) {
+            throw 'The self-contained Windows API payload was not downloaded.'
+          }
+          & (Resolve-Path 'scripts/windows-trial/Install-MetraPostgresTrial.ps1') -NonInteractive
+
+          $postgres = Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction Stop
+          $apiService = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction Stop
+          if ($postgres.Status -ne 'Running' -or $apiService.Status -ne 'Running') {
+            throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
+          }
+          $servicesAfterInstall = @(Get-CimInstance Win32_Service)
+          foreach ($previousService in $existingPostgresServices) {
+            $currentService = $servicesAfterInstall | Where-Object { $_.Name -eq $previousService.Name } | Select-Object -First 1
+            if ($null -eq $currentService -or
+                $currentService.PathName -ne $previousService.PathName -or
+                $currentService.State -ne $previousService.State) {
+              throw "The unrelated PostgreSQL service '$($previousService.Name)' changed during METRA installation."
+            }
+          }
+
+          $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
+          $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
+          if ($metadata.databaseCreated -ne $true -or
+              $metadata.schemaVerified -ne $true -or
+              $metadata.runtimeRoleProvisioned -ne $true -or
+              $metadata.apiServiceVerified -ne $true -or
+              $metadata.localApiAuthenticationReady -ne $false -or
+              $metadata.firstAdministratorProvisioned -ne $false) {
+            throw 'The clean-install manifest does not match the fail-closed first-run contract.'
+          }
+
+          $health = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health' -TimeoutSec 15
+          if ($health.status -ne 'healthy') { throw 'The installed local API did not pass its health check.' }
+          $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 15
+          Write-Output ('Local setup status response: ' + ($setup | ConvertTo-Json -Compress))
+          $psql = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12\bin\psql.exe'
+          $vaultPath = Join-Path $stateDirectory 'postgres-admin-secrets.dpapi'
+          $encrypted = [IO.File]::ReadAllBytes($vaultPath)
+          $plain = $null
+          try {
+            $plain = [Security.Cryptography.ProtectedData]::Unprotect(
+              $encrypted,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            $admin = [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+            $env:PGPASSWORD = [string]$admin.databaseSuperuserPassword
+            $env:PGHOST = '127.0.0.1'
+            $env:PGPORT = '55432'
+            $env:PGUSER = 'postgres'
+            $env:PGDATABASE = 'metra_local'
+            $env:PGCONNECT_TIMEOUT = '5'
+            $env:PGSSLMODE = 'disable'
+            $readinessDiagnosticsSql = @'
+          WITH checks(name, ok) AS (
+              VALUES
+                  ('table countries', to_regclass('public.countries') IS NOT NULL),
+                  ('table meteorological_authorities', to_regclass('public.meteorological_authorities') IS NOT NULL),
+                  ('table metra_account_states', to_regclass('public.metra_account_states') IS NOT NULL),
+                  ('table metra_role_catalogue', to_regclass('public.metra_role_catalogue') IS NOT NULL),
+                  ('table metra_role_permissions', to_regclass('public.metra_role_permissions') IS NOT NULL),
+                  ('table station_catalogue', to_regclass('public.station_catalogue') IS NOT NULL),
+                  ('table station_coordinates', to_regclass('public.station_coordinates') IS NOT NULL),
+                  ('table authority_memberships', to_regclass('public.authority_memberships') IS NOT NULL),
+                  ('table station_assignments', to_regclass('public.station_assignments') IS NOT NULL),
+                  ('table permission_grants', to_regclass('public.permission_grants') IS NOT NULL),
+                  ('table metra_user_profiles', to_regclass('public.metra_user_profiles') IS NOT NULL),
+                  ('table registration_requests', to_regclass('public.registration_requests') IS NOT NULL),
+                  ('table registration_audit_events', to_regclass('public.registration_audit_events') IS NOT NULL),
+                  ('table metra_observations', to_regclass('public.metra_observations') IS NOT NULL),
+                  ('table metra_observation_audit_events', to_regclass('public.metra_observation_audit_events') IS NOT NULL),
+                  ('function metra_user_has_station_permission', to_regprocedure('public.metra_user_has_station_permission(uuid,uuid,text)') IS NOT NULL),
+                  ('function metra_user_has_station_owner_authority_permission', to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)') IS NOT NULL),
+                  ('function decide_station_catalogue_review', to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)') IS NOT NULL),
+                  ('function get_station_audit_log', to_regprocedure('public.get_station_audit_log(uuid,integer)') IS NOT NULL),
+                  ('function get_station_registration_queue', to_regprocedure('public.get_station_registration_queue(uuid,text,integer)') IS NOT NULL),
+                  ('function get_station_registration_audit', to_regprocedure('public.get_station_registration_audit(uuid,integer)') IS NOT NULL),
+                  ('function get_station_system_registration_queue', to_regprocedure('public.get_station_system_registration_queue(uuid,text,integer,uuid)') IS NOT NULL),
+                  ('function get_station_system_registration_audit', to_regprocedure('public.get_station_system_registration_audit(uuid,integer,uuid)') IS NOT NULL),
+                  ('function decide_metra_registration_for_station', to_regprocedure('public.decide_metra_registration_for_station(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function request_station_assignment', to_regprocedure('public.request_station_assignment(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_station_assignment', to_regprocedure('public.decide_station_assignment(uuid,uuid,text,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_station_assignment', to_regprocedure('public.revoke_station_assignment(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function request_authority_membership', to_regprocedure('public.request_authority_membership(uuid,uuid,text,uuid,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_authority_membership', to_regprocedure('public.decide_authority_membership(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_authority_membership', to_regprocedure('public.revoke_authority_membership(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function request_authority_permission_grant', to_regprocedure('public.request_authority_permission_grant(uuid,uuid,text,text,timestamptz,timestamptz)') IS NOT NULL),
+                  ('function decide_authority_permission_grant', to_regprocedure('public.decide_authority_permission_grant(uuid,uuid,uuid,text,text,timestamptz)') IS NOT NULL),
+                  ('function revoke_authority_permission_grant', to_regprocedure('public.revoke_authority_permission_grant(uuid,uuid,uuid,text,timestamptz)') IS NOT NULL),
+                  ('function get_authority_catalogue', to_regprocedure('public.get_authority_catalogue()') IS NOT NULL),
+                  ('function get_authority_membership_roles', to_regprocedure('public.get_authority_membership_roles(uuid)') IS NOT NULL),
+                  ('function get_authority_permission_options', to_regprocedure('public.get_authority_permission_options(uuid,uuid)') IS NOT NULL),
+                  ('function get_authority_access_audit', to_regprocedure('public.get_authority_access_audit(uuid,uuid,integer)') IS NOT NULL),
+                  ('function get_authority_access_queue', to_regprocedure('public.get_authority_access_queue(uuid,text,uuid,integer)') IS NOT NULL),
+                  ('execute privilege station-owner check', COALESCE(has_function_privilege('metra_local_api', to_regprocedure('public.metra_user_has_station_owner_authority_permission(uuid,uuid,text)'), 'EXECUTE'), false)),
+                  ('execute privilege station catalogue decision', COALESCE(has_function_privilege('metra_local_api', to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamp with time zone)'), 'EXECUTE'), false))
+          )
+          SELECT COALESCE(string_agg(name, E'\\n' ORDER BY name), 'none')
+          FROM checks
+          WHERE NOT ok;
+          '@
+            $readinessDiagnostics = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $readinessDiagnosticsSql
+            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect local PostgreSQL readiness requirements.' }
+            Write-Output ('Missing local readiness requirements: ' + ([string]$readinessDiagnostics).Trim())
+            $sql = @'
+          SELECT
+              (SELECT count(*) = 0 FROM public.metra_account_states)
+          AND (SELECT count(*) = 0 FROM public.metra_user_profiles)
+          AND (SELECT count(*) = 0 FROM public.authority_memberships)
+          AND (SELECT count(*) = 0 FROM public.station_assignments)
+          AND (SELECT count(*) = 0 FROM public.permission_grants)
+          AND EXISTS (
+              SELECT 1 FROM pg_roles WHERE rolname = 'metra_local_api'
+                AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb
+                AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls
+          );
+          '@
+            $check = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $sql
+            if ($LASTEXITCODE -ne 0 -or ([string]$check).Trim() -ne 't') {
+              throw 'PostgreSQL clean-install verification failed: expected an empty identity/authority state and a least-privilege API role.'
+            }
+          } finally {
+            Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGDATABASE,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
+            if ($plain) { [Array]::Clear($plain,0,$plain.Length) }
+            if ($encrypted) { [Array]::Clear($encrypted,0,$encrypted.Length) }
+            $admin = $null
+          }
+          if ($setup.canCreateAdministrator -ne $false -or $setup.state -ne 'administrator_setup_required') {
+            throw ("Local setup status mismatch: " + (ConvertTo-Json -InputObject $setup -Compress))
+          }
+          Write-Output 'Clean Windows installation passed: PostgreSQL, schema, restricted API role, API service, health endpoint, and fail-closed first-run status.'

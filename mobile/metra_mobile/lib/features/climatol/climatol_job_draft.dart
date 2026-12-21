@@ -18,6 +18,10 @@ class ClimatolJobDraft {
   final List<String> referenceStationIds;
   final String notes;
 
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+  );
+
   /// Portable configuration snapshot only; this is not a CLIMATOL input file
   /// and must not be treated as an executed or server-persisted job.
   Map<String, Object?> toJson() => {
@@ -36,6 +40,12 @@ class ClimatolJobDraft {
 
   bool get hasVariables => variableCodes.isNotEmpty;
 
+  List<String> get invalidReferenceStationIds => referenceStationIds
+      .where((id) => !_uuidPattern.hasMatch(id))
+      .toList(growable: false);
+
+  bool get hasValidReferenceStationIds => invalidReferenceStationIds.isEmpty;
+
   bool get hasValidYears {
     final a = startYear;
     final b = endYear;
@@ -46,7 +56,10 @@ class ClimatolJobDraft {
 
   /// Structural readiness for a job *request* — not evidence that analysis ran.
   bool get isStructurallyReady =>
-      stationId.trim().isNotEmpty && hasVariables && hasValidYears;
+      stationId.trim().isNotEmpty &&
+      hasVariables &&
+      hasValidYears &&
+      hasValidReferenceStationIds;
 
   ClimatolJobDraft copyWith({
     Set<String>? variableCodes,

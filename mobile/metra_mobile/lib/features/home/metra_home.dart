@@ -47,6 +47,45 @@ class MetraHome extends StatefulWidget {
 class _MetraHomeState extends State<MetraHome> {
   int _index = 0;
   String? _selectedStationId;
+  int _observationTabIndex = 0;
+  int? _pendingObservationTabIndex;
+
+  void _openPage(int pageIndex) {
+    setState(() => _index = pageIndex);
+  }
+
+  void _openObservationTab(int tabIndex) {
+    final stationSelected = _selectedStationId != null;
+    setState(() {
+      if (stationSelected) {
+        _observationTabIndex = tabIndex;
+        _pendingObservationTabIndex = null;
+        _index = 2;
+      } else {
+        _pendingObservationTabIndex = tabIndex;
+        _index = 1;
+      }
+    });
+    if (!stationSelected) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('اختر محطة من الدليل أولاً، ثم ستفتح مساحة العمل المطلوبة.'),
+        ),
+      );
+    }
+  }
+
+  void _onStationSelected(String stationId) {
+    setState(() {
+      _selectedStationId = stationId;
+      final pendingTab = _pendingObservationTabIndex;
+      if (pendingTab != null) {
+        _observationTabIndex = pendingTab;
+        _pendingObservationTabIndex = null;
+        _index = 2;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -90,12 +129,26 @@ class _MetraHomeState extends State<MetraHome> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _HomeOverview(onOpenStations: () => setState(() => _index = 1)),
+      _HomeOverview(
+        accountLabel: widget.userEmail ??
+            (widget.userId == null || widget.userId!.isEmpty
+                ? 'بيانات الحساب غير متاحة'
+                : 'معرّف الحساب: ${widget.userId}'),
+        selectedStationId: _selectedStationId,
+        apiConfigured: widget.api.isConfigured,
+        onOpenStations: () => _openPage(1),
+        onOpenObservations: () => _openObservationTab(0),
+        onOpenReview: () => _openObservationTab(2),
+        onOpenClimatol: () => _openObservationTab(3),
+        onOpenNotifications: () => _openPage(3),
+        onOpenReports: () => _openPage(4),
+        onOpenStationAdmin: () => _openPage(5),
+      ),
       StationDirectoryScreen(
         key: ValueKey('station-directory:${widget.userId ?? "signed-out"}'),
         api: widget.api,
         selectedStationId: _selectedStationId,
-        onStationSelected: (id) => setState(() => _selectedStationId = id),
+        onStationSelected: _onStationSelected,
       ),
       _selectedStationId == null
         ? const _InformationPage(
@@ -104,10 +157,13 @@ class _MetraHomeState extends State<MetraHome> {
             message: 'اختر محطة أولاً من دليل المحطات لفتح نماذج الرصد والسجلات المحلية ومراجعة الرصدات المعتمدة.',
           )
         : _ObservationWorkspace(
-            key: ValueKey('observation:${widget.userId ?? "signed-out"}:$_selectedStationId'),
+            key: ValueKey(
+              'observation:${widget.userId ?? "signed-out"}:$_selectedStationId:$_observationTabIndex',
+            ),
             api: widget.api,
             stationId: _selectedStationId!,
             accountKey: widget.userId,
+            initialTabIndex: _observationTabIndex,
           ),
       const NotificationsCenterScreen(),
       ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
@@ -124,6 +180,7 @@ class _MetraHomeState extends State<MetraHome> {
             ),
       SystemSettingsScreen(
         userEmail: widget.userEmail,
+        userId: widget.userId,
         onSignOut: widget.onSignOut,
         api: widget.api,
       ),
@@ -152,6 +209,7 @@ class _MetraHomeState extends State<MetraHome> {
                   appBar: AppBar(title: const Text('الحساب الشخصي')),
                   body: AccountHubScreen(
                     userEmail: widget.userEmail,
+                    userId: widget.userId,
                     api: widget.api,
                     localAuthMode: widget.localAuthMode,
                     onOpenNotifications: () {
@@ -191,15 +249,18 @@ class _ObservationWorkspace extends StatelessWidget {
     required this.api,
     required this.stationId,
     required this.accountKey,
+    this.initialTabIndex = 0,
   });
 
   final MetraApiClient api;
   final String stationId;
   final String? accountKey;
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
         length: 4,
+        initialIndex: initialTabIndex.clamp(0, 3).toInt(),
         child: Column(
           children: [
             const Material(
@@ -389,25 +450,463 @@ class _LocalCatalogWorkspaceState extends State<_LocalCatalogWorkspace> {
 }
 
 class _HomeOverview extends StatelessWidget {
-  const _HomeOverview({required this.onOpenStations});
+  const _HomeOverview({
+    required this.accountLabel,
+    required this.selectedStationId,
+    required this.apiConfigured,
+    required this.onOpenStations,
+    required this.onOpenObservations,
+    required this.onOpenReview,
+    required this.onOpenClimatol,
+    required this.onOpenNotifications,
+    required this.onOpenReports,
+    required this.onOpenStationAdmin,
+  });
+
+  final String accountLabel;
+  final String? selectedStationId;
+  final bool apiConfigured;
   final VoidCallback onOpenStations;
+  final VoidCallback onOpenObservations;
+  final VoidCallback onOpenReview;
+  final VoidCallback onOpenClimatol;
+  final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenReports;
+  final VoidCallback onOpenStationAdmin;
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(20), children: [
-    Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF061746), Color(0xFF0754B5)])),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.cloud_outlined, color: Colors.white, size: 38), SizedBox(height: 16),
-        Text('جودة الرصد تبدأ من بيانات موثوقة', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-        SizedBox(height: 8), Text('واجهة METRA 2027', style: TextStyle(color: Color(0xFFD6E8FF))),
-      ])),
-    const SizedBox(height: 18),
-    const _StatusCard(icon: Icons.cloud_off_outlined, title: 'مصادر القياس المباشر غير متصلة',
-      description: 'لن تُعرض درجات حرارة أو رياح تجريبية على أنها قياسات فعلية. ستظهر القياسات عند ربط مصادر الرصد المعتمدة.'),
-    const SizedBox(height: 12),
-    _ActionCard(icon: Icons.map_outlined, title: 'استعراض المحطات',
-      description: 'عرض المحطات الكلاسيكية والآلية من الدليل المعتمد.', onTap: onOpenStations),
-  ]);
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 980
+              ? 3
+              : constraints.maxWidth >= 620
+                  ? 2
+                  : 1;
+          const gap = 12.0;
+          final cardWidth =
+              (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final hasStation = selectedStationId != null;
+
+          final actions = <_DashboardAction>[
+            _DashboardAction(
+              icon: Icons.map_outlined,
+              title: 'دليل المحطات',
+              description: 'عرض المحطات واختيار محطة العمل من الدليل المعتمد.',
+              onTap: onOpenStations,
+            ),
+            _DashboardAction(
+              icon: Icons.edit_note,
+              title: 'بدء الرصد',
+              description: 'فتح النماذج المحلية والساعية واليومية والظواهر.',
+              onTap: onOpenObservations,
+            ),
+            _DashboardAction(
+              icon: Icons.fact_check_outlined,
+              title: 'مراجعة الرصدات',
+              description: 'الوصول إلى طابور المراجعة وقرارات الخادم المصرح بها.',
+              onTap: onOpenReview,
+            ),
+            _DashboardAction(
+              icon: Icons.science_outlined,
+              title: 'CLIMATOL',
+              description: 'إعداد مهام التجانس وفحوص الجودة الأولية.',
+              onTap: onOpenClimatol,
+            ),
+            _DashboardAction(
+              icon: Icons.analytics_outlined,
+              title: 'التقارير',
+              description: 'استعراض السجلات المتاحة والتمييز بين المحلي والمركزي.',
+              onTap: onOpenReports,
+            ),
+            _DashboardAction(
+              icon: Icons.manage_accounts_outlined,
+              title: 'إدارة المحطة',
+              description: 'المستخدمون والتعيينات والتدقيق وفق صلاحيات الخادم.',
+              onTap: onOpenStationAdmin,
+            ),
+            _DashboardAction(
+              icon: Icons.notifications_outlined,
+              title: 'الإشعارات',
+              description: 'عرض الإشعارات المحلية المحفوظة على هذا الجهاز.',
+              onTap: onOpenNotifications,
+            ),
+          ];
+
+          return ListView(
+            key: const ValueKey('metra-home-overview-scroll'),
+            padding: const EdgeInsets.all(20),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF061746), Color(0xFF0754B5)],
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.cloud_outlined, color: Colors.white, size: 38),
+                    SizedBox(height: 16),
+                    Text(
+                      'جودة الرصد تبدأ من بيانات موثوقة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'مركز تشغيل METRA 2027 للرصد والمراجعة والتوثيق المناخي.',
+                      style: TextStyle(color: Color(0xFFD6E8FF), height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _DashboardStatusPill(
+                    icon: Icons.person_outline,
+                    label: accountLabel,
+                  ),
+                  _DashboardStatusPill(
+                    icon: apiConfigured
+                        ? Icons.link_outlined
+                        : Icons.link_off_outlined,
+                    label: apiConfigured
+                        ? 'عنوان API مضبوط'
+                        : 'عنوان API غير مضبوط',
+                    warning: !apiConfigured,
+                  ),
+                  _DashboardStatusPill(
+                    icon: hasStation
+                        ? Icons.location_on_outlined
+                        : Icons.location_searching_outlined,
+                    label: hasStation ? 'محطة محددة' : 'لم تُحدد محطة',
+                    warning: !hasStation,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _SelectedStationPanel(
+                stationId: selectedStationId,
+                onChangeStation: onOpenStations,
+              ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'الوصول السريع',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: _navy,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onOpenStations,
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('المحطات'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final action in actions)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _DashboardActionCard(action: action),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'حالة مصادر البيانات',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: _navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              const _StatusCard(
+                icon: Icons.verified_outlined,
+                title: 'البيانات المعروضة مرتبطة بمصدرها',
+                description:
+                    'لا تعرض هذه الصفحة قيماً أرصادية أو أعداداً تقديرية. ضبط عنوان API لا يعني أن الاتصال بالخادم أو مصادر القياس قد اختُبر في هذه اللحظة.',
+              ),
+              const SizedBox(height: 8),
+              const _StatusCard(
+                icon: Icons.storage_outlined,
+                title: 'السجلات المحلية منفصلة عن الأرشيف المركزي',
+                description:
+                    'نماذج الكتالوج المحلية والإشعارات تبقى على الجهاز، ولا تُعرض على أنها أُرسلت إلى PostgreSQL أو اعتُمدت مركزياً.',
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'تسلسل العمل',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: _navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              const _WorkflowStep(
+                number: '1',
+                title: 'اختيار المحطة',
+                detail: 'حدد محطة مصرحاً بها من الدليل.',
+              ),
+              const _WorkflowStep(
+                number: '2',
+                title: 'تسجيل الرصد',
+                detail: 'أدخل القيم واحفظ المسودة أو أرسل عبر المسار المتاح.',
+              ),
+              const _WorkflowStep(
+                number: '3',
+                title: 'المراجعة',
+                detail: 'تُحسم قرارات الاعتماد والإرجاع على الخادم.',
+              ),
+              const _WorkflowStep(
+                number: '4',
+                title: 'التقارير والأرشفة',
+                detail: 'اعرض فقط النتائج التي وفرها مصدر البيانات المصرح.',
+              ),
+            ],
+          );
+        },
+      );
 }
+
+class _DashboardAction {
+  const _DashboardAction({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+}
+
+class _DashboardActionCard extends StatelessWidget {
+  const _DashboardActionCard({required this.action});
+
+  final _DashboardAction action;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        child: InkWell(
+          onTap: action.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF3FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Icon(action.icon, color: _blue, size: 24),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        action.title,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        action.description,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          height: 1.4,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left, color: Color(0xFF64748B)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _DashboardStatusPill extends StatelessWidget {
+  const _DashboardStatusPill({
+    required this.icon,
+    required this.label,
+    this.warning = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) => Chip(
+        avatar: Icon(
+          icon,
+          size: 17,
+          color: warning ? const Color(0xFF9A6700) : _blue,
+        ),
+        label: Text(label),
+        side: BorderSide(
+          color: warning ? const Color(0xFFF1D39A) : const Color(0xFFD8E7F8),
+        ),
+        backgroundColor:
+            warning ? const Color(0xFFFFF7E8) : const Color(0xFFEAF3FF),
+      );
+}
+
+class _SelectedStationPanel extends StatelessWidget {
+  const _SelectedStationPanel({
+    required this.stationId,
+    required this.onChangeStation,
+  });
+
+  final String? stationId;
+  final VoidCallback onChangeStation;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = stationId != null;
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const Icon(Icons.location_on_outlined, color: _blue, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    selected ? 'محطة العمل الحالية' : 'لم يتم اختيار محطة',
+                    style: const TextStyle(
+                      color: _navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    selected
+                        ? 'معرّف المحطة: $stationId'
+                        : 'اختر محطة من الدليل لفتح الرصد والمراجعة والإدارة.',
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: onChangeStation,
+              child: Text(selected ? 'تغيير' : 'اختيار'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkflowStep extends StatelessWidget {
+  const _WorkflowStep({
+    required this.number,
+    required this.title,
+    required this.detail,
+  });
+
+  final String number;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 14,
+              backgroundColor: const Color(0xFFEAF3FF),
+              foregroundColor: _blue,
+              child: Text(
+                number,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: _navy,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      height: 1.35,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class _InformationPage extends StatelessWidget {
   const _InformationPage({required this.icon, required this.title, required this.message});
   final IconData icon; final String title; final String message;
@@ -428,13 +927,4 @@ class _StatusCard extends StatelessWidget {
       const SizedBox(height: 8), Text(description, style: const TextStyle(color: Color(0xFF64748B), height: 1.6)),
     ])));
 }
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.title, required this.description, required this.onTap});
-  final IconData icon; final String title; final String description; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Card(elevation: 0, color: Colors.white,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      leading: Icon(icon, color: _blue, size: 28), title: Text(title, style: const TextStyle(color: _navy, fontWeight: FontWeight.bold)),
-      subtitle: Text(description), trailing: const Icon(Icons.chevron_left), onTap: onTap));
-}
+

@@ -16,6 +16,35 @@ void main() {
     expect(ready.isStructurallyReady, isTrue);
   });
 
+  test('invalid reference station IDs prevent structural readiness', () {
+    final draft = ClimatolJobDraft(
+      stationId: 's1',
+      variableCodes: {'TX'},
+      startYear: 1990,
+      endYear: 2020,
+      referenceStationIds: const ['not-a-uuid'],
+    );
+
+    expect(draft.hasValidReferenceStationIds, isFalse);
+    expect(draft.invalidReferenceStationIds, ['not-a-uuid']);
+    expect(draft.isStructurallyReady, isFalse);
+    expect(draft.toJson()['structurallyReady'], isFalse);
+  });
+
+  test('valid reference station UUIDs allow structural readiness', () {
+    final draft = ClimatolJobDraft(
+      stationId: 's1',
+      variableCodes: {'TX'},
+      startYear: 1990,
+      endYear: 2020,
+      referenceStationIds: const ['22222222-2222-4222-8222-222222222222'],
+    );
+
+    expect(draft.hasValidReferenceStationIds, isTrue);
+    expect(draft.invalidReferenceStationIds, isEmpty);
+    expect(draft.isStructurallyReady, isTrue);
+  });
+
   test('copyWith can clear a previously selected year bound', () {
     final selected = ClimatolJobDraft(
       stationId: 's1',
@@ -65,7 +94,7 @@ void main() {
       variableCodes: {'TN', 'TX'},
       startYear: 1990,
       endYear: 2020,
-      referenceStationIds: ['station-03'],
+      referenceStationIds: ['22222222-2222-4222-8222-222222222222'],
       notes: 'Review metadata first',
     );
 

@@ -14,7 +14,6 @@ from pathlib import Path
 RUNTIME_ALLOWLIST = {
     "flutter",
     "http",
-    "supabase_flutter",
     "flutter_secure_storage",
     "shared_preferences",
     "flutter_map",

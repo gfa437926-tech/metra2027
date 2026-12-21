@@ -30,6 +30,11 @@ class ObservationDraftStore extends ChangeNotifier {
   /// persistence tail from a previous test can otherwise block the next test.
   @visibleForTesting
   static void resetForTesting() {
+    // Widget tests use a fresh secure-store backend for each fake-async zone.
+    // Drop completed or zone-bound pending queue tails from the previous test;
+    // otherwise the next test can await a Future that can never advance in its
+    // own fake-async clock. Production code never calls this test-only hook.
+    _persistTails.clear();
     _instance = ObservationDraftStore._();
   }
 

@@ -70,6 +70,23 @@ class _FailingSecureBackend implements MetraLocalSecureBackend {
   Future<void> delete(String key) async {}
 }
 
+class _MemorySecureBackend implements MetraLocalSecureBackend {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
@@ -89,6 +106,75 @@ void main() {
     client: MockClient(handler),
     requestTimeout: const Duration(seconds: 5),
   );
+
+  test('identity singleton reset rebinds the current protected store', () async {
+    final identities = ObservationSubmissionIdentityStore.instance;
+    final firstBackend = _MemorySecureBackend();
+    identities.resetForTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: firstBackend),
+    );
+
+    final first = await identities.getOrCreate(
+      accountScope: 'identity-reset-test-account',
+      fingerprint: 'stable-observation-payload',
+      formType: 'hourly',
+      stationId: stationId,
+    );
+
+    final secondBackend = _MemorySecureBackend();
+    identities.resetForTesting(
+      secureStore: MetraLocalSecureStore.forTesting(backend: secondBackend),
+    );
+    final second = await identities.getOrCreate(
+      accountScope: 'identity-reset-test-account',
+      fingerprint: 'stable-observation-payload',
+      formType: 'daily',
+      stationId: '22222222-2222-4222-8222-222222222222',
+    );
+
+    expect(second.idempotencyKey, isNot(first.idempotencyKey));
+    expect(firstBackend.values, contains('metra2027.observation_submission_identities.v1'));
+    expect(secondBackend.values, contains('metra2027.observation_submission_identities.v1'));
+  });
+
+  test('identity stores sharing one secure backend serialize snapshot updates', () async {
+    final backend = _MemorySecureBackend();
+    final firstStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+    final secondStore = ObservationSubmissionIdentityStore(
+      secureStore: MetraLocalSecureStore.forTesting(backend: backend),
+    );
+
+    final identities = await Future.wait([
+      firstStore.getOrCreate(
+        accountScope: 'account-a',
+        fingerprint: 'payload-a',
+        formType: 'hourly',
+        stationId: stationId,
+      ),
+      secondStore.getOrCreate(
+        accountScope: 'account-b',
+        fingerprint: 'payload-b',
+        formType: 'daily',
+        stationId: '22222222-2222-4222-8222-222222222222',
+      ),
+    ]);
+
+    expect(identities, hasLength(2));
+    final snapshot = jsonDecode(
+      backend.values['metra2027.observation_submission_identities.v1']!,
+    ) as Map<String, dynamic>;
+    expect(snapshot, hasLength(2));
+    expect(
+      snapshot.keys.any((key) => key.contains('account-a')),
+      isTrue,
+    );
+    expect(
+      snapshot.keys.any((key) => key.contains('account-b')),
+      isTrue,
+    );
+  });
 
   test('missing active account fails closed before draft or network', () async {
     var networkCalls = 0;
@@ -1256,9 +1342,11 @@ void main() {
     api.close();
   });
 
-  test('concurrent identical submits share one durable idempotency key', () async {
+  test('concurrent identical submits share one in-flight submission and durable key', () async {
     final submitKeys = <String>[];
     var submitCalls = 0;
+    final submitStarted = Completer<void>();
+    final submitResponse = Completer<http.Response>();
     final api = clientWith((request) async {
       if (request.url.path.contains('/validate')) {
         return http.Response(
@@ -1272,37 +1360,45 @@ void main() {
           (body['idempotency_key'] ?? body['idempotencyKey']).toString(),
         );
         submitCalls++;
-        return http.Response(
-          jsonEncode({'id': 'obs-concurrent', 'status': 'submitted'}),
-          200,
-        );
+        if (!submitStarted.isCompleted) submitStarted.complete();
+        return submitResponse.future;
       }
       return http.Response('not found', 404);
     });
     final flow = ObservationSubmitFlow(api: api);
 
-    final outcomes = await Future.wait([
-      flow.validateAndSubmit(
-        formType: 'hourly',
-        stationId: stationId,
-        values: const {'temp': 28},
-        successMessageAr: 'تم',
-        validationFallbackAr: 'فشل',
+    final first = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+    // Wait until the first request is already in flight before invoking the
+    // identical operation again. This verifies true overlap, not scheduling.
+    await submitStarted.future;
+    final second = flow.validateAndSubmit(
+      formType: 'hourly',
+      stationId: stationId,
+      values: const {'temp': 28},
+      successMessageAr: 'تم',
+      validationFallbackAr: 'فشل',
+    );
+
+    expect(submitCalls, 1);
+    submitResponse.complete(
+      http.Response(
+        jsonEncode({'id': 'obs-concurrent', 'status': 'submitted'}),
+        200,
       ),
-      flow.validateAndSubmit(
-        formType: 'hourly',
-        stationId: stationId,
-        values: const {'temp': 28},
-        successMessageAr: 'تم',
-        validationFallbackAr: 'فشل',
-      ),
-    ]);
+    );
+    final outcomes = await Future.wait([first, second]);
 
     expect(outcomes.every((outcome) => outcome.succeeded), isTrue);
-    expect(submitCalls, 2);
-    expect(submitKeys, hasLength(2));
-    expect(submitKeys.first, isNotEmpty);
-    expect(submitKeys.last, submitKeys.first);
+    expect(submitCalls, 1);
+    expect(submitKeys, hasLength(1));
+    expect(submitKeys.single, isNotEmpty);
+    expect(identical(outcomes.first, outcomes.last), isTrue);
     api.close();
   });
 

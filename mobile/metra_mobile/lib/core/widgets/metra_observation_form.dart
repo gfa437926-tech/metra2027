@@ -19,6 +19,7 @@ class MetraObservationField {
     this.catalogId,
     required this.id,
     required this.label,
+    this.section,
     this.kind = MetraFieldKind.text,
     this.required = false,
     this.unit,
@@ -37,6 +38,10 @@ class MetraObservationField {
   final String? catalogId;
   final String id;
   final String label;
+
+  /// Optional catalogue-authoritative section label for long forms.
+  final String? section;
+
   final MetraFieldKind kind;
   final bool required;
   final String? unit;
@@ -314,17 +319,29 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
 
   Widget _buildField(MetraObservationField field) {
     if (field.kind == MetraFieldKind.file) {
-      return const InputDecorator(
-        decoration: InputDecoration(
-          labelText: 'مرفق',
-          border: OutlineInputBorder(),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.attach_file),
-            SizedBox(width: 8),
-            Text('رفع الملفات غير مفعّل في هذه النسخة'),
-          ],
+      return FormField<bool>(
+        initialValue: false,
+        validator: (_) => field.required
+            ? 'رفع المرفق الإلزامي غير متاح في هذه النسخة؛ لم يتم إرسال النموذج.'
+            : null,
+        builder: (state) => InputDecorator(
+          decoration: InputDecoration(
+            labelText: field.label,
+            helperText: field.required ? 'مرفق إلزامي' : 'مرفق اختياري',
+            errorText: state.errorText,
+            border: const OutlineInputBorder(),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.attach_file),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'اختيار الملفات ورفعها غير متاح حتى اعتماد واجهة الرفع والتخزين الآمن.',
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -337,6 +354,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
           return InputDecorator(
             decoration: InputDecoration(
               labelText: field.label,
+              helperText: field.required ? 'إقرار إلزامي' : null,
               errorText: state.errorText,
               border: const OutlineInputBorder(),
             ),
@@ -361,6 +379,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
         initialValue: _choices[field.id],
         decoration: InputDecoration(
           labelText: field.label,
+          helperText: field.required ? 'حقل إلزامي' : null,
           border: const OutlineInputBorder(),
         ),
         items: effectiveChoices
@@ -408,6 +427,7 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       decoration: InputDecoration(
         labelText: field.label,
         suffixText: field.unit,
+        helperText: field.required ? 'حقل إلزامي' : null,
         hintText: field.kind == MetraFieldKind.date
             ? 'yyyy-MM-dd'
             : field.kind == MetraFieldKind.time
@@ -418,6 +438,156 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
       validator: (raw) => _validate(field, raw),
       onChanged: (_) => _notifyValuesChanged(),
     );
+  }
+
+  String _sectionFor(MetraObservationField field) {
+    final explicit = field.section?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+
+    final key = '${field.id} ${field.label}'.toLowerCase();
+    bool has(List<String> values) =>
+        values.any((value) => key.contains(value));
+
+    if (has(['date', 'time', 'utc', 'تاريخ', 'وقت', 'التوقيت'])) {
+      return 'تاريخ ووقت الرصد';
+    }
+    if (has(['temp', 'temperature', 'humidity', 'dew', 'حرارة', 'رطوبة', 'ندى'])) {
+      return 'الحرارة والرطوبة';
+    }
+    if (has(['pressure', 'vapor', 'ضغط', 'بخار'])) {
+      return 'الضغط';
+    }
+    if (has(['wind', 'gust', 'رياح', 'هبة'])) {
+      return 'الرياح';
+    }
+    if (has(['cloud', 'سحب', 'غيوم'])) {
+      return 'السحب';
+    }
+    if (has([
+      'visibility',
+      'weather',
+      'precip',
+      'rain',
+      'snow',
+      'phenomenon',
+      'رؤية',
+      'طقس',
+      'هطول',
+      'ثلج',
+      'ظاهرة',
+    ])) {
+      return 'الطقس والهطول والظواهر';
+    }
+    if (has([
+      'soil',
+      'sunshine',
+      'evaporation',
+      'agric',
+      'تربة',
+      'سطوع',
+      'تبخر',
+      'زراعي',
+    ])) {
+      return 'المؤشرات الأرضية والزراعية';
+    }
+    if (has([
+      'fault',
+      'device',
+      'equipment',
+      'telecom',
+      'problem',
+      'issue',
+      'reporter',
+      'phone',
+      'bulletin',
+      'عطل',
+      'جهاز',
+      'مشكلة',
+      'بلاغ',
+      'هاتف',
+      'اتصالات',
+      'نشرة',
+    ])) {
+      return 'بيانات البلاغ';
+    }
+    if (has([
+      'note',
+      'remark',
+      'comment',
+      'description',
+      'agreement',
+      'ملاحظ',
+      'وصف',
+      'إقرار',
+    ])) {
+      return 'الملاحظات والإقرار';
+    }
+    return 'بيانات إضافية';
+  }
+
+  List<Widget> _buildSectionedFields() {
+    final visible = widget.fields.where(_isVisible).toList(growable: false);
+    final widgets = <Widget>[];
+    String? activeSection;
+    var activeFields = <MetraObservationField>[];
+
+    void flushSection() {
+      if (activeSection == null || activeFields.isEmpty) return;
+      widgets.add(
+        _FormSectionHeader(
+          title: activeSection,
+          fieldCount: activeFields.length,
+        ),
+      );
+      for (final field in activeFields) {
+        widgets
+          ..add(_buildField(field))
+          ..add(const SizedBox(height: 14));
+      }
+      activeFields = <MetraObservationField>[];
+    }
+
+    // Preserve catalogue order and field dependencies. Sections are grouped
+    // only while adjacent; moving a dependent dropdown ahead of its controller
+    // would make valid choices disappear.
+    for (final field in visible) {
+      final section = _sectionFor(field);
+      if (activeSection != null && activeSection != section) {
+        flushSection();
+      }
+      activeSection = section;
+      activeFields.add(field);
+    }
+    flushSection();
+    return widgets;
+  }
+
+  int _visibleErrorCount() {
+    var count = 0;
+    for (final field in widget.fields.where(_isVisible)) {
+      final external = widget.fieldErrors[field.id];
+      if (external != null && external.trim().isNotEmpty) {
+        count++;
+        continue;
+      }
+      if (field.kind == MetraFieldKind.boolean) {
+        if (field.required && _booleans[field.id] != true) count++;
+      } else if (field.kind == MetraFieldKind.choice &&
+          (field.choices.isNotEmpty || field.choicesByDependency.isNotEmpty)) {
+        if (field.required &&
+            (_choices[field.id] == null || _choices[field.id]!.isEmpty)) {
+          count++;
+        }
+      } else if (field.kind == MetraFieldKind.file) {
+        if (field.required) count++;
+      } else {
+        final controller = _controllers[field.id];
+        if (controller != null && _validate(field, controller.text) != null) {
+          count++;
+        }
+      }
+    }
+    return count;
   }
 
   Widget _formBody() {
@@ -453,10 +623,11 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final field in widget.fields.where(_isVisible)) ...[
-                    _buildField(field),
+                  if (_attemptedSubmit && _visibleErrorCount() > 0) ...[
+                    _FormErrorSummary(count: _visibleErrorCount()),
                     const SizedBox(height: 14),
                   ],
+                  ..._buildSectionedFields(),
                 ],
               ),
             ),
@@ -522,4 +693,72 @@ class _MetraObservationFormState extends State<MetraObservationForm> {
             ),
     );
   }
+}
+
+class _FormSectionHeader extends StatelessWidget {
+  const _FormSectionHeader({
+    required this.title,
+    required this.fieldCount,
+  });
+
+  final String title;
+  final int fieldCount;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFF061B4A),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            Text(
+              '$fieldCount حقول',
+              style: const TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _FormErrorSummary extends StatelessWidget {
+  const _FormErrorSummary({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7E8),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFF1D39A)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.error_outline, color: Color(0xFF9A6700)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'يوجد $count حقول تحتاج إلى تصحيح. راجع الرسائل الظاهرة أسفل الحقول قبل المتابعة.',
+                style: const TextStyle(
+                  color: Color(0xFF7C5E10),
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 }

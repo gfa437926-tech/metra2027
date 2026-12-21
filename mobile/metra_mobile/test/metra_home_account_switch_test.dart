@@ -20,8 +20,25 @@ Future<void> _pumpUntilFound(WidgetTester tester, Finder finder, {
     await tester.pump(interval);
     elapsed += interval;
   }
+  if (finder.evaluate().isEmpty) {
+    final visibleText = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.trim().isNotEmpty)
+        .toList(growable: false);
+    throw TestFailure(
+      'Expected widget was not found: $finder. Visible text: $visibleText',
+    );
+  }
   expect(finder, findsOneWidget);
 }
+
+http.Response _jsonResponse(Object? value, {int statusCode = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(value)),
+      statusCode,
+      headers: const {'content-type': 'application/json; charset=utf-8'},
+    );
 
 void main() {
   testWidgets('padded auth subject is not normalized into a local account scope',
@@ -52,7 +69,6 @@ void main() {
       client: MockClient((_) async => http.Response('[]', 200)),
     );
     addTearDown(api.close);
-
     await tester.pumpWidget(MaterialApp(
       home: MetraHome(api: api, userId: 'account-a'),
     ));
@@ -79,8 +95,14 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((request) async => http.Response(
-            request.url.queryParameters['offset'] == '0' ? jsonEncode([
+      client: MockClient((request) async {
+            if (request.url.path != '/api/v1/stations') {
+              return http.Response('[]', 200);
+            }
+            if (request.url.queryParameters['offset'] != '0') {
+              return http.Response('[]', 200);
+            }
+            return _jsonResponse([
               {
                 'id': '11111111-1111-4111-8111-111111111111',
                 'local_station_code': 'ST-01',
@@ -94,11 +116,15 @@ void main() {
                   {'latitude': 35.0, 'longitude': 36.0}
                 ],
               }
-            ]) : '[]',
-            200,
-          )),
+            ]);
+          }),
     );
     addTearDown(api.close);
+    expect(api.isConfigured, isTrue);
+    final stationProbe = await tester.runAsync(api.getAllStationDirectory);
+    expect(stationProbe, isNotNull);
+    expect(stationProbe!, hasLength(1));
+    expect(stationProbe.single.nameArabic, 'محطة الاختبار');
 
     await tester.pumpWidget(MaterialApp(
       home: MetraHome(api: api, userId: 'account-a'),
@@ -111,13 +137,19 @@ void main() {
       widget.key == const ValueKey('station-directory:account-a'),
       skipOffstage: false),
       findsOneWidget);
-    expect(find.text('إدارة المحطة'), findsOneWidget);
-    expect(find.text('الإشعارات'), findsOneWidget);
+    expect(find.text('إدارة المحطة'), findsNWidgets(2));
+    expect(find.text('الإشعارات'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('إدارة المحطة').last);
+    // The IndexedStack intentionally retains background pages. Some keep
+    // progress animations alive, so pump a bounded frame instead of settling
+    // every offstage animation in the entire application.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
-      find.textContaining('اختر محطة من دليل المحطات أولاً'),
+      find.textContaining('اختر محطة من دليل المحطات أولاً لعرض أدوات الإدارة'),
       findsOneWidget,
     );
 
@@ -188,7 +220,7 @@ void main() {
     expect(find.text('تغيير كلمة المرور'), findsOneWidget);
   });
 
-  testWidgets('local account hub does not call Supabase password management',
+  testWidgets('local account hub explains server-managed password without exposing fields',
       (tester) async {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
@@ -207,9 +239,13 @@ void main() {
     await tester.tap(find.byTooltip('الحساب الشخصي'));
     await tester.pumpAndSettle();
 
-    expect(find.text('إدارة كلمة مرور الدخول المحلي'), findsOneWidget);
-    expect(find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم المحلي الآمنة'), findsOneWidget);
-    expect(find.text('تغيير كلمة المرور'), findsNothing);
+    expect(find.text('تغيير كلمة المرور'), findsOneWidget);
+    expect(
+      find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم الآمنة'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('تحديث كلمة المرور'), findsNothing);
   });
 
 
@@ -220,8 +256,8 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((request) async => http.Response(
-        request.url.queryParameters['offset'] == '0' ? jsonEncode([
+      client: MockClient((request) async => _jsonResponse(
+        request.url.queryParameters['offset'] == '0' ? [
           {
             'id': '11111111-1111-4111-8111-111111111111',
             'local_station_code': 'ST-01',
@@ -235,8 +271,7 @@ void main() {
               {'latitude': 35.0, 'longitude': 36.0}
             ],
           }
-        ]) : '[]',
-        200,
+        ] : [],
       )),
     );
     addTearDown(api.close);

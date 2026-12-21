@@ -382,6 +382,85 @@ AS $function$
 $function$;
 
 
+CREATE OR REPLACE FUNCTION public.decide_station_catalogue_review(
+  p_station_id uuid,
+  p_expected_status text,
+  p_actor_user_id uuid,
+  p_decision text,
+  p_reason text,
+  p_occurred_at timestamptz
+) RETURNS TABLE(result_status text, resulting_status text)
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $function$
+DECLARE
+  v_station public.station_catalogue%ROWTYPE;
+  v_next_status text;
+BEGIN
+  IF p_station_id IS NULL OR p_station_id = '00000000-0000-0000-0000-000000000000'::uuid
+     OR p_actor_user_id IS NULL OR p_actor_user_id = '00000000-0000-0000-0000-000000000000'::uuid THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_identity' USING ERRCODE='22023';
+  END IF;
+  IF p_expected_status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_expected_status: %',COALESCE(p_expected_status,'<null>') USING ERRCODE='22023';
+  END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected','changes_requested') THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_decision' USING ERRCODE='22023';
+  END IF;
+  IF p_reason IS NULL OR length(p_reason) < 5 OR length(p_reason) > 2000
+     OR p_reason <> btrim(p_reason) THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_reason' USING ERRCODE='22023';
+  END IF;
+  IF p_occurred_at IS NULL THEN
+    RAISE EXCEPTION 'invalid_station_catalogue_review_timestamp' USING ERRCODE='22023';
+  END IF;
+
+  SELECT station.* INTO v_station
+  FROM public.station_catalogue station
+  WHERE station.id=p_station_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'not_found'::text, 'not_found'::text;
+    RETURN;
+  END IF;
+
+  IF v_station.approval_status IS DISTINCT FROM p_expected_status THEN
+    RETURN QUERY SELECT 'conflict'::text, v_station.approval_status;
+    RETURN;
+  END IF;
+
+  IF NOT public.metra_user_has_station_owner_authority_permission(
+      p_actor_user_id,p_station_id,'stations.catalogue.review') THEN
+    RAISE EXCEPTION 'station_catalogue_review_forbidden' USING ERRCODE='42501';
+  END IF;
+
+  v_next_status := p_decision;
+  UPDATE public.station_catalogue
+  SET approval_status=v_next_status, updated_at=p_occurred_at
+  WHERE id=p_station_id;
+
+  INSERT INTO public.station_audit_log(
+    entity_type,entity_id,action,actor_id,reason,before_data,after_data,occurred_at
+  ) VALUES (
+    'station',p_station_id,'catalogue_review_'||v_next_status,p_actor_user_id,p_reason,
+    jsonb_build_object(
+      'approval_status',v_station.approval_status,
+      'operational_status',v_station.operational_status
+    ),
+    jsonb_build_object(
+      'approval_status',v_next_status,
+      'operational_status',v_station.operational_status
+    ),
+    p_occurred_at
+  );
+
+  RETURN QUERY SELECT 'success'::text, v_next_status;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.get_station_audit_log(
   p_station_id uuid, p_limit integer DEFAULT 100
 ) RETURNS SETOF jsonb

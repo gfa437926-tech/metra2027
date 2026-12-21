@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import '../security/metra_local_secure_store.dart';
@@ -27,32 +28,46 @@ class ObservationSubmissionIdentityStore {
 
   static const _storageKey = 'metra2027.observation_submission_identities.v1';
 
-  // Serialize read-modify-write transactions across every store instance in
-  // this Dart isolate. An instance-local queue is insufficient when two
-  // flows inject separate stores backed by the same protected storage.
-  static Future<void> _globalTail = Future<void>.value();
+  // Serialize read-modify-write transactions per protected backend. Multiple
+  // store instances sharing one backend must not overwrite each other's
+  // entries, while independent test/device stores must not share a Future
+  // owned by another fake-async zone.
+  static final Map<Object, Future<void>> _transactionTails =
+      HashMap<Object, Future<void>>.identity();
 
-  final MetraLocalSecureStore _secureStore;
+  MetraLocalSecureStore _secureStore;
   final Map<String, ObservationSubmissionIdentity> _entries = {};
+
   Future<void>? _loadFuture;
   bool _trusted = true;
 
   /// Test-only: clear in-memory state so suites do not leak untrusted flags.
-  void resetForTesting() {
+  void resetForTesting({MetraLocalSecureStore? secureStore}) {
+    // Widget tests create a fresh secure-store adapter in each fake-async
+    // zone. Rebind the singleton as well as clearing its transaction tail;
+    // otherwise it can keep using an adapter captured by an earlier test.
+    _secureStore = secureStore ?? MetraLocalSecureStore.instance;
+    _transactionTails.clear();
     _entries.clear();
     _trusted = true;
     _loadFuture = null;
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
-    final previous = _globalTail;
+    final coordinationKey = _secureStore.coordinationKey;
+    final previous =
+        _transactionTails[coordinationKey] ?? Future<void>.value();
     final release = Completer<void>();
-    _globalTail = release.future;
+    _transactionTails[coordinationKey] = release.future;
     await previous;
     try {
-      return await action();
+      final result = await action();
+      return result;
     } finally {
       release.complete();
+      if (identical(_transactionTails[coordinationKey], release.future)) {
+        _transactionTails.remove(coordinationKey);
+      }
     }
   }
 

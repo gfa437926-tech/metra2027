@@ -16,9 +16,17 @@ on:
       - '.github/workflows/local-postgres-schema-ci.yml'
 permissions:
   contents: read
+
+# Keep only the newest schema validation for this PR/ref. Older pushes
+# otherwise accumulate in the Actions queue without running.
+concurrency:
+  group: local-postgres-schema-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   schema-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17

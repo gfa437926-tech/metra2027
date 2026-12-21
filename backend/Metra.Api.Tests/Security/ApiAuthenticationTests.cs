@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Metra.Api.Features.Auth;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
 using Metra.Api.Security;
@@ -22,6 +23,24 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     {
         _factory = factory;
         _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public void Local_token_issuer_fails_closed_without_an_approved_bootstrap_user_id()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Authentication:Local:SigningKey"] = new string('S', 64),
+                ["Authentication:Local:BootstrapPassword"] = "generated-bootstrap-secret-with-sufficient-length"
+            })
+            .Build();
+
+        var issuer = new LocalTokenIssuer(configuration);
+
+        Assert.False(issuer.IsConfigured);
+        Assert.Null(issuer.BootstrapUserId);
+        Assert.Null(issuer.TryIssue("generated-bootstrap-secret-with-sufficient-length"));
     }
 
     [Fact]
@@ -98,18 +117,20 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Missing_backend_mode_keeps_legacy_supabase_default()
+    public void Missing_backend_mode_defaults_to_local_and_clears_remote_credentials()
     {
         var configuration = new ConfigurationManager();
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Supabase:Url"] = "https://metra-test.supabase.co",
-            ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+            ["Supabase:ServiceRoleKey"] = "test-only-placeholder",
+            ["Authentication:Authority"] = "https://metra-test.supabase.co/auth/v1"
         });
 
-        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
-        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
-        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal("local", BackendModeConfiguration.Apply(configuration));
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
     [Fact]
@@ -208,8 +229,9 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Supabase:Url"] = "https://tbdnklyxjvbrilvnwgmq.supabase.co",
-                    ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
+                    ["METRA_BACKEND_MODE"] = "local",
+                    ["ConnectionStrings:MetraLocal"] =
+                        "Host=127.0.0.1;Port=55432;Database=metra_local;Username=metra_local_api;Password=test-only-placeholder"
                 }));
             builder.ConfigureTestServices(services =>
             {

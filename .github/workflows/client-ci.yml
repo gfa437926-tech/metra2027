@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - "mobile/metra_mobile/**"
-      - ".github/workflows/client-ci.yml"
+      - ".github/workflows/**"
       - ".github/workflows/deploy-pages.yml"
   pull_request:
     paths:
+      - ".github/workflows/**"
+      - "database/local/**"
+      - "database/seeds/**"
+      - "scripts/windows-trial/**"
       - "mobile/metra_mobile/**"
       - "backend/**"
       - "database/migrations/**"
@@ -21,15 +25,17 @@ permissions:
   contents: read
 
 concurrency:
-  # Isolate each candidate commit so a GitHub runner-stalled older attempt cannot block the newest PR validation.
-  group: client-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
-  cancel-in-progress: true
+  # v5 retires older client jobs waiting on unavailable platform runners; latest validation remains serialized within this group.
+  group: client-ci-v5-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   flutter:
     name: Flutter analyze and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile/metra_mobile
@@ -37,12 +43,42 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.5'
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
       - name: Enforce bundled runtime dependency policy
         run: python3 tool/check_bundled_runtime_dependencies.py
       - run: flutter pub get --enforce-lockfile
+      - name: Upload resolved PostgreSQL-only Flutter lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-flutter-postgres-only-lockfile
+          path: mobile/metra_mobile/pubspec.lock
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Persist resolved lockfile to this same-repository pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        shell: bash
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          cp pubspec.lock "$RUNNER_TEMP/metra-postgres-only-pubspec.lock"
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin "$PR_HEAD_REF"
+          git checkout -B "$PR_HEAD_REF" "origin/$PR_HEAD_REF"
+          cp "$RUNNER_TEMP/metra-postgres-only-pubspec.lock" mobile/metra_mobile/pubspec.lock
+          git add mobile/metra_mobile/pubspec.lock
+          if git diff --cached --quiet; then
+            echo "The PostgreSQL-only lockfile is already committed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(flutter): refresh PostgreSQL-only dependency lockfile"
+            git push origin "HEAD:$PR_HEAD_REF"
+          fi
       - run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests serially with bounded test/process timeouts
         timeout-minutes: 25
@@ -69,7 +105,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.5'
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
       - name: Enforce bundled runtime dependency policy
@@ -84,6 +120,11 @@ jobs:
         run: python3 -m unittest discover -s tool -p 'test_*.py'
       - name: Generate Android platform runner with approved application ID
         run: flutter create --platforms=android --org org.metra2027 --project-name mobile .
+      - name: Require explicit Android Release signing configuration
+        run: python3 tool/configure_android_release_signing.py android/app/build.gradle.kts
+      - name: Create disposable CI-only Android signing identity
+        shell: bash
+        run: bash tool/create_ci_android_signing_identity.sh
       - name: Verify Android application ID
         run: grep -R -E 'applicationId[[:space:]]*=[[:space:]]*"org.metra2027.mobile"' android/app
       - name: Disable Android app backups for protected local storage
@@ -104,10 +145,23 @@ jobs:
           EOF
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
-      - name: Build Android release smoke APK (template signing only)
-        timeout-minutes: 20
-        run: flutter build apk --release
-      - name: Build installable Android debug APK for on-device local PostgreSQL trial
+      - name: Build modern Android API 24+ release smoke APK (temporary CI signing only)
+        timeout-minutes: 25
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Android release build failed after three attempts."
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "Android release build attempt $attempt failed; retrying after ${delay}s for transient repository throttling."
+            sleep "$delay"
+          done
+      - name: Build modern Android API 24+ debug APK for local PostgreSQL trial
         timeout-minutes: 20
         run: >-
           flutter build apk --debug
@@ -133,6 +187,126 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  android-api21:
+    name: Android 5.0+ compatibility (API 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Flutter 3.32.8 (last supported line before API 24 minimum)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - name: Verify legacy Flutter engine baseline
+        run: |
+          flutter --version
+          flutter --version | grep -F '3.32.8'
+      - name: Prepare API 21-compatible dependency graph in this isolated CI checkout
+        run: |
+          python3 tool/prepare_android_api21.py .
+          flutter pub get
+          python3 tool/check_bundled_runtime_dependencies.py
+      - name: Generate Android runner
+        run: flutter create --platforms=android --org org.metra2027 --project-name mobile .
+      - name: Require explicit Android Release signing configuration
+        run: python3 tool/configure_android_release_signing.py android/app/build.gradle.kts
+      - name: Create disposable CI-only Android signing identity
+        shell: bash
+        run: bash tool/create_ci_android_signing_identity.sh
+      - name: Enforce app and plugin minSdk 21
+        run: python3 tool/check_android_api21_compatibility.py .
+      - name: Harden Android manifest storage backup policy
+        run: python3 tool/secure_android_manifest.py android/app/src/main/AndroidManifest.xml
+      - name: Configure debug-only loopback HTTP
+        run: |
+          mkdir -p android/app/src/debug
+          cat > android/app/src/debug/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:tools="http://schemas.android.com/tools">
+              <application
+                  android:usesCleartextTraffic="true"
+                  tools:replace="android:usesCleartextTraffic" />
+          </manifest>
+          EOF
+      - name: Analyze Dart source using API 21-compatible Flutter toolchain
+        run: flutter analyze --no-fatal-infos
+      - name: Build Android 5.0+ release APK
+        timeout-minutes: 20
+        run: flutter build apk --release
+      - name: Preserve Android 5 application APK before secure-storage probe build
+        run: |
+          mkdir -p build/api21-artifacts
+          cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-android-api21-release.apk
+      - name: Build Android 5 secure-storage round-trip smoke APK
+        timeout-minutes: 15
+        run: flutter build apk --release --target tool/android_api21_secure_storage_smoke.dart
+      - name: Preserve secure-storage probe APK separately
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk
+      - name: Verify application and secure-storage APKs declare minSdk 21 and legacy ABIs
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          for APK in build/api21-artifacts/metra-android-api21-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk; do
+            "$AAPT" dump badging "$APK" > /tmp/metra-api21-badging.txt
+            grep -F "sdkVersion:'21'" /tmp/metra-api21-badging.txt
+            grep -E "native-code:.*'armeabi-v7a'" /tmp/metra-api21-badging.txt
+            grep -E "native-code:.*'x86_64'" /tmp/metra-api21-badging.txt
+          done
+      - name: Build Android 5.0+ local trial debug APK
+        timeout-minutes: 20
+        run: >-
+          flutter build apk --debug
+          --dart-define=METRA_BACKEND_MODE=local
+          --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+      - name: Verify debug APK declares minSdk 21
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "sdkVersion:'21'"
+      - name: Enable KVM for Android 5 emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch release APK on Android 5.0 API 21 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 21
+          arch: x86_64
+          profile: Nexus 5
+          disable-animations: true
+          script: bash -x "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
+      - name: Restore the application APK after the secure-storage probe
+        if: always()
+        run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
+      - name: Upload Android 5.0+ APKs and resolved legacy dependency lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-android-api21-android-5-plus
+          path: |
+            mobile/metra_mobile/build/api21-artifacts/metra-android-api21-release.apk
+            mobile/metra_mobile/build/api21-artifacts/metra-api21-secure-storage-smoke.apk
+            mobile/metra_mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
+            mobile/metra_mobile/pubspec.lock
+          if-no-files-found: error
+          retention-days: 14
+
   ios:
     name: Flutter iOS build (unsigned validation)
     runs-on: macos-latest
@@ -144,7 +318,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.5'
+          flutter-version: '3.47.9'
           channel: stable
           cache: true
       - name: Enforce bundled runtime dependency policy
@@ -155,6 +329,11 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Generate iOS platform runner with approved bundle ID
         run: flutter create --platforms=ios --org org.metra2027 --project-name mobile .
+      - name: Set and verify iOS application display name
+        run: |
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName "METRA 2027"' ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName METRA' ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' ios/Runner/Info.plist | grep -Fx 'METRA 2027'
       - name: Verify iOS bundle identifier
         run: grep -F 'PRODUCT_BUNDLE_IDENTIFIER = org.metra2027.mobile;' ios/Runner.xcodeproj/project.pbxproj
       - name: Audit iOS and Web sources for runtime code loading
@@ -178,6 +357,137 @@ jobs:
           path: mobile/metra_mobile/build/ios/iphoneos/Runner.app
           if-no-files-found: warn
           retention-days: 14
+
+
+  windows-desktop:
+    name: Flutter Windows desktop build (unsigned validation)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/metra_mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - name: Enforce bundled runtime dependency policy
+        run: python tool/check_bundled_runtime_dependencies.py
+      - name: Resolve locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze Flutter source on Windows runner
+        run: flutter analyze --no-fatal-infos
+      - name: Generate Windows desktop runner
+        run: flutter create --platforms=windows --org org.metra2027 --project-name mobile .
+      - name: Build Windows desktop PostgreSQL local-trial release
+        timeout-minutes: 25
+        run: >-
+          flutter build windows --release
+          --dart-define=METRA_BACKEND_MODE=local
+          --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+      - name: Upload unsigned Windows desktop smoke artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-mobile-windows-desktop-unsigned-smoke
+          path: mobile/metra_mobile/build/windows/x64/runner/Release/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Setup .NET 10 for the local Windows API
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore Windows x64 API runtime assets
+        working-directory: ${{ github.workspace }}
+        run: dotnet restore backend/Metra.Api/Metra.Api.csproj --runtime win-x64
+      - name: Publish self-contained Windows x64 API payload
+        working-directory: ${{ github.workspace }}
+        run: >-
+          dotnet publish backend/Metra.Api/Metra.Api.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --no-restore
+          -p:PublishSingleFile=true
+          -p:IncludeAllContentForSelfExtract=true
+          -p:DebugType=None
+          -p:DebugSymbols=false
+          --output scripts/windows-trial/payload/api
+      - name: Stage a unified Windows desktop, .NET API, and PostgreSQL trial bundle
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $workspace = (Get-Location).Path
+          $stage = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial'
+          $flutterRelease = Join-Path $workspace 'mobile\metra_mobile\build\windows\x64\runner\Release'
+          $apiExecutable = Join-Path $workspace 'scripts\windows-trial\payload\api\Metra.Api.exe'
+          if (-not (Test-Path -LiteralPath $flutterRelease -PathType Container)) {
+            throw 'Flutter Windows Release output is missing.'
+          }
+          if (-not (Test-Path -LiteralPath $apiExecutable -PathType Leaf)) {
+            throw 'The self-contained .NET API executable is missing.'
+          }
+          $appExecutables = @(Get-ChildItem -LiteralPath $flutterRelease -Filter '*.exe' -File)
+          if ($appExecutables.Count -ne 1) {
+            throw "Expected exactly one Flutter desktop executable; found $($appExecutables.Count)."
+          }
+
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $stage 'app') -Force | Out-Null
+          Copy-Item -Path (Join-Path $flutterRelease '*') -Destination (Join-Path $stage 'app') -Recurse -Force
+          Copy-Item -LiteralPath 'Install-METRA-2027.cmd' -Destination $stage
+          Copy-Item -LiteralPath 'Launch-METRA-Installer.ps1' -Destination $stage
+          New-Item -ItemType Directory -Path (Join-Path $stage 'scripts') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $stage 'database') -Force | Out-Null
+          Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
+          Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
+          New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
+          Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
+          New-Item -ItemType Directory -Path (Join-Path $stage 'scripts\local-postgres') -Force | Out-Null
+          Copy-Item -LiteralPath 'scripts\local-postgres\setup-runtime-role.ps1' -Destination (Join-Path $stage 'scripts\local-postgres')
+
+          $readme = @(
+            'METRA 2027 — Windows PostgreSQL local trial',
+            '',
+            '1. Extract this entire package into a new folder.',
+            '2. Double-click Install-METRA-2027.cmd.',
+            '3. Approve the Windows administrator prompt.',
+            '4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,',
+            '   and starts the Flutter desktop application after successful setup.',
+            '',
+            'Keep the app, scripts, and database folders together. Do not move individual files.',
+            'The first METRA administrator is not provisioned by this trial package. The sign-in',
+            'screen remains locked until an approved administrator identity and authority are set up.',
+            'This package is unsigned and intended for controlled trial testing, not production release.'
+          ) -join [Environment]::NewLine
+          [IO.File]::WriteAllText((Join-Path $stage 'README-INSTALL.txt'), $readme, [Text.UTF8Encoding]::new($false))
+
+          $required = @(
+            'app\mobile.exe',
+            'scripts\windows-trial\Install-MetraPostgresTrial.ps1',
+            'scripts\windows-trial\payload\api\Metra.Api.exe',
+            'database\local\002_core_baseline.sql',
+            'database\seeds\001_role_catalogue.sql',
+            'scripts\local-postgres\setup-runtime-role.ps1',
+            'Install-METRA-2027.cmd',
+            'Launch-METRA-Installer.ps1'
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
+              throw "Unified Windows package is missing: $relative"
+            }
+          }
+      - name: Upload unified Windows desktop and PostgreSQL trial bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-windows-desktop-postgresql-trial-unsigned
+          path: ${{ runner.temp }}/METRA-Windows-Trial/
+          if-no-files-found: error
+          retention-days: 14
+
 
   local-api-arm64:
     name: Publish local METRA API for Android ARM64
@@ -207,16 +517,18 @@ jobs:
           test -s artifacts/metra-api-linux-arm64/Metra.Api.deps.json
       - name: Publish x64 API for CI liveness smoke test
         run: dotnet publish backend/Metra.Api/Metra.Api.csproj --configuration Release --output artifacts/metra-api-smoke
-      - name: Smoke test API liveness on the CI runner architecture
+      - name: Smoke test API liveness on the enforced loopback port
         env:
           METRA_BACKEND_MODE: local
-          ASPNETCORE_URLS: http://127.0.0.1:5099
         run: |
+          # Local mode binds Kestrel to 127.0.0.1:5000 in Program.cs.
+          # Probe that trial port instead of an ignored ASPNETCORE_URLS override.
           dotnet artifacts/metra-api-smoke/Metra.Api.dll > /tmp/metra-api-smoke.log 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:5099/api/v1/health; then
+          # Give the .NET host extra time to initialize Data Protection and endpoint routing on hosted runners.
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:5000/api/v1/health; then
               exit 0
             fi
             sleep 1

@@ -11,6 +11,8 @@ import 'package:metra_mobile/core/observations/observation_submission_identity_s
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:metra_mobile/features/observations/phenomenon_observation_screen.dart';
 
+final _observedApiPaths = <String>[];
+
 Future<void> _pumpUntil(
   WidgetTester tester,
   Future<void> future, {
@@ -34,8 +36,24 @@ Future<void> _pumpUntil(
     elapsed += interval;
   }
   if (!completed) {
+    final visibleMessages = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.contains('مطلوب') ||
+            value.startsWith('أدخل') ||
+            value.contains('يجب') ||
+            value.contains('الحد الأدنى') ||
+            value.contains('الحد الأقصى') ||
+            value.contains('تعذر') ||
+            value.contains('لم يتم') ||
+            value.contains('تغيّر') ||
+            value.contains('انتهت') ||
+            value.contains('رفض'))
+        .toList(growable: false);
     throw TestFailure(
-      'Expected phenomenon submission did not reach the network within $timeout',
+      'Expected phenomenon submission did not reach the network within $timeout. '
+      'Visible field/operation messages: $visibleMessages. '
+      'Observed API requests: $_observedApiPaths',
     );
   }
   if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
@@ -48,6 +66,7 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
 
   setUp(() async {
+    _observedApiPaths.clear();
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     ObservationDraftStore.resetForTesting();
@@ -61,7 +80,10 @@ void main() {
   MetraApiClient apiWith(MockClientHandler handler) => MetraApiClient(
     baseUrl: 'https://api.example.test',
     accessTokenProvider: () async => 'token',
-    client: MockClient(handler),
+    client: MockClient((request) async {
+      _observedApiPaths.add('${request.method} ${request.url.path}');
+      return handler(request);
+    }),
   );
 
   testWidgets('renders phenomenon form title and submit control', (

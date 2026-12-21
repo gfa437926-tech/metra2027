@@ -98,6 +98,16 @@ class LocalCatalogObservationRepository
         errors['reportMode'] = 'اختر نوع البلاغ أولاً';
       }
       if (mode == 'بلاغ عطل جهاز') {
+        final failureDateText = values['failureDate']?.toString().trim() ?? '';
+        final failureDate = DateTime.tryParse(failureDateText);
+        if (failureDate != null) {
+          final now = DateTime.now();
+          if (failureDate.isAfter(now.add(const Duration(hours: 24)))) {
+            errors['failureDate'] = 'لا يمكن إدخال تاريخ مستقبلي أكثر من 24 ساعة';
+          } else if (failureDate.isBefore(now.subtract(const Duration(days: 30)))) {
+            errors['failureDate'] = 'لا يمكن إدخال تاريخ أقدم من 30 يوماً';
+          }
+        }
         const measurementTypesByStation = <String, Set<String>>{
           'automatic': {
             'temperature_sensor', 'humidity_sensor', 'pressure_sensor',
@@ -143,22 +153,24 @@ class LocalCatalogObservationRepository
       }
       final problemType = values['problemType']?.toString().trim();
       const requiredByProblemType = <String, List<String>>{
-        'اسم الحقل': ['correctFieldName'],
-        'قيمة الحقل': ['minValue', 'maxValue'],
-        'الوحدة المستخدمة': ['correctUnit'],
-        'قناع الإدخال': ['inputMask'],
-        'الشروط الخاصة بالحقل': ['missingConditions'],
-        'حقل زائد': ['extraFieldDetails'],
-        'حقل ناقص': ['missingFieldDetails'],
-        'مشكلة أخرى': ['otherProblemDetails'],
+        'اسم الحقل': ['fieldName', 'suggestedName'],
+        'قيمة الحقل': ['currentValue', 'expectedValue'],
+        'الوحدة المستخدمة': ['currentUnit', 'correctUnit'],
+        'قناع الإدخال': ['currentMask', 'suggestedMask'],
+        'الشروط الخاصة بالحقل': ['fieldConditions', 'conditionIssue'],
+        'حقل زائد': ['extraFieldName', 'whyExtra'],
+        'حقل ناقص': ['missingFieldName', 'fieldImportance'],
+        // The legacy form's "other" branch has optional extraDetails only.
+        'مشكلة أخرى': const [],
       };
-      final requiredDetails = requiredByProblemType[problemType] ?? const <String>[];
-      if (requiredDetails.isEmpty) {
+      final requiredDetails = requiredByProblemType[problemType];
+      if (requiredDetails == null) {
         errors['problemType'] = 'اختر نوع المشكلة التقنية';
-      }
-      for (final fieldId in requiredDetails) {
-        if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
-          errors[fieldId] = 'هذا الحقل مطلوب لنوع المشكلة المختار';
+      } else {
+        for (final fieldId in requiredDetails) {
+          if ((values[fieldId]?.toString().trim() ?? '').isEmpty) {
+            errors[fieldId] = 'هذا الحقل مطلوب لنوع المشكلة المختار';
+          }
         }
       }
     } else if (type == CatalogFormType.faultTelecom) {
@@ -227,6 +239,11 @@ class LocalCatalogObservationRepository
         continue;
       }
       if (text.isEmpty) continue;
+      if (field.kind == MetraFieldKind.datetime &&
+          DateTime.tryParse(text) == null) {
+        errors[field.id] = 'أدخل تاريخاً ووقتاً صالحين';
+        continue;
+      }
       if (field.specialValues.contains(text)) continue;
       if (text.length < field.minLength) {
         errors[field.id] = 'الحد الأدنى ${field.minLength} محرف';

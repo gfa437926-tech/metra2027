@@ -18,6 +18,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     MetraLocalSecureStore.useSharedPreferencesForTesting();
     LocalCatalogRecordStore.resetForTesting();
+    LocalCatalogRecordStore.instance.setActiveAccountKey('legacy-hub-test-account');
   });
   tearDown(() {
     binding.window.clearPhysicalSizeTestValue();
@@ -89,6 +90,37 @@ void main() {
     expect(find.text('إدارة البلاغ'), findsOneWidget);
     expect(find.text('متوسط زمن الحل'), findsWidgets);
     expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
+
+    await tester.tap(find.text('قائمة البلاغات'));
+    await tester.pumpAndSettle();
+    for (final key in [
+      'legacy-incident-refresh-unavailable',
+      'legacy-incident-excel-unavailable',
+      'legacy-incident-pdf-unavailable',
+      'legacy-incident-print-unavailable',
+    ]) {
+      final button = tester.widget<OutlinedButton>(find.byKey(Key(key)));
+      expect(button.onPressed, isNull);
+    }
+    expect(
+      find.byTooltip(
+        'غير متاح: لا توجد بيانات بلاغات مركزية موثقة لتصديرها إلى Excel.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('إدارة البلاغ'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip(
+        'غير متاح: لم تعتمد واجهة رفع ملفات أو تخزين أدلة البلاغات بشكل آمن بعد.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('legacy-incident-save-unavailable')),
+      findsOneWidget,
+    );
   });
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
@@ -99,6 +131,7 @@ void main() {
 
     await tester.pumpWidget(
       const MaterialApp(
+        key: ValueKey('local-records-with-station'),
         home: Scaffold(
           body: LegacyOperationsHubScreen(stationId: 'station-test'),
         ),
@@ -139,6 +172,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    // Remove the first pushed Navigator route before mounting the
+    // station-scoped workspace; pumpWidget alone can preserve the old route.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -364,8 +401,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('اختر محطة أولاً'), findsOneWidget);
 
+    // Pop the pushed child route before rebuilding the station-aware root.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(
       const MaterialApp(
+        key: ValueKey('station-scoped-local-records-root'),
         home: Scaffold(
           body: LegacyOperationsHubScreen(stationId: 'station-test'),
         ),
@@ -374,7 +415,16 @@ void main() {
     await tester.tap(find.text('السجلات المحلية'));
     await tester.pumpAndSettle();
 
-    expect(find.text('تخزين محلي خاص بالحساب والمحطة'), findsOneWidget);
+    final visibleText = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((widget) => widget.data ?? '')
+        .where((value) => value.trim().isNotEmpty)
+        .toList(growable: false);
+    expect(
+      find.text('تخزين محلي خاص بالحساب والمحطة'),
+      findsOneWidget,
+      reason: 'Visible local-record screen text: $visibleText',
+    );
     expect(find.text('بحث في السجلات المحلية'), findsOneWidget);
     expect(find.text('إظهار السجلات المؤرشفة'), findsOneWidget);
     expect(find.text('لا توجد سجلات محلية مطابقة لهذه المحطة والحساب.'), findsOneWidget);
@@ -479,7 +529,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
-    await tester.tap(find.text('مقارنة مراكز التنبؤ والمحطات'));
+    final forecastModule = find.text('مقارنة مراكز التنبؤ والمحطات');
+    await tester.scrollUntilVisible(
+      forecastModule,
+      320,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(forecastModule);
     await tester.pumpAndSettle();
 
     expect(
@@ -499,7 +555,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: LegacyOperationsHubScreen())),
     );
-    await tester.tap(find.text('مراجعة وصول السلطات'));
+    final authorityModule = find.text('مراجعة وصول السلطات');
+    await tester.scrollUntilVisible(
+      authorityModule,
+      320,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(authorityModule);
     await tester.pumpAndSettle();
 
     expect(

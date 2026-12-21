@@ -13,11 +13,27 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Backend mode is an explicit isolation boundary. The legacy default remains
-// Supabase for existing deployments. Local/unknown modes fail closed until a
-// local PostgreSQL observation providers and authentication are registered; other local workflows remain fail-closed.
+// Load machine-protected local trial credentials before selecting the backend.
+// The vault loader is Windows-only and leaves hosted/Supabase deployments untouched.
+WindowsTrialSecretConfiguration.LoadInto(builder.Configuration);
+
+// Backend mode is an explicit isolation boundary. Local PostgreSQL is the
+// default for this trial branch; only explicit "supabase" mode may consume
+// Supabase credentials. Unknown modes have those credentials stripped and fail closed.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
 var localMode = backendMode == "local";
+
+// Windows deployments run under the Service Control Manager when installed as a service.
+// Local mode is deliberately bound to IPv4 loopback only; phone pairing is a separate,
+// explicitly authorized future operation and must not expose this bootstrap API to a LAN.
+if (OperatingSystem.IsWindows())
+    builder.Host.UseWindowsService();
+
+if (localMode)
+{
+    builder.WebHost.ConfigureKestrel(options =>
+        options.Listen(IPAddress.Loopback, 5000));
+}
 
 // Register local-only services in every mode so the local endpoints can return
 // a controlled 404 when disabled instead of failing dependency resolution.

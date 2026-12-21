@@ -1,9 +1,9 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/features/account/account_hub_screen.dart';
 
 void main() {
-  testWidgets('shows email and rejects short password locally', (tester) async {
+  testWidgets('shows account identity and keeps unsupported password change disabled', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -15,42 +15,34 @@ void main() {
 
     expect(find.text('الحساب الشخصي'), findsOneWidget);
     expect(find.text('operator@metra.example'), findsOneWidget);
-
-    await tester.enterText(
-      find.widgetWithText(TextField, 'كلمة المرور الجديدة'),
-      'short',
+    expect(find.text('تغيير كلمة المرور'), findsOneWidget);
+    expect(
+      find.textContaining('لم يتم توصيل واجهة .NET المعتمدة'),
+      findsOneWidget,
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'تأكيد كلمة المرور'),
-      'short',
-    );
-    await tester.tap(find.text('تحديث كلمة المرور'));
-    await tester.pump();
-
-    expect(find.textContaining('يجب ألا تقل عن 8 أحرف'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('rejects mismatched password confirmation', (tester) async {
+  testWidgets('local account explains that password is managed by the server', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: AccountHubScreen(userEmail: 'operator@metra.example'),
+          body: AccountHubScreen(
+            userEmail: null,
+            userId: 'local-bootstrap-account-id',
+            localAuthMode: true,
+          ),
         ),
       ),
     );
     await tester.pump();
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'كلمة المرور الجديدة'),
-      'longenough1',
+    expect(find.text('معرّف الحساب (UUID)'), findsOneWidget);
+    expect(find.text('local-bootstrap-account-id'), findsOneWidget);
+    expect(
+      find.textContaining('تُدار كلمة مرور الدخول المحلي من إعدادات الخادم الآمنة'),
+      findsOneWidget,
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'تأكيد كلمة المرور'),
-      'longenough2',
-    );
-    await tester.tap(find.text('تحديث كلمة المرور'));
-    await tester.pump();
-
-    expect(find.textContaining('غير متطابق'), findsOneWidget);
+    expect(find.text('تحديث كلمة المرور'), findsNothing);
   });
 }

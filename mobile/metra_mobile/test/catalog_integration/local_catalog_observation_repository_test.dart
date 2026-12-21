@@ -83,15 +83,63 @@ void main() {
 
 
 
-  test('IT fault catalogue includes all conditional legacy detail fields', () {
+  test('hourly, daily, and rainfall catalogues preserve legacy field IDs', () {
+    final hourlyObservation = ObservationFieldCatalogs.hourly.map((field) => field.id).toSet();
+    final daily = ObservationFieldCatalogs.daily.map((field) => field.id).toSet();
+    final rainfall = ObservationFieldCatalogs.rainfall.map((field) => field.id).toSet();
+
+    expect(hourlyObservation, containsAll([
+      'currentDate', 'currentTime', 'utcTime',
+      'dryTemp', 'wetTemp', 'stationPressure', 'seaLevelPressure',
+      'pressureSlope', 'pressureShape', 'relativeHumidity',
+      'vaporPressure', 'dewPoint', 'vaporPressureDiff',
+      'windDirection', 'windSpeed', 'avgWindDirection', 'avgWindSpeed',
+      'visibility', 'currentWeather', 'pastWeather', 'precipitationAmount',
+      'totalCloudCover', 'cloud1Amount', 'cloud1Type', 'cloud1Height',
+      'cloud2Amount', 'cloud2Type', 'cloud2Height',
+      'cloud3Amount', 'cloud3Type', 'cloud3Height',
+      'cloud4Amount', 'cover12', 'cover123',
+      'observerNotes', 'responsibilityAgreement',
+    ]));
+    expect(hourlyObservation.length, 36);
+    expect(daily, containsAll([
+      'currentDate', 'report24h', 'report06UTC', 'report18UTC',
+      'minTemp', 'maxTemp', 'precipitation', 'snowThickness',
+      'precipitationTrace', 'thunderstorm', 'hail', 'snow', 'rain',
+      'frost', 'fog', 'mist', 'dustStorm', 'blowingDust', 'haze',
+      'stormyWind', 'evaporation', 'sunshineDuration', 'sunshinePercentage',
+      'maxGustSpeed', 'maxGustDirection', 'maxGustTime',
+      'maxHumidity', 'maxHumidityTime', 'minHumidity', 'minHumidityTime',
+      'observerNotes', 'responsibilityAgreement',
+    ]));
+    expect(daily.length, 32);
+    expect(rainfall, containsAll([
+      'currentDate', 'localTime', 'utcTime', 'rainAmount',
+      'snowDepth', 'observationDate', 'responsibilityAgreement',
+    ]));
+    expect(rainfall.length, 7);
+  });
+
+  test('IT fault catalogue preserves the original conditional legacy fields', () {
     final ids = ObservationFieldCatalogs.faultit.map((field) => field.id).toSet();
     expect(ids, containsAll([
-      'correctFieldName', 'minValue', 'maxValue', 'correctUnit',
-      'inputMask', 'missingConditions', 'extraFieldDetails',
-      'missingFieldDetails', 'otherProblemDetails',
+      'fieldName', 'suggestedName',
+      'currentValue', 'expectedValue',
+      'currentUnit', 'correctUnit',
+      'currentMask', 'suggestedMask',
+      'fieldConditions', 'conditionIssue',
+      'extraFieldName', 'whyExtra',
+      'missingFieldName', 'fieldImportance',
+      'extraDetails',
     ]));
-    expect(ids, isNot(contains('fieldName')));
-    expect(ids, isNot(contains('currentValue')));
+    expect(ids, isNot(contains('correctFieldName')));
+    expect(ids, isNot(contains('minValue')));
+    expect(ids, isNot(contains('maxValue')));
+    expect(ids, isNot(contains('inputMask')));
+    expect(ids, isNot(contains('missingConditions')));
+    expect(ids, isNot(contains('extraFieldDetails')));
+    expect(ids, isNot(contains('missingFieldDetails')));
+    expect(ids, isNot(contains('otherProblemDetails')));
     final affectedField = ObservationFieldCatalogs.faultit
         .singleWhere((field) => field.id == 'problemField');
     expect(
@@ -117,11 +165,75 @@ void main() {
         'problemType': 'قيمة الحقل',
         'problemDescription': 'القيمة المسجلة غير صحيحة',
         'problemUrgency': 'عالية',
-        'minValue': '10',
+        'currentValue': '10',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
-    expect(result.validationErrors.containsKey('maxValue'), isTrue);
+    expect(result.validationErrors.containsKey('expectedValue'), isTrue);
+  });
+
+  test('IT fault requires both original values in every conditional detail pair', () async {
+    const base = {
+      'reporterName': 'مستخدم الاختبار',
+      'reporterPosition': 'راصد',
+      'reporterPhone': '0912345678',
+      'bulletinType': 'يومي مناخي',
+      'problemField': 'القيمة الصغرى في النهايات',
+      'problemDescription': 'يوجد اختلاف في تفاصيل الحقل المحدد',
+      'problemUrgency': 'متوسطة',
+    };
+    const branches = <String, Map<String, String>>{
+      'اسم الحقل': {'fieldName': 'الاسم الحالي', 'suggestedName': 'الاسم المقترح'},
+      'قيمة الحقل': {'currentValue': '10', 'expectedValue': '12'},
+      'الوحدة المستخدمة': {'currentUnit': 'متر', 'correctUnit': 'مليمتر'},
+      'قناع الإدخال': {'currentMask': 'dd', 'suggestedMask': 'dd.d'},
+      'الشروط الخاصة بالحقل': {
+        'fieldConditions': 'الشرط الحالي المطبق على الحقل',
+        'conditionIssue': 'الشرط الحالي لا يغطي هذه الحالة',
+      },
+      'حقل زائد': {
+        'extraFieldName': 'اسم الحقل الزائد',
+        'whyExtra': 'هذا الحقل لا يستخدم في النشرة الحالية',
+      },
+      'حقل ناقص': {
+        'missingFieldName': 'اسم الحقل المطلوب',
+        'fieldImportance': 'هذا الحقل ضروري لاستكمال الرصد',
+      },
+    };
+    for (final branch in branches.entries) {
+      final result = await repo.submitLocal(
+        type: CatalogFormType.faultIt,
+        stationId: 'station-a',
+        values: {...base, 'problemType': branch.key, ...branch.value},
+      );
+      expect(
+        result.phase,
+        CatalogSubmissionPhase.awaitingApiContract,
+        reason: branch.key,
+      );
+      expect(result.claimsServerPersistence, isFalse, reason: branch.key);
+    }
+  });
+
+  test('IT fault accepts the legacy other-problem branch with optional details', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultIt,
+      stationId: 'station-a',
+      values: const {
+        'reporterName': 'مستخدم الاختبار',
+        'reporterPosition': 'راصد',
+        'reporterPhone': '0912345678',
+        'bulletinType': 'يومي مناخي',
+        'problemField': 'القيمة الصغرى في النهايات',
+        'problemType': 'مشكلة أخرى',
+        'problemDescription': 'توجد مشكلة أخرى في هذا الحقل',
+        'problemUrgency': 'منخفضة',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.awaitingApiContract);
+    expect(result.validationErrors, isEmpty);
+    expect(result.values.containsKey('extraDetails'), isFalse);
+    expect(result.claimsServerPersistence, isFalse);
   });
 
   test('IT fault fails closed for hourly climate bulletin with no legacy field list', () async {
@@ -136,7 +248,7 @@ void main() {
         'problemType': 'مشكلة أخرى',
         'problemDescription': 'توجد مشكلة في حقول النشرة',
         'problemUrgency': 'متوسطة',
-        'otherProblemDetails': 'لا تتوفر قائمة حقول مرجعية لهذا النوع في المصدر القديم',
+        'extraDetails': 'لا تتوفر قائمة حقول مرجعية لهذا النوع في المصدر القديم',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
@@ -156,7 +268,8 @@ void main() {
         'problemType': 'اسم الحقل',
         'problemDescription': 'قصير',
         'problemUrgency': 'متوسطة',
-        'correctFieldName': 'حقل صحيح',
+        'fieldName': 'اسم حالي',
+        'suggestedName': 'اسم مقترح',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
@@ -178,7 +291,8 @@ void main() {
         'problemType': 'اسم الحقل',
         'problemDescription': 'اسم الحقل في النشرة غير صحيح',
         'problemUrgency': 'متوسطة',
-        'correctFieldName': 'الرطوبة النسبية',
+        'fieldName': 'الرطوبة النسبية',
+        'suggestedName': 'الرطوبة',
       },
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
@@ -374,6 +488,64 @@ void main() {
   );
 
 
+  test('equipment fault restores the legacy description and 30-day date window', () async {
+    final base = <String, Object?>{
+      'reportMode': 'بلاغ عطل جهاز',
+      'stationType': 'automatic',
+      'measurementType': 'temperature_sensor',
+      'failureDescription': 'وصف تفصيلي صالح للعطل',
+      'failureDate': DateTime.now().subtract(const Duration(days: 31)).toIso8601String(),
+      'failureSeverity': 'متوسط',
+    };
+    final tooOld = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: base,
+    );
+    expect(tooOld.phase, CatalogSubmissionPhase.failed);
+    expect(tooOld.validationErrors.containsKey('failureDate'), isTrue);
+
+    final tooFarAhead = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        ...base,
+        'failureDate': DateTime.now().add(const Duration(hours: 25)).toIso8601String(),
+      },
+    );
+    expect(tooFarAhead.phase, CatalogSubmissionPhase.failed);
+    expect(tooFarAhead.validationErrors.containsKey('failureDate'), isTrue);
+
+    final shortDescription = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        ...base,
+        'failureDescription': 'قصير',
+        'failureDate': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+      },
+    );
+    expect(shortDescription.phase, CatalogSubmissionPhase.failed);
+    expect(shortDescription.validationErrors.containsKey('failureDescription'), isTrue);
+  });
+
+  test('manual equipment fault requires a meaningful description', () async {
+    final result = await repo.submitLocal(
+      type: CatalogFormType.faultEquipment,
+      stationId: 'station-a',
+      values: {
+        'reportMode': 'بلاغ عطل قياس يدوي',
+        'manualMeasurementType': 'مقياس الحرارة',
+        'manualMeasurementProblem': 'عدم دقة',
+        'manualMeasurementDescription': 'قصير',
+        'manualMeasurementDate': DateTime.now().toIso8601String(),
+        'manualMeasurementSeverity': 'متوسطة',
+      },
+    );
+    expect(result.phase, CatalogSubmissionPhase.failed);
+    expect(result.validationErrors.containsKey('manualMeasurementDescription'), isTrue);
+  });
+
   test('equipment fault requires only fields for the selected report mode',
       () async {
     final result = await repo.submitLocal(
@@ -425,6 +597,19 @@ void main() {
     );
     expect(result.phase, CatalogSubmissionPhase.failed);
     expect(result.validationErrors.containsKey('measurementType'), isTrue);
+  });
+
+  test('telecom fault catalogue preserves every original named input', () {
+    final ids = ObservationFieldCatalogs.faulttelecom
+        .map((field) => field.id).toSet();
+    expect(ids, containsAll([
+      'phoneType', 'phoneBrand', 'problemType', 'description', 'urgent',
+      'towerType', 'towerHeight', 'satelliteType', 'satelliteBrand',
+      'faxType', 'faxBrand', 'computerType', 'computerBrand',
+      'laptopType', 'laptopBrand', 'printerType', 'printerBrand',
+      'networkType', 'networkBrand', 'wifiType', 'wifiBrand',
+    ]));
+    expect(ids, contains('deviceCategory'));
   });
 
   test('telecom fault requires the selected device category fields only',

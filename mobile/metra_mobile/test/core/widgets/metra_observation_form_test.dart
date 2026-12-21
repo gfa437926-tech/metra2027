@@ -3,6 +3,132 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:metra_mobile/core/widgets/metra_observation_form.dart';
 
 void main() {
+  testWidgets('required file field blocks submit while secure upload is unavailable',
+      (tester) async {
+    var submitCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار المرفق الإلزامي',
+            fields: const [
+              MetraObservationField(
+                id: 'recorderChart',
+                label: 'صورة مخطط المسجل',
+                kind: MetraFieldKind.file,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async => submitCount++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(submitCount, 0);
+    expect(
+      find.textContaining('رفع المرفق الإلزامي غير متاح في هذه النسخة'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('لم يتم إرسال النموذج'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  testWidgets('groups meteorological fields and displays required field guidance',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'نموذج الرصد الساعي',
+            fields: const [
+              MetraObservationField(
+                id: 'utcTime',
+                label: 'التوقيت العالمي UTC',
+                kind: MetraFieldKind.time,
+                required: true,
+              ),
+              MetraObservationField(
+                id: 'dryTemp',
+                label: 'درجة الحرارة الجافة',
+                kind: MetraFieldKind.decimal,
+                required: true,
+                unit: '°C',
+              ),
+              MetraObservationField(
+                id: 'stationPressure',
+                label: 'ضغط المحطة',
+                kind: MetraFieldKind.decimal,
+                unit: 'mbar',
+              ),
+              MetraObservationField(
+                id: 'windSpeed',
+                label: 'سرعة الرياح',
+                kind: MetraFieldKind.integer,
+                unit: 'm/s',
+              ),
+              MetraObservationField(
+                id: 'generalNotes',
+                label: 'ملاحظات الراصد',
+                kind: MetraFieldKind.multiline,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('تاريخ ووقت الرصد'), findsOneWidget);
+    expect(find.text('الحرارة والرطوبة'), findsOneWidget);
+    expect(find.text('الضغط'), findsOneWidget);
+    expect(find.text('الرياح'), findsOneWidget);
+    expect(find.text('الملاحظات والإقرار'), findsOneWidget);
+    expect(find.text('التوقيت العالمي UTC'), findsOneWidget);
+    expect(find.text('حقل إلزامي'), findsNWidgets(2));
+    expect(find.text('°C'), findsOneWidget);
+  });
+
+  testWidgets('required field errors appear in a form-level summary',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MetraObservationForm(
+            title: 'اختبار ملخص الأخطاء',
+            fields: const [
+              MetraObservationField(
+                id: 'dryTemp',
+                label: 'درجة الحرارة الجافة',
+                kind: MetraFieldKind.decimal,
+                required: true,
+              ),
+              MetraObservationField(
+                id: 'windSpeed',
+                label: 'سرعة الرياح',
+                kind: MetraFieldKind.integer,
+                required: true,
+              ),
+            ],
+            embedded: true,
+            onSubmit: (_) async {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('metra-observation-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('يوجد 2 حقول تحتاج إلى تصحيح'), findsOneWidget);
+  });
+
 
   testWidgets('IT problem field choices follow the selected bulletin', (tester) async {
     final fields = <MetraObservationField>[
