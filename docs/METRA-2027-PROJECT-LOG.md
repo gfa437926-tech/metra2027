@@ -66,7 +66,7 @@ These are successful validation builds, not approved signed production releases.
 - Restored the shared METRA UI components, recorder/image review workspace and typed capture model, AI lifecycle workspace, and instrument/calibration/maintenance workspace into branch `feature/restore-scientific-workspaces-2026-12-21`.
 - Added a dedicated entry from the current Flutter shell. The restored modules are reachable without replacing the account-scoped navigation or legacy operations hub.
 - The current station-bound CLIMATOL screen remains in use and is linked from the restored workspace hub.
-- Restored screens explicitly distinguish local drafts and presentation from server-backed operation. Recorder image upload/private storage/OCR, AI inference/training, central instrument persistence, and CLIMATOL execution/result APIs remain outstanding.
+- Restored screens explicitly distinguish local drafts and presentation from server-backed operation. Also restored the isolated R CLI worker foundation (CRAN climatol 4.5.0 pin, manifest validation, staged input copies, source hashes, output manifest, Windows runner, and Linux/Windows smoke workflow). It runs only against explicitly staged `.dat/.est` inputs and is not connected to the METRA API, PostgreSQL export, a job queue, Flutter submission, result retrieval, or human-review API. Recorder image upload/private storage/OCR, AI inference/training, and central instrument persistence remain outstanding.
 - Restored the earlier recorder form and instrument tests and added hub/AI workspace tests. New-branch CI is still required; this log entry is not a claim of successful validation.
 
 ## Change control
