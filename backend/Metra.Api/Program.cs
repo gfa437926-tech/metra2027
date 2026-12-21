@@ -14,14 +14,13 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 // Load machine-protected local trial credentials before selecting the backend.
-// The vault loader is Windows-only and leaves hosted/Supabase deployments untouched.
 WindowsTrialSecretConfiguration.LoadInto(builder.Configuration);
 
-// Backend mode is an explicit isolation boundary. Local PostgreSQL is the
-// default for this trial branch; only explicit "supabase" mode may consume
-// Supabase credentials. Unknown modes have those credentials stripped and fail closed.
+// Direct local PostgreSQL is the only operational backend in this build.
+// The connection manager can validate external targets separately; it does
+// not switch API persistence to a remote host.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
-var localMode = backendMode == "local";
+const bool localMode = true;
 
 // Windows deployments run under the Service Control Manager when installed as a service.
 // Local mode is deliberately bound to IPv4 loopback only; phone pairing is a separate,
@@ -35,8 +34,7 @@ if (localMode)
         options.Listen(IPAddress.Loopback, 5000));
 }
 
-// Register local-only services in every mode so the local endpoints can return
-// a controlled 404 when disabled instead of failing dependency resolution.
+// Register direct PostgreSQL readiness and local identity services.
 builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
 builder.Services.AddSingleton<ILocalTokenIssuer, LocalTokenIssuer>();
 
@@ -52,77 +50,20 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Never silently select a remote database project. A missing URL must leave
-// Supabase-backed services unconfigured and readiness closed (503).
-var supabaseUrl = builder.Configuration["Supabase:Url"];
-var authority = builder.Configuration["Authentication:Authority"]
-    ?? (Uri.TryCreate(supabaseUrl, UriKind.Absolute, out var configuredSupabaseUri) &&
-        configuredSupabaseUri.Scheme == Uri.UriSchemeHttps
-            ? $"{configuredSupabaseUri.ToString().TrimEnd('/')}/auth/v1"
-            : null);
-var audience = builder.Configuration["Authentication:Audience"] ?? "authenticated";
-
-builder.Services.AddProblemDetails();
-// Bound every server-side Supabase request. A stalled dependency must not
-// hold an API request or authorization decision open for HttpClient's 100s default.
-static void AddBoundedSupabaseClient(IServiceCollection services, string name) =>
-    services.AddHttpClient(name, client => client.Timeout = TimeSpan.FromSeconds(8))
-        // Supabase service-role credentials must never be forwarded to a redirect target.
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false
-        });
-
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuthorizationService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationSubmissionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationDecisionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseObservationQueueService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationDirectoryService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationCatalogueReviewService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationReviewService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseRegistrationSubmissionService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationUserDirectoryService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAuditService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseStationAssignmentService));
-AddBoundedSupabaseClient(builder.Services, nameof(SupabaseAuthorityAccessService));
-
-builder.Services.AddScoped<IStationAuthorizationService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuthorizationService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationAuthorizationService>(services));
-builder.Services.AddScoped<IObservationSubmissionService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationSubmissionService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseObservationSubmissionService>(services));
-builder.Services.AddScoped<IObservationDecisionService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationDecisionService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseObservationDecisionService>(services));
-builder.Services.AddScoped<IObservationQueueService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresObservationQueueService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseObservationQueueService>(services));
+// Register the local PostgreSQL/Npgsql implementations directly.
+builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAuthorizationService>();
+builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
+builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
+builder.Services.AddScoped<IObservationQueueService, LocalPostgresObservationQueueService>();
 builder.Services.AddScoped<IObservationArchiveService, LocalPostgresObservationArchiveService>();
-builder.Services.AddScoped<IStationDirectoryService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationDirectoryService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
-builder.Services.AddScoped<IStationAssignmentService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAssignmentService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationAssignmentService>(services));
-builder.Services.AddScoped<IAuthorityAccessService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresAuthorityAccessService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseAuthorityAccessService>(services));
-builder.Services.AddScoped<IStationUserDirectoryService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationUserDirectoryService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationUserDirectoryService>(services));
-builder.Services.AddScoped<IStationAuditService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationAuditService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationAuditService>(services));
-builder.Services.AddScoped<IRegistrationSubmissionService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationSubmissionService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseRegistrationSubmissionService>(services));
-builder.Services.AddScoped<IRegistrationReviewService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresRegistrationReviewService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseRegistrationReviewService>(services));
-builder.Services.AddScoped<IStationCatalogueReviewService>(services => localMode
-    ? ActivatorUtilities.CreateInstance<LocalPostgresStationCatalogueReviewService>(services)
-    : ActivatorUtilities.CreateInstance<SupabaseStationCatalogueReviewService>(services));
+builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirectoryService>();
+builder.Services.AddScoped<IStationCatalogueReviewService, LocalPostgresStationCatalogueReviewService>();
+builder.Services.AddScoped<IRegistrationReviewService, LocalPostgresRegistrationReviewService>();
+builder.Services.AddScoped<IRegistrationSubmissionService, LocalPostgresRegistrationSubmissionService>();
+builder.Services.AddScoped<IStationUserDirectoryService, LocalPostgresStationUserDirectoryService>();
+builder.Services.AddScoped<IStationAssignmentService, LocalPostgresStationAssignmentService>();
+builder.Services.AddScoped<IStationAuditService, LocalPostgresStationAuditService>();
+builder.Services.AddScoped<IAuthorityAccessService, LocalPostgresAuthorityAccessService>();
 builder.Services.AddOpenApi();
 
 builder.Services
@@ -130,39 +71,20 @@ builder.Services
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
-        options.RequireHttpsMetadata = !localMode;
-        if (localMode)
+        options.RequireHttpsMetadata = false;
+        options.TokenValidationParameters = new TokenValidationParameters
         {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = LocalTokenIssuer.Issuer(builder.Configuration),
-                ValidateAudience = true,
-                ValidAudience = LocalTokenIssuer.Audience(builder.Configuration),
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = LocalTokenIssuer.SigningKey(builder.Configuration),
-                NameClaimType = "sub",
-                ClockSkew = TimeSpan.FromSeconds(30)
-            };
-        }
-        else
-        {
-            options.Authority = authority;
-            options.Audience = audience;
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = authority,
-                ValidateAudience = true,
-                ValidAudience = audience,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                NameClaimType = "sub",
-                ClockSkew = TimeSpan.FromSeconds(60)
-            };
-        }
-    });
+            ValidateIssuer = true,
+            ValidIssuer = LocalTokenIssuer.Issuer(builder.Configuration),
+            ValidateAudience = true,
+            ValidAudience = LocalTokenIssuer.Audience(builder.Configuration),
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = LocalTokenIssuer.SigningKey(builder.Configuration),
+            NameClaimType = "sub",
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });;
 
 builder.Services.AddAuthorization(options =>
 {
@@ -188,27 +110,20 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseRouting();
-if (localMode)
+// Local credentials and tokens must never be exposed on a LAN interface.
+// TestServer has no socket peer address; permit that only in Development.
+app.Use(async (context, next) =>
 {
-    // Local credentials and tokens must never be exposed on a LAN interface.
-    // TestServer has no socket peer address; permit that only in Development.
-    app.Use(async (context, next) =>
+    var remoteAddress = context.Connection.RemoteIpAddress;
+    if ((remoteAddress is null && !app.Environment.IsDevelopment()) ||
+        (remoteAddress is not null && !IPAddress.IsLoopback(remoteAddress)))
     {
-        var remoteAddress = context.Connection.RemoteIpAddress;
-        if ((remoteAddress is null && !app.Environment.IsDevelopment()) ||
-            (remoteAddress is not null && !IPAddress.IsLoopback(remoteAddress)))
-        {
-            context.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
 
-        await next();
-    });
-}
-else
-{
-    app.UseHttpsRedirection();
-}
+    await next();
+});
 app.UseCors("MetraClients");
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -279,8 +194,8 @@ app.MapGet("/api/v1/health", () => Results.Ok(new
 .AllowAnonymous()
 .WithName("GetApiHealth");
 
-// Readiness is separate from liveness: it verifies the selected backend's
-// configuration and performs a bounded station-catalogue round trip without exposing secrets.
+// Readiness verifies local PostgreSQL configuration and performs a bounded
+// station-catalogue round trip without exposing secrets.
 app.MapGet("/api/v1/ready", async (
     IStationAuthorizationService authorization,
     IObservationSubmissionService submission,
@@ -314,14 +229,12 @@ app.MapGet("/api/v1/ready", async (
             title: "API dependencies are not configured",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 
-    // Verify an actual station-catalogue round trip, not merely non-empty
-    // environment variables. In local mode this is a direct PostgreSQL read;
-    // in hosted mode it is the authenticated Supabase-backed provider.
+    // Verify an actual station-catalogue round trip directly against PostgreSQL.
     var probe = await directory.GetStationsAsync(1, 0, null, cancellationToken);
     return probe is not null
         ? Results.Ok(new { status = "ready", service = "metra-api" })
         : Results.Problem(
-            title: "Supabase readiness probe failed",
+            title: "PostgreSQL readiness probe failed",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 })
 .AllowAnonymous()
