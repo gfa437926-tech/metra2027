@@ -1,7 +1,7 @@
 # METRA 2027 — Project Log
 
 Last updated: 2026-12-21
-Current restoration source checkpoint: `e94083d38f7413f80d47ed3223157e8641e3fbbe`
+Latest application source checkpoint reviewed: `f80306906835431a9f74898d4de15b412cfc8545` (subsequent commits in this section only update project documentation).
 Repository: `gfa437926-tech/metra2027`
 Flutter application: `mobile/metra_mobile/`
 Working branch: `feature/restore-scientific-workspaces-2026-12-21`
@@ -173,8 +173,47 @@ Client CI [run 50842829459](https://github.com/gfa437926-tech/metra2027/actions/
 1. First administrator provisioning: setup remains `administrator_setup_required` with `canCreateAdministrator=false`. No bootstrap admin credential or implicit global administrator is generated.
 2. Complete multi-user authentication/session/recovery and an approved authority-scoped administrator creation path remain incomplete.
 3. The API solution retains legacy Supabase provider/authentication code behind the explicit hosted backend mode. Flutter has no Supabase runtime package, and the local trial selects direct PostgreSQL; however, the whole backend has not yet been converted to a PostgreSQL-only identity and remote-hosting architecture.
-4. The existing repository still contains legacy root HTML/JavaScript screens, an Angular application, and historical Supabase migrations/configuration. They have not been deleted because the dependency/contract review and migration-to-Flutter parity audit are not complete. Do not remove historical migration evidence or source workflows as cleanup-only changes.
+4. Exact byte-for-byte duplicates of 79 root legacy HTML/JavaScript/CSS/JSON files were removed from `metra2027` after comparison with the read-only `metra-old` repository. The root `supabase-config.js` and Angular GitHub Pages deployment workflow were removed. Four unique root files (`soil-send.js`, `soil-validation.js`, `user-data.js`, `weather_phenomena.html`) remain as review-only references; `angular-app/` and historical `supabase/` migrations also remain temporarily because their unique workflows/contracts need parity review. Do not package or reactivate them as product runtime code.
 5. Server-side central workflows for the seven catalogue families, consolidated reports/export, recorder image storage/scanning/OCR/digitization, production AI, and full CLIMATOL job/result/review integration remain incomplete.
 6. Android physical-device acceptance, production Android/iOS/Windows signing, final end-user installers, hosted Web deployment, and a published GitHub Release remain outstanding.
 
 These CI results prove reproducible build/test and local-trial package assembly on GitHub-hosted runners. They do not prove a completed end-user production lifecycle, actual first-admin provisioning, physical-phone acceptance, remote national-host deployment, or production scientific workflows.
+
+
+## Legacy root source audit and Flutter phenomenon timing enhancement — 2026-12-21
+
+### Repository cleanup completed
+
+- Compared 84 root-level HTML/JavaScript/CSS/JSON assets against all tracked blobs in the read-only `gfa437926-tech/metra-old` repository.
+- Removed 79 byte-for-byte duplicate legacy assets from `metra2027`; the original files in `metra-old` were not changed.
+- Removed obsolete root `supabase-config.js` and `.github/workflows/deploy-pages.yml`, which previously deployed Angular and injected Supabase client configuration.
+- Preserved the two actual host HTML files required by the target tools: Flutter Web's `mobile/metra_mobile/web/index.html` and the standalone .NET Connection Manager's `backend/Metra.ConnectionManager/wwwroot/index.html`.
+- Preserved the four unique root assets pending final parity/requirements reconciliation: `soil-send.js`, `soil-validation.js`, `user-data.js`, and `weather_phenomena.html`. None is included in the Flutter release runtime.
+- Kept `angular-app/` as a temporary migration/reference source and `supabase/` as historical migration evidence. No broad delete of these repositories or migrations was performed.
+
+### Findings on the four unique assets
+
+- Soil: the old HTML in `metra-old/pages/soil/soil_send/soil-send.html` defines exactly four UTC times: 00, 06, 12, 18. The unique root `soil-send.js` contains a conflicting eight-time list (23, 02, 05, 08, 11, 14, 17, 20); it was not adopted. Current Flutter `RainfallSoilLocalRules.validateSoil` uses 00, 06, 12, 18, preserves `#` as unavailable measurement, checks the -20..50 temperature range, and requires responsibility confirmation. The old soil JS still writes directly to the retired Supabase `soil_temperatures` table and is not used by Flutter.
+- User data: `user-data.js` uses browser localStorage and fallback placeholders such as `guest-001`, `guest@weather.gov.sy`, and station `DAM-00`. These are not authenticated METRA identity or station-assignment data and are not used as authorization or identity sources.
+- Phenomena: `weather_phenomena.html` writes to the legacy Supabase `weather_phenomena` table, reads station history, subscribes to Supabase Realtime, and provides filters/counters. Its `togglePause()` changes button appearance/text and shows a notification only; it does not persist pause state or stop the elapsed-duration timer. No equivalent pause or post-submission update contract exists in the current local PostgreSQL API.
+
+### Flutter phenomenon workflow improvement
+
+- Added an optional initial observation-type filter to `ObservationArchiveScreen`, including stale-response invalidation when the selected station or initial type changes.
+- Added UTC start/end capture controls to the existing `PhenomenonObservationScreen` draft banner. Captures use the current `ObservationDraftStore`, scoped by station and active account, and verify protected local persistence before displaying a saved result.
+- Added validation for duplicate start/end capture, end-before-start, and crossing midnight. Cross-midnight end capture is rejected because the current .NET phenomenon payload uses one phenomenon date and has no separate end date.
+- Added direct navigation to the existing approved PostgreSQL archive with `observationType=phenomenon`.
+- The controls do not call the API or create an approved record. The existing .NET validation/submission flow remains the only submit path. The UI explicitly states that the timing data is a local draft until submitted, and that pause/resume and edits to already submitted events are not available.
+- No new API endpoint, table, schema, migration, RLS, RPC, role, permission, or production data change was made.
+
+### Exact application source validation status
+
+Current application source under test: `f80306906835431a9f74898d4de15b412cfc8545`.
+
+- Backend build/tests passed: [run 50849803454](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803454).
+- CLIMATOL Linux/Windows fixture worker passed: [run 50849803382](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803382).
+- Windows PostgreSQL trial validation: PowerShell and publish-api jobs passed; clean Windows install E2E remained in progress at the time this entry was recorded: [run 50849803367](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803367).
+- Client CI had not yet started jobs (run status pending, no jobs returned), so Dart analysis and the new phenomenon screen tests are **not yet verified** on this source checkpoint: [run 50849803418](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803418).
+- The previous full build/test/package evidence on source checkpoint `2a56f71` remains valid for that earlier source, but it does not validate the phenomenon timing enhancement at `f803069`.
+
+PR #99 remains open Draft and unmerged. No database, identity, schema, migration, RPC, RLS, permission, or production-data change was made.
