@@ -69,7 +69,7 @@ class _ElectronicAuditScreenState extends State<ElectronicAuditScreen> {
         e.action,
         e.entityType,
         e.entityId,
-        e.actorId,
+        e.actorId ?? '',
         e.reason ?? '',
         e.roleCode ?? '',
         e.previousStatus ?? '',
@@ -267,7 +267,7 @@ class _LiveAuditRow extends StatelessWidget {
           'الكيان: ${event.entityType} / ${event.entityId}',
           style: const TextStyle(color: metraMuted),
         ),
-        Text('المنفذ: ${event.actorId}', style: const TextStyle(color: metraMuted)),
+        Text('المنفذ: ${event.actorId ?? '—'}', style: const TextStyle(color: metraMuted)),
         Text('الوقت (UTC): $when', style: const TextStyle(color: metraMuted)),
         if (event.roleCode != null && event.roleCode!.isNotEmpty)
           Text('الدور: ${event.roleCode}', style: const TextStyle(color: metraMuted)),
