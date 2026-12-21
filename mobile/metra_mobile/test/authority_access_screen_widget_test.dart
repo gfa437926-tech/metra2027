@@ -137,6 +137,11 @@ void main() {
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
 
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('authority-decision-reason')),
+    280,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.enterText(
     find.byKey(const Key('authority-decision-reason')),
     'تم التحقق من المستندات',
@@ -146,7 +151,12 @@ void main() {
 
   expect(requests.where((r) => r.method == 'POST').length, 1);
 
-  await tester.tap(find.text('سلطة ألف'));
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('authority-selector')),
+    -280,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(find.byKey(const Key('authority-selector')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('سلطة باء').last);
   await tester.pumpAndSettle();
@@ -317,9 +327,10 @@ void main() {
       expect(permissionBody['permissionCode'], 'observations.review');
       expect(permissionBody['reason'], 'أحتاج مراجعة النشرات المعتمدة');
 
-      await _pumpUntilFound(
-        tester,
+      await tester.scrollUntilVisible(
         find.byKey(const Key('authority-kind-membership_active')),
+        -280,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.ensureVisible(
         find.byKey(const Key('authority-kind-membership_active')),
