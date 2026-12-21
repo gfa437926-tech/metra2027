@@ -1,93 +1,48 @@
 # METRA 2027
 
-METRA 2027 is organized as three independently runnable applications:
+METRA 2027 is an observation and monitoring platform. It records, validates, reviews, manages and archives meteorological observations; it is not a forecasting product.
 
-| Application | Technology | Folder | Local development |
-|---|---|---|---|
-| Web | Angular 20 | `angular-app/` | http://localhost:4200 |
-| Mobile | Flutter | `mobile/metra_mobile/` | Android / iOS device or emulator |
-| Backend API | ASP.NET Core 10 / C# | `backend/Metra.Api/` | http://localhost:5000 |
+## Target architecture
 
-## Architecture and current integration
+| Layer | Technology | Source |
+|---|---|---|
+| Mobile | Flutter | `mobile/metra_mobile/` |
+| Desktop | Flutter | `mobile/metra_mobile/` |
+| Web | Flutter Web | `mobile/metra_mobile/web/` |
+| iOS | Flutter | `mobile/metra_mobile/` |
+| Backend API | ASP.NET Core 10 / .NET | `backend/Metra.Api/` |
+| Database | PostgreSQL | `database/local/` and Windows trial setup |
+| Connection manager | .NET 10 standalone utility | `backend/Metra.ConnectionManager/` |
 
-The web, mobile, and API applications have independent build and startup lifecycles. The ASP.NET Core API is the only intended application backend and owns privileged database access.
+The supported local technical-trial path installs an isolated PostgreSQL 17.12 instance and the .NET API on Windows. An Android 5+ Debug APK can connect to the PC API over an explicitly authorized USB ADB reverse tunnel. PostgreSQL and database credentials stay on the PC; the API remains loopback-only.
 
-The repository currently includes:
-- Angular authentication and guards for operational routes.
-- Angular daily and hourly report submission through the secured API when runtime configuration is present. Local drafts/previews remain local and are not represented as server submissions.
-- Flutter API configuration validation and a configuration gate, plus a combined classic/automatic station map.
-- ASP.NET Core JWT authentication, station-scoped authorization, a read-only station directory, observation submission, review queue/decision endpoints, validation, and health/readiness endpoints.
-- Supabase migrations for the operational observation workflow.
+## Build and validation
 
-**Production integration is not yet complete.** The API container is published to GitHub Container Registry, but it still needs a production host, valid server-side Supabase service-role configuration, allowed client origins, and client runtime configuration. The deployed Pages UI must not be assumed to have live API connectivity until these settings and real requests are verified. Some weather and workflow values in the clients remain demo/sample data and are not live meteorological observations.
+The main Flutter application is under `mobile/metra_mobile/`. CI validates Flutter analysis/tests, Android API 24+ builds, Android 5.0/API 21 compatibility, Flutter Web, iOS unsigned validation, Windows desktop validation, and the Windows PostgreSQL/.NET trial package.
 
-## Run only the web application
+Latest full validation checkpoint: `2a56f71f83f3028acf9091f472bc9e44cd99fe2c` — 434 Flutter tests passed and all Client CI jobs passed. See [Client CI](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459).
 
-Requirements: Node.js compatible with Angular 20 and npm.
+Latest unified Windows local-trial bundle: [download from GitHub Actions](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459/artifacts/17456624064). It contains the Flutter Windows desktop output, self-contained Windows x64 .NET API, PostgreSQL installer/bootstrap payload, and Android 5+ USB Debug APK with integrity manifest. It is unsigned and for controlled technical evaluation only; artifact expiry is 2027-01-04.
 
-```bash
-cd angular-app
-npm install
-npm start
-```
+## Local architecture notes
 
-Open http://localhost:4200. Production build: `npm run build`.
+- Flutter has no Supabase runtime package. Its operational data access is through the .NET API.
+- The Windows trial selects `METRA_BACKEND_MODE=local` and direct Npgsql/PostgreSQL services. The database setup path uses the checked-in local baseline; it does not apply the historical Supabase migration directory.
+- The .NET solution still contains legacy Supabase provider/authentication adapters behind an explicit non-local backend mode. They are not selected by the current local PostgreSQL trial. A full PostgreSQL-only remote identity/session and hosting path remains unfinished; do not describe the whole backend as fully Supabase-free yet.
+- `supabase/` migration files are retained as historical review material only. They are not applied by the Windows local PostgreSQL installer.
+- `angular-app/` is retained temporarily as migration/reference material for unique workflow behavior. It is not a target application, is not included in the Flutter/Windows release bundles, and its GitHub Pages deployment workflow has been removed. Its remaining workflows must be reconciled with Flutter parity before this reference source is deleted.
+- Original legacy HTML/JavaScript/CSS assets remain in the separate read-only `gfa437926-tech/metra-old` repository. Byte-for-byte duplicate root copies were removed from this repository after comparison. Four unmatched root files are retained pending field/workflow review.
+- The two HTML entry files required by actual tools are retained: Flutter Web's `mobile/metra_mobile/web/index.html` and the standalone connection manager's `backend/Metra.ConnectionManager/wwwroot/index.html`.
 
-## Run only the mobile application
+## First-run and production readiness
 
-Requirements: Flutter stable SDK, Android Studio / Android SDK for Android, and Xcode on macOS for iOS.
+The Windows local trial initializes PostgreSQL and registers the .NET API service, but the first METRA administrator lifecycle is deliberately gated: setup reports `administrator_setup_required` and `canCreateAdministrator=false`. It does not create a global administrator or grant permissions automatically.
 
-Generate native platform runner folders once if they are not present:
+Outstanding before a production release:
+- an approved, authority-scoped first-administrator provisioning and full multi-user authentication/session/recovery lifecycle;
+- removal/replacement of legacy Supabase backend identity/provider adapters with a reviewed PostgreSQL-only remote-hosting path;
+- server contracts and persistence for the seven legacy local-only catalogue families and operational reports;
+- recorder-image protected storage/scanning/OCR/digitization, production AI services, and end-to-end CLIMATOL job/result/review integration;
+- physical Android device acceptance, production signing, final Windows installer signing, hosted Flutter Web deployment, and release publication.
 
-```bash
-cd mobile/metra_mobile
-flutter create --platforms=android,ios .
-flutter pub get
-flutter run
-```
-
-On Windows or Linux, generate Android only with `flutter create --platforms=android .`. iOS builds require macOS and Xcode.
-
-Supply the API origin at build/run time (scheme + host, optional port; do not append `/api/v1`). The current Flutter client intentionally accepts HTTPS only, including during development. Use an HTTPS development endpoint or reverse proxy reachable from the device:
-
-```bash
-flutter run --dart-define=METRA_API_BASE_URL=https://your-development-api.example.test
-```
-
-The API client appends `/api/v1` automatically. Do not use `localhost` from a physical device, and do not weaken the production HTTPS validation for emulator convenience.
-
-## Run only the backend API
-
-Requirements: .NET 10 SDK.
-
-```bash
-cd backend/Metra.Api
-dotnet restore
-dotnet run
-```
-
-The launch profile listens on http://localhost:5000. Health endpoint: `GET http://localhost:5000/api/v1/health`. Readiness endpoint: `GET http://localhost:5000/api/v1/ready`. OpenAPI is available in Development at `/openapi/v1.json`.
-
-For deployment, required environment variables, container details, and verification steps, see [Backend deployment guide](backend/DEPLOYMENT.md).
-
-## Station data quality
-
-A read-only audit of station coordinates is maintained in [Station coordinate completeness audit](docs/data-quality/station-coordinate-audit.md). It identifies catalogue records that remain visible in the directory but cannot yet be plotted because verified coordinates are missing.
-
-## Data protection and configuration
-
-- The new Supabase project is the intended target: `https://tbdnklyxjvbrilvnwgmq.supabase.co`.
-- Never place the Supabase service-role key in Angular, Flutter, browser runtime configuration, source control, or client build arguments. It belongs only in the API host's secret store.
-- Browser origins are configured with `Cors:AllowedOrigins` on the API host.
-- Angular Pages runtime configuration is injected by the deployment workflow from GitHub Actions secrets. Empty or missing secrets leave the client unconfigured.
-- Flutter uses `METRA_API_BASE_URL` via `--dart-define`; Supabase client configuration must use a publishable/anon key only.
-- The legacy database is not a deployment target and must remain unchanged. Do not run destructive migrations or data changes against it.
-
-## Verification status
-
-Latest post-merge checks on 2026-11-04:
-- [Backend build #773](https://github.com/gfa437926-tech/metra2027/actions/runs/41928372170) passed on commit `236a5fdbde9894bd39fa2ada1180d582d45d7362`. NuGet security restore, SQL contract checks, API build, domain/API tests, and production container build all passed.
-- [Client CI #136](https://github.com/gfa437926-tech/metra2027/actions/runs/41928363331) passed on commit `8ea65082e1c85dde4b77ece039247fb89df44f78`. Angular production build, Flutter analysis, and all 13 Flutter tests passed.
-- [GitHub Pages deployment #157](https://github.com/gfa437926-tech/metra2027/actions/runs/41928353967) failed closed because the repository Actions secret `METRA_API_BASE_URL` was empty. This is an environment-configuration blocker, not an Angular build failure. See [multi-environment hosting and Pages secret prerequisites](docs/deployment/MULTI-ENVIRONMENT-HOSTING.md).
-
-A successful CI run or container publish is not the same as a live API deployment. Production readiness requires a deployed HTTPS API, configured server-side Supabase credentials and client runtime secrets, exact CORS, successful `/api/v1/health` and `/api/v1/ready` checks, and authenticated end-to-end tests. Real identity and authority-access tests, administrator onboarding, schema review/approval before applying migrations, and verified missing station coordinates remain outstanding.
+No database schema, migration, RLS, RPC, role mapping, permission grant, or production data change is authorized by this README. Do not merge PR #99 without explicit approval.
