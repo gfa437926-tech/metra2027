@@ -2,6 +2,21 @@
 
 This document covers only the Flutter application in `mobile/metra_mobile/`. Angular is outside this delivery scope.
 
+## Current status — 2026-12-21
+
+The current source branch is `feature/android-first-run-trial-database-2026-12-20`, reviewed through PR #94 (still Draft; not merged). The latest UI-source checkpoint before this documentation-only update is commit `43304269dc4b173a9533331047e2b9c68d8b5f79`.
+
+Recent verified results:
+- Flutter `pubspec.yaml` and committed `pubspec.lock` contain no Supabase dependency; the lockfile is 19,582 bytes and the standard Flutter CI paths use `flutter pub get --enforce-lockfile`. Android API 21 remains on its separately pinned Flutter 3.32.8 compatibility graph.
+- .NET Backend build/tests passed on commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453` (run [50794101188](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101188)).
+- Local PostgreSQL schema smoke passed on that same commit (run [50794101223](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101223)).
+- Windows clean-install E2E passed on commit `72ae45fd98ec582be05f57d3a62be96cae298e28` (run [50793644824](https://github.com/gfa437926-tech/metra2027/actions/runs/50793644824)); the latest Windows E2E attempt on the newer head is still being validated.
+- Client CI on the most recent source head has not yet completed. The run for commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453` was cancelled when the branch advanced, and the current source head's Client CI is queued ([run 50794960991](https://github.com/gfa437926-tech/metra2027/actions/runs/50794960991)). Do not report the latest Flutter test/platform matrix as passed until that run completes.
+
+UI work recorded on the current branch includes Arabic catalogue labels and units on local-record details; blocking required attachment fields until a secure upload API exists; preservation of dependent field order; account UUID fallback in account/settings surfaces; clearer disabled report export actions; authorized-directory-only station search; CLIMATOL UUID/reference validation and draft reset; and accessible explanations for disabled legacy incident actions.
+
+This is a development/review checkpoint, not a production release. No GitHub Release is published.
+
 ## Current application boundaries
 
 - The Flutter source no longer includes the Supabase runtime dependency or hosted Supabase authentication/reset-password UI. Local PostgreSQL bootstrap authentication remains the only wired Flutter identity flow; a remote PostgreSQL identity/session provider and general multi-user lifecycle are still missing. The .NET solution still contains legacy Supabase provider implementation/configuration, so the overall backend binary is not yet PostgreSQL-only.
@@ -22,8 +37,7 @@ The app must not download, install, interpret, or execute application libraries 
 
 Current direct runtime packages in `pubspec.yaml`:
 - `http`: compiled client-side API transport; it does not install code or create a server.
-- `flutter_secure_storage`: compiled plugin integration with platform secure storage. The Flutter Supabase package and auth UI have been removed from the client source; the lockfile refresh is still being verified by CI.
-- `flutter_secure_storage`: compiled plugin integration with platform secure storage.
+- `flutter_secure_storage`: compiled plugin integration with platform secure storage. Flutter's Supabase runtime package and hosted authentication UI are absent from both `pubspec.yaml` and the committed `pubspec.lock`.
 - `shared_preferences`: compiled plugin integration for local preferences.
 - `flutter_map` and `latlong2`: compiled map rendering and coordinate support. Map tiles, if enabled, are data fetched from the configured tile source and are not executable libraries.
 
@@ -95,18 +109,18 @@ The client CI workflow runs `tool/check_no_runtime_code_loading.dart` after gene
 
 The Flutter Web CI and release command use `--no-web-resources-cdn` and a checked-in `web/flutter_bootstrap.js` that sets `canvasKitBaseUrl` to the local `canvaskit/` directory. Client CI verifies that the generated Web output contains the bootstrap, `canvaskit.js`, and `canvaskit.wasm`, and that `index.html` loads that bootstrap. This prevents Flutter's CanvasKit renderer from falling back to Google's CDN. It does not prohibit network access for API requests, hosted authentication, map tiles, or other application data, and it is not a complete network-isolation proof. The guard scans application, platform, asset and Web source for known dynamic-library loading, dynamic class loading, process execution, WebView JavaScript execution, and remote executable-asset URL patterns. It is a heuristic guardrail only: passing it does not prove that a release binary has no runtime code delivery. Release acceptance still requires inspection of the built APK/IPA and a controlled runtime network test.
 
-## Current delivery blockers — 2026-12-20
+## Current delivery blockers — 2026-12-21
 
 The following are confirmed from the current source tree and must be closed before the requested PostgreSQL-only, all-platform delivery can be called complete:
 
-- **PostgreSQL-only target is not yet achieved.** The Flutter Supabase runtime package and authentication UI have been removed in the current source. The .NET solution still contains legacy Supabase service providers, and the current branch is refreshing the Flutter lockfile and revalidating all UI builds. Local PostgreSQL remains a loopback-only trial/development mode, not a remote production identity provider. Windows desktop Release may use the explicitly configured `http://127.0.0.1:5000` trial API; Android/iOS/Web Release remain HTTPS-only.
+- **PostgreSQL-only target is not yet achieved end-to-end.** Flutter's Supabase runtime package/auth UI have been removed, and the committed lockfile is clean. The .NET solution still contains legacy Supabase service providers/configuration that must be isolated or removed. Local PostgreSQL remains a loopback-only development/Windows trial mode, not a remote production identity provider. Windows desktop Release may use the explicitly configured `http://127.0.0.1:5000` trial API; Android/iOS/Web Release remain HTTPS-only.
 - **First administrator and account lifecycle are not implemented.** Local setup diagnostics currently return canCreateAdministrator=false. The local token endpoint only issues a short-lived token for one pre-existing, active bootstrap user; it does not create an account, first administrator, authority membership, or permissions. There is no complete local multi-user login/recovery lifecycle.
 - **Seven catalogue families are not server-integrated.** Rainfall, soil, hourly climate, agriculture, equipment faults, telecom faults, and IT faults currently save to device-local records/drafts. The user interface explicitly does not claim that these records were sent to the .NET API or PostgreSQL.
 - **Central report/archive workflow remains incomplete.** The reports screen distinguishes local records from central reports; it does not provide a complete central archive API workflow.
 - **CLIMATOL does not execute homogenization.** The current Flutter workspace only prepares a local job draft and a QC checklist. The R worker/engine, approved job transport contract, execution, result files, and versioned output archive are absent.
 - **Recorder charts, image upload/matching, and AI analysis are not implemented.** RECORDER_CHART_AI_FOUNDATION.md is architecture preparation only. It does not add image picking/upload, protected evidence storage, chart digitization, AI models, or matching APIs.
 - **Native platform sources are not committed.** Current CI generates Android, iOS, and Windows runners in temporary workspaces. A clean checkout does not yet contain all native runner projects required for reproducible release builds.
-- **Current CI artifacts are not production releases.** Successful schema, backend and clean Windows-install results on earlier heads are validation evidence only. The latest Flutter UI and PostgreSQL-only changes are being revalidated. CI mobile/desktop bundles still use validation-only signing, iOS is unsigned, and Web is a smoke bundle rather than a deployed production site.
+- **Current CI artifacts are not production releases.** Backend and PostgreSQL schema checks passed on the recent head; the latest Client CI remains queued/incomplete and the latest Windows E2E is still being revalidated. CI mobile/desktop bundles still use validation-only signing, iOS is unsigned, and Web is a smoke bundle rather than a deployed production site.
 - **Windows installer is not yet a signed final GUI installer.** The clean-machine E2E now installs PostgreSQL, initializes the new METRA database, registers and starts the API service, checks its health and first-run state, and verifies unrelated PostgreSQL services remain unchanged. A signed graphical installer, first-administrator provisioning, and final Flutter desktop packaging remain incomplete.
 - **Production signing and delivery remain unavailable.** The iOS job is an unsigned validation build and does not produce a device-installable signed IPA. Windows desktop bundle is unsigned. Android Release CI artifacts use disposable CI-only signing and are not signed with the owner's approved production key. Flutter Web CI output is a smoke artifact, not proof that Flutter Web is the deployed production site. Physical Android 5.0/5.1 ARMv7 device acceptance remains outstanding even though the earlier API 21 x86_64 emulator test passed.
 
