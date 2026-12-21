@@ -19,6 +19,7 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
     public bool IsConfigured => _connectionString is not null;
 
     public async Task<ObservationArchiveReadResult<ObservationArchivePageDto>> ListAsync(
+        Guid actorUserId,
         Guid stationId,
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
@@ -27,7 +28,7 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
         string? cursor,
         CancellationToken cancellationToken)
     {
-        if (!IsConfigured || stationId == Guid.Empty || limit is < 1 or > 100 ||
+        if (!IsConfigured || actorUserId == Guid.Empty || stationId == Guid.Empty || limit is < 1 or > 100 ||
             ObservationArchiveRequestGuard.GetListError(
                 stationId, fromUtc, toUtc, observationType, limit, cursor) is not null)
             return ObservationArchiveReadResult<ObservationArchivePageDto>.Unavailable();
@@ -48,7 +49,9 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
                 """
                 SELECT id, station_id, observation_type, observed_at, created_at, payload::text
                 FROM public.metra_observations
-                WHERE station_id = @station_id
+                WHERE public.metra_user_has_station_permission(
+                        @actor_user_id, @station_id, 'observation.review') IS TRUE
+                  AND station_id = @station_id
                   AND status = 'approved'
                   AND (@from_utc IS NULL OR observed_at >= @from_utc)
                   AND (@to_utc IS NULL OR observed_at < @to_utc)
@@ -65,6 +68,7 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
                 CommandTimeout = 5
             };
 
+            command.Parameters.AddWithValue("actor_user_id", actorUserId);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.Add("from_utc", NpgsqlDbType.TimestampTz).Value =
                 fromUtc is null ? DBNull.Value : fromUtc.Value.UtcDateTime;
@@ -132,11 +136,12 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
     }
 
     public async Task<ObservationArchiveReadResult<ObservationArchiveItemDto>> GetAsync(
+        Guid actorUserId,
         Guid stationId,
         Guid observationId,
         CancellationToken cancellationToken)
     {
-        if (!IsConfigured || stationId == Guid.Empty || observationId == Guid.Empty)
+        if (!IsConfigured || actorUserId == Guid.Empty || stationId == Guid.Empty || observationId == Guid.Empty)
             return ObservationArchiveReadResult<ObservationArchiveItemDto>.Unavailable();
 
         try
@@ -147,7 +152,9 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
                 """
                 SELECT id, station_id, observation_type, observed_at, created_at, payload::text
                 FROM public.metra_observations
-                WHERE id = @observation_id
+                WHERE public.metra_user_has_station_permission(
+                        @actor_user_id, @station_id, 'observation.review') IS TRUE
+                  AND id = @observation_id
                   AND station_id = @station_id
                   AND status = 'approved'
                 LIMIT 1
@@ -156,6 +163,7 @@ public sealed class LocalPostgresObservationArchiveService : IObservationArchive
             {
                 CommandTimeout = 5
             };
+            command.Parameters.AddWithValue("actor_user_id", actorUserId);
             command.Parameters.AddWithValue("observation_id", observationId);
             command.Parameters.AddWithValue("station_id", stationId);
 
