@@ -365,3 +365,10 @@ The new endpoint and UI are diagnostics only. Fresh installation still does not 
 The current role/membership/permission model is authority-scoped. `system_admin` is not a global superuser. The local runtime role has no direct grant to write authority memberships or permission grants. A safe bootstrap contract must define the initial authority, the first human/installation actor and audit evidence, the password-hash/credential store, atomic one-time consumption, and the narrowly scoped privilege boundary. Do not add those tables/functions/grants or seed an authority until they are explicitly approved.
 
 No SQL, schema, migration, RLS, RPC, role mapping, permission grant, identity provisioning, secret, or production data was modified in this continuation. PR #99 remains Draft and unmerged; `main` was not changed.
+
+
+## First-administrator contract proposal — 2026-12-22
+
+Added `docs/deployment/FIRST-ADMIN-BOOTSTRAP-DESIGN-PROPOSAL.md` as a proposal-only design record. It describes an authority-scoped first `system_admin`, local-installer actor audit, versioned password-hash storage, a one-time nonce/setup-state, an atomic single-use transaction, least-privilege SQL execution boundary, and required concurrency/replay/scope tests. It is not implemented and does not authorize schema/RPC/role/grant changes.
+
+Recommended boundary: the first `system_admin` belongs to exactly one operator-confirmed meteorological authority; no global superuser or automatic default authority. Keep setup and sign-in blocked until the complete database/authentication contract is approved.
