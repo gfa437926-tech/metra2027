@@ -89,7 +89,7 @@ void main() {
         'stationId': station,
         'sourceSystem': 'fixture',
         'sourceTable': 'public.metra_observations',
-        'sourceRecordId': station == '22222222-2222-4222-8222-222222222222' ? '66666666-6666-4666-8666-666666666666' : '66666666-6666-4666-8666-666666666666',
+        'sourceRecordId': observationId,
         'observationType': 'hourly',
         'observedAtUtc': '2026-11-10T18:00:00Z',
         'payload': {'temperature': temperature},
