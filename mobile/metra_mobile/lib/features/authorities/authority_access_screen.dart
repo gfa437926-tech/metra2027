@@ -533,6 +533,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
       children: [
         for (final entry in kinds)
           ChoiceChip(
+            key: Key('authority-kind-' + entry.$1),
             label: Text(entry.$2),
             selected: _kind == entry.$1,
             onSelected: _busyId != null
