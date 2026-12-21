@@ -122,7 +122,7 @@ jobs:
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
               $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk' -or
               $clientWorkflow -notmatch 'schemaVersion = 1' -or
-              $clientWorkflow -notmatch "applicationId = ''org\.metra2027\.mobile''" -or
+              $clientWorkflow -notmatch "applicationId = 'org\.metra2027\.mobile'" -or
               $clientWorkflow -notmatch 'minSdk = 21' -or
               $clientWorkflow -notmatch 'Get-FileHash -LiteralPath \$packagedApk') {
             throw "The unified Windows bundle must depend on the Android 5 build and include its local-trial APK."
