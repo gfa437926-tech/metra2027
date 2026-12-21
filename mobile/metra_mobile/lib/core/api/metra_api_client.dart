@@ -471,7 +471,7 @@ class MetraApiClient {
     }
     final role = roleCode.trim();
     if (role.isEmpty || role.length > 128 ||
-        role.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
+        role.runes.any((value) => value < 0x20 || value == 0x7f)) {
       throw const MetraApiException(400, 'invalid_registration_role');
     }
     final key = idempotencyKey.trim();
@@ -663,7 +663,7 @@ class MetraApiClient {
     _requireUuid(authorityId, 'invalid_authority_id');
     final role = roleCode.trim();
     if (role.isEmpty || role.length > 128 ||
-        role.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        role.runes.any((value) => value < 0x20 || value == 0x7f)) {
       throw const MetraApiException(400, 'invalid_authority_role');
     }
     if (userId != null) _requireUuid(userId, 'invalid_user_id');
@@ -687,7 +687,7 @@ class MetraApiClient {
     _requireUuid(authorityId, 'invalid_authority_id');
     final code = permissionCode.trim();
     if (code.isEmpty || code.length > 128 ||
-        code.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        code.runes.any((value) => value < 0x20 || value == 0x7f)) {
       throw const MetraApiException(400, 'invalid_authority_permission');
     }
     final normalizedReason = _normalizeAuthorityReason(reason);
@@ -734,10 +734,11 @@ class MetraApiClient {
   String _normalizeAuthorityReason(String reason) {
     final normalized = reason.trim();
     if (normalized.length < 5 || normalized.length > 2000 ||
-        normalized.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+        normalized.runes.any((value) => value < 0x20 || value == 0x7f)) {
       throw const MetraApiException(400, 'authority_reason_required');
     }
     return normalized;
+
   }
   Future<void> decideAuthorityMembership({
     required String authorityId,
@@ -979,6 +980,7 @@ class MetraApiClient {
       throw const MetraApiException(401, 'authentication_required');
     }
     return normalized;
+
   }
 
   Future<List<Map<String, dynamic>>> _getJsonRecords(
