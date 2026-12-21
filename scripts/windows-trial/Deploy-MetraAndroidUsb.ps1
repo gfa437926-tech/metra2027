@@ -46,34 +46,8 @@ function Resolve-MetraAndroidTools {
         }
     }
 
-    foreach ($sdkRoot in $sdkRoots) {
-        $buildTools = Join-Path $sdkRoot 'build-tools'
-        if (-not (Test-Path -LiteralPath $buildTools -PathType Container)) {
-            continue
-        }
-
-        $versions = Get-ChildItem -LiteralPath $buildTools -Directory |
-            Sort-Object -Property @{
-                Expression = {
-                    try { [version]$_.Name } catch { [version]'0.0' }
-                }
-            } -Descending
-
-        foreach ($version in $versions) {
-            $candidate = Join-Path $version.FullName 'aapt.exe'
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                $script:AaptPath = $candidate
-                break
-            }
-        }
-        if ($script:AaptPath) { break }
-    }
-
     if (-not $script:AdbPath) {
-        throw 'Android SDK Platform-Tools (adb.exe) غير موجودة. ثبّت Platform-Tools أو أضف مجلد platform-tools إلى PATH.'
-    }
-    if (-not $script:AaptPath) {
-        throw 'Android SDK Build-Tools (aapt.exe) غير موجودة. ثبّت Build-Tools من Android Studio للتحقق من APK.'
+        throw 'Android SDK Platform-Tools (adb.exe) were not found. Install Platform-Tools with Android Studio or add platform-tools to PATH.'
     }
 }
 
@@ -167,23 +141,153 @@ function Test-MetraApk {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "ملف APK غير موجود: $Path"
+        throw "Android APK file was not found: $Path"
     }
 
     $resolved = (Resolve-Path -LiteralPath $Path).Path
-    $badging = @(& $script:AaptPath dump badging $resolved 2>&1)
-    if ($LASTEXITCODE -ne 0) {
-        throw "تعذر قراءة بيانات APK بواسطة aapt.exe: $(($badging | Out-String).Trim())"
+    $manifestPath = $resolved + '.manifest.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        throw "The APK validation manifest is missing: $manifestPath"
     }
 
-    $packageLine = $badging | Where-Object { $_.ToString().StartsWith('package:') } | Select-Object -First 1
-    if ($null -eq $packageLine -or $packageLine.ToString() -notmatch "name='$([regex]::Escape($ApplicationId))'") {
-        throw "ملف APK لا يحمل applicationId المتوقع: $ApplicationId"
+    try {
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    }
+    catch {
+        throw 'The APK validation manifest is not valid JSON.'
     }
 
-    $sdkLine = $badging | Where-Object { $_.ToString().StartsWith('sdkVersion:') } | Select-Object -First 1
-    if ($null -eq $sdkLine -or $sdkLine.ToString() -notmatch "sdkVersion:'21'") {
-        throw 'ملف APK ليس متوافقاً مع الحد الأدنى Android 5.0 / API 21.'
+    if ($manifest.schemaVersion -ne 1 -or
+        $manifest.fileName -ne [IO.Path]::GetFileName($resolved) -or
+        $manifest.applicationId -ne $ApplicationId -or
+        $manifest.minSdk -ne 21 -or
+        $manifest.sha256 -notmatch '^[A-Fa-f0-9]{64}
+
+function Test-MetraComputerReadiness {
+    try {
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/api/v1/health" -TimeoutSec 5
+    } catch {
+        throw 'METRA .NET API is unavailable on the PC. Install PostgreSQL and start METRA_API_TRIAL.'
+    }
+
+    if ($health.status -ne 'healthy') {
+        throw "METRA API did not report healthy status: $($health.status)"
+    }
+
+    # The local PostgreSQL health endpoint requires an already configured
+    # bootstrap identity. First-install intentionally has no administrator yet,
+    # so use the read-only setup status endpoint to validate PostgreSQL/schema.
+    try {
+        $setup = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/api/v1/setup/local/status" -TimeoutSec 8
+    } catch {
+        throw 'METRA local setup status endpoint is unavailable. Check PostgreSQL and METRA_API_TRIAL.'
+    }
+
+    $notReadyStates = @('dependencies_missing', 'database_unavailable', 'schema_incompatible')
+    if ($notReadyStates -contains $setup.state) {
+        throw "METRA PostgreSQL/schema is not ready: $($setup.state)"
+    }
+
+    $readyStates = @('administrator_setup_required', 'legacy_auth_configured', 'bootstrap_account_unavailable')
+    if ($readyStates -notcontains $setup.state) {
+        throw "METRA returned an unknown local setup state: $($setup.state)"
+    }
+
+    if ($setup.canCreateAdministrator -ne $false) {
+        throw 'The local installer must not create or grant the first administrator.'
+    }
+
+    if ($setup.state -eq 'administrator_setup_required' -or
+        $setup.state -eq 'bootstrap_account_unavailable') {
+        Write-Warning 'PostgreSQL and the operational schema are ready, but the first administrator is not provisioned. The phone app will install, but sign-in remains gated.'
+    }
+}
+
+if ($ApiPort -ne 5000) {
+    throw 'منفذ METRA المحلي ثابت على 5000. لا يغير مدير USB منفذ API.'
+}
+
+Resolve-MetraAndroidTools
+$devices = @(Get-MetraUsbDevices)
+
+if ($DetectOnly) {
+    if ($devices.Count -eq 0) {
+        Write-Host 'لم يتم العثور على هاتف Android فعلي عبر USB.' -ForegroundColor Yellow
+    } else {
+        $devices | Format-Table Serial, State, Model, Sdk, Details -AutoSize
+    }
+    Write-Host 'فعّل خيارات المطوّر وتصحيح USB، ثم وافق على بصمة RSA عند ظهور الطلب.' -ForegroundColor Cyan
+    exit 0
+}
+
+$selected = Get-MetraSelectedDevice -Devices $devices
+if ($selected.Sdk -lt 21) {
+    throw "الجهاز $($selected.Model) يستخدم API $($selected.Sdk). الحد الأدنى المدعوم هو Android 5.0 / API 21."
+}
+
+if ($RemoveReverse) {
+    Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'reverse', '--remove', "tcp:$ApiPort") | Out-Null
+    Write-Host "تم حذف نفق USB إلى API من الجهاز $($selected.Serial)." -ForegroundColor Green
+    exit 0
+}
+
+if ([string]::IsNullOrWhiteSpace($ApkPath)) {
+    $ApkPath = Join-Path $PSScriptRoot 'payload\android\METRA-Android-5plus-USB-Debug.apk'
+}
+
+$resolvedApk = Test-MetraApk -Path $ApkPath
+Test-MetraComputerReadiness
+
+Write-Host "الهاتف المحدد: $($selected.Model) / API $($selected.Sdk) / $($selected.Serial)" -ForegroundColor Cyan
+Write-Host 'قاعدة PostgreSQL وخدمة .NET جاهزتان على الكمبيوتر.' -ForegroundColor Green
+Write-Host 'إنشاء نفق USB محصور على 127.0.0.1:5000...' -ForegroundColor Cyan
+
+try {
+    Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'reverse', "tcp:$ApiPort", "tcp:$ApiPort") | Out-Null
+    $mappings = @(Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'reverse', '--list'))
+    if (($mappings -join [Environment]::NewLine) -notmatch 'tcp:5000\s+tcp:5000') {
+        throw 'لم يؤكد ADB إنشاء نفق USB للمنفذ المحلي 5000.'
+    }
+
+    Write-Host 'تثبيت تطبيق METRA...' -ForegroundColor Cyan
+    $installOutput = @(Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'install', '-r', $resolvedApk))
+    $installText = ($installOutput | ForEach-Object { $_.ToString() }) -join ' '
+    if ($installText -notmatch '\bSuccess\b') {
+        throw "لم يؤكد ADB نجاح التثبيت. المخرجات: $installText"
+    }
+
+    $packagePath = @(Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'shell', 'pm', 'path', $ApplicationId))
+    if (($packagePath -join ' ') -notmatch 'package:') {
+        throw "لم يظهر التطبيق بعد التثبيت ضمن الحزمة $ApplicationId"
+    }
+
+    Write-Host 'تشغيل METRA على الهاتف...' -ForegroundColor Cyan
+    Invoke-MetraAdb -Arguments @(
+        '-s', $selected.Serial,
+        'shell', 'monkey',
+        '-p', $ApplicationId,
+        '-c', 'android.intent.category.LAUNCHER',
+        '1'
+    ) | Out-Null
+} catch {
+    try {
+        Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'reverse', '--remove', "tcp:$ApiPort") | Out-Null
+    } catch {}
+    throw
+}
+
+Write-Host ''
+Write-Host 'نجح تثبيت METRA وربطه بخدمة الكمبيوتر عبر USB.' -ForegroundColor Green
+Write-Host 'الهاتف يتصل بخدمة .NET عبر نفق USB فقط؛ PostgreSQL تبقى على الكمبيوتر.' -ForegroundColor Green
+Write-Host 'لم يُفتح منفذ PostgreSQL أو API على شبكة LAN، ولم تُنقل كلمات مرور قاعدة البيانات إلى الهاتف.' -ForegroundColor Green
+Write-Host 'هذا مسار اختبار محلي عبر USB باستخدام APK Debug؛ ليس إصدار Android إنتاجياً موقعاً.' -ForegroundColor Yellow
+) {
+        throw 'The APK validation manifest does not match the required METRA Android 5+ package.'
+    }
+
+    $actualHash = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash
+    if (-not $actualHash.Equals([string]$manifest.sha256, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The APK SHA-256 does not match its CI-generated validation manifest.'
     }
 
     return $resolved
