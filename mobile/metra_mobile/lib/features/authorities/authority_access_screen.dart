@@ -384,6 +384,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       );
                     }
                     return DropdownButtonFormField<String>(
+                      key: const Key('authority-membership-role'),
                       value: selected,
                       isExpanded: true,
                       decoration: const InputDecoration(
@@ -410,6 +411,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                 ),
                 const SizedBox(height: 8),
                 TextField(
+                  key: const Key('authority-membership-reason'),
                   controller: _membershipReason,
                   minLines: 2,
                   maxLines: 3,
@@ -422,6 +424,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: FilledButton.tonal(
+                    key: const Key('authority-request-membership'),
                     onPressed: _busyId == null ? _requestMembership : null,
                     child: Text(_busyId == 'request-membership'
                         ? 'جارٍ الإرسال…'
@@ -469,6 +472,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       );
                     }
                     return DropdownButtonFormField<String>(
+                      key: const Key('authority-permission-option'),
                       value: selected,
                       isExpanded: true,
                       decoration: const InputDecoration(
@@ -487,6 +491,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                 ),
                 const SizedBox(height: 8),
                 TextField(
+                  key: const Key('authority-permission-reason'),
                   controller: _permissionReason,
                   minLines: 2,
                   maxLines: 3,
@@ -499,6 +504,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: FilledButton.tonal(
+                    key: const Key('authority-request-permission'),
                     onPressed:
                         _busyId == null ? _requestPermissionGrant : null,
                     child: Text(_busyId == 'request-permission'
@@ -611,6 +617,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           isExpanded: true,
+                          key: const Key('authority-selector'),
                           value: _selectedAuthorityId,
                           hint: const Text('اختر سلطة'),
                           items: [
@@ -648,6 +655,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
             const SizedBox(height: 12),
             if (_kind.endsWith('_active'))
               TextField(
+                key: const Key('authority-revocation-reason'),
                 controller: _reason,
                 minLines: 2,
                 maxLines: 3,
@@ -658,6 +666,7 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
               )
             else
               TextField(
+                key: const Key('authority-decision-reason'),
                 controller: _reason,
                 minLines: 2,
                 maxLines: 4,
@@ -720,9 +729,20 @@ class _AuthorityAccessScreenState extends State<AuthorityAccessScreen> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
+                                if (_stringField(item, const ['role_code', 'roleCode']) != null ||
+                                    _stringField(item, const ['permission_code', 'permissionCode']) != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      _stringField(item, const ['role_code', 'roleCode']) ??
+                                          _stringField(item, const ['permission_code', 'permissionCode'])!,
+                                      style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                                    ),
+                                  ),
                                 const SizedBox(height: 8),
                                 if (_kind.endsWith('_active'))
                                   OutlinedButton.icon(
+                                    key: const Key('authority-revoke-active'),
                                     onPressed: _busyId == null
                                         ? () => _revoke(item)
                                         : null,
