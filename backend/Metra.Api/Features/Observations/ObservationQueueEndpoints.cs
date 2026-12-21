@@ -11,59 +11,6 @@ public interface IObservationQueueService
     Task<JsonElement?> GetSubmittedAsync(Guid stationId, int limit, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Reads only the submitted review queue. The service-role credential stays server-side;
-/// station-level authorization is enforced by the endpoint before this service is called.
-/// </summary>
-public sealed class SupabaseObservationQueueService(
-    IHttpClientFactory clients,
-    IConfiguration configuration) : IObservationQueueService
-{
-    private readonly string? _url = configuration["Supabase:Url"];
-    private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
-
-    public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
-        !string.IsNullOrWhiteSpace(_key);
-
-    public async Task<JsonElement?> GetSubmittedAsync(
-        Guid stationId, int limit, CancellationToken cancellationToken)
-    {
-        if (!IsConfigured || stationId == Guid.Empty || limit is < 1 or > 100)
-            return null;
-
-        var query = $"station_id=eq.{stationId:D}&status=eq.submitted&select=id,station_id,created_by,observation_type,observed_at,payload,status,submitted_at,created_at&order=observed_at.desc&limit={limit}";
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"{_url!.TrimEnd('/')}/rest/v1/metra_observations?{query}");
-        request.Headers.TryAddWithoutValidation("apikey", _key);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
-
-        try
-        {
-            using var response = await clients.CreateClient(nameof(SupabaseObservationQueueService))
-                .SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            return await response.Content.ReadFromJsonAsync<JsonElement>(
-                cancellationToken: cancellationToken);
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
-        catch (JsonException)
-        {
-            // A malformed PostgREST response must fail closed as an unavailable queue.
-            return null;
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
-}
 
 public static class ObservationQueueEndpoints
 {
