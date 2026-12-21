@@ -62,3 +62,23 @@ The complete `metra-windows-trial-package` artifact preserves the repository-rel
 ## Unified Windows desktop bundle
 
 The Client CI workflow also assembles `metra-windows-desktop-postgresql-trial-unsigned`, which contains the Flutter Desktop Release output, the self-contained .NET 10 API service payload, PostgreSQL installer/bootstrap scripts, and the complete relative SQL/runtime-role dependencies. Extract the artifact as a whole and double-click `Install-METRA-2027.cmd`. Following successful PostgreSQL and API service setup, the launcher starts `app/mobile.exe`. First-administrator provisioning is still deliberately gated and is not included in this trial bundle.
+
+
+## Phone deployment over USB
+
+The unified Windows trial package now includes Start-METRA-Deployment-Manager.cmd and the Android 5+ local-trial debug APK.
+
+1. Double-click Install-METRA-2027.cmd and approve the Windows UAC prompt. PostgreSQL and the .NET API stay on this computer.
+2. The Deployment Manager opens after the desktop app starts. Connect one Android phone by USB.
+3. On Android, enable Developer options and USB debugging, unlock the phone, and accept the ADB RSA authorization prompt.
+4. In the manager, choose اكتشاف الهاتف, then تثبيت التطبيق وربطه بالكمبيوتر.
+5. The helper checks http://127.0.0.1:5000/api/v1/health, installs the API-21-compatible debug APK and runs adb reverse tcp:5000 tcp:5000. The Android app then reaches the PC API through the phone's own loopback address.
+
+Security boundary:
+- PostgreSQL remains bound to the computer's loopback interface; it is never exposed to the LAN.
+- The .NET API remains bound to 127.0.0.1:5000; ADB reverse carries the USB connection to that loopback listener. No Windows firewall rule or public listener is created.
+- The USB package is a local Debug APK with cleartext HTTP permitted only for this loopback trial. It is not a production-signed release APK.
+- Disconnect the phone to end the USB tunnel. To remove the reverse mapping manually, run Deploy-MetraAndroidUsb.ps1 -RemoveReverse -Serial <device-serial>.
+- The current first-administrator setup remains gated. Installing and launching the app does not create an account or grant permissions.
+
+If ADB is not detected, install Android SDK Platform-Tools through Android Studio or add its platform-tools folder to the Windows PATH. The deployment manager does not silently download SDK tools or install drivers.
