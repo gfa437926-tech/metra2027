@@ -14,6 +14,44 @@ extension _MetraJsonRowValue on MetraJsonRow {
     final normalized = value.trim();
     return normalized.isEmpty ? null : normalized;
   }
+
+  String displayTitle() {
+    return stringValue('name_ar', 'nameAr') ??
+        stringValue('display_name', 'displayName') ??
+        stringValue('subject_label', 'subjectLabel') ??
+        stringValue('title_ar', 'titleAr') ??
+        stringValue('title') ??
+        stringValue('label') ??
+        stringValue('role_name', 'roleName') ??
+        stringValue('permission_name', 'permissionName') ??
+        stringValue('authority_code', 'authorityCode') ??
+        stringValue('role_code', 'roleCode') ??
+        stringValue('permission_code', 'permissionCode') ??
+        stringValue('code') ??
+        stringValue('email') ??
+        stringValue('id') ??
+        '—';
+  }
+
+  String? displaySubtitle() {
+    final title = displayTitle();
+    final candidates = [
+      stringValue('name_en', 'nameEn'),
+      stringValue('description_ar', 'descriptionAr'),
+      stringValue('description'),
+      stringValue('email'),
+      stringValue('status_label', 'statusLabel'),
+      stringValue('status'),
+      stringValue('authority_code', 'authorityCode'),
+      stringValue('role_code', 'roleCode'),
+      stringValue('permission_code', 'permissionCode'),
+      stringValue('id'),
+    ];
+    for (final value in candidates) {
+      if (value != null && value != title) return value;
+    }
+    return null;
+  }
 }
 
 /// Account and user management workspace bound to live .NET read endpoints.
