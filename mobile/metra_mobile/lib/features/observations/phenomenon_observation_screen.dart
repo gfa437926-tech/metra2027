@@ -501,7 +501,17 @@ class _PhenomenonObservationScreenState
     );
   }
 
-  Widget? _draftBanner() => ObservationDraftUi.banner(_draft);
+  Widget? _draftBanner() {
+    final savedDraftBanner = ObservationDraftUi.banner(_draft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _captureControls(),
+        if (savedDraftBanner != null) savedDraftBanner,
+      ],
+    );
+  }
 
   Future<void> _submit(Map<String, Object?> values) async {
     if (_submitting) return;
@@ -563,11 +573,7 @@ class _PhenomenonObservationScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _captureControls(),
-        Expanded(
-          child: MetraObservationForm(
+    return MetraObservationForm(
       key: ValueKey('phenomenon-form-${widget.stationId}-$_formGeneration'),
       title: 'بلاغ ظاهرة جوية',
       fields: PhenomenonFieldCatalog.fields,
@@ -590,10 +596,7 @@ class _PhenomenonObservationScreenState
       submitLabel: _submitting
           ? 'جارٍ الإرسال...'
           : 'التحقق وإرسال بلاغ الظاهرة',
-            embedded: true,
-          ),
-        ),
-      ],
+      embedded: true,
     );
   }
 }
