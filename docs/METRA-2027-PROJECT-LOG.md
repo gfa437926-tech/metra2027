@@ -77,6 +77,17 @@ These are successful validation builds, not approved signed production releases.
 - Restored focused .NET tests covering the policies and service orchestration.
 - Infrastructure adapters, endpoint registration, database persistence/migrations, malware scanner, private object-storage provider, job dispatcher and Flutter-to-API integration remain unimplemented. These restored services are not active in the running API until approved implementations are registered.
 
+## Observation archive restoration — local PostgreSQL read path (2026-12-21)
+
+- Restored the earlier station-scoped Flutter observation archive screen, details view, date-range filters, record-type filter, next-page cursor and station-switch stale-response protection.
+- Restored Flutter archive item/page wire models and API client methods, plus screen/API tests.
+- Implemented read-only .NET endpoints and a direct Npgsql reader for the existing local PostgreSQL `public.metra_observations` table.
+- The reader returns only `status='approved'` records belonging to the selected station, uses UTC half-open date ranges and stable keyset pagination, and preserves the original JSONB payload.
+- The API identifies its actual source as `metra_local_postgresql`; the displayed timestamp is the row creation time, not a legacy import time.
+- Existing station-scoped `observation.review` permission is required. Current local role seed deliberately has no observation mappings, so reads remain denied until an approved permission grant/mapping exists; no roles or grants were changed.
+- Current local schema supports only hourly, daily and phenomenon records. Legacy archive tables, climate/soil/agricultural/fieldclimate imports, and old Supabase archive RPC migrations were not restored/applied. Full legacy import archive requires a separately approved PostgreSQL data model and data import plan.
+- No schema, migration, RLS, RPC, role mapping, grant or existing observation row was changed.
+
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
