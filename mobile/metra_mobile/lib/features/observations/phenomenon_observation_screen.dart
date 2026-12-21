@@ -144,6 +144,8 @@ class _PhenomenonObservationScreenState
         time.second.toString().padLeft(2, '0');
   }
 
+  /// Captures phenomenon timing into the protected station/account draft only;
+  /// the existing .NET submit flow remains the only path that sends a record.
   Future<void> _recordCurrentUtcTime({required bool ending}) async {
     if (_submitting) return;
     final stationId = widget.stationId;
