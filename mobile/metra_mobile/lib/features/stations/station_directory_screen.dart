@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 
 class StationDirectoryScreen extends StatefulWidget {
-  const StationDirectoryScreen({super.key, required this.api, this.selectedStationId, this.onStationSelected});
+  const StationDirectoryScreen({
+    super.key,
+    required this.api,
+    this.selectedStationId,
+    this.onStationSelected,
+    this.initialShowMap = true,
+  });
   final MetraApiClient api;
   final String? selectedStationId;
   final ValueChanged<String>? onStationSelected;
+  final bool initialShowMap;
   @override
   State<StationDirectoryScreen> createState() => _StationDirectoryScreenState();
 }
 class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   String? _type;
-  bool _showMap = true;
+  late bool _showMap;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   late Future<List<StationDirectoryItem>> _stations;
@@ -19,6 +26,7 @@ class _StationDirectoryScreenState extends State<StationDirectoryScreen> {
   @override
   void initState() {
     super.initState();
+    _showMap = widget.initialShowMap;
     _load();
   }
 

@@ -9,14 +9,14 @@ import 'package:metra_mobile/features/stations/station_directory_screen.dart';
 
 const _stations = [
   {
-    'id': '123e4567-e89b-12d3-a456-426614174000',
+    'id': '11111111-1111-4111-8111-111111111111',
     'name_ar': 'محطة دمشق',
     'name_en': 'Damascus Station',
     'local_station_code': 'DAM-01',
     'wmo_station_id': '40001',
     'station_type': 'classic',
-    'operational_status': 'active',
-    'approval_status': 'approved',
+    'operational_status': 'unverified',
+    'approval_status': 'pending',
     'is_demo': false,
     'station_coordinates': [
       {
@@ -28,20 +28,35 @@ const _stations = [
     ],
   },
   {
-    'id': '223e4567-e89b-12d3-a456-426614174001',
+    'id': '22222222-2222-4222-8222-222222222222',
     'name_ar': 'محطة حلب',
     'name_en': 'Aleppo Station',
     'local_station_code': 'ALP-02',
     'wmo_station_id': '40002',
     'station_type': 'automatic',
-    'operational_status': 'active',
-    'approval_status': 'approved',
+    'operational_status': 'unverified',
+    'approval_status': 'pending',
     'is_demo': false,
     'station_coordinates': [],
   },
 ];
 
 void main() {
+  test('directory fixture decodes as two server directory rows', () async {
+    final api = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'test-token',
+      client: MockClient(
+        (_) async => http.Response(jsonEncode(_stations), 200),
+      ),
+    );
+    addTearDown(api.close);
+
+    final rows = await api.getAllStationDirectory();
+    expect(rows, hasLength(2));
+    expect(rows.map((row) => row.nameArabic), containsAll(['محطة دمشق', 'محطة حلب']));
+  });
+
   testWidgets('search filters the authorized directory by Arabic name and code',
       (tester) async {
     var requests = 0;
@@ -59,7 +74,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: StationDirectoryScreen(api: api),
+          body: StationDirectoryScreen(api: api, initialShowMap: false),
         ),
       ),
     );
@@ -96,6 +111,7 @@ void main() {
           body: StationDirectoryScreen(
             api: api,
             onStationSelected: (_) {},
+            initialShowMap: false,
           ),
         ),
       ),
@@ -128,7 +144,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: StationDirectoryScreen(api: api)),
+        home: Scaffold(body: StationDirectoryScreen(api: api, initialShowMap: false)),
       ),
     );
     await tester.pumpAndSettle();

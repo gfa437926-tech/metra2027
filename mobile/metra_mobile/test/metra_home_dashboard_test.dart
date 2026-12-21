@@ -42,8 +42,22 @@ void main() {
     expect(find.text('التقارير'), findsNWidgets(2));
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
-    expect(find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'), findsOneWidget);
-    expect(find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'), findsOneWidget);
+    await tester.ensureVisible(
+      find.textContaining('لا تعرض هذه الصفحة قيماً أرصادية أو أعداداً تقديرية'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(
+      find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('observation shortcut sends an unselected user to the station directory',

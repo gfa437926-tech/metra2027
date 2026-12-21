@@ -143,7 +143,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
-      find.textContaining('اختر محطة من دليل المحطات أولاً'),
+      find.textContaining('اختر محطة من دليل المحطات أولاً لعرض أدوات الإدارة'),
       findsOneWidget,
     );
 
