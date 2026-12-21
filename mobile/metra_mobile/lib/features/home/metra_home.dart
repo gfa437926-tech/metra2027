@@ -22,6 +22,7 @@ import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../reports/observation_reports_screen.dart';
 import '../legacy/legacy_operations_hub_screen.dart';
+import '../workspaces/scientific_workspaces_hub_screen.dart';
 import '../../core/widgets/metra_adaptive_navigation.dart';
 
 const _navy = Color(0xFF061B4A);
@@ -200,6 +201,18 @@ class _MetraHomeState extends State<MetraHome> {
               ),
             ),
             icon: const Icon(Icons.account_tree_outlined),
+          ),
+          IconButton(
+            tooltip: 'المختبرات العلمية والأرشيف',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('المختبرات العلمية والأرشيف')),
+                  body: ScientificWorkspacesHubScreen(stationId: _selectedStationId),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.science_outlined),
           ),
           IconButton(
             tooltip: 'الحساب الشخصي',
