@@ -19,15 +19,26 @@ void main() {
     final references = find.byKey(
       const Key('climatol-reference-station-ids'),
     );
-    await tester.ensureVisible(references);
+    await tester.scrollUntilVisible(
+      references,
+      220,
+      scrollable: find.byType(Scrollable).last,
+    );
+    final referenceScrollable =
+        find.ancestor(of: references, matching: find.byType(Scrollable)).first;
     await tester.enterText(references, 'not-a-uuid');
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('معرّف غير صالح'), findsOneWidget);
-    expect(
-      find.textContaining('لن تعتبر المسودة جاهزة: معرفات UUID المرجعية غير صالحة'),
-      findsOneWidget,
+    final readinessText = find.textContaining(
+      'لن تعتبر المسودة جاهزة: معرفات UUID المرجعية غير صالحة',
     );
+    await tester.scrollUntilVisible(
+      readinessText,
+      220,
+      scrollable: referenceScrollable,
+    );
+    expect(find.textContaining('معرّف غير صالح'), findsOneWidget);
+    expect(readinessText, findsOneWidget);
 
     final engineButton = tester.widget<FilledButton>(
       find.widgetWithText(
@@ -38,7 +49,11 @@ void main() {
     expect(engineButton.onPressed, isNull);
 
     final reset = find.byKey(const Key('climatol-reset-job-draft'));
-    await tester.ensureVisible(reset);
+    await tester.scrollUntilVisible(
+      reset,
+      220,
+      scrollable: referenceScrollable,
+    );
     await tester.tap(reset);
     await tester.pumpAndSettle();
 
@@ -47,6 +62,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('معرّف غير صالح'), findsNothing);
+    await tester.scrollUntilVisible(
+      references,
+      220,
+      scrollable: referenceScrollable,
+    );
     expect(
       tester.widget<TextField>(references).controller?.text,
       isEmpty,
