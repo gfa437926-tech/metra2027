@@ -376,6 +376,26 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
         ),
       );
 
+  Widget _blockedAction({
+    required String keyName,
+    required String label,
+    required IconData icon,
+    required String reason,
+  }) =>
+      Tooltip(
+        message: reason,
+        child: Semantics(
+          enabled: false,
+          hint: reason,
+          child: OutlinedButton.icon(
+            key: Key(keyName),
+            onPressed: null,
+            icon: Icon(icon),
+            label: Text(label),
+          ),
+        ),
+      );
+
   Widget _queue(BuildContext context) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -447,26 +467,35 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
           ),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.refresh),
-                label: const Text('تحديث'),
+              _blockedAction(
+                keyName: 'legacy-incident-refresh-unavailable',
+                label: 'تحديث',
+                icon: Icons.refresh,
+                reason:
+                    'غير متاح: لا يوجد عقد API معتمد لجلب قائمة البلاغات وتحديثها.',
               ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.table_view_outlined),
-                label: const Text('Excel'),
+              _blockedAction(
+                keyName: 'legacy-incident-excel-unavailable',
+                label: 'Excel',
+                icon: Icons.table_view_outlined,
+                reason:
+                    'غير متاح: لا توجد بيانات بلاغات مركزية موثقة لتصديرها إلى Excel.',
               ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('PDF'),
+              _blockedAction(
+                keyName: 'legacy-incident-pdf-unavailable',
+                label: 'PDF',
+                icon: Icons.picture_as_pdf_outlined,
+                reason:
+                    'غير متاح: لا توجد بيانات بلاغات مركزية موثقة لإنشاء PDF منها.',
               ),
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.print_outlined),
-                label: const Text('طباعة'),
+              _blockedAction(
+                keyName: 'legacy-incident-print-unavailable',
+                label: 'طباعة',
+                icon: Icons.print_outlined,
+                reason:
+                    'غير متاح: الطباعة تعتمد على تقرير مركزي غير متصل حالياً.',
               ),
             ],
           ),
@@ -553,10 +582,20 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
             enabled: false,
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.attach_file),
-            label: const Text('إرفاق صور أو ملفات داعمة'),
+          Tooltip(
+            message:
+                'غير متاح: لم تعتمد واجهة رفع ملفات أو تخزين أدلة البلاغات بشكل آمن بعد.',
+            child: Semantics(
+              enabled: false,
+              hint:
+                  'إرفاق الملفات متوقف حتى اعتماد واجهة الرفع والتخزين الآمن.',
+              child: OutlinedButton.icon(
+                key: const Key('legacy-incident-attachments-unavailable'),
+                onPressed: null,
+                icon: const Icon(Icons.attach_file),
+                label: const Text('إرفاق صور أو ملفات داعمة'),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           SwitchListTile(
@@ -565,10 +604,20 @@ class _LegacyManagerWorkspaceScreen extends StatelessWidget {
             title: const Text('بلاغ عاجل / يحتاج متابعة'),
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('حفظ التغييرات'),
+          Tooltip(
+            message:
+                'غير متاح: لا يوجد عقد خادم معتمد لإنشاء البلاغ أو تحديثه أو حفظ حالته.',
+            child: Semantics(
+              enabled: false,
+              hint:
+                  'حفظ التغييرات متوقف حتى توصيل عقد البلاغات وصلاحياته على الخادم.',
+              child: FilledButton.icon(
+                key: const Key('legacy-incident-save-unavailable'),
+                onPressed: null,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('حفظ التغييرات'),
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           _unavailableNotice(),

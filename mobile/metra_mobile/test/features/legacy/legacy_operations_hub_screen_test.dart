@@ -90,6 +90,37 @@ void main() {
     expect(find.text('إدارة البلاغ'), findsOneWidget);
     expect(find.text('متوسط زمن الحل'), findsWidgets);
     expect(find.textContaining('عقد خادم موثقاً'), findsOneWidget);
+
+    await tester.tap(find.text('قائمة البلاغات'));
+    await tester.pumpAndSettle();
+    for (final key in [
+      'legacy-incident-refresh-unavailable',
+      'legacy-incident-excel-unavailable',
+      'legacy-incident-pdf-unavailable',
+      'legacy-incident-print-unavailable',
+    ]) {
+      final button = tester.widget<OutlinedButton>(find.byKey(Key(key)));
+      expect(button.onPressed, isNull);
+    }
+    expect(
+      find.byTooltip(
+        'غير متاح: لا توجد بيانات بلاغات مركزية موثقة لتصديرها إلى Excel.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('إدارة البلاغ'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip(
+        'غير متاح: لم تعتمد واجهة رفع ملفات أو تخزين أدلة البلاغات بشكل آمن بعد.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('legacy-incident-save-unavailable')),
+      findsOneWidget,
+    );
   });
   testWidgets('opens a legacy catalogue form for the selected station',
       (tester) async {
