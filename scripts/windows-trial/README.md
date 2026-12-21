@@ -10,7 +10,7 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - The Windows trial artifact preserves the repository-relative `scripts/windows-trial/`, `database/local/`, `database/seeds/`, and `scripts/local-postgres/` layout. Extract the full artifact without moving individual scripts; the initializer resolves SQL and the reviewed runtime-role grant script from the common package root.
 - If API registration or its health checks fail, the script best-effort removes only the API service and payload created by that attempt, and restores the original vault/directory ACLs. It never removes or changes the PostgreSQL service, database, data directory, or DPAPI vault.
 - Requires 64-bit Windows and administrator approval (UAC).
-- Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
+- Refuses only collisions with METRA-reserved services, install/data paths, the METRA service account, or the occupied trial port. Unrelated PostgreSQL installations are detected and left untouched while METRA uses its own service, data directory, service account, and loopback port.
 - Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.
 - Pins the reviewed installer SHA-256 to 23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC and requires the live EDB checksum endpoint to match that pin.
 - Verifies the downloaded file against the EDB SHA-256 value and requires a valid Authenticode signature whose signer is EnterpriseDB Corporation.
