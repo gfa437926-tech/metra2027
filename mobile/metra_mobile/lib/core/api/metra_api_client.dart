@@ -25,6 +25,82 @@ class MetraObservationValidation {
   final List<MetraValidationIssue> issues;
 }
 
+/// Immutable projection returned by the existing station audit read endpoint.
+class StationAuditEvent {
+  const StationAuditEvent({
+    required this.id,
+    required this.entityType,
+    required this.entityId,
+    required this.action,
+    required this.occurredAt,
+    this.actorId,
+    this.reason,
+    this.targetUserId,
+    this.roleCode,
+    this.previousStatus,
+    this.resultingStatus,
+    this.validFrom,
+    this.validTo,
+  });
+
+  final int id;
+  final String entityType;
+  final String entityId;
+  final String action;
+  final String? actorId;
+  final String? reason;
+  final DateTime occurredAt;
+  final String? targetUserId;
+  final String? roleCode;
+  final String? previousStatus;
+  final String? resultingStatus;
+  final String? validFrom;
+  final String? validTo;
+
+  factory StationAuditEvent.fromJson(Map<String, dynamic> json) {
+    String requiredText(String key) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw const FormatException('invalid_station_audit_event');
+      }
+      return value;
+    }
+
+    String? optionalText(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! String) {
+        throw const FormatException('invalid_station_audit_event');
+      }
+      final normalized = value.trim();
+      return normalized.isEmpty ? null : normalized;
+    }
+
+    final rawId = json['id'];
+    final id = rawId is int ? rawId : rawId is num ? rawId.toInt() : null;
+    final occurredAt = DateTime.tryParse('${json['occurred_at'] ?? ''}');
+    if (id == null || id < 1 || occurredAt == null) {
+      throw const FormatException('invalid_station_audit_event');
+    }
+
+    return StationAuditEvent(
+      id: id,
+      entityType: requiredText('entity_type'),
+      entityId: requiredText('entity_id'),
+      action: requiredText('action'),
+      actorId: optionalText('actor_id'),
+      reason: optionalText('reason'),
+      occurredAt: occurredAt.toUtc(),
+      targetUserId: optionalText('target_user_id'),
+      roleCode: optionalText('role_code'),
+      previousStatus: optionalText('previous_status'),
+      resultingStatus: optionalText('resulting_status'),
+      validFrom: optionalText('valid_from'),
+      validTo: optionalText('valid_to'),
+    );
+  }
+}
+
 class ObservationQueueItem {
   const ObservationQueueItem({required this.id, required this.stationId,
     required this.observationType, required this.observedAt,
@@ -428,15 +504,18 @@ class MetraApiClient {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getStationAuditLog(
+  Future<List<StationAuditEvent>> getStationAuditLog(
     String stationId, {int limit = 100}
-  ) {
+  ) async {
     _requireUuid(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 250) throw const MetraApiException(400, 'invalid_limit');
-    return _getJsonRecords(
+    final rows = await _getJsonRecords(
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/audit-log?limit=$limit',
       'invalid_station_audit_log',
     );
+    return rows
+        .map(StationAuditEvent.fromJson)
+        .toList(growable: false);
   }
 
   Future<List<Map<String, dynamic>>> getStationAssignableRoles(String stationId) {
