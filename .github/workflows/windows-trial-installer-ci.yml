@@ -105,6 +105,10 @@ jobs:
               $androidDeployment -notmatch 'administrator_setup_required' -or
               $androidDeployment -notmatch 'canCreateAdministrator' -or
               $androidDeployment -notmatch "'install',\s*'-r'" -or
+              $androidDeployment -notmatch 'manifest.json' -or
+              $androidDeployment -notmatch 'Get-FileHash' -or
+              $androidDeployment -notmatch 'minSdk' -or
+              $androidDeployment -notmatch 'sha256' -or
               $androidDeployment -notmatch 'org\.metra2027\.mobile' -or
               $androidDeployment -match 'New-NetFirewallRule|0\.0\.0\.0:5000') {
             throw "Android USB deployment must use ADB reverse to the PC loopback API and must not open a LAN/API firewall listener."
@@ -116,7 +120,11 @@ jobs:
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
-              $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk') {
+              $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk' -or
+              $clientWorkflow -notmatch 'schemaVersion = 1' -or
+              $clientWorkflow -notmatch "applicationId = ''org\.metra2027\.mobile''" -or
+              $clientWorkflow -notmatch 'minSdk = 21' -or
+              $clientWorkflow -notmatch 'Get-FileHash -LiteralPath \$packagedApk') {
             throw "The unified Windows bundle must depend on the Android 5 build and include its local-trial APK."
           }
           if ($launcher -notmatch 'Start-Process' -or
