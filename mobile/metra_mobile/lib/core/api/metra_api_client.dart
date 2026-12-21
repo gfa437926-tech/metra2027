@@ -654,6 +654,91 @@ class MetraApiClient {
     );
   }
 
+  Future<void> requestAuthorityMembership({
+    required String authorityId,
+    required String roleCode,
+    required String reason,
+    String? userId,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    final role = roleCode.trim();
+    if (role.isEmpty || role.length > 128 ||
+        role.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_authority_role');
+    }
+    if (userId != null) _requireUuid(userId, 'invalid_user_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/memberships',
+      body: {
+        'userId': userId,
+        'roleCode': role,
+        'reason': normalizedReason,
+      },
+    );
+  }
+
+  Future<void> requestAuthorityPermissionGrant({
+    required String authorityId,
+    required String permissionCode,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    final code = permissionCode.trim();
+    if (code.isEmpty || code.length > 128 ||
+        code.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'invalid_authority_permission');
+    }
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-grants',
+      body: {
+        'permissionCode': code,
+        'reason': normalizedReason,
+      },
+    );
+  }
+
+  Future<void> revokeAuthorityMembership({
+    required String authorityId,
+    required String membershipId,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(membershipId, 'invalid_membership_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/memberships/${Uri.encodeComponent(membershipId)}/revocation',
+      body: {'reason': normalizedReason},
+    );
+  }
+
+  Future<void> revokeAuthorityPermissionGrant({
+    required String authorityId,
+    required String grantId,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(grantId, 'invalid_grant_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-grants/${Uri.encodeComponent(grantId)}/revocation',
+      body: {'reason': normalizedReason},
+    );
+  }
+
+  String _normalizeAuthorityReason(String reason) {
+    final normalized = reason.trim();
+    if (normalized.length < 5 || normalized.length > 2000 ||
+        normalized.contains(RegExp(r'[\\x00-\\x1F\\x7F]'))) {
+      throw const MetraApiException(400, 'authority_reason_required');
+    }
+    return normalized;
+  }
   Future<void> decideAuthorityMembership({
     required String authorityId,
     required String membershipId,
