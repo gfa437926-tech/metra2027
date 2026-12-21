@@ -361,6 +361,7 @@ jobs:
 
   windows-desktop:
     name: Flutter Windows desktop build (unsigned validation)
+    needs: android-api21
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -415,7 +416,13 @@ jobs:
           -p:DebugType=None
           -p:DebugSymbols=false
           --output scripts/windows-trial/payload/api
-      - name: Stage a unified Windows desktop, .NET API, and PostgreSQL trial bundle
+      - name: Download Android 5+ local-trial APK for USB deployment
+        uses: actions/download-artifact@v4
+        with:
+          name: metra-android-api21-android-5-plus
+          path: ${{ runner.temp }}/METRA-Android-5
+
+      - name: Stage a unified Windows desktop, .NET API, PostgreSQL, and Android USB deployment bundle
         shell: pwsh
         working-directory: ${{ github.workspace }}
         run: |
@@ -424,11 +431,15 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial'
           $flutterRelease = Join-Path $workspace 'mobile\metra_mobile\build\windows\x64\runner\Release'
           $apiExecutable = Join-Path $workspace 'scripts\windows-trial\payload\api\Metra.Api.exe'
+          $androidDebugApk = Join-Path $env:RUNNER_TEMP 'METRA-Android-5\build\app\outputs\flutter-apk\app-debug.apk'
           if (-not (Test-Path -LiteralPath $flutterRelease -PathType Container)) {
             throw 'Flutter Windows Release output is missing.'
           }
           if (-not (Test-Path -LiteralPath $apiExecutable -PathType Leaf)) {
             throw 'The self-contained .NET API executable is missing.'
+          }
+          if (-not (Test-Path -LiteralPath $androidDebugApk -PathType Leaf)) {
+            throw "The Android 5+ local-trial APK is missing: $androidDebugApk"
           }
           $appExecutables = @(Get-ChildItem -LiteralPath $flutterRelease -Filter '*.exe' -File)
           if ($appExecutables.Count -ne 1) {
@@ -437,12 +448,16 @@ jobs:
 
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           New-Item -ItemType Directory -Path (Join-Path $stage 'app') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $stage 'android') -Force | Out-Null
           Copy-Item -Path (Join-Path $flutterRelease '*') -Destination (Join-Path $stage 'app') -Recurse -Force
+          Copy-Item -LiteralPath $androidDebugApk -Destination (Join-Path $stage 'android\METRA-Android-API21-Local-Debug.apk')
           Copy-Item -LiteralPath 'Install-METRA-2027.cmd' -Destination $stage
           Copy-Item -LiteralPath 'Launch-METRA-Installer.ps1' -Destination $stage
+          Copy-Item -LiteralPath 'Install-METRA-on-Android.cmd' -Destination $stage
           New-Item -ItemType Directory -Path (Join-Path $stage 'scripts') -Force | Out-Null
           New-Item -ItemType Directory -Path (Join-Path $stage 'database') -Force | Out-Null
           Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
+          Copy-Item -LiteralPath 'scripts\windows-trial\Install-MetraAndroidPhone.ps1' -Destination (Join-Path $stage 'scripts\windows-trial')
           Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
           New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
           Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
@@ -455,13 +470,14 @@ jobs:
             '1. Extract this entire package into a new folder.',
             '2. Double-click Install-METRA-2027.cmd.',
             '3. Approve the Windows administrator prompt.',
-            '4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,',
-            '   and starts the Flutter desktop application after successful setup.',
+            '4. The installer provisions isolated PostgreSQL and the .NET API service, then starts the desktop app.',
+            '5. Connect an Android 5+ phone with USB debugging enabled and authorized.',
+            '6. Double-click Install-METRA-on-Android.cmd to install the bundled API 21 local-trial APK.',
+            '   The phone connects to the PC API through an ADB USB reverse tunnel; PostgreSQL stays on the PC.',
             '',
-            'Keep the app, scripts, and database folders together. Do not move individual files.',
-            'The first METRA administrator is not provisioned by this trial package. The sign-in',
-            'screen remains locked until an approved administrator identity and authority are set up.',
-            'This package is unsigned and intended for controlled trial testing, not production release.'
+            'Keep app, android, scripts, and database folders together. Do not move individual files.',
+            'The first METRA administrator is not yet provisioned; operational sign-in remains gated.',
+            'Unsigned trial package only; not a production release.'
           ) -join [Environment]::NewLine
           [IO.File]::WriteAllText((Join-Path $stage 'README-INSTALL.txt'), $readme, [Text.UTF8Encoding]::new($false))
 
@@ -473,6 +489,9 @@ jobs:
             'database\seeds\001_role_catalogue.sql',
             'scripts\local-postgres\setup-runtime-role.ps1',
             'Install-METRA-2027.cmd',
+            'Install-METRA-on-Android.cmd',
+            'android\METRA-Android-API21-Local-Debug.apk',
+            'scripts\windows-trial\Install-MetraAndroidPhone.ps1',
             'Launch-METRA-Installer.ps1'
           )
           foreach ($relative in $required) {

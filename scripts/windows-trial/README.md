@@ -49,6 +49,24 @@ The current CI artifact is a combined unsigned Windows desktop/PostgreSQL/API tr
 - Uninstalling METRA must not delete the PostgreSQL data directory or encrypted secrets automatically.
 - The API vault reader and service-registration script passed the clean Windows CI end-to-end job on run `50657518188` against head `e11ffe4`. This proves the workflow on the disposable CI runner; acceptance on supported customer hardware remains separate. The bootstrap GUID remains intentionally unset until the approved first-administrator workflow creates a real active, authority-scoped account.
 
+## Android phone installation over USB
+
+The unified Windows desktop/PostgreSQL trial bundle also includes an Android 5/API 21-compatible local-trial debug APK and a Windows Forms deployment utility.
+
+After the PC PostgreSQL/API setup completes:
+
+1. Connect the phone by USB, enable USB debugging, unlock it, and accept the computer authorization prompt.
+2. Double-click `Install-METRA-on-Android.cmd`.
+3. Select the detected USB phone and choose **Install and connect**.
+4. The utility validates that the PC API health endpoint is responding, checks the APK package ID and Android API 21 minimum, installs the APK, creates the ADB reverse tunnel for `127.0.0.1:5000`, and launches METRA.
+5. Use **Remove USB tunnel** to remove the reverse mapping.
+
+Android SDK Platform-Tools (`adb.exe`) and Build-Tools (`aapt.exe`) must be installed on the PC and discoverable from the standard SDK environment variables/local SDK path or PATH. The phone must authorize USB debugging. No Wi-Fi access or PostgreSQL network exposure is required.
+
+This is an unsigned CI local-trial APK and not a production-signed release. The phone communicates only with the PC .NET API; PostgreSQL remains local to the PC. First-administrator provisioning is still not implemented, so successful app installation and API health do not yet unlock operational sign-in.
+
+See `docs/deployment/ANDROID-USB-WINDOWS-DEPLOYMENT.md` for the full USB deployment boundary and acceptance criteria.
+
 ## Version and integrity source
 
 EDB lists PostgreSQL 17.12 as a current Windows x64 installer version. Its documented installer supports unattended mode and option files; the installer arguments contain only the option-file path, not the generated passwords. The bootstrap downloads the matching .sha256 file at runtime and independently checks the Authenticode publisher before execution.
