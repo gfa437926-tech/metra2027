@@ -254,9 +254,7 @@ class _ObservationArchiveScreenState extends State<ObservationArchiveScreen> {
                         leading: const CircleAvatar(child: Icon(Icons.history)),
                         title: Text(_types[item.observationType] ?? item.observationType),
                         subtitle: Text(
-                          item.observedAtUtc == null
-                              ? 'وقت الرصد غير متوفر'
-                              : 'وقت الرصد: ${_formatUtc(item.observedAtUtc!)} UTC',
+                          'وقت الرصد: ${_formatUtc(item.observedAtUtc)} UTC',
                         ),
                         trailing: const Icon(Icons.chevron_left),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -400,7 +398,7 @@ class _ObservationArchiveDetailScreenState extends State<ObservationArchiveDetai
                 _detail('النظام المصدر', _item!.sourceSystem),
                 _detail('الجدول المصدر', _item!.sourceTable),
                 _detail('معرّف السجل المصدر', _item!.sourceRecordId),
-                _detail('وقت الرصد UTC', _item!.observedAtUtc?.toUtc().toIso8601String() ?? 'غير متوفر'),
+                _detail('وقت الرصد UTC', _item!.observedAtUtc.toUtc().toIso8601String()),
                 _detail('وقت تسجيل السجل UTC', _item!.createdAtUtc.toUtc().toIso8601String()),
                 const SizedBox(height: 12),
                 const Text('محتوى الرصد الأصلي', style: TextStyle(fontWeight: FontWeight.bold)),
