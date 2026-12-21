@@ -17,7 +17,7 @@ It reads only rows already present in `public.metra_observations` with `status =
 - `GET /api/v1/stations/{stationId}/observation-archive/{observationId}`
   - Returns a single approved observation belonging to the selected station.
 
-Both routes require the existing station-scoped `observation.review` permission before the archive reader executes. The permission function remains the authority; the endpoint does not infer access from station membership or role labels.
+Both routes require the existing station-scoped `observation.review` permission before the archive reader executes. The authenticated subject is read from the verified JWT, never from request data. The same permission predicate is repeated inside the PostgreSQL data SELECT, so the station/permission predicate and row retrieval share one statement snapshot; the reader remains fail-closed if authorization is missing or revoked before that query.
 
 ## Data provenance
 
