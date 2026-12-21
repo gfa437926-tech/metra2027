@@ -130,7 +130,179 @@ class _PhenomenonObservationScreenState
     ObservationDraftUi.showDiscardedSnack(context);
   }
 
-  Widget? _draftBanner() => ObservationDraftUi.banner(_draft);
+  static String _utcDate(DateTime value) {
+    final date = value.toUtc();
+    return date.year.toString().padLeft(4, '0') + '-' +
+        date.month.toString().padLeft(2, '0') + '-' +
+        date.day.toString().padLeft(2, '0');
+  }
+
+  static String _utcTime(DateTime value) {
+    final time = value.toUtc();
+    return time.hour.toString().padLeft(2, '0') + ':' +
+        time.minute.toString().padLeft(2, '0') + ':' +
+        time.second.toString().padLeft(2, '0');
+  }
+
+  Future<void> _recordCurrentUtcTime({required bool ending}) async {
+    if (_submitting) return;
+    final stationId = widget.stationId;
+    final drafts = ObservationDraftStore.instance;
+    final accountKey = drafts.activeAccountKey;
+    await drafts.ensureLoaded();
+    if (!mounted || stationId != widget.stationId ||
+        accountKey != drafts.activeAccountKey) return;
+    final existing = drafts.get(stationId, _formType);
+    final values = <String, Object?>{...?existing?.values};
+    final now = DateTime.now().toUtc();
+    final today = _utcDate(now);
+    final clock = _utcTime(now);
+    if (!ending) {
+      final start = values['startTime']?.toString().trim() ?? '';
+      if (start.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('وقت البداية مسجل بالفعل. سجّل النهاية أو تجاهل المسودة قبل بلاغ جديد.'),
+        ));
+        return;
+      }
+      values['phenomenonDate'] = today;
+      values['startTime'] = clock;
+      values.remove('endTime');
+    } else {
+      final start = values['startTime']?.toString().trim() ?? '';
+      final startDate = values['phenomenonDate']?.toString().trim() ?? '';
+      if (start.isEmpty || startDate.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('سجّل وقت البداية أولاً.'),
+        ));
+        return;
+      }
+      if (startDate != today) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('لا يمثل عقد API الحالي تاريخ نهاية بعد عبور منتصف الليل؛ لم يُحفظ وقت النهاية.'),
+        ));
+        return;
+      }
+      final normalizedStart = start.length == 5 ? start + ':00' : start;
+      final startAt = DateTime.tryParse(startDate + 'T' + normalizedStart + 'Z');
+      if (startAt == null || !now.isAfter(startAt)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('يجب أن يأتي وقت النهاية بعد وقت البداية بتوقيت UTC.'),
+        ));
+        return;
+      }
+      values['endTime'] = clock;
+    }
+    drafts.save(stationId: stationId, formType: _formType, values: values);
+    await drafts.flush();
+    if (!mounted || stationId != widget.stationId ||
+        accountKey != drafts.activeAccountKey) return;
+    setState(() {
+      _draft = drafts.get(stationId, _formType);
+      _fieldErrors = const {};
+      _formGeneration++;
+    });
+    final message = drafts.isPersistenceHealthy
+        ? (ending
+            ? 'حُفظ وقت النهاية في المسودة المحلية الآمنة. لم يُرسل البلاغ بعد.'
+            : 'حُفظ وقت البداية في المسودة المحلية الآمنة. أكمل البيانات ثم سجّل النهاية وأرسل البلاغ.')
+        : 'لم يتم تأكيد حفظ المسودة في التخزين المحلي الآمن.';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _captureControls() {
+    final values = _draft?.values ?? const <String, Object?>{};
+    final start = values['startTime']?.toString();
+    final end = values['endTime']?.toString();
+    final hasStart = start != null && start.trim().isNotEmpty;
+    final hasEnd = end != null && end.trim().isNotEmpty;
+    final stateText = !hasStart
+        ? 'لم يتم التقاط وقت البداية بعد.'
+        : hasEnd
+            ? 'المسودة تحتوي على البداية والنهاية بتوقيت UTC.'
+            : 'وقت البداية مسجل محلياً؛ لم يُرسل البلاغ بعد.';
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('التقاط بداية ونهاية الظاهرة',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(stateText),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('phenomenon-record-start'),
+                  onPressed: _submitting || hasStart
+                      ? null
+                      : () => _recordCurrentUtcTime(ending: false),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('تسجيل البداية الآن UTC'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('phenomenon-record-end'),
+                  onPressed: _submitting || !hasStart || hasEnd
+                      ? null
+                      : () => _recordCurrentUtcTime(ending: true),
+                  icon: const Icon(Icons.stop),
+                  label: const Text('تسجيل النهاية الآن UTC'),
+                ),
+                TextButton.icon(
+                  key: const Key('phenomenon-open-archive'),
+                  onPressed: () {
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('سجل الظواهر الجوية المعتمدة')),
+                        body: ObservationArchiveScreen(
+                          api: widget.api,
+                          stationId: widget.stationId,
+                          initialObservationType: 'phenomenon',
+                        ),
+                      ),
+                    ));
+                  },
+                  icon: const Icon(Icons.history),
+                  label: const Text('سجل الظواهر المعتمدة'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'أوقات البداية والنهاية تحفظ كمسودة محلية حتى ترسل البلاغ عبر واجهة .NET. لا توجد حالياً عملية إيقاف مؤقت أو تعديل سجل بعد إرساله؛ المسودة ليست سجلاً مركزياً معتمداً.',
+              style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.35),
+            ),
+            if (hasStart && !hasEnd)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'تنبيه: واجهة API الحالية لا توفر إغلاق سجل الظاهرة بعد إرساله دون وقت نهاية.',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF9A6700), height: 1.35),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget? _draftBanner() {
+    final saved = ObservationDraftUi.banner(_draft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _captureControls(),
+        if (saved != null) saved,
+      ],
+    );
+  }
 
   Future<void> _submit(Map<String, Object?> values) async {
     if (_submitting) return;
