@@ -1,6 +1,7 @@
 # METRA 2027 — Project Log
 
 Last updated: 2026-12-21
+Latest verified source checkpoint: `14b277499593adb7e1b0ff807a86ee6ff338d65d`
 Repository: `gfa437926-tech/metra2027`
 Flutter application: `mobile/metra_mobile/`
 Working branch: `feature/android-first-run-trial-database-2026-12-20`
@@ -30,22 +31,20 @@ Review PR: [#94](https://github.com/gfa437926-tech/metra2027/pull/94) — Draft;
 
 - Flutter `pubspec.yaml` and committed `pubspec.lock` are free of Supabase dependencies.
 - The committed lockfile is 19,582 bytes. Standard Flutter CI paths use `flutter pub get --enforce-lockfile`; Android API 21 compatibility uses a separate pinned Flutter 3.32.8 dependency graph.
-- The current PR head at the time of this log update is `43304269dc4b173a9533331047e2b9c68d8b5f79`; this documentation update is not a source-code change.
+- The source changes through `14b277499593adb7e1b0ff807a86ee6ff338d65d` have passed the complete current validation matrix below. This documentation update does not change application code.
 
-### Verified CI results
+### Verified CI results on the current source checkpoint
 
-- .NET Backend build/tests passed on commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453`: [run 50794101188](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101188).
-- Local PostgreSQL schema smoke passed on the same commit: [run 50794101223](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101223).
-- Clean Windows PostgreSQL install/API-service E2E passed on commit `72ae45fd98ec582be05f57d3a62be96cae298e28`: [run 50793644824](https://github.com/gfa437926-tech/metra2027/actions/runs/50793644824).
-- On older source heads, Android API 21, Windows desktop, Web/modern Android, iOS unsigned, and ARM64 API builds had successful job results. These are validation builds, not approved signed releases.
+- Client CI completed all six jobs successfully on commit `14b277499593adb7e1b0ff807a86ee6ff338d65d`: [run 50801362678](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362678).
+- Flutter analyze and all **401 Flutter tests** passed.
+- Windows Desktop build, Web smoke bundle, modern Android API 24+ Release/Debug builds, and unsigned iOS validation build passed.
+- Android 5.0/API 21 Release and Debug builds passed; the secure-storage round trip, minSdk/legacy ABI checks, and Android 5.0 API 21 emulator install/launch passed.
+- .NET ARM64 API publish and loopback health probe passed.
+- .NET Backend build/tests passed: [run 50801362705](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362705).
+- Local PostgreSQL schema smoke passed: [run 50801362685](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362685).
+- Windows clean-install E2E passed: [run 50801362692](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362692). It installed isolated PostgreSQL 17.12, initialized the fresh METRA database and restricted API role, registered the API Windows service, verified health/setup state, and preserved unrelated PostgreSQL services.
 
-### Current CI not yet verified
-
-- Client CI for commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453` was cancelled when the branch advanced.
-- Client CI for the current source checkpoint is queued: [run 50794960991](https://github.com/gfa437926-tech/metra2027/actions/runs/50794960991).
-- The newest Windows E2E is also queued/pending: [run 50794961292](https://github.com/gfa437926-tech/metra2027/actions/runs/50794961292).
-- Do not mark the latest UI tests or platform matrix passed until the corresponding jobs complete.
-
+These are successful validation builds, not approved signed production releases. Android CI signing is disposable; iOS and Windows outputs are unsigned, and Web output is a smoke bundle rather than a deployed site.
 ## Remaining release blockers
 
 - First administrator provisioning is not implemented. Local setup reports `administrator_setup_required` and `canCreateAdministrator=false`; no implicit global administrator may be created.

@@ -4,15 +4,19 @@ This document covers only the Flutter application in `mobile/metra_mobile/`. Ang
 
 ## Current status — 2026-12-21
 
-The current source branch is `feature/android-first-run-trial-database-2026-12-20`, reviewed through PR #94 (still Draft; not merged). The latest UI-source checkpoint before this documentation-only update is commit `43304269dc4b173a9533331047e2b9c68d8b5f79`.
+The current source branch is `feature/android-first-run-trial-database-2026-12-20`, reviewed through PR #94 (still Draft; not merged). The latest fully verified source checkpoint is commit `14b277499593adb7e1b0ff807a86ee6ff338d65d`.
 
-Recent verified results:
+Recent verified results on source commit `14b277499593adb7e1b0ff807a86ee6ff338d65d`:
 - Flutter `pubspec.yaml` and committed `pubspec.lock` contain no Supabase dependency; the lockfile is 19,582 bytes and the standard Flutter CI paths use `flutter pub get --enforce-lockfile`. Android API 21 remains on its separately pinned Flutter 3.32.8 compatibility graph.
-- .NET Backend build/tests passed on commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453` (run [50794101188](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101188)).
-- Local PostgreSQL schema smoke passed on that same commit (run [50794101223](https://github.com/gfa437926-tech/metra2027/actions/runs/50794101223)).
-- Windows clean-install E2E passed on commit `72ae45fd98ec582be05f57d3a62be96cae298e28` (run [50793644824](https://github.com/gfa437926-tech/metra2027/actions/runs/50793644824)); the latest Windows E2E attempt on the newer head is still being validated.
-- Client CI on the most recent source head has not yet completed. The run for commit `11282373d7a7aee3be54c16f6877c9b2c4f1d453` was cancelled when the branch advanced, and the current source head's Client CI is queued ([run 50794960991](https://github.com/gfa437926-tech/metra2027/actions/runs/50794960991)). Do not report the latest Flutter test/platform matrix as passed until that run completes.
+- Flutter analyze and all **401 Flutter tests** passed; Client CI completed all six jobs successfully ([run 50801362678](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362678)).
+- Windows Desktop build, Web smoke bundle, modern Android API 24+ Release/Debug builds, and iOS unsigned validation build passed in that Client CI run.
+- Android 5.0/API 21 Release and Debug builds passed; secure-storage round-trip, minSdk/legacy ABI checks, and install/launch on the Android 5.0/API 21 x86_64 emulator all passed.
+- Self-contained .NET ARM64 API publish and loopback health probe passed.
+- .NET Backend build/tests passed ([run 50801362705](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362705)).
+- Local PostgreSQL schema smoke passed ([run 50801362685](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362685)).
+- Windows clean-install E2E passed ([run 50801362692](https://github.com/gfa437926-tech/metra2027/actions/runs/50801362692)): isolated PostgreSQL 17.12, fresh METRA database and restricted API role, API Windows service registration, health/setup verification, and preservation of unrelated PostgreSQL services were tested.
 
+No GitHub Release is published. CI artefacts are validation-only and do not carry owner-approved production signing identities or complete first-administrator/remote-hosting workflows.
 UI work recorded on the current branch includes Arabic catalogue labels and units on local-record details; blocking required attachment fields until a secure upload API exists; preservation of dependent field order; account UUID fallback in account/settings surfaces; clearer disabled report export actions; authorized-directory-only station search; CLIMATOL UUID/reference validation and draft reset; and accessible explanations for disabled legacy incident actions.
 
 This is a development/review checkpoint, not a production release. No GitHub Release is published.
@@ -91,7 +95,7 @@ PostgreSQL-only production builds are not yet releasable: the remote .NET token/
 - Authenticated API calls have bounded token/send/read waits and do not follow redirects.
 - API origin configuration is validated before the authenticated application is opened; the Flutter client has no Supabase initialization path and fails closed when remote PostgreSQL authentication is selected but unavailable.
 - Backend observation validators and submission domain validation have corresponding .NET tests.
-- Current PR #94 verification (head `e11ffe4b0823bd83d8d09f7dc8ff1a2de405d0a7`): PostgreSQL local schema/smoke passed ([run `50657518131`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518131)); .NET backend build/tests passed ([run `50657518123`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518123)); Windows PostgreSQL bootstrap, API service publish, and clean Windows installation E2E passed ([run `50657518188`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518188)); and every Client CI job passed ([run `50657518105`](https://github.com/gfa437926-tech/metra2027/actions/runs/50657518105)). Client CI includes Flutter analyze/tests, Windows desktop build, unsigned iOS validation, Web and modern Android builds, and the Android 5/API 21 lane. The API 21 lane built the Release APK, passed encrypted secure-storage round-trip and manifest/ABI checks, and installed/launched the app on an Android 5.0/API 21 x86_64 emulator. The clean Windows install verified PostgreSQL 17.12, fresh `metra_local`, restricted API role, API Windows service and health endpoint, while preserving an unrelated existing PostgreSQL service. Setup correctly remains fail-closed with `administrator_setup_required` and `canCreateAdministrator=false`. These CI results do not establish customer-hardware acceptance, signed production installers, or complete product functionality.
+- Current PR #94 verification on head `14b277499593adb7e1b0ff807a86ee6ff338d65d`: Backend build/tests, PostgreSQL schema smoke, clean Windows PostgreSQL/API E2E, and all six Client CI jobs passed (runs `50801362705`, `50801362685`, `50801362692`, and `50801362678`).
 
 ## Additional hardening in the current PR
 
@@ -100,7 +104,7 @@ PostgreSQL-only production builds are not yet releasable: the remote .NET token/
 - Named privileged Supabase HTTP clients disable automatic redirects so service-role credentials are not forwarded to a redirect destination.
 - The draft sanitizer preserves legitimate meteorological names such as `refreshRate` while rejecting decorated credential names such as `refreshToken` and `access_token_expires_at`.
 - Android CI hardening adds the release INTERNET permission, disables app backup for Keystore-bound values, and disables cleartext traffic; a standard-library XML test checks the generated manifest.
-- Client CI uses Flutter 3.47.9 for current-platform analysis/builds and Flutter 3.32.8 in the separate Android API 21 compatibility job; widget tests run serially with bounded test/process timeouts. On head `e11ffe4`, all Client CI jobs passed, including API 21 emulator install/launch. CI still generates temporary Android/iOS/Windows runners; generated native source is uploaded for review but has not been committed into the canonical app. Android CI signing is not an approved production signing identity, and the iOS application is unsigned.
+- Client CI uses Flutter 3.47.9 for current-platform analysis/builds and Flutter 3.32.8 in the separate Android API 21 compatibility job; widget tests run serially with bounded test/process timeouts. On head `14b2774`, all six Client CI jobs passed, including API 21 emulator install/launch. CI still generates temporary Android/iOS/Windows runners; generated native source is uploaded for review but has not been committed into the canonical app. Android CI signing is not an approved production signing identity, and the iOS application is unsigned.
 - CI enforces the bundled runtime dependency policy and verifies the Web renderer assets are packaged locally.
 
 ## Runtime code-loading guard
@@ -120,7 +124,7 @@ The following are confirmed from the current source tree and must be closed befo
 - **CLIMATOL does not execute homogenization.** The current Flutter workspace only prepares a local job draft and a QC checklist. The R worker/engine, approved job transport contract, execution, result files, and versioned output archive are absent.
 - **Recorder charts, image upload/matching, and AI analysis are not implemented.** RECORDER_CHART_AI_FOUNDATION.md is architecture preparation only. It does not add image picking/upload, protected evidence storage, chart digitization, AI models, or matching APIs.
 - **Native platform sources are not committed.** Current CI generates Android, iOS, and Windows runners in temporary workspaces. A clean checkout does not yet contain all native runner projects required for reproducible release builds.
-- **Current CI artifacts are not production releases.** Backend and PostgreSQL schema checks passed on the recent head; the latest Client CI remains queued/incomplete and the latest Windows E2E is still being revalidated. CI mobile/desktop bundles still use validation-only signing, iOS is unsigned, and Web is a smoke bundle rather than a deployed production site.
+- **Current CI artifacts are not production releases.** The latest Client CI, Backend, PostgreSQL schema, and Windows clean-install E2E all passed on commit `14b2774`. CI Android packages use disposable CI-only signing, iOS is unsigned, Windows desktop is unsigned, and Web is a smoke bundle rather than a deployed production site.
 - **Windows installer is not yet a signed final GUI installer.** The clean-machine E2E now installs PostgreSQL, initializes the new METRA database, registers and starts the API service, checks its health and first-run state, and verifies unrelated PostgreSQL services remain unchanged. A signed graphical installer, first-administrator provisioning, and final Flutter desktop packaging remain incomplete.
 - **Production signing and delivery remain unavailable.** The iOS job is an unsigned validation build and does not produce a device-installable signed IPA. Windows desktop bundle is unsigned. Android Release CI artifacts use disposable CI-only signing and are not signed with the owner's approved production key. Flutter Web CI output is a smoke artifact, not proof that Flutter Web is the deployed production site. Physical Android 5.0/5.1 ARMv7 device acceptance remains outstanding even though the earlier API 21 x86_64 emulator test passed.
 
@@ -131,8 +135,8 @@ These are blockers rather than claims about future work. No schema, migration, R
 The following are release blockers, not assumed completed:
 
 1. Review and commit the generated Android/iOS runner projects, then verify reproducible builds from a clean checkout.
-2. Produce and verify a production-signed Android APK/AAB and iOS archive/IPA with approved signing identities and provisioning profiles.
-3. Implement a remote HTTPS PostgreSQL authentication/session provider, remove the Supabase Flutter runtime dependency and legacy hosted provider wiring from the final build, then verify multi-user registration, sign-in, recovery, and account lifecycle.
+2. Produce and verify a production-signed Android APK/AAB and iOS archive/IPA with owner-approved signing identities and provisioning profiles.
+3. Implement a remote HTTPS PostgreSQL authentication/session provider, isolate or remove legacy Supabase providers/configuration from the .NET backend, then verify multi-user registration, sign-in, recovery, and account lifecycle. The Flutter Supabase runtime dependency is already absent from `pubspec.yaml` and `pubspec.lock`.
 4. Complete real staging acceptance for account switching, station switching, draft recovery, duplicate submissions, review/approval and permission denial.
 5. Verify server persistence and operational contracts for reports/archive, CLIMATOL execution, and instrument/device management before enabling those workflows.
 6. Station-catalogue review permission, audit, stale-state and operational-status behavior is now covered by the rolled-back local PostgreSQL smoke test. Implement multi-user local authentication and first-administrator provisioning.
