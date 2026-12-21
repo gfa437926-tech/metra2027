@@ -66,7 +66,7 @@ class _RecordsReviewWorkspaceScreenState extends State<RecordsReviewWorkspaceScr
         TextFormField(key: const Key('capture-instrument-id'), controller: _instrument, decoration: const InputDecoration(labelText: 'معرف الجهاز (UUID)'), validator: _requiredUuid),
         const SizedBox(height: 10),
         DropdownButtonFormField<MetraRecorderKind>(
-          key: const Key('capture-recorder-kind'), initialValue: _recordType,
+          key: const Key('capture-recorder-kind'), value: _recordType,
           decoration: const InputDecoration(labelText: 'نوع المسجل'),
           items: const [
             DropdownMenuItem(value: MetraRecorderKind.thermograph, child: Text('Thermograph')),
