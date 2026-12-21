@@ -187,9 +187,11 @@ class _PhenomenonObservationScreenState
       }
       final normalizedStart = start.length == 5 ? start + ':00' : start;
       final startAt = DateTime.tryParse(startDate + 'T' + normalizedStart + 'Z');
-      if (startAt == null || !now.isAfter(startAt)) {
+      final capturedEnd = DateTime.utc(
+        now.year, now.month, now.day, now.hour, now.minute, now.second);
+      if (startAt == null || !capturedEnd.isAfter(startAt)) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('يجب أن يأتي وقت النهاية بعد وقت البداية بتوقيت UTC.'),
+          content: Text('يجب أن يأتي وقت النهاية بعد وقت البداية بثانية UTC كاملة على الأقل.'),
         ));
         return;
       }
