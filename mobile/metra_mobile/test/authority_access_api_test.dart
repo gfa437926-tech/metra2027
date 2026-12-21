@@ -205,7 +205,7 @@ void main() {
       client.revokeAuthorityPermissionGrant(
         authorityId: authorityId,
         grantId: accessId,
-        reason: 'غير صالح\\n',
+        reason: 'سبب',
       ),
       throwsA(isA<MetraApiException>()),
     );
