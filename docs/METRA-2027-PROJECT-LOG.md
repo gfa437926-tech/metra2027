@@ -60,6 +60,15 @@ These are successful validation builds, not approved signed production releases.
 - Production signing is not configured: Android uses disposable CI signing, iOS is unsigned, Windows has no signed final graphical installer, and Web output is a smoke build rather than a deployed site.
 - No GitHub Release is published.
 
+## Scientific workspaces restoration — in progress (2026-12-21)
+
+- Recovered the earlier Flutter implementation from `work/metra-all-workspaces-ui-2026-11-15` rather than recreating its scientific interfaces.
+- Restored the shared METRA UI components, recorder/image review workspace and typed capture model, AI lifecycle workspace, and instrument/calibration/maintenance workspace into branch `feature/restore-scientific-workspaces-2026-12-21`.
+- Added a dedicated entry from the current Flutter shell. The restored modules are reachable without replacing the account-scoped navigation or legacy operations hub.
+- The current station-bound CLIMATOL screen remains in use and is linked from the restored workspace hub.
+- Restored screens explicitly distinguish local drafts and presentation from server-backed operation. Recorder image upload/private storage/OCR, AI inference/training, central instrument persistence, and CLIMATOL execution/result APIs remain outstanding.
+- Restored the earlier recorder form and instrument tests and added hub/AI workspace tests. New-branch CI is still required; this log entry is not a claim of successful validation.
+
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
