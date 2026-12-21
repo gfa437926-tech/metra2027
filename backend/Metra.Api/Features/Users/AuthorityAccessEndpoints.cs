@@ -20,44 +20,6 @@ public interface IAuthorityAccessService
     Task<AuthorityAccessRpcOutcome> CallAsync(string rpcName, object payload, CancellationToken cancellationToken);
 }
 
-public sealed class SupabaseAuthorityAccessService(
-    IHttpClientFactory clients, IConfiguration configuration) : IAuthorityAccessService
-{
-    private readonly string? _url = configuration["Supabase:Url"];
-    private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
-
-    public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(_key);
-
-    public async Task<AuthorityAccessRpcOutcome> CallAsync(
-        string rpcName, object payload, CancellationToken cancellationToken)
-    {
-        if (!IsConfigured || string.IsNullOrWhiteSpace(rpcName) ||
-            rpcName.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-            return new(false, false, null, null);
-
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post, $"{_url!.TrimEnd('/')}/rest/v1/rpc/{rpcName}");
-        request.Headers.TryAddWithoutValidation("apikey", _key);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
-        request.Content = JsonContent.Create(payload);
-
-        try
-        {
-            using var response = await clients.CreateClient(nameof(SupabaseAuthorityAccessService))
-                .SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return new(true, false, response.StatusCode, null);
-            var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-            return new(true, true, response.StatusCode, data);
-        }
-        catch (HttpRequestException) { return new(true, false, HttpStatusCode.ServiceUnavailable, null); }
-        catch (JsonException) { return new(true, false, HttpStatusCode.ServiceUnavailable, null); }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { return new(true, false, HttpStatusCode.ServiceUnavailable, null); }
-    }
-}
 
 public static class AuthorityAccessEndpoints
 {
