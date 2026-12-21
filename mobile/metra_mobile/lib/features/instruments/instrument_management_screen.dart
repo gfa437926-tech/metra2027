@@ -88,7 +88,7 @@ class _InstrumentManagementScreenState extends State<InstrumentManagementScreen>
           const SizedBox(height: 9),
           DropdownButtonFormField<String>(
             key: const Key('instrument-kind'),
-            initialValue: _kind,
+            value: _kind,
             decoration: const InputDecoration(labelText: 'نوع الجهاز'),
             items: _kinds.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
             onChanged: (value) => setState(() => _kind = value),
