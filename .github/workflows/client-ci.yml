@@ -299,7 +299,16 @@ jobs:
           script: bash -x "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
       - name: Restore the application APK after the secure-storage probe
         if: always()
-        run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
+        shell: bash
+        run: |
+          original="build/api21-artifacts/metra-android-api21-release.apk"
+          target="build/app/outputs/flutter-apk/app-release.apk"
+          if [[ -f "$original" ]]; then
+            mkdir -p "$(dirname "$target")"
+            cp "$original" "$target"
+          else
+            echo "::notice::No preserved API 21 release APK exists; the earlier build/staging step did not complete, so there is nothing to restore."
+          fi
       - name: Upload Android 5.0+ APKs and resolved legacy dependency lock
         if: always()
         uses: actions/upload-artifact@v4
