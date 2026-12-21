@@ -19,13 +19,13 @@ void main() {
     final references = find.byKey(
       const Key('climatol-reference-station-ids'),
     );
+    final referenceScrollable =
+        find.ancestor(of: references, matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(
       references,
       220,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: referenceScrollable,
     );
-    final referenceScrollable =
-        find.ancestor(of: references, matching: find.byType(Scrollable)).first;
     await tester.enterText(references, 'not-a-uuid');
     await tester.pumpAndSettle();
 
