@@ -161,8 +161,12 @@ void main() {
     -280,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.ensureVisible(find.byKey(const Key('authority-selector')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('authority-selector')));
   await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.text('سلطة باء'));
+  await tester.ensureVisible(find.text('سلطة باء').last);
   await tester.tap(find.text('سلطة باء').last);
   await tester.pumpAndSettle();
 
@@ -340,8 +344,27 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const Key('authority-kind-membership_active')),
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('authority-kind-membership_active')));
       await tester.pumpAndSettle();
+      expect(
+        tester.widget<ChoiceChip>(
+          find.byKey(const Key('authority-kind-membership_active')),
+        ).selected,
+        isTrue,
+      );
+      expect(
+        requests
+            .where((request) => request.method == 'GET' &&
+                request.url.path.endsWith('/access-queue'))
+            .map((request) => request.url.queryParameters['kind']),
+        contains('membership_active'),
+      );
+      await tester.scrollUntilVisible(
+        find.text('عضو فعّال'),
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('عضو فعّال'), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('authority-revocation-reason')),
