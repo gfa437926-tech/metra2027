@@ -77,6 +77,17 @@ These are successful validation builds, not approved signed production releases.
 - Restored focused .NET tests covering the policies and service orchestration.
 - Infrastructure adapters, endpoint registration, database persistence/migrations, malware scanner, private object-storage provider, job dispatcher and Flutter-to-API integration remain unimplemented. These restored services are not active in the running API until approved implementations are registered.
 
+## Windows-to-Android USB deployment manager — in progress (2026-12-21)
+
+- Added a Windows Forms utility launched by `Install-METRA-on-Android.cmd`.
+- The utility discovers physical USB ADB devices, shows model/API level and authorization state, and rejects devices below Android API 21.
+- It validates that the PC local API health endpoint responds and that the selected APK carries the METRA application ID with minSdk 21 before installation.
+- It installs the local-trial debug APK with `adb install -r`, verifies the package, launches METRA, and sets/removes only the ADB reverse mapping for `tcp:5000`.
+- Updated the unified Windows package workflow to depend on the Android API 21 build, download its debug APK, and include it with the USB installer utility.
+- PostgreSQL remains on the Windows PC and loopback-only; the phone talks only to the .NET API through USB reverse. No database credentials, PostgreSQL port, firewall rule, root access or Wi-Fi debugging are introduced.
+- The utility requires Android SDK Platform-Tools and Build-Tools on the PC and explicit USB debugging authorization on the phone.
+- This is a local-trial debug deployment path. It does not provision the first METRA administrator and is not a signed production mobile release. CI parse/security checks and a physical Android USB acceptance test remain required.
+
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
