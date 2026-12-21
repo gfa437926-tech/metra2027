@@ -174,6 +174,46 @@ function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword,[
     Set-PrivateFileAcl -Path $metadataPath
 }
 
+function Write-RedactedInstallerDiagnostics {
+    param(
+        [string[]]$Paths,
+        [string[]]$SecretValues
+    )
+    $candidatePaths = @($Paths | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+    try {
+        $candidatePaths += @(Get-ChildItem -LiteralPath $env:TEMP -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '(?i)install-postgresql|installbuilder_installer|postgresql-installer' } |
+            Select-Object -ExpandProperty FullName)
+    } catch {}
+    $candidatePaths = @($candidatePaths | Sort-Object -Unique)
+    foreach ($candidate in $candidatePaths) {
+        try {
+            $content = Get-Content -LiteralPath $candidate -Tail 500 -ErrorAction Stop
+            $relevant = @($content | Where-Object {
+                $_ -match '(?i)initdb|cluster|error|failed|failure|icacls|access|permission|denied|comspec|postgres\.exe|service account|locale|script exit code'
+            })
+            if ($relevant.Count -eq 0) { continue }
+            Write-Output ("EDB_INSTALLER_DIAGNOSTIC_FILE=" + [IO.Path]::GetFileName($candidate))
+            foreach ($line in ($relevant | Select-Object -Last 100)) {
+                $safeLine = [string]$line
+                foreach ($secret in $SecretValues) {
+                    if (-not [string]::IsNullOrEmpty($secret)) {
+                        $safeLine = $safeLine.Replace([string]$secret,'<redacted>')
+                    }
+                }
+                $safeLine = [regex]::Replace(
+                    $safeLine,
+                    '(?i)\b(superpassword|servicepassword|password|secret|token)\s*[:=]\s*[^,;\s]+',
+                    '$1=<redacted>'
+                )
+                Write-Output ("EDB_INSTALLER_DIAGNOSTIC " + $safeLine)
+            }
+        } catch {
+            Write-Output ("EDB_INSTALLER_DIAGNOSTIC unable to read " + [IO.Path]::GetFileName($candidate))
+        }
+    }
+}
+
 function Install-IsolatedPostgres {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -186,6 +226,7 @@ function Install-IsolatedPostgres {
     Set-PrivateDirectoryAcl -Path $temp
     $installer = Join-Path $temp 'postgresql-17.12-1-windows-x64.exe'
     $optionFile = Join-Path $temp 'postgresql.options'
+    $debugTrace = Join-Path $temp 'edb-installer-debug.txt'
     $superPassword = New-Secret
     $servicePassword = New-Secret
     $runtimeRolePassword = New-Secret
@@ -200,7 +241,7 @@ function Install-IsolatedPostgres {
         $start = [Diagnostics.ProcessStartInfo]::new()
         $start.FileName = $installer
         $start.UseShellExecute = $false
-        $start.Arguments = '--mode unattended --optionfile "' + $optionFile + '"'
+        $start.Arguments = '--mode unattended --debuglevel 4 --debugtrace "' + $debugTrace + '" --optionfile "' + $optionFile + '"'
         # Persist the DPAPI-protected recovery secret before installation starts;
         # a failed or interrupted installer must not strand a cluster with an unknown password.
         Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword -RuntimeRolePassword $runtimeRolePassword -LocalApiSigningKey $localApiSigningKey -LocalApiBootstrapPassword $localApiBootstrapPassword
@@ -209,9 +250,13 @@ function Install-IsolatedPostgres {
         if (-not $process.WaitForExit(1800000)) {
             try { $process.Kill() } catch {}
             try { $null = $process.WaitForExit(30000) } catch {}
+            Write-RedactedInstallerDiagnostics -Paths @($debugTrace) -SecretValues @($superPassword,$servicePassword,$runtimeRolePassword,$localApiSigningKey,$localApiBootstrapPassword)
             throw 'EDB PostgreSQL installer exceeded the 30-minute execution limit. No database or existing user data was removed; inspect any partial installation before retrying.'
         }
-        if ($process.ExitCode -ne 0) { throw "EDB installer failed with exit code $($process.ExitCode)." }
+        if ($process.ExitCode -ne 0) {
+            Write-RedactedInstallerDiagnostics -Paths @($debugTrace) -SecretValues @($superPassword,$servicePassword,$runtimeRolePassword,$localApiSigningKey,$localApiBootstrapPassword)
+            throw "EDB installer failed with exit code $($process.ExitCode)."
+        }
 
         $service = Get-Service -Name $ServiceName -ErrorAction Stop
         if ($service.Status -ne 'Running') { Start-Service -Name $ServiceName; $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(30)) }
