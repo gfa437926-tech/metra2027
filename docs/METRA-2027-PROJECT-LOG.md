@@ -88,6 +88,16 @@ These are successful validation builds, not approved signed production releases.
 - Current local schema supports only hourly, daily and phenomenon records. Legacy archive tables, climate/soil/agricultural/fieldclimate imports, and old Supabase archive RPC migrations were not restored/applied. Full legacy import archive requires a separately approved PostgreSQL data model and data import plan.
 - No schema, migration, RLS, RPC, role mapping, grant or existing observation row was changed.
 
+## Additional restored user, audit and reports workspaces (2026-12-21)
+
+- Restored the earlier user/authority management screen and adapted its row model to the current .NET API client's JSON-map contract; it consumes existing authenticated read endpoints for authorities, station users, registration roles/status, authority access queues/options and audit.
+- Restored the read-only electronic audit workspace with station selection, search and action filters; it reads the existing station audit API and does not expose audit-row mutation.
+- Restored the reports capability hub and combined it with the current station/account-scoped local reports workspace. The archive card opens the new approved PostgreSQL observation archive; unimplemented central rollups, homogenization reports, PDF/Excel export remain explicitly gated rather than showing invented metrics.
+- Added menu entry points for user/authority management and electronic audit. The existing station administration screen remains unchanged and continues to provide its own station-user, registration-request and station-audit tabs.
+- Kept the newer hourly/daily observation forms already present in the current branch; they are wired to the account-scoped draft store and approved .NET validation/submit flow, so the superseded earlier entry-screen copies were not substituted.
+- Kept the strict greenfield station-directory parser from the older branch out because it targets a different directory wire schema than the current local API contract; the current station directory remains in use.
+- Restored tests for user management surface loading, electronic audit read-only behavior, reports-hub archive navigation, and archive API/screen behavior.
+
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
