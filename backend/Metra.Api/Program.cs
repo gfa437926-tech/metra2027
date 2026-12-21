@@ -98,6 +98,7 @@ builder.Services.AddScoped<IObservationDecisionService>(services => localMode
 builder.Services.AddScoped<IObservationQueueService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresObservationQueueService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseObservationQueueService>(services));
+builder.Services.AddScoped<IObservationArchiveService, LocalPostgresObservationArchiveService>();
 builder.Services.AddScoped<IStationDirectoryService>(services => localMode
     ? ActivatorUtilities.CreateInstance<LocalPostgresStationDirectoryService>(services)
     : ActivatorUtilities.CreateInstance<SupabaseStationDirectoryService>(services));
@@ -259,6 +260,7 @@ app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();
 app.MapObservationDecisionEndpoints();
 app.MapObservationQueueEndpoints();
+app.MapObservationArchiveEndpoints();
 app.MapStationDirectoryEndpoints();
 app.MapStationCatalogueReviewEndpoints();
 app.MapRegistrationReviewEndpoints();
