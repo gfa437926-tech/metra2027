@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using Metra.Api.Security;
 
@@ -31,6 +32,7 @@ public interface IObservationArchiveService
     bool IsConfigured { get; }
 
     Task<ObservationArchiveReadResult<ObservationArchivePageDto>> ListAsync(
+        Guid actorUserId,
         Guid stationId,
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
@@ -40,6 +42,7 @@ public interface IObservationArchiveService
         CancellationToken cancellationToken);
 
     Task<ObservationArchiveReadResult<ObservationArchiveItemDto>> GetAsync(
+        Guid actorUserId,
         Guid stationId,
         Guid observationId,
         CancellationToken cancellationToken);
@@ -133,9 +136,13 @@ public static class ObservationArchiveEndpoints
                 string? observationType,
                 int? limit,
                 string? cursor,
+                HttpContext http,
                 IObservationArchiveService archive,
                 CancellationToken cancellationToken) =>
             {
+                if (!Guid.TryParse(http.User.FindFirstValue("sub"), out var actorUserId))
+                    return Results.Unauthorized();
+
                 var take = limit ?? 50;
                 var validationError = ObservationArchiveRequestGuard.GetListError(
                     stationId, fromUtc, toUtc, observationType, take, cursor);
@@ -148,7 +155,7 @@ public static class ObservationArchiveEndpoints
                         statusCode: StatusCodes.Status503ServiceUnavailable);
 
                 var result = await archive.ListAsync(
-                    stationId, fromUtc, toUtc, observationType, take, cursor,
+                    actorUserId, stationId, fromUtc, toUtc, observationType, take, cursor,
                     cancellationToken);
                 if (!result.Succeeded || result.Value is null)
                     return Results.Problem(
@@ -166,9 +173,13 @@ public static class ObservationArchiveEndpoints
             async (
                 Guid stationId,
                 Guid observationId,
+                HttpContext http,
                 IObservationArchiveService archive,
                 CancellationToken cancellationToken) =>
             {
+                if (!Guid.TryParse(http.User.FindFirstValue("sub"), out var actorUserId))
+                    return Results.Unauthorized();
+
                 if (stationId == Guid.Empty || observationId == Guid.Empty)
                     return Results.BadRequest(new { error = "invalid_archive_identifier" });
 
@@ -177,7 +188,7 @@ public static class ObservationArchiveEndpoints
                         title: "Observation archive unavailable",
                         statusCode: StatusCodes.Status503ServiceUnavailable);
 
-                var result = await archive.GetAsync(stationId, observationId, cancellationToken);
+                var result = await archive.GetAsync(actorUserId, stationId, observationId, cancellationToken);
                 if (!result.Succeeded)
                     return Results.Problem(
                         title: "Observation archive read failed",
