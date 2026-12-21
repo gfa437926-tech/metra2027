@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$ApkPath,
     [ValidateSet(5000)][int]$ApiPort = 5000,
@@ -193,21 +193,39 @@ function Test-MetraComputerReadiness {
     try {
         $health = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/api/v1/health" -TimeoutSec 5
     } catch {
-        throw 'خدمة METRA .NET API غير متاحة على الكمبيوتر. ثبّت PostgreSQL وخدمة METRA_API_TRIAL أولاً.'
+        throw 'METRA .NET API is unavailable on the PC. Install PostgreSQL and start METRA_API_TRIAL.'
     }
 
     if ($health.status -ne 'healthy') {
-        throw "خدمة METRA API لا تعلن حالة healthy: $($health.status)"
+        throw "METRA API did not report healthy status: $($health.status)"
     }
 
+    # The local PostgreSQL health endpoint requires an already configured
+    # bootstrap identity. First-install intentionally has no administrator yet,
+    # so use the read-only setup status endpoint to validate PostgreSQL/schema.
     try {
-        $database = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/api/v1/health/local-postgres" -TimeoutSec 8
+        $setup = Invoke-RestMethod -Uri "http://127.0.0.1:$ApiPort/api/v1/setup/local/status" -TimeoutSec 8
     } catch {
-        throw 'قاعدة PostgreSQL أو مخطط METRA غير جاهز. افحص خدمتي METRA_PostgreSQL_Trial وMETRA_API_TRIAL.'
+        throw 'METRA local setup status endpoint is unavailable. Check PostgreSQL and METRA_API_TRIAL.'
     }
 
-    if ($database.status -ne 'connected' -or $database.database -ne 'metra_local') {
-        throw 'لم يؤكد الخادم الاتصال بقاعدة metra_local. أوقف التثبيت حتى تصبح القاعدة جاهزة.'
+    $notReadyStates = @('dependencies_missing', 'database_unavailable', 'schema_incompatible')
+    if ($notReadyStates -contains $setup.state) {
+        throw "METRA PostgreSQL/schema is not ready: $($setup.state)"
+    }
+
+    $readyStates = @('administrator_setup_required', 'legacy_auth_configured', 'bootstrap_account_unavailable')
+    if ($readyStates -notcontains $setup.state) {
+        throw "METRA returned an unknown local setup state: $($setup.state)"
+    }
+
+    if ($setup.canCreateAdministrator -ne $false) {
+        throw 'The local installer must not create or grant the first administrator.'
+    }
+
+    if ($setup.state -eq 'administrator_setup_required' -or
+        $setup.state -eq 'bootstrap_account_unavailable') {
+        Write-Warning 'PostgreSQL and the operational schema are ready, but the first administrator is not provisioned. The phone app will install, but sign-in remains gated.'
     }
 }
 
