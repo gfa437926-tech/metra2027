@@ -92,6 +92,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
         .split(RegExp(r'[\s,;]+'))
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
+        .toSet()
         .toList();
     setState(
       () => _draft = _draft.copyWith(
@@ -99,6 +100,36 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
         notes: _notes.text.trim(),
       ),
     );
+  }
+
+  Future<void> _confirmResetDraft() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إعادة ضبط إعداد المهمة؟'),
+        content: const Text(
+          'سيتم مسح المتغيرات والفترة والمحطات المرجعية والملاحظات من المسودة المحلية الحالية.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('إعادة الضبط'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _draft = ClimatolJobDraft(stationId: widget.stationId);
+      _refStations.clear();
+      _notes.clear();
+      _startYear.clear();
+      _endYear.clear();
+    });
   }
 
   Future<void> _copyDraftSnapshot() async {
@@ -319,11 +350,16 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
           ),
         const SizedBox(height: 16),
         TextField(
+          key: const Key('climatol-reference-station-ids'),
           controller: _refStations,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'معرفات محطات مرجعية (اختياري)',
-            hintText: 'معرّفات مفصولة بفاصلة — ليست أسماء عرض',
-            border: OutlineInputBorder(),
+            hintText: 'UUID مفصولة بفاصلة — ليست أسماء عرض',
+            helperText: 'اترك الحقل فارغاً إن لم تكن هناك محطات مرجعية.',
+            errorText: _draft.invalidReferenceStationIds.isEmpty
+                ? null
+                : 'معرّف غير صالح: ${_draft.invalidReferenceStationIds.join(', ')}',
+            border: const OutlineInputBorder(),
           ),
           onChanged: (_) => _applyRefsAndNotes(),
         ),
@@ -354,6 +390,13 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
           onPressed: _copyDraftSnapshot,
           icon: const Icon(Icons.copy_all_outlined),
           label: const Text('نسخ إعداد المهمة (JSON)'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('climatol-reset-job-draft'),
+          onPressed: _confirmResetDraft,
+          icon: const Icon(Icons.restart_alt),
+          label: const Text('إعادة ضبط إعداد المهمة'),
         ),
         const SizedBox(height: 6),
         const Text(
@@ -460,6 +503,17 @@ class _ReadinessCard extends StatelessWidget {
             Text(
               'مرجعية: ${draft.referenceStationIds.isEmpty ? 'غير محددة' : draft.referenceStationIds.join(', ')}',
             ),
+            if (draft.invalidReferenceStationIds.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'لن تعتبر المسودة جاهزة: معرفات UUID المرجعية غير صالحة (${draft.invalidReferenceStationIds.length}).',
+                style: const TextStyle(
+                  color: Color(0xFFB45309),
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+            ],
             const SizedBox(height: 6),
             const Text(
               'الاكتمال الهيكلي لا يعني تشغيل التحليل أو توفر البيانات على الخادم.',
