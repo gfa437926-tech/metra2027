@@ -164,7 +164,7 @@ class _StationAuditLogScreenState extends State<StationAuditLogScreen> {
             const Divider(),
             _field('نوع العنصر', _entityLabel(event.entityType)),
             _field('معرّف العنصر', event.entityId),
-            _field('المنفذ', event.actorId),
+            _field('المنفذ', event.actorId ?? '—'),
             if (event.targetUserId != null) _field('المستخدم المعني', event.targetUserId!),
             if (event.roleCode != null) _field('رمز الدور', event.roleCode!),
             if (previous != null || resulting != null)
