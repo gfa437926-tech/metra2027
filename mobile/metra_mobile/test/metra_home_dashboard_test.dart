@@ -42,7 +42,9 @@ void main() {
     expect(find.text('التقارير'), findsNWidgets(2));
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
-    final dashboardScroll = find.byType(Scrollable).first;
+    final dashboardScroll = find.byKey(
+      const ValueKey('metra-home-overview-scroll'),
+    );
     await tester.scrollUntilVisible(
       find.text('حالة مصادر البيانات'),
       360,

@@ -19,12 +19,13 @@ void main() {
     final references = find.byKey(
       const Key('climatol-reference-station-ids'),
     );
-    final referenceScrollable =
-        find.ancestor(of: references, matching: find.byType(Scrollable)).first;
+    final setupList = find.byKey(
+      const ValueKey('climatol-setup-list'),
+    );
     await tester.scrollUntilVisible(
       references,
       220,
-      scrollable: referenceScrollable,
+      scrollable: setupList,
     );
     await tester.enterText(references, 'not-a-uuid');
     await tester.pumpAndSettle();
@@ -35,24 +36,28 @@ void main() {
     await tester.scrollUntilVisible(
       readinessText,
       220,
-      scrollable: referenceScrollable,
+      scrollable: setupList,
     );
     expect(find.textContaining('معرّف غير صالح'), findsOneWidget);
     expect(readinessText, findsOneWidget);
 
-    final engineButton = tester.widget<FilledButton>(
-      find.widgetWithText(
-        FilledButton,
-        'إرسال مهمة التجانس إلى المحرك',
-      ),
+    final engineFinder = find.widgetWithText(
+      FilledButton,
+      'إرسال مهمة التجانس إلى المحرك',
     );
+    await tester.scrollUntilVisible(
+      engineFinder,
+      220,
+      scrollable: setupList,
+    );
+    final engineButton = tester.widget<FilledButton>(engineFinder);
     expect(engineButton.onPressed, isNull);
 
     final reset = find.byKey(const Key('climatol-reset-job-draft'));
     await tester.scrollUntilVisible(
       reset,
       220,
-      scrollable: referenceScrollable,
+      scrollable: setupList,
     );
     await tester.tap(reset);
     await tester.pumpAndSettle();
@@ -65,7 +70,7 @@ void main() {
     await tester.scrollUntilVisible(
       references,
       220,
-      scrollable: referenceScrollable,
+      scrollable: setupList,
     );
     expect(
       tester.widget<TextField>(references).controller?.text,

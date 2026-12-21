@@ -247,6 +247,7 @@ class _ClimatolWorkspaceScreenState extends State<ClimatolWorkspaceScreen>
 
   Widget _buildSetupTab() {
     return ListView(
+      key: const ValueKey('climatol-setup-list'),
       padding: const EdgeInsets.all(16),
       children: [
         Text(

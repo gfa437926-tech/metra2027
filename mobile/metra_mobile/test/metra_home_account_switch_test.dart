@@ -140,7 +140,11 @@ void main() {
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
     await tester.ensureVisible(find.text('إدارة المحطة').last);
-    await tester.pumpAndSettle();
+    // The IndexedStack intentionally retains background pages. Some keep
+    // progress animations alive, so pump a bounded frame instead of settling
+    // every offstage animation in the entire application.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

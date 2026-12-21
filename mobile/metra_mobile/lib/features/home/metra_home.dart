@@ -533,6 +533,7 @@ class _HomeOverview extends StatelessWidget {
           ];
 
           return ListView(
+            key: const ValueKey('metra-home-overview-scroll'),
             padding: const EdgeInsets.all(20),
             children: [
               Container(
