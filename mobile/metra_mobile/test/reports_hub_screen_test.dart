@@ -12,7 +12,7 @@ void main() {
     );
 
     expect(find.text('التقارير والتحليلات'), findsOneWidget);
-    expect(find.text('الأرشيف التاريخي للرصدات'), findsOneWidget);
+    expect(find.text('أرشيف الرصدات المعتمدة'), findsOneWidget);
     expect(find.text('التقارير الساعية واليومية'), findsOneWidget);
     expect(find.text('التقارير الشهرية والسنوية'), findsOneWidget);
     expect(find.text('التحليل المناخي والتجانس'), findsOneWidget);
