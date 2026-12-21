@@ -146,6 +146,11 @@ void main() {
     find.byKey(const Key('authority-decision-reason')),
     'تم التحقق من المستندات',
   );
+  await tester.scrollUntilVisible(
+    find.text('اعتماد').last,
+    280,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.tap(find.text('اعتماد').last);
   await tester.pump();
 
