@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  # v2 retires an older PR queue held by a stalled macOS iOS job. New runs remain serialized per PR.
-  group: client-ci-v2-${{ github.event.pull_request.number || github.ref }}
+  # v3 retires an older queue held by an unavailable macOS runner. New runs remain serialized per PR.
+  group: client-ci-v3-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
