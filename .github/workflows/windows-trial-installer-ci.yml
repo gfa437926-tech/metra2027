@@ -121,6 +121,7 @@ jobs:
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
               $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk' -or
+              $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk\.manifest\.json' -or
               $clientWorkflow -notmatch 'schemaVersion = 1' -or
               $clientWorkflow -notmatch "applicationId = 'org\.metra2027\.mobile'" -or
               $clientWorkflow -notmatch 'minSdk = 21' -or
