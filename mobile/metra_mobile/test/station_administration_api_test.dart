@@ -90,6 +90,25 @@ void main() {
       accessTokenProvider: () async => 'admin-token',
       client: MockClient((request) async {
         paths.add(request.url.path);
+        if (request.url.path.endsWith('/audit-log')) {
+          return http.Response(jsonEncode([
+            {
+              'id': 1,
+              'entity_type': 'station',
+              'entity_id': stationId,
+              'action': 'update',
+              'actor_id': null,
+              'reason': null,
+              'occurred_at': '2026-11-11T12:00:00Z',
+              'target_user_id': null,
+              'role_code': null,
+              'previous_status': null,
+              'resulting_status': null,
+              'valid_from': null,
+              'valid_to': null,
+            }
+          ]), 200);
+        }
         return http.Response(jsonEncode([
           {'id': requestId, 'status': 'pending'}
         ]), 200);
@@ -102,7 +121,8 @@ void main() {
 
     expect(users.single['status'], 'pending');
     expect(requests.single['id'], requestId);
-    expect(audit.single['id'], requestId);
+    expect(audit.single.id, 1);
+    expect(audit.single.action, 'update');
     expect(paths, [
       '/api/v1/stations/$stationId/users',
       '/api/v1/stations/$stationId/registration-requests',
