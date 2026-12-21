@@ -6,6 +6,7 @@ import '../../core/drafts/observation_draft_store.dart';
 import '../../core/drafts/observation_draft_ui.dart';
 import '../../core/observations/observation_submit_flow.dart';
 import '../../core/widgets/metra_observation_form.dart';
+import '../reports/observation_archive_screen.dart';
 
 /// Weather phenomenon report bound to WeatherPhenomenonValidator contract.
 class PhenomenonObservationScreen extends StatefulWidget {
