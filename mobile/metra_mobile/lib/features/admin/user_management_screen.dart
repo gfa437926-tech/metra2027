@@ -2,7 +2,19 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/metra_api_client.dart';
+
 import '../../core/widgets/metra_ui.dart';
+
+typedef MetraJsonRow = Map<String, dynamic>;
+
+extension _MetraJsonRowValue on MetraJsonRow {
+  String? stringValue(String key, [String? alternateKey]) {
+    final value = this[key] ?? (alternateKey == null ? null : this[alternateKey]);
+    if (value is! String) return null;
+    final normalized = value.trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+}
 
 /// Account and user management workspace bound to live .NET read endpoints.
 /// Writes remain server-authorized; this screen does not invent directory data.
