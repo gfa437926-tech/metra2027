@@ -9,6 +9,7 @@ using Metra.Api.Features.Auth;
 using Metra.Api.Features.Stations;
 using Metra.Api.Features.Users;
 using Metra.Api.Security;
+using Metra.Api.Infrastructure;
 using System.Text.Json;
 using Xunit;
 
@@ -44,31 +45,31 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Every_supabase_dependency_client_has_a_bounded_timeout()
+    public void Operational_services_are_registered_with_direct_postgresql_implementations()
     {
-        var clients = _factory.Services.GetRequiredService<IHttpClientFactory>();
-        var names = new[]
-        {
-            "SupabaseStationAuthorizationService",
-            "SupabaseObservationSubmissionService",
-            "SupabaseObservationDecisionService",
-            "SupabaseObservationQueueService",
-            "SupabaseStationDirectoryService",
-            "SupabaseStationCatalogueReviewService",
-            "SupabaseRegistrationReviewService",
-            "SupabaseRegistrationSubmissionService",
-            "SupabaseStationUserDirectoryService",
-            "SupabaseStationAuditService",
-            "SupabaseStationAssignmentService",
-            "SupabaseAuthorityAccessService"
-        };
+        using var scope = _factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
 
-        foreach (var name in names)
-            Assert.Equal(TimeSpan.FromSeconds(8), clients.CreateClient(name).Timeout);
+        Assert.IsType<LocalPostgresStationAuthorizationService>(
+            services.GetRequiredService<IStationAuthorizationService>());
+        Assert.IsType<LocalPostgresObservationSubmissionService>(
+            services.GetRequiredService<Metra.Api.Features.Observations.IObservationSubmissionService>());
+        Assert.IsType<LocalPostgresStationDirectoryService>(
+            services.GetRequiredService<IStationDirectoryService>());
+        Assert.IsType<LocalPostgresRegistrationReviewService>(
+            services.GetRequiredService<IRegistrationReviewService>());
+        Assert.IsType<LocalPostgresRegistrationSubmissionService>(
+            services.GetRequiredService<IRegistrationSubmissionService>());
+        Assert.IsType<LocalPostgresStationAssignmentService>(
+            services.GetRequiredService<IStationAssignmentService>());
+        Assert.IsType<LocalPostgresStationAuditService>(
+            services.GetRequiredService<IStationAuditService>());
+        Assert.IsType<LocalPostgresAuthorityAccessService>(
+            services.GetRequiredService<IAuthorityAccessService>());
     }
 
     [Fact]
-    public void Supabase_services_remain_unconfigured_without_an_explicit_https_project_url()
+    public void Local_postgresql_services_remain_unconfigured_without_a_database_connection()
     {
         using var scope = _factory.Services.CreateScope();
 
@@ -78,7 +79,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Supabase_services_reject_plain_http_even_when_a_service_key_is_present()
+    public void Stale_remote_configuration_does_not_configure_local_postgresql_services()
     {
         using var configuredFactory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, configuration) =>
@@ -95,9 +96,9 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Theory]
-    [InlineData("local")]
     [InlineData("unknown-provider")]
-    public void Local_and_unknown_backend_modes_clear_remote_credentials(string mode)
+    [InlineData("remote")]
+    public void Unknown_backend_modes_are_rejected_and_remote_credentials_are_cleared(string mode)
     {
         var configuration = new ConfigurationManager();
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -108,9 +109,8 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             ["Authentication:Authority"] = "https://remote-auth.example"
         });
 
-        var selectedMode = BackendModeConfiguration.Apply(configuration);
-
-        Assert.Equal(mode, selectedMode);
+        Assert.Throws<InvalidOperationException>(() => BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("local", configuration["METRA_BACKEND_MODE"]);
         Assert.Equal(string.Empty, configuration["Supabase:Url"]);
         Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
         Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
@@ -134,7 +134,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public void Explicit_supabase_mode_preserves_remote_configuration()
+    public void Explicit_supabase_mode_is_rejected_and_remote_credentials_are_cleared()
     {
         var configuration = new ConfigurationManager();
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -144,13 +144,13 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             ["Supabase:ServiceRoleKey"] = "test-only-placeholder"
         });
 
-        Assert.Equal("supabase", BackendModeConfiguration.Apply(configuration));
-        Assert.Equal("https://metra-test.supabase.co", configuration["Supabase:Url"]);
-        Assert.Equal("test-only-placeholder", configuration["Supabase:ServiceRoleKey"]);
+        Assert.Throws<InvalidOperationException>(() => BackendModeConfiguration.Apply(configuration));
+        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
+        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
     }
 
     [Fact]
-    public void Nitc_mode_does_not_reuse_supabase_credentials()
+    public void Nitc_mode_is_rejected_until_a_postgresql_hosting_profile_is_implemented()
     {
         var configuration = new ConfigurationManager();
         configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -161,7 +161,8 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
             ["Authentication:Authority"] = "https://metra-test.supabase.co/auth/v1"
         });
 
-        Assert.Equal("nitc", BackendModeConfiguration.Apply(configuration));
+        Assert.Throws<InvalidOperationException>(() => BackendModeConfiguration.Apply(configuration));
+        Assert.Equal("local", configuration["METRA_BACKEND_MODE"]);
         Assert.Equal(string.Empty, configuration["Supabase:Url"]);
         Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
         Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
@@ -184,7 +185,7 @@ public sealed class ApiAuthenticationTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Readiness_endpoint_fails_when_supabase_probe_fails_even_if_credentials_are_present()
+    public async Task Readiness_endpoint_fails_when_local_station_catalogue_probe_is_unavailable()
     {
         using var configuredFactory = CreateConfiguredReadinessFactory(stations: null);
         using var client = configuredFactory.CreateClient();
