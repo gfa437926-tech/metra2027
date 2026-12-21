@@ -145,3 +145,36 @@ Current restored source commit: `e94083d38f7413f80d47ed3223157e8641e3fbbe`.
 - These workflow artifacts expire on 2027-01-04. They are CI outputs, not a production release. Android CI signing uses disposable test credentials; iOS is unsigned. No GitHub Release has been published.
 - PR #99 remains open and Draft. No merge was performed. No schema, migration, role, permission, RLS, RPC, production data, or hosting changes were made.
 
+
+
+## Latest full validation and unified trial bundle — 2026-12-21
+
+Validated application source checkpoint: `2a56f71f83f3028acf9091f472bc9e44cd99fe2c`.
+Client CI [run 50842829459](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459) completed successfully with all six jobs passed.
+
+- Flutter analyze and all **434 Flutter tests** passed.
+- Flutter Web smoke bundle and modern Android API 24+ Release/Debug builds passed.
+- Android 5.0/API 21 compatibility passed using the isolated Flutter 3.32.8 lane: Release APK and local-trial Debug APK builds, secure-storage round-trip probe, minSdk 21 and legacy ABI checks, and emulator install/launch all passed. This remains emulator validation; a physical end-user phone has not yet been accepted.
+- iOS build validation passed; the resulting app is unsigned and not a deployable App Store release.
+- Windows desktop Flutter analysis, runner generation, and desktop release build passed.
+- Windows packaging successfully restored .NET runtime assets, published a self-contained Windows x64 .NET API executable, downloaded the Android API 21 USB trial APK, staged its SHA-256 manifest, and uploaded the unified trial bundle.
+- Unified Windows desktop + PostgreSQL + .NET + Android USB trial artifact: [artifact 17456624064](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459/artifacts/17456624064), uploaded successfully; size 155,952,581 bytes; expires **2027-01-04**. The artifact is unsigned and for controlled local technical evaluation, not production deployment.
+- Standalone Windows desktop smoke artifact: [artifact 17455873379](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459/artifacts/17455873379).
+- Android API 21 bundle: [artifact 17457371503](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459/artifacts/17457371503).
+- Unsigned iOS validation artifact: [artifact 17457795529](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829459/artifacts/17457795529).
+- Backend build/tests passed on the same checkpoint: [run 50842829414](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829414).
+- CLIMATOL worker CI passed on the same checkpoint: [run 50842829358](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829358). This validates the isolated fixture worker only; end-to-end processing from Flutter through API/PostgreSQL and human review remains incomplete.
+- Windows PostgreSQL trial bootstrap validation passed on the same checkpoint: [run 50842829447](https://github.com/gfa437926-tech/metra2027/actions/runs/50842829447).
+- The above artifact bundle and all Actions artifacts are temporary and expire on 2027-01-04. No GitHub Release has been published.
+- PR #99 remains open and Draft. No merge was performed. No schema, migration, role, permission, RLS, RPC, production data, or hosting changes were made.
+
+## Remaining production blockers (still current)
+
+1. First administrator provisioning: setup remains `administrator_setup_required` with `canCreateAdministrator=false`. No bootstrap admin credential or implicit global administrator is generated.
+2. Complete multi-user authentication/session/recovery and an approved authority-scoped administrator creation path remain incomplete.
+3. The API solution retains legacy Supabase provider/authentication code behind the explicit hosted backend mode. Flutter has no Supabase runtime package, and the local trial selects direct PostgreSQL; however, the whole backend has not yet been converted to a PostgreSQL-only identity and remote-hosting architecture.
+4. The existing repository still contains legacy root HTML/JavaScript screens, an Angular application, and historical Supabase migrations/configuration. They have not been deleted because the dependency/contract review and migration-to-Flutter parity audit are not complete. Do not remove historical migration evidence or source workflows as cleanup-only changes.
+5. Server-side central workflows for the seven catalogue families, consolidated reports/export, recorder image storage/scanning/OCR/digitization, production AI, and full CLIMATOL job/result/review integration remain incomplete.
+6. Android physical-device acceptance, production Android/iOS/Windows signing, final end-user installers, hosted Web deployment, and a published GitHub Release remain outstanding.
+
+These CI results prove reproducible build/test and local-trial package assembly on GitHub-hosted runners. They do not prove a completed end-user production lifecycle, actual first-admin provisioning, physical-phone acceptance, remote national-host deployment, or production scientific workflows.
