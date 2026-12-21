@@ -59,8 +59,8 @@ public static class ObservationArchiveRequestGuard
         if (limit is < 1 or > 100) return "invalid_limit";
         if (observationType is not null and not ("hourly" or "daily" or "phenomenon"))
             return "invalid_observation_type";
-        if (fromUtc is { Offset: not TimeSpan.Zero } ||
-            toUtc is { Offset: not TimeSpan.Zero })
+        if ((fromUtc is not null && fromUtc.Value.Offset != TimeSpan.Zero) ||
+            (toUtc is not null && toUtc.Value.Offset != TimeSpan.Zero))
             return "archive_bounds_must_be_utc";
         if (fromUtc is not null && toUtc is not null && fromUtc >= toUtc)
             return "invalid_archive_date_range";
