@@ -69,6 +69,14 @@ These are successful validation builds, not approved signed production releases.
 - Restored screens explicitly distinguish local drafts and presentation from server-backed operation. Also restored the isolated R CLI worker foundation (CRAN climatol 4.5.0 pin, manifest validation, staged input copies, source hashes, output manifest, Windows runner, and Linux/Windows smoke workflow). It runs only against explicitly staged `.dat/.est` inputs and is not connected to the METRA API, PostgreSQL export, a job queue, Flutter submission, result retrieval, or human-review API. Recorder image upload/private storage/OCR, AI inference/training, and central instrument persistence remain outstanding.
 - Restored the earlier recorder form and instrument tests and added hub/AI workspace tests. New-branch CI is still required; this log entry is not a claim of successful validation.
 
+## Recorder image security and digitization foundation — restoration in progress (2026-12-21)
+
+- Restored provider-neutral .NET recorder-image validation: JPEG/PNG/classic TIFF signatures, safe filename/extension/content-type checks, 20 MiB bound, SHA-256 verification and bounded stream reads.
+- Restored immutable image quarantine lifecycle and fail-closed acceptance policy, including scanner identity/verdict and integrity-evidence requirements.
+- Restored typed capture validation and digitization submission policies, job state transitions, request fingerprinting, actor/station authorization ports, and durable idempotent outbox interfaces.
+- Restored focused .NET tests covering the policies and service orchestration.
+- Infrastructure adapters, endpoint registration, database persistence/migrations, malware scanner, private object-storage provider, job dispatcher and Flutter-to-API integration remain unimplemented. These restored services are not active in the running API until approved implementations are registered.
+
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
