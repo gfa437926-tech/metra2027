@@ -26,7 +26,7 @@ permissions:
 
 concurrency:
   # v5 retires older client jobs waiting on unavailable platform runners; latest validation remains serialized within this group.
-  group: client-ci-v5-${{ github.event.pull_request.number || github.ref }}
+  group: client-ci-v6-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
