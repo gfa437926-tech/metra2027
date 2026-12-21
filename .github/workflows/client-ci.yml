@@ -466,6 +466,16 @@ jobs:
             throw "Expected exactly one Android 5+ local USB debug APK in the downloaded artifact; found $($androidTrialApks.Count)."
           }
           Copy-Item -LiteralPath $androidTrialApks[0].FullName -Destination (Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk') -Force
+          $packagedApk = Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk'
+          $apkManifest = [ordered]@{
+            schemaVersion = 1
+            fileName = 'METRA-Android-5plus-USB-Debug.apk'
+            applicationId = 'org.metra2027.mobile'
+            minSdk = 21
+            sha256 = (Get-FileHash -LiteralPath $packagedApk -Algorithm SHA256).Hash
+          }
+          $apkManifestPath = $packagedApk + '.manifest.json'
+          [IO.File]::WriteAllText($apkManifestPath, ($apkManifest | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
           Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
           New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
           Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
@@ -501,7 +511,8 @@ jobs:
             'Start-METRA-Deployment-Manager.ps1',
             'Start-METRA-Deployment-Manager.cmd',
             'scripts\windows-trial\Deploy-MetraAndroidUsb.ps1',
-            'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk'
+            'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk',
+            'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk.manifest.json'
           )
           foreach ($relative in $required) {
             if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
