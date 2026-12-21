@@ -72,7 +72,7 @@ The unified Windows trial package now includes Start-METRA-Deployment-Manager.cm
 2. The Deployment Manager opens after the desktop app starts. Connect one Android phone by USB.
 3. On Android, enable Developer options and USB debugging, unlock the phone, and accept the ADB RSA authorization prompt.
 4. In the manager, choose اكتشاف الهاتف, then تثبيت التطبيق وربطه بالكمبيوتر.
-5. The helper checks http://127.0.0.1:5000/api/v1/health, installs the API-21-compatible debug APK and runs adb reverse tcp:5000 tcp:5000. The Android app then reaches the PC API through the phone's own loopback address.
+5. The helper checks http://127.0.0.1:5000/api/v1/health and /api/v1/health/local-postgres (requires status=connected and database=metra_local), installs the API-21-compatible debug APK and runs adb reverse tcp:5000 tcp:5000. The Android app then reaches the PC API through the phone's own loopback address.
 
 Security boundary:
 - PostgreSQL remains bound to the computer's loopback interface; it is never exposed to the LAN.
