@@ -47,7 +47,9 @@ jobs:
             "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
             "scripts/windows-trial/Register-MetraApiTrialService.ps1",
             "scripts/local-postgres/create-database.ps1",
-            "Launch-METRA-Installer.ps1"
+            "Launch-METRA-Installer.ps1",
+            "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
+            "Start-METRA-Deployment-Manager.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -90,6 +92,27 @@ jobs:
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
           $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
           $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
+          $androidDeployment = Get-Content "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1" -Raw
+          $deploymentManager = Get-Content "Start-METRA-Deployment-Manager.ps1" -Raw
+          $clientWorkflow = Get-Content ".github/workflows/client-ci.yml" -Raw
+          if ($androidDeployment -notmatch "'reverse'" -or
+              $androidDeployment -notmatch 'tcp:\$ApiPort' -or
+              $androidDeployment -notmatch '127\.0\.0\.1' -or
+              $androidDeployment -notmatch "'install',\s*'-r'" -or
+              $androidDeployment -notmatch 'org\.metra2027\.mobile' -or
+              $androidDeployment -match 'New-NetFirewallRule|0\.0\.0\.0:5000') {
+            throw "Android USB deployment must use ADB reverse to the PC loopback API and must not open a LAN/API firewall listener."
+          }
+          if ($deploymentManager -notmatch 'Deploy-MetraAndroidUsb\.ps1' -or
+              $deploymentManager -notmatch 'Start-Process' -or
+              $clickLauncher -notmatch 'Start-METRA-Deployment-Manager\.ps1') {
+            throw "The Windows Deployment Manager must expose the USB APK installer after the PC trial installer completes."
+          }
+          if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
+              $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
+              $clientWorkflow -notmatch 'METRA-Android-5plus-USB-Debug\.apk') {
+            throw "The unified Windows bundle must depend on the Android 5 build and include its local-trial APK."
+          }
           if ($launcher -notmatch 'Start-Process' -or
               $launcher -notmatch 'Verb RunAs' -or
               $launcher -notmatch 'Wait' -or
