@@ -342,7 +342,10 @@ void main() {
       expect(draft.values.containsKey('endTime'), isFalse);
       expect(ObservationDraftStore.instance.isPersistenceHealthy, isTrue);
 
-      await tester.pump(const Duration(seconds: 2));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await tester.pump();
       await tester.tap(find.byKey(const Key('phenomenon-record-end')));
       await tester.pumpAndSettle();
 
