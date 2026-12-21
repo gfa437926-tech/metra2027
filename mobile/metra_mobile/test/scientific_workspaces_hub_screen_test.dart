@@ -25,6 +25,11 @@ void main() {
   });
 
   testWidgets('CLIMATOL requires a selected station', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: ScientificWorkspacesHubScreen()),
     ));
