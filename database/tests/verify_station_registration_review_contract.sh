@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-migration="database/migrations/005_station_registration_review_permission.sql"
+baseline="database/local/005_registration_workflow.sql"
+seed="database/local/004_seed_role_permissions.sql"
 endpoint="backend/Metra.Api/Features/Users/RegistrationReviewEndpoints.cs"
+service="backend/Metra.Api/Infrastructure/LocalPostgresRegistrationReviewService.cs"
+program="backend/Metra.Api/Program.cs"
 
-grep -Fq "('station_head', 'registrations.station.approve')" "$migration"
-grep -Fq "ON CONFLICT (role_code, permission_code) DO NOTHING" "$migration"
+grep -Fq "('station_head', 'registrations.station.approve')" "$seed"
+grep -Fq "('system_admin', 'registrations.system.approve')" "$seed"
+grep -Fq "CREATE OR REPLACE FUNCTION public.get_station_registration_queue(" "$baseline"
+grep -Fq "CREATE OR REPLACE FUNCTION public.get_station_registration_audit(" "$baseline"
+grep -Fq "CREATE OR REPLACE FUNCTION public.decide_metra_registration_for_station(" "$baseline"
+grep -Fq "v_request.requested_station_id IS DISTINCT FROM p_station_id" "$baseline"
+grep -Fq "v_request.user_id = p_actor_user_id" "$baseline"
+grep -Fq "v_request.station_reviewed_by = p_actor_user_id" "$baseline"
+grep -Fq "registrations.station.approve" "$baseline"
+grep -Fq "FOR UPDATE" "$baseline"
+
 grep -Fq '.RequireStationPermission("registrations.station.approve")' "$endpoint"
-grep -Fq 'p_expected_status = "pending_station_approval"' "$endpoint"
-grep -Fq 'p_actor_user_id = actorUserId' "$endpoint"
-grep -Fq 'decide_metra_registration' "$endpoint"
-grep -Fq 'request.Decision is not ("approve" or "reject")' "$endpoint"
-grep -Fq 'registration_rejection_reason_required' "$endpoint"
+grep -Fq '.RequireStationOwnerAuthorityPermission("registrations.system.approve")' "$endpoint"
+grep -Fq 'RegistrationDecisionRequestGuard.GetError(request)' "$endpoint"
+grep -Fq 'FROM public.decide_metra_registration_for_station' "$service"
+grep -Fq 'AddScoped<IRegistrationReviewService, LocalPostgresRegistrationReviewService>' "$program"
 
-echo "Station registration review authorization contract verified."
+echo "Local PostgreSQL two-stage station registration review contract verified."
