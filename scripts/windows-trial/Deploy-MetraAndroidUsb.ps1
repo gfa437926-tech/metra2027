@@ -119,6 +119,24 @@ try {
     if ($_.Exception.Message -like 'METRA API is not healthy:*') { throw }
 }
 
+try {
+    $databaseReadiness = Invoke-WebRequest -Uri "http://127.0.0.1:$ApiPort/api/v1/health/local-postgres" -UseBasicParsing -TimeoutSec 8
+} catch {
+    throw 'قاعدة PostgreSQL أو مخطط METRA غير جاهز. افحص خدمة METRA_PostgreSQL_Trial وMETRA_API_TRIAL قبل تثبيت الهاتف.'
+}
+if ($databaseReadiness.StatusCode -ne 200) {
+    throw "فشل فحص جاهزية PostgreSQL: HTTP $($databaseReadiness.StatusCode)"
+}
+try {
+    $readinessBody = $databaseReadiness.Content | ConvertFrom-Json
+    if ($readinessBody.status -ne 'connected' -or $readinessBody.database -ne 'metra_local') {
+        throw 'لم يؤكد الخادم الاتصال بقاعدة metra_local.'
+    }
+} catch {
+    if ($_.Exception.Message -like 'لم يؤكد الخادم*') { throw }
+    throw 'تعذر التحقق من استجابة جاهزية PostgreSQL المحلية.'
+}
+
 Write-Host "الهاتف المحدد: $($selected.Serial)" -ForegroundColor Cyan
 Write-Host 'إنشاء نفق USB إلى 127.0.0.1:5000 على الكمبيوتر...' -ForegroundColor Cyan
 Invoke-MetraAdb -Arguments @('-s', $selected.Serial, 'reverse', "tcp:$ApiPort", "tcp:$ApiPort") | Out-Null
