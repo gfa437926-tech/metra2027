@@ -16,11 +16,14 @@ import '../../core/notifications/local_notification_store.dart';
 import '../../core/preferences/notification_preferences_store.dart';
 import '../notifications/notifications_center_screen.dart';
 import '../admin/station_administration_screen.dart';
+import '../admin/user_management_screen.dart';
+import '../audit/electronic_audit_screen.dart';
 import '../account/account_hub_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
 import '../reports/observation_reports_screen.dart';
+import '../reports/metra_reports_workspace_screen.dart';
 import '../reports/observation_archive_screen.dart';
 import '../legacy/legacy_operations_hub_screen.dart';
 import '../workspaces/scientific_workspaces_hub_screen.dart';
@@ -168,7 +171,7 @@ class _MetraHomeState extends State<MetraHome> {
             initialTabIndex: _observationTabIndex,
           ),
       const NotificationsCenterScreen(),
-      ObservationReportsScreen(api: widget.api, initialStationId: _selectedStationId),
+      MetraReportsWorkspaceScreen(api: widget.api, stationId: _selectedStationId),
       _selectedStationId == null
           ? const _InformationPage(
               icon: Icons.admin_panel_settings_outlined,
@@ -214,6 +217,59 @@ class _MetraHomeState extends State<MetraHome> {
               ),
             ),
             icon: const Icon(Icons.science_outlined),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'إدارة المستخدمين والتدقيق',
+            onSelected: (value) {
+              if (value == 'users') {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('إدارة الحسابات والمستخدمين')),
+                      body: UserManagementScreen(
+                        api: widget.api,
+                        stationId: _selectedStationId,
+                      ),
+                    ),
+                  ),
+                );
+              } else if (value == 'audit') {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('التدقيق الإلكتروني')),
+                      body: ElectronicAuditScreen(
+                        api: widget.api,
+                        stationId: _selectedStationId,
+                      ),
+                    ),
+                  ),
+                );
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'users',
+                child: Row(
+                  children: [
+                    Icon(Icons.manage_accounts_outlined),
+                    SizedBox(width: 10),
+                    Text('إدارة المستخدمين والجهات'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'audit',
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_outlined),
+                    SizedBox(width: 10),
+                    Text('التدقيق الإلكتروني'),
+                  ],
+                ),
+              ),
+            ],
+            icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
           IconButton(
             tooltip: 'الحساب الشخصي',
