@@ -91,3 +91,13 @@ These are successful validation builds, not approved signed production releases.
 ## Change control
 
 No PR merge is performed automatically. No schema, migration, RLS, RPC, identity, permission, secret, or production-hosting change is authorized by this log. Obtain explicit approval before any such change.
+
+
+## Windows-to-Android USB deployment manager — in progress (2026-12-21)
+
+- Added a Windows graphical Deployment Manager alongside the existing PostgreSQL/.NET trial bootstrap.
+- The manager detects Android devices through installed ADB Platform-Tools, reports unauthorized/offline device state, allows APK selection, checks the local API and starts the USB installer.
+- The USB installer installs the Android 5+ local-trial Debug APK and uses adb reverse tcp:5000 tcp:5000 so the phone's 127.0.0.1:5000 maps to the Windows computer's loopback API.
+- PostgreSQL remains on the computer and the API remains loopback-only. The USB route does not add a LAN listener, firewall rule, or database credential to the phone.
+- Client CI now packages the API-21-compatible USB Debug APK inside the unified Windows trial bundle. The Windows packaging job waits for both Android build lanes and consumes the API 21 debug artifact.
+- This is USB local-trial deployment, not Wi-Fi pairing or production mobile release. Android physical-device acceptance, first-administrator lifecycle, signing and final release remain open.
