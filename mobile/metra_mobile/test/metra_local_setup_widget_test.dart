@@ -37,8 +37,11 @@ void main() {
     expect(find.textContaining('لا يوجد بعد مخزن آمن لكلمات مرور عدة مستخدمين'), findsOneWidget);
     expect(find.textContaining('لا توجد صلاحيات عامة تلقائية'), findsOneWidget);
 
-    await tester.tap(find.text('إعادة فحص حالة التهيئة'));
-    await tester.pump();
+    final refreshButton = find.text('إعادة فحص حالة التهيئة');
+    await tester.ensureVisible(refreshButton);
+    await tester.pumpAndSettle();
+    await tester.tap(refreshButton);
+    await tester.pumpAndSettle();
 
     expect(refreshed, isTrue);
   });
