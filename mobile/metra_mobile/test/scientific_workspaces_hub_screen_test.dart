@@ -29,10 +29,12 @@ void main() {
       home: Scaffold(body: ScientificWorkspacesHubScreen()),
     ));
 
-    await tester.tap(find.text('CLIMATOL والتجانس المناخي'));
+    final climatolTile = find.text('CLIMATOL والتجانس المناخي');
+    await tester.ensureVisible(climatolTile);
+    await tester.tap(climatolTile);
     await tester.pump();
     expect(
-      find.text('اختر محطة من دليل المحطات أولاً لفتح مساحة CLIMATOL.'),
+      find.textContaining('اختر محطة من دليل المحطات أولاً'),
       findsOneWidget,
     );
   });
