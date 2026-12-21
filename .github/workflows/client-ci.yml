@@ -25,9 +25,9 @@ permissions:
   contents: read
 
 concurrency:
-  # v5 retires older client jobs waiting on unavailable platform runners; latest validation remains serialized within this group.
+  # A newer pull-request revision supersedes stale queued or in-progress client validation runs.
   group: client-ci-v6-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   flutter:
