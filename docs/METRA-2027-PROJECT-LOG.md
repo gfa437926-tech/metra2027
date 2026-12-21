@@ -1,7 +1,7 @@
 # METRA 2027 — Project Log
 
 Last updated: 2026-12-21
-Latest application source checkpoint reviewed: `f80306906835431a9f74898d4de15b412cfc8545` (subsequent commits in this section only update project documentation).
+Latest application source checkpoint reviewed: `392d51ea0360d9d038886c16cb1c48d8c3702a4f` (full Client, Backend, CLIMATOL, and Windows PostgreSQL trial CI completed successfully on this exact commit; see the latest checkpoint section at the end).
 Repository: `gfa437926-tech/metra2027`
 Flutter application: `mobile/metra_mobile/`
 Working branch: `feature/restore-scientific-workspaces-2026-12-21`
@@ -217,3 +217,48 @@ Current application source under test: `f80306906835431a9f74898d4de15b412cfc8545
 - The previous full build/test/package evidence on source checkpoint `2a56f71` remains valid for that earlier source, but it does not validate the phenomenon timing enhancement at `f803069`.
 
 PR #99 remains open Draft and unmerged. No database, identity, schema, migration, RPC, RLS, permission, or production-data change was made.
+
+
+## Latest exact-head validation and unified desktop/Android trial bundle — 2026-12-21
+
+Validated source checkpoint: `392d51ea0360d9d038886c16cb1c48d8c3702a4f`.
+
+### Exact-head CI results
+
+- Client CI [run 50862310004](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004) completed successfully; all six jobs passed.
+- Flutter analysis passed and **437 Flutter tests passed**, including the authority-queue selection/submission/revocation widget tests and the UTC phenomenon start/end draft test.
+- Flutter Web smoke build and Android API 24+ Release/Debug builds passed.
+- Android 5.0/API 21 passed using the isolated Flutter 3.32.8 compatibility lane: Release APK, local USB Debug APK, secure-storage round-trip probe, minSdk 21 and legacy ABI checks, and install/launch of the actual METRA Release APK on the API 21 emulator.
+- iOS release build validation passed with `--no-codesign`; the output remains unsigned and is not an installable App Store release.
+- Windows desktop analysis, runner generation, and Flutter Release build passed.
+- The Windows packaging job published the .NET 10 API as a self-contained Windows x64 payload, downloaded the API21 USB Debug APK, generated/verified its SHA-256 manifest, staged the desktop app, trial PostgreSQL scripts/runtime, API payload and deployment manager, then uploaded the complete artifact.
+- Backend build and tests passed on the exact same commit: [run 50862309965](https://github.com/gfa437926-tech/metra2027/actions/runs/50862309965).
+- CLIMATOL Linux/Windows isolated worker validation passed on the exact same commit: [run 50862309975](https://github.com/gfa437926-tech/metra2027/actions/runs/50862309975). This validates the isolated fixture worker, not end-to-end METRA processing from Flutter through API/PostgreSQL and human review.
+- Windows PostgreSQL trial validation passed on the exact same commit: [run 50862309985](https://github.com/gfa437926-tech/metra2027/actions/runs/50862309985). The clean-install E2E installed isolated PostgreSQL 17.12, initialized `metra_local`, verified the least-privilege API role and registered Windows services, checked API health and the first-run setup contract, and confirmed an unrelated PostgreSQL installation remained untouched.
+
+### Exact-head artifacts
+
+- **Unified Windows desktop + .NET API + PostgreSQL local-trial + Android 5+ USB deployment bundle:** [artifact 17464977750](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17464977750), 155,992,866 bytes, 41 staged files, expires **2027-01-04**.
+- [Android 5+ API 21 validation package](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17465007034).
+- [Android API 21 USB Debug APK](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17465636008).
+- [Flutter Web and Android API 24+ smoke output](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17465182108).
+- [Unsigned iOS validation artifact](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17463403962).
+- [Standalone unsigned Windows desktop smoke output](https://github.com/gfa437926-tech/metra2027/actions/runs/50862310004/artifacts/17464637895).
+- Separate [Windows PostgreSQL trial payload](https://github.com/gfa437926-tech/metra2027/actions/runs/50862309985/artifacts/17463473647).
+
+All GitHub Actions artifacts are temporary and expire on 2027-01-04. They are validation/local-trial outputs, not production releases. The Android APKs use disposable CI signing; Windows desktop is unsigned; iOS is unsigned; the Web output is a smoke build, not a deployed website. No GitHub Release has been published.
+
+### Remaining functional and production blockers
+
+- First administrator provisioning is still deliberately fail-closed: fresh local setup reports `administrator_setup_required` and `canCreateAdministrator=false`. The installer initializes PostgreSQL and the API, but it does **not** create an initial administrator or grant global permissions.
+- Local authentication is not yet a complete multi-user lifecycle with approved initial-admin creation, sign-in/session/recovery, and authority-scoped identity administration.
+- The complete .NET solution still contains legacy Supabase provider/configuration paths. Flutter runtime dependencies are PostgreSQL-only, and the local Windows trial uses direct PostgreSQL, but the backend as a whole has not yet been converted to a PostgreSQL-only identity and remote-hosting architecture.
+- Seven catalogue families still use local device stores rather than complete central synchronization contracts: rainfall, soil, hourly climate, agriculture, equipment faults, telecom faults, and IT faults.
+- Central reports/rollups and approved Excel/PDF exports remain incomplete.
+- Recorder image upload/private storage/scanning/OCR/digitization/curve extraction/image matching and production AI inference/training are incomplete.
+- CLIMATOL has isolated worker/fixture validation but no complete API queue, PostgreSQL job/result persistence, Flutter submission/results, or human-review lifecycle.
+- Instrument calibration and maintenance still require complete central persistence and approval workflows; some restored screens remain local drafts/presentation.
+- The Android 5+ compatibility result is emulator-based. No physical Android phone has been accepted yet; the USB deployment manager still requires ADB Platform-Tools and authorized USB debugging on the user's PC/phone.
+- The Windows trial installer and desktop/API bundle are unsigned local-trial artifacts. Production signing, final end-user installer acceptance, iOS signing, hosted Web deployment, remote national-host configuration, and a published GitHub Release remain outstanding.
+
+PR #99 remains open Draft and unmerged. No schema, migration, RLS, RPC, role/grant, identity provisioning, permission, secret, production data, or production-hosting change was made. The first-administrator gate must not be bypassed. These results validate builds and controlled local installation only; they do not establish a production-complete user lifecycle or complete scientific processing workflows.
