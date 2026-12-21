@@ -1,7 +1,7 @@
 # Flutter-only / PostgreSQL migration and cleanup audit
 
 Audit date: 2026-12-21  
-Reviewed application source checkpoint: `df7117d0128ff8d7f0b7708a481d0e92b5919823`  
+Reviewed application source checkpoint: `f80306906835431a9f74898d4de15b412cfc8545`  
 Working branch: `feature/restore-scientific-workspaces-2026-12-21`  
 Legacy reference repository: `gfa437926-tech/metra-old` (read-only)
 
@@ -52,7 +52,7 @@ These files did not have an exact basename+blob match in `metra-old`, so they we
 - `user-data.js`
 - `weather_phenomena.html`
 
-They require comparison against the Flutter soil and phenomena workspaces before deletion. No unsupported claim of migration parity is made.
+They have now been compared with the old source and the current Flutter screens. Their distinct findings and remaining gaps are recorded below. No unsupported claim of full parity is made.
 
 ## Explicitly not changed
 
@@ -61,3 +61,38 @@ They require comparison against the Flutter soil and phenomena workspaces before
 - No removal of Flutter Web or Connection Manager host HTML.
 - No removal of Angular feature source until unique workflows are traced and preserved in the Flutter parity register.
 - PR #99 is not merged.
+
+
+## Detailed review of the four retained unique files
+
+### `soil-send.js` and `soil-validation.js`
+
+- These are old browser-only scripts. The submission path posts directly to the Supabase `soil_temperatures` table and exposes a Supabase connection-health check. They are not imported by the Flutter application and must not be reactivated.
+- The JavaScript validator contains a UTC-hour allowlist of `23, 02, 05, 08, 11, 14, 17, 20`. This is inconsistent with the original companion HTML in the read-only `metra-old` repository: `pages/soil/soil_send/soil-send.html` offers only **00, 06, 12, 18 UTC** and labels the page as four daily soil reports.
+- The current Flutter `RainfallSoilLocalRules.validateSoil` also accepts only **00, 06, 12, 18**, requires responsibility confirmation, preserves `#` for unavailable measurements, and checks soil temperatures against the documented -20 to +50 range. This is the contract retained; the divergent eight-hour JavaScript list was not imported.
+- The old JavaScript also contains signed-value input helpers, a `#` sentinel and temperature formatting. Those visual/input helpers are not permission to reuse its Supabase persistence or its inconsistent UTC schedule. Flutter's current soil form and local validation remain the target; server synchronization remains a separate unfinished API-contract task.
+
+### `user-data.js`
+
+- Loads `currentUser`, `userData`, and station fields from browser `localStorage`, then silently falls back to a guest user and a default station.
+- Its fallback includes the hard-coded identity `guest-001` / `guest@weather.gov.sy` and a default Damascus station record `DAM-00`. These values are demonstration placeholders, not authenticated METRA accounts or verified station assignments.
+- It must not be copied into Flutter authentication, account state, authorization or station ownership. The live .NET identity and server-authorized station directory remain the sources of truth.
+
+### `weather_phenomena.html`
+
+- The legacy screen creates and updates `public.weather_phenomena` through the Supabase JavaScript client. It queries this table by station, reconstructs the current user's active phenomenon, and subscribes to Supabase Realtime changes.
+- Its legacy workflow includes start, stop, UI pause/resume, local-duration display, filters (all/active/ended/my/today), history cards and station-level counters.
+- Important distinction: the legacy `togglePause()` handler only switches the pause button style/label and displays a notification. It does not persist a pause timestamp or pause state to the database, and it does not suspend the duration timer. It therefore is not a complete persisted pause/resume contract.
+- The current PostgreSQL baseline has no approved equivalent `weather_phenomena` table or start/stop/pause transition API. No table, migration or endpoint was invented to mimic it.
+- The Flutter phenomenon workspace now captures UTC start/end values into the existing station- and account-scoped protected local draft, then uses the current .NET validation/submission flow. It also opens the existing approved PostgreSQL observation archive filtered to `observationType=phenomenon`.
+- The capture buttons do not submit or claim a central record. The workflow explains that the captured values remain a local draft until the existing submit action is used. Cross-midnight end capture is explicitly rejected because the current observation contract has a single phenomenon date and cannot represent a distinct end date. A sent record cannot be paused or edited later through the current API.
+- The approved phenomenon archive returns only records the existing station-scoped .NET archive endpoint permits. It is not a replacement for the old station-wide aggregate counters, Realtime feed, or user-specific historical filters; those still need approved API/permission contracts.
+
+## Validation checkpoint for this review
+
+- Flutter implementation of the UTC draft capture and approved phenomenon archive entry is at `f80306906835431a9f74898d4de15b412cfc8545`.
+- Backend build passed on this head: [run 50849803454](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803454).
+- CLIMATOL fixture worker CI passed on this head: [run 50849803382](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803382).
+- Windows PostgreSQL validation is still running: [run 50849803367](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803367).
+- Client CI is queued/pending and has not yet executed Flutter analyze/tests for this enhancement: [run 50849803418](https://github.com/gfa437926-tech/metra2027/actions/runs/50849803418). Do not claim the new phenomenon workflow has passed CI until that job finishes successfully.
+- All four unique root files remain preserved for the moment. They are reference/audit sources, not runtime assets of the Flutter release bundle.
