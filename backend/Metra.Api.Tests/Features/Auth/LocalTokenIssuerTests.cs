@@ -71,6 +71,26 @@ public sealed class LocalTokenIssuerTests
         Assert.Null(issuer.TryIssue(new string('x', 257)));
     }
 
+    [Fact]
+    public void Exposes_only_presence_flags_for_each_local_authentication_component()
+    {
+        var missingBootstrapId = CreateIssuer(userId: null);
+
+        Assert.True(missingBootstrapId.HasSigningKey);
+        Assert.True(missingBootstrapId.HasBootstrapPassword);
+        Assert.False(missingBootstrapId.HasBootstrapUserId);
+        Assert.True(missingBootstrapId.HasValidIssuerAndAudience);
+        Assert.False(missingBootstrapId.IsConfigured);
+        Assert.Null(missingBootstrapId.BootstrapUserId);
+
+        var missingSigningKey = CreateIssuer(signingKey: null);
+        Assert.False(missingSigningKey.HasSigningKey);
+        Assert.True(missingSigningKey.HasBootstrapPassword);
+        Assert.True(missingSigningKey.HasBootstrapUserId);
+        Assert.False(missingSigningKey.IsConfigured);
+        Assert.Equal(Guid.Parse(UserId), missingSigningKey.BootstrapUserId);
+    }
+
     [Theory]
     [InlineData("short", Password, UserId)]
     [InlineData(SigningKey, "short", UserId)]

@@ -4,7 +4,7 @@ import 'package:metra_mobile/core/auth/metra_auth.dart';
 import 'package:metra_mobile/core/auth/metra_local_auth.dart';
 
 void main() {
-  testWidgets('does not show local password entry before PostgreSQL confirms readiness',
+  testWidgets('does not show password entry before PostgreSQL confirms readiness',
       (tester) async {
     var refreshed = false;
     await tester.pumpWidget(MaterialApp(
@@ -13,6 +13,15 @@ void main() {
         localSetupStatus: MetraLocalSetupStatus.fromJson({
           'state': 'administrator_setup_required',
           'canCreateAdministrator': false,
+          'authenticationBlockers': ['bootstrap_user_id_not_provisioned'],
+          'administratorProvisioningBlockers': [
+            'first_admin_provisioning_endpoint_not_implemented',
+            'multi_user_password_credential_store_missing',
+            'one_time_setup_state_record_missing',
+            'initial_authority_scope_not_selected',
+            'initial_system_admin_assignment_not_approved',
+          ],
+          'recommendedAction': 'complete_reviewed_first_admin_provisioning',
         }),
         onLocalStatusRefresh: () async {
           refreshed = true;
@@ -23,6 +32,10 @@ void main() {
     expect(find.text('كلمة مرور الدخول المحلي'), findsNothing);
     expect(find.text('تسجيل الدخول'), findsNothing);
     expect(find.text('إعادة فحص حالة التهيئة'), findsOneWidget);
+    expect(find.text('ما الذي يمنع تهيئة الحساب الأول؟'), findsOneWidget);
+    expect(find.textContaining('لم يُنشأ أو يُربط UUID'), findsOneWidget);
+    expect(find.textContaining('لا يوجد بعد مخزن آمن لكلمات مرور عدة مستخدمين'), findsOneWidget);
+    expect(find.textContaining('لا توجد صلاحيات عامة تلقائية'), findsOneWidget);
 
     await tester.tap(find.text('إعادة فحص حالة التهيئة'));
     await tester.pump();
@@ -30,7 +43,7 @@ void main() {
     expect(refreshed, isTrue);
   });
 
-  testWidgets('validates the local password length before calling the API',
+  testWidgets('validates local password length before calling the API',
       (tester) async {
     var signInCalled = false;
     await tester.pumpWidget(MaterialApp(
@@ -54,7 +67,7 @@ void main() {
     expect(signInCalled, isFalse);
   });
 
-  testWidgets('shows local password entry only for a verified active bootstrap account',
+  testWidgets('shows password entry only for a verified active bootstrap account',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: MetraLoginScreen(
@@ -62,6 +75,7 @@ void main() {
         localSetupStatus: MetraLocalSetupStatus.fromJson({
           'state': 'legacy_auth_configured',
           'canCreateAdministrator': false,
+          'canSignIn': true,
         }),
       ),
     ));
@@ -71,5 +85,6 @@ void main() {
     expect(find.text('كلمة مرور الدخول المحلي'), findsOneWidget);
     expect(find.text('تسجيل الدخول'), findsOneWidget);
     expect(find.text('إعادة فحص حالة التهيئة'), findsNothing);
+    expect(find.text('ما الذي يمنع تهيئة الحساب الأول؟'), findsNothing);
   });
 }

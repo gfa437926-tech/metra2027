@@ -48,3 +48,19 @@ The first local installation account may be marked active only within the isolat
 - No automatic grant of institutional or station permissions.
 - No use of Supabase migrations as a substitute for the local baseline.
 - No claim that this provisioning flow or installer is implemented by this design document.
+
+
+## 2026-12-22 — read-only first-run diagnostics
+
+The loopback-only setup endpoint now reports non-secret configuration presence flags and blocker codes. It distinguishes a missing signing key, missing bootstrap password, missing bootstrap UUID, inactive bootstrap account, invalid issuer/audience, unavailable PostgreSQL, and incompatible local schema. Flutter displays these blockers in Arabic and continues to hide the password field until the server confirms an active configured identity.
+
+The Windows trial currently generates and stores an API signing key and bootstrap password inside the machine-protected DPAPI vault, but it deliberately does not populate `Authentication:Local:BootstrapUserId`. Therefore a new Windows installation remains `administrator_setup_required` and cannot issue a local token. The generated secret is not a substitute for a METRA user identity.
+
+The status response explicitly continues to return:
+- `canCreateAdministrator = false`
+- `firstAdministratorProvisioningAvailable = false`
+- `multiUserCredentialStoreAvailable = false`
+
+It also identifies the remaining review items: a server-side first-admin endpoint, a durable multi-user credential store, a single-use setup-state record, selection of the initial meteorological-authority scope, and approval of the authority-scoped `system_admin` assignment. The `system_admin` catalogue role is not treated as a global superuser.
+
+This diagnostic/UI work is read-only. It does not create database rows, users, account states, password hashes, memberships, grants, roles, setup records, SQL functions, migrations, RLS policies or schema objects. The installer remains unchanged and continues to preserve the first-administrator gate.

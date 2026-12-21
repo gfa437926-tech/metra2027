@@ -14,6 +14,10 @@ public sealed record LocalTokenResponse(string AccessToken, string TokenType, in
 public interface ILocalTokenIssuer
 {
     bool IsConfigured { get; }
+    bool HasSigningKey { get; }
+    bool HasBootstrapPassword { get; }
+    bool HasBootstrapUserId { get; }
+    bool HasValidIssuerAndAudience { get; }
     Guid? BootstrapUserId { get; }
     LocalTokenResponse? TryIssue(string? password);
 }
@@ -51,14 +55,23 @@ public sealed class LocalTokenIssuer : ILocalTokenIssuer
             _userId = parsedUserId.ToString("D");
     }
 
-    public Guid? BootstrapUserId => IsConfigured && Guid.TryParse(_userId, out var userId) ? userId : null;
-
-    public bool IsConfigured =>
-        _signingKey is { Length: >= 32 } &&
-        _passwordDigest is { Length: 32 } &&
-        _userId is not null &&
+    // These flags expose configuration presence only; no secret or raw identity value
+    // is returned by the setup diagnostics endpoint.
+    public bool HasSigningKey => _signingKey is { Length: >= 32 };
+    public bool HasBootstrapPassword => _passwordDigest is { Length: 32 };
+    public bool HasBootstrapUserId => _userId is not null;
+    public bool HasValidIssuerAndAudience =>
         !string.IsNullOrWhiteSpace(_issuer) &&
         !string.IsNullOrWhiteSpace(_audience);
+
+    public Guid? BootstrapUserId =>
+        Guid.TryParse(_userId, out var userId) && userId != Guid.Empty ? userId : null;
+
+    public bool IsConfigured =>
+        HasSigningKey &&
+        HasBootstrapPassword &&
+        HasBootstrapUserId &&
+        HasValidIssuerAndAudience;
 
     public LocalTokenResponse? TryIssue(string? password)
     {
