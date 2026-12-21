@@ -68,7 +68,7 @@ class _AiWorkspaceScreenState extends State<AiWorkspaceScreen> {
       TextField(controller: _dataset, decoration: const InputDecoration(labelText: 'معرف مجموعة البيانات وإصدارها')),
       const SizedBox(height: 10),
       DropdownButtonFormField<String>(
-        initialValue: _task,
+        value: _task,
         decoration: const InputDecoration(labelText: 'مهمة النموذج'),
         items: const ['OCR للأرقام','رقمنة منحنيات المسجلات','تصنيف نوع السجل','كشف جودة الصورة'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
         onChanged: (v) => setState(() => _task = v),
