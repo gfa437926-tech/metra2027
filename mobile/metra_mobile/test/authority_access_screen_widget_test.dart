@@ -93,6 +93,20 @@ void main() {
           {'id': '33333333-3333-4333-8333-333333333333', 'name_ar': 'سلطة باء'},
         ]);
       }
+      if (request.method == 'GET' && request.url.path.endsWith('/membership-roles')) {
+        return _jsonResponse([
+          {
+            'role_code': 'member_observer',
+            'name_ar': 'عضو راصد',
+            'is_requestable': true,
+          },
+        ]);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/permission-options')) {
+        return _jsonResponse([
+          {'permission_code': 'observations.review'},
+        ]);
+      }
       if (request.method == 'GET' && request.url.path.endsWith('/access-queue')) {
         return _jsonResponse([
           {'id': '22222222-2222-4222-8222-222222222222', 'subject_label': 'طلب وصول'},
@@ -123,7 +137,10 @@ void main() {
   await tester.tap(find.text('سلطة ألف').last);
   await tester.pumpAndSettle();
 
-  await tester.enterText(find.byType(TextField), 'تم التحقق من المستندات');
+  await tester.enterText(
+    find.byKey(const Key('authority-decision-reason')),
+    'تم التحقق من المستندات',
+  );
   await tester.tap(find.text('اعتماد').last);
   await tester.pump();
 
@@ -300,7 +317,14 @@ void main() {
       expect(permissionBody['permissionCode'], 'observations.review');
       expect(permissionBody['reason'], 'أحتاج مراجعة النشرات المعتمدة');
 
-      await tester.tap(find.text('العضويات الفعالة'));
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const Key('authority-kind-membership_active')),
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('authority-kind-membership_active')),
+      );
+      await tester.tap(find.byKey(const Key('authority-kind-membership_active')));
       await tester.pumpAndSettle();
       expect(find.text('عضو فعّال'), findsOneWidget);
       await tester.enterText(
