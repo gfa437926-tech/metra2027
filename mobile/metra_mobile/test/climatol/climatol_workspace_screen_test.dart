@@ -19,8 +19,9 @@ void main() {
     final references = find.byKey(
       const Key('climatol-reference-station-ids'),
     );
-    final setupList = find.byKey(
-      const ValueKey('climatol-setup-list'),
+    final setupList = find.descendant(
+      of: find.byKey(const ValueKey('climatol-setup-list')),
+      matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(
       references,
