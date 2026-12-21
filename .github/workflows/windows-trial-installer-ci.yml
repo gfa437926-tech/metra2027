@@ -114,6 +114,9 @@ jobs:
             throw "Android USB deployment must use ADB reverse to the PC loopback API and must not open a LAN/API firewall listener."
           }
           if ($deploymentManager -notmatch 'Deploy-MetraAndroidUsb\.ps1' -or
+              $deploymentManager -notmatch '/api/v1/setup/local/status' -or
+              $deploymentManager -match '/api/v1/health/local-postgres' -or
+              $deploymentManager -notmatch 'administrator_setup_required' -or
               $deploymentManager -notmatch 'Start-Process' -or
               $clickLauncher -notmatch 'Start-METRA-Deployment-Manager\.ps1') {
             throw "The Windows Deployment Manager must expose the USB APK installer after the PC trial installer completes."
