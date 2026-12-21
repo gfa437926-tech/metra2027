@@ -1,11 +1,11 @@
 # METRA 2027 — Project Log
 
 Last updated: 2026-12-21
-Latest verified source checkpoint: `14b277499593adb7e1b0ff807a86ee6ff338d65d`
+Current restoration source checkpoint: `e94083d38f7413f80d47ed3223157e8641e3fbbe`
 Repository: `gfa437926-tech/metra2027`
 Flutter application: `mobile/metra_mobile/`
-Working branch: `feature/android-first-run-trial-database-2026-12-20`
-Review PR: [#94](https://github.com/gfa437926-tech/metra2027/pull/94) — Draft; not merged.
+Working branch: `feature/restore-scientific-workspaces-2026-12-21`
+Review PR: [#99](https://github.com/gfa437926-tech/metra2027/pull/99) — Draft; not merged.
 
 ## Product and architecture guardrails
 
@@ -125,3 +125,23 @@ No PR merge is performed automatically. No schema, migration, RLS, RPC, identity
 - Current branch head at the time of this log update: ac932f9f62f8f6cccb196c9de28b7cc544e6df48. PR #99 remains Draft and unmerged.
 - Exact-head Client CI and Windows trial validation are pending/queued after the final USB-script repair. Backend build and CLIMATOL worker have passed on earlier heads of this same restoration branch, but those results must not be represented as exact-head validation.
 - Remaining release blockers: first-administrator lifecycle, complete multi-user auth/session/recovery, central server contracts for the seven catalogue families and operational reports, recorder image upload/storage/scanning/OCR/curve extraction, production AI services, complete CLIMATOL API/worker/job/review integration, Android physical-device acceptance, signing and production release packaging. Do not describe the restored UI or USB debug trial as a production-ready full release.
+
+
+## Exact-head validation checkpoint — 2026-12-21
+
+Current restored source commit: `e94083d38f7413f80d47ed3223157e8641e3fbbe`.
+
+- Client CI: Flutter analyze and tests passed; Flutter Web smoke build and modern Android API 24+ Release/Debug smoke builds passed; iOS unsigned build passed; the Android API 21 compatibility job passed. [Client CI run 50838542599](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542599).
+- Android 5.0/API 21: the isolated Flutter 3.32.8 lane built the application Release APK and local-trial Debug APK, built the secure-storage round-trip probe, verified minSdk 21 and legacy ABIs, and successfully installed/launched on the API 21 emulator. This is emulator validation only; no physical Android device has been accepted yet.
+- Backend build and tests passed on the same commit: [run 50838542656](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542656).
+- CLIMATOL Linux/Windows fixture worker validation passed on the same commit: [run 50838542511](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542511). This validates the isolated worker fixture, not end-to-end METRA scientific processing.
+- Windows PostgreSQL trial bootstrap validation passed on the same commit: [run 50838542733](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542733).
+- The Windows desktop packaging job is still in progress in Client CI. The unified Windows desktop + self-contained .NET API + PostgreSQL trial bundle is not yet available and must not be reported as built until its job completes successfully.
+- The exact-head artifacts already published by Client CI include:
+  - [Android API 21 USB Debug APK artifact](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542599/artifacts/17456410093) — intended for the PC-to-phone USB local-trial path; not a signed production APK.
+  - [Android 5+ API 21 validation APK package](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542599/artifacts/17456310346).
+  - [Web and modern Android smoke builds](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542599/artifacts/17456200106) — Web output is a smoke bundle, not a deployed website.
+  - [Unsigned iOS validation artifact](https://github.com/gfa437926-tech/metra2027/actions/runs/50838542599/artifacts/17455690613) — not a signed/installable App Store release.
+- These workflow artifacts expire on 2027-01-04. They are CI outputs, not a production release. Android CI signing uses disposable test credentials; iOS is unsigned. No GitHub Release has been published.
+- PR #99 remains open and Draft. No merge was performed. No schema, migration, role, permission, RLS, RPC, production data, or hosting changes were made.
+
