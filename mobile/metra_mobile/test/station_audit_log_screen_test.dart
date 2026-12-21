@@ -19,7 +19,7 @@ void main() {
         return http.Response.bytes(
           utf8.encode(jsonEncode([
             {
-              'id': '33333333-3333-4333-8333-333333333333',
+              'id': 1,
               'entity_type': 'station_assignment',
               'entity_id': stationId,
               'action': 'update',
