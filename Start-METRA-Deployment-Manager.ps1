@@ -149,15 +149,57 @@ $btnCheck.Add_Click({
     $pgText = if ($pg) { $pg.Status.ToString() } else { 'غير مثبت' }
     $apiText = if ($api) { $api.Status.ToString() } else { 'غير مثبت' }
     $healthText = 'غير متاح'
+    $databaseText = 'غير متاح'
+    $setupText = 'غير مفحوص'
     try {
-        $response = Invoke-WebRequest -Uri 'http://127.0.0.1:5000/api/v1/health' -UseBasicParsing -TimeoutSec 3
-        if ($response.StatusCode -eq 200) { $healthText = 'يعمل' }
+        $response = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health' -TimeoutSec 4
+        if ($response.status -eq 'healthy') { $healthText = 'يعمل' }
     } catch {}
-    $pcStatus.Text = "PostgreSQL: $pgText    .NET API: $apiText    فحص API: $healthText"
+    try {
+        $database = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/health/local-postgres' -TimeoutSec 6
+        if ($database.status -eq 'connected' -and $database.database -eq 'metra_local') {
+            $databaseText = 'metra_local متصلة'
+        }
+    } catch {}
+    try {
+        $setup = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/setup/local/status' -TimeoutSec 6
+        $setupText = [string]$setup.state
+        if ($setup.state -eq 'administrator_setup_required' -or
+            $setup.state -eq 'bootstrap_account_unavailable' -or
+            $setup.canCreateAdministrator -eq $false) {
+            $setupText += ' — المدير الأول غير مهيأ'
+        }
+    } catch {
+        $setupText = 'فشل فحص الإعداد الأولي'
+    }
+
+    $pcStatus.Text = "PostgreSQL: $pgText    .NET API: $apiText    API: $healthText    DB: $databaseText"
     Add-Log $pcStatus.Text
+    Add-Log "حالة الإعداد الأولي: $setupText"
+
+    # Never offer a second database bootstrap over an existing/partial installation.
+    if ($pg -or $api) {
+        $btnInstall.Enabled = $false
+        $btnInstall.Text = 'تم إنشاء خدمات الكمبيوتر'
+    } else {
+        $btnInstall.Enabled = $true
+        $btnInstall.Text = 'تثبيت PostgreSQL وخدمة .NET'
+    }
 })
 
 $btnInstall.Add_Click({
+    $existingPostgres = Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction SilentlyContinue
+    $existingApi = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction SilentlyContinue
+    if ($existingPostgres -or $existingApi) {
+        [System.Windows.Forms.MessageBox]::Show(
+            'تم العثور على خدمات تثبيت سابقة أو جزئية. لن يعاد تهيئة قاعدة البيانات تلقائياً. راجع حالة الخدمات وسجل التثبيت قبل أي إجراء إصلاح.',
+            'METRA — حماية قاعدة البيانات',
+            'OK',
+            'Warning'
+        ) | Out-Null
+        Add-Log 'تم منع إعادة تشغيل Bootstrap فوق تثبيت PostgreSQL/API موجود.'
+        return
+    }
     if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
         [System.Windows.Forms.MessageBox]::Show('ملفات تثبيت METRA غير مكتملة.', 'METRA', 'OK', 'Error') | Out-Null
         return
@@ -219,6 +261,10 @@ $btnDeploy.Add_Click({
     } catch {
         Add-Log "تعذر بدء تثبيت الهاتف: $($_.Exception.Message)"
     }
+})
+
+$form.Add_Shown({
+    & $btnCheck.PerformClick()
 })
 
 [void]$form.ShowDialog()
