@@ -312,3 +312,56 @@ GitHub Actions artifacts are temporary and expire on **2027-01-04**. These are u
 - Windows Desktop and Android USB outputs are unsigned local-trial artifacts; iOS is unsigned; Web is not deployed. No production release has been published.
 
 No PR was merged. `main` was not changed. No database schema, migration, RLS, RPC, role mapping, permission grant, identity provisioning, secret or production data was changed in this checkpoint.
+
+
+## 2026-12-22 — first-admin diagnostics and exact-head regression results
+
+Source code checkpoint: `147bc6de406993c2ffee28b9db86605904bcff39` (PR #99, Draft; unmerged).
+
+### Changes in this continuation
+
+- Added read-only `/api/v1/setup/local/status` diagnostics for presence-only checks on local token signing key, bootstrap password, bootstrap user UUID, issuer/audience, and active-account status. No secret value is returned.
+- The diagnostic response now enumerates why sign-in and first-admin provisioning remain blocked. Flutter displays these Arabic explanations and keeps password entry hidden unless the API confirms an active configured local identity.
+- Preserved fail-closed token issuance: `BootstrapUserId` remains operationally null unless the complete local token issuer is configured. A merely parseable UUID is not sufficient.
+- Fixed the setup-screen widget test to scroll to the refresh action before tapping. The failure in the prior run was a test tap outside the 800×600 test viewport; no authentication behaviour was weakened.
+- Made Android API 21 artifact cleanup safe on workflow cancellation: the restore step copies the saved Release APK only when that file was actually staged; otherwise it emits a notice instead of a misleading failure.
+
+### Exact-head CI results
+
+- Client CI: [run 50916326388](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388) — all jobs passed.
+  - Flutter analyzer and **439 Flutter tests** passed.
+  - Flutter Web plus Android API 24+ Release/Debug builds passed.
+  - Android 5.0/API 21 passed: Release and local USB Debug builds, secure-storage round-trip smoke APK, `minSdk=21` and legacy ABI checks, install/launch of the Release app on the Android 5.0/API 21 emulator, APK preservation and artifact upload.
+  - Unsigned iOS build passed.
+  - Flutter Windows desktop Release build and unified ZIP staging/upload passed.
+  - Linux ARM64 API publish passed.
+- Backend build and tests: [run 50916326404](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326404) — 31/31 steps passed.
+- CLIMATOL worker validation: [run 50916326378](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326378) — Windows smoke and Linux worker validation both passed (8/8 each). This remains fixture/worker validation, not full end-to-end scientific processing from Flutter through PostgreSQL and human review.
+- Windows PostgreSQL trial validation: [run 50916326374](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326374) — script validation 6/6, API publish 14/14, clean Windows install E2E 6/6. The clean runner initialized isolated PostgreSQL and `metra_local`, set up the restricted runtime role and API service, and passed local health/setup checks.
+
+### Exact-head artifacts
+
+- **Unified Windows desktop + self-contained .NET API + PostgreSQL local trial + Android 5+ USB deployment:** artifact [17489046014](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17489046014), 155,973,211 bytes. Downloaded and inspected: 41 files, no missing required paths, ZIP integrity check passed.
+  - ZIP SHA-256: `6f58464ca6694f381454fa82e0051463160a38b5ccb25dcb76331790d1f3d57a`.
+  - Bundled Android APK is `org.metra2027.mobile`, `minSdk=21`; its SHA-256 matches the adjacent manifest: `CB304226014B17D3370D134C475AAD5744F7FC0313B6E06129556A0B7CEA5A95`.
+  - Required files are present: `app/mobile.exe`, self-contained `Metra.Api.exe`, database bootstrap/local SQL, one-click installer, deployment manager, USB deployment script, Android 5+ APK and manifest.
+- Android 5+ validation bundle: artifact [17488426589](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17488426589).
+- Standalone Android 5+ USB Debug APK: artifact [17486713831](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17486713831).
+- Flutter Web and Android smoke output: artifact [17487911772](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17487911772).
+- Unsigned iOS validation output: artifact [17486999047](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17486999047).
+- Standalone Windows desktop smoke output: artifact [17488252702](https://github.com/gfa437926-tech/metra2027/actions/runs/50916326388/artifacts/17488252702).
+
+GitHub Actions artifacts expire on **2027-01-04**. These remain unsigned, controlled local-trial/validation outputs; Web is a smoke build, not a deployed website. No production GitHub Release or production signing was performed.
+
+### First-administrator approval boundary
+
+The new endpoint and UI are diagnostics only. Fresh installation still does not create the first administrator, does not issue a token, and does not grant a role. Remaining blockers are explicitly reported:
+- no first-admin provisioning endpoint;
+- no multi-user password credential store;
+- no durable one-time setup lock/state record;
+- no selected meteorological-authority scope on a fresh local database;
+- no reviewed authority-scoped initial `system_admin` approval path.
+
+The current role/membership/permission model is authority-scoped. `system_admin` is not a global superuser. The local runtime role has no direct grant to write authority memberships or permission grants. A safe bootstrap contract must define the initial authority, the first human/installation actor and audit evidence, the password-hash/credential store, atomic one-time consumption, and the narrowly scoped privilege boundary. Do not add those tables/functions/grants or seed an authority until they are explicitly approved.
+
+No SQL, schema, migration, RLS, RPC, role mapping, permission grant, identity provisioning, secret, or production data was modified in this continuation. PR #99 remains Draft and unmerged; `main` was not changed.
