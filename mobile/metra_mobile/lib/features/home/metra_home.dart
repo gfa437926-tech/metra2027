@@ -22,7 +22,6 @@ import '../account/account_hub_screen.dart';
 import '../climatol/climatol_workspace_screen.dart';
 import '../settings/system_settings_screen.dart';
 import '../stations/station_directory_screen.dart';
-import '../reports/observation_reports_screen.dart';
 import '../reports/metra_reports_workspace_screen.dart';
 import '../reports/observation_archive_screen.dart';
 import '../legacy/legacy_operations_hub_screen.dart';
