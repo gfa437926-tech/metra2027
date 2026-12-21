@@ -460,11 +460,12 @@ jobs:
           Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
           $androidPayload = Join-Path $stage 'scripts\windows-trial\payload\android'
           New-Item -ItemType Directory -Path $androidPayload -Force | Out-Null
-          $androidTrialApk = Join-Path $env:RUNNER_TEMP 'METRA-Android-USB\app-debug.apk'
-          if (-not (Test-Path -LiteralPath $androidTrialApk -PathType Leaf)) {
-            throw 'Android 5+ local USB trial APK is missing from the downloaded CI artifact.'
+          $androidArtifactDirectory = Join-Path $env:RUNNER_TEMP 'METRA-Android-USB'
+          $androidTrialApks = @(Get-ChildItem -LiteralPath $androidArtifactDirectory -Filter 'app-debug.apk' -File -Recurse)
+          if ($androidTrialApks.Count -ne 1) {
+            throw "Expected exactly one Android 5+ local USB debug APK in the downloaded artifact; found $($androidTrialApks.Count)."
           }
-          Copy-Item -LiteralPath $androidTrialApk -Destination (Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk') -Force
+          Copy-Item -LiteralPath $androidTrialApks[0].FullName -Destination (Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk') -Force
           Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
           New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
           Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
