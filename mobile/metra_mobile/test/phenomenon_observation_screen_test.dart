@@ -335,10 +335,10 @@ void main() {
       expect(draft, isNotNull);
       expect(
         draft!.values['phenomenonDate'],
-        matches(RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}),)),
+        matches(RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')),
       );
       final startTime = draft.values['startTime'] as String;
-      expect(startTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}));)));
+      expect(startTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}$'));
       expect(draft.values.containsKey('endTime'), isFalse);
       expect(ObservationDraftStore.instance.isPersistenceHealthy, isTrue);
 
@@ -349,7 +349,7 @@ void main() {
       draft = ObservationDraftStore.instance.get(stationId, 'phenomenon');
       expect(draft, isNotNull);
       final endTime = draft!.values['endTime'] as String;
-      expect(endTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}));)));
+      expect(endTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}$'));
       expect(endTime.compareTo(startTime), greaterThan(0));
       expect(ObservationDraftStore.instance.isPersistenceHealthy, isTrue);
       expect(_observedApiPaths, isEmpty);
