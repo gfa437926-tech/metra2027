@@ -10,10 +10,13 @@ class ObservationArchiveScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.stationId,
+    this.initialObservationType,
   });
 
   final MetraApiClient api;
   final String? stationId;
+  /// Optional initial server-supported type filter (hourly, daily, phenomenon).
+  final String? initialObservationType;
 
   @override
   State<ObservationArchiveScreen> createState() => _ObservationArchiveScreenState();
@@ -38,9 +41,15 @@ class _ObservationArchiveScreenState extends State<ObservationArchiveScreen> {
   bool _loadingMore = false;
   int _requestGeneration = 0;
 
+  String? get _initialType =>
+      _types.containsKey(widget.initialObservationType)
+          ? widget.initialObservationType
+          : null;
+
   @override
   void initState() {
     super.initState();
+    _selectedType = _initialType;
     if (widget.stationId != null) {
       _load();
     }
@@ -49,12 +58,14 @@ class _ObservationArchiveScreenState extends State<ObservationArchiveScreen> {
   @override
   void didUpdateWidget(covariant ObservationArchiveScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.stationId != widget.stationId) {
-      // Invalidate any in-flight response before switching the station. A
-      // previous station's response must never be rendered under the new scope.
+    if (oldWidget.stationId != widget.stationId ||
+        oldWidget.initialObservationType != widget.initialObservationType) {
+      // Invalidate any in-flight response before switching the station or
+      // archive type. A stale response must never render under the new scope.
       _requestGeneration++;
       _page = null;
       _error = null;
+      _selectedType = _initialType;
       if (widget.stationId != null) {
         _load();
       } else {
