@@ -46,6 +46,7 @@ jobs:
             "scripts/windows-trial/Install-MetraPostgresTrial.ps1",
             "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1",
             "scripts/windows-trial/Register-MetraApiTrialService.ps1",
+            "scripts/windows-trial/Install-MetraAndroidPhone.ps1",
             "scripts/local-postgres/create-database.ps1",
             "Launch-METRA-Installer.ps1"
           )
@@ -90,6 +91,18 @@ jobs:
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
           $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
           $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
+          $phoneInstaller = Get-Content "scripts/windows-trial/Install-MetraAndroidPhone.ps1" -Raw
+          $phoneLauncher = Get-Content "Install-METRA-on-Android.cmd" -Raw
+          if ($phoneInstaller -notmatch 'Get-UsbDevices' -or
+              $phoneInstaller -notmatch 'ro.build.version.sdk' -or
+              $phoneInstaller -notmatch 'sdkVersion:\x2721\x27' -or
+              $phoneInstaller -notmatch 'org\.metra2027\.mobile' -or
+              $phoneInstaller -notmatch 'reverse.*tcp:5000.*tcp:5000' -or
+              $phoneInstaller -notmatch '127\.0\.0\.1:5000' -or
+              $phoneInstaller -match '5432|0\.0\.0\.0|New-NetFirewallRule|netsh advfirewall|adb.*shell.*su' -or
+              $phoneLauncher -notmatch 'Install-MetraAndroidPhone\.ps1') {
+            throw "Android USB deployment must detect authorized USB devices, require API 21, install only the METRA package, reverse only the local API port, and never expose PostgreSQL."
+          }
           if ($launcher -notmatch 'Start-Process' -or
               $launcher -notmatch 'Verb RunAs' -or
               $launcher -notmatch 'Wait' -or
