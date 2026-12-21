@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-migration="database/migrations/016_authority_scoped_station_catalogue_review.sql"
+baseline="database/local/002_core_baseline.sql"
+verification="database/local/003_verify_operational_baseline.sql"
 endpoint="backend/Metra.Api/Features/Stations/StationCatalogueReviewEndpoints.cs"
-service="backend/Metra.Api/Security/StationAuthorizationService.cs"
+service="backend/Metra.Api/Infrastructure/LocalPostgresStationAuthorizationService.cs"
 
-grep -Fq "metra_user_has_station_owner_authority_permission" "$migration"
-grep -Fq "membership.authority_id = v_authority_id" "$migration"
-grep -Fq "role_permission.permission_code = 'stations.catalogue.review'" "$migration"
-grep -Fq "permission.revoked_at IS NULL" "$migration"
-grep -Fq "FOR SHARE OF membership, role, role_permission" "$migration"
-grep -Fq "FOR SHARE" "$migration"
-grep -Fq "private.decide_station_catalogue_review" "$migration"
-grep -Fq "FROM PUBLIC, anon, authenticated" "$migration"
-grep -Fq "TO service_role" "$migration"
+# Verify the local PostgreSQL permission predicates and transactional review path.
+grep -Fq "CREATE OR REPLACE FUNCTION public.metra_user_has_station_permission(" "$baseline"
+grep -Fq "CREATE OR REPLACE FUNCTION public.metra_user_has_authority_permission(" "$baseline"
+grep -Fq "CREATE OR REPLACE FUNCTION public.metra_user_has_station_owner_authority_permission(" "$baseline"
+grep -Fq "permission.revoked_at IS NULL" "$baseline"
+grep -Fq "CREATE OR REPLACE FUNCTION public.decide_station_catalogue_review(" "$baseline"
+grep -Fq "FOR UPDATE" "$baseline"
+grep -Fq "to_regprocedure('public.decide_station_catalogue_review(uuid,text,uuid,text,text,timestamptz)')" "$verification"
 grep -Fq '.RequireStationOwnerAuthorityPermission("stations.catalogue.review")' "$endpoint"
 grep -Fq 'metra_user_has_station_owner_authority_permission' "$service"
 
-echo "Authority-scoped station catalogue review contract verified."
+echo "Local PostgreSQL authority-scoped station catalogue review contract verified."

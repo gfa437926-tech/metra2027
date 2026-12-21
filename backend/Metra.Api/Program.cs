@@ -20,7 +20,7 @@ WindowsTrialSecretConfiguration.LoadInto(builder.Configuration);
 // The connection manager can validate external targets separately; it does
 // not switch API persistence to a remote host.
 var backendMode = BackendModeConfiguration.Apply(builder.Configuration);
-const bool localMode = true;
+var localMode = backendMode == "local";
 
 // Windows deployments run under the Service Control Manager when installed as a service.
 // Local mode is deliberately bound to IPv4 loopback only; phone pairing is a separate,
@@ -37,6 +37,8 @@ if (localMode)
 // Register direct PostgreSQL readiness and local identity services.
 builder.Services.AddSingleton<ILocalPostgresReadiness, LocalPostgresReadiness>();
 builder.Services.AddSingleton<ILocalTokenIssuer, LocalTokenIssuer>();
+
+builder.Services.AddProblemDetails();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -84,11 +86,11 @@ builder.Services
             NameClaimType = "sub",
             ClockSkew = TimeSpan.FromSeconds(30)
         };
-    });;
+    });
 
 builder.Services.AddAuthorization(options =>
 {
-    // All operational endpoints require a verified provider token unless explicitly anonymous.
+    // All operational endpoints require a verified local METRA token unless explicitly anonymous.
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
