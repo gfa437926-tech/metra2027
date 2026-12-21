@@ -139,6 +139,8 @@ void main() {
       findsOneWidget);
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('إدارة المحطة').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إدارة المحطة').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

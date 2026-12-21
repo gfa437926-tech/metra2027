@@ -47,7 +47,7 @@ void main() {
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
       client: MockClient(
-        (_) async => http.Response(jsonEncode(_stations), 200),
+        (_) async => http.Response.bytes(utf8.encode(jsonEncode(_stations)), 200),
       ),
     );
     addTearDown(api.close);
@@ -66,7 +66,7 @@ void main() {
       client: MockClient((request) async {
         requests++;
         expect(request.url.path, '/api/v1/stations');
-        return http.Response(jsonEncode(_stations), 200);
+        return http.Response.bytes(utf8.encode(jsonEncode(_stations)), 200);
       }),
     );
     addTearDown(api.close);
@@ -81,9 +81,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('المحطات المعروضة: 2 من 2'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.list_alt));
-    await tester.pumpAndSettle();
-
     await tester.enterText(
       find.byType(TextField),
       'حلب',
@@ -101,7 +98,7 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async => http.Response(jsonEncode(_stations), 200)),
+      client: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode(_stations)), 200)),
     );
     addTearDown(api.close);
 
@@ -117,9 +114,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.list_alt));
-    await tester.pumpAndSettle();
-
     await tester.enterText(find.byType(TextField), '40001');
     await tester.pumpAndSettle();
 
@@ -138,7 +132,7 @@ void main() {
     final api = MetraApiClient(
       baseUrl: 'https://api.example.test',
       accessTokenProvider: () async => 'test-token',
-      client: MockClient((_) async => http.Response(jsonEncode(_stations), 200)),
+      client: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode(_stations)), 200)),
     );
     addTearDown(api.close);
 

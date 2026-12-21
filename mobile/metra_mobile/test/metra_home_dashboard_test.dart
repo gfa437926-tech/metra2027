@@ -42,18 +42,26 @@ void main() {
     expect(find.text('التقارير'), findsNWidgets(2));
     expect(find.text('إدارة المحطة'), findsNWidgets(2));
     expect(find.text('الإشعارات'), findsNWidgets(2));
-    await tester.ensureVisible(
-      find.textContaining('لا تعرض هذه الصفحة قيماً أرصادية أو أعداداً تقديرية'),
+    final dashboardScroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('حالة مصادر البيانات'),
+      360,
+      scrollable: dashboardScroll,
     );
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('لا تعرض هذه الصفحة قيماً أرصادية أو أعداداً تقديرية'),
+      360,
+      scrollable: dashboardScroll,
+    );
     expect(
       find.textContaining('ضبط عنوان API لا يعني أن الاتصال بالخادم'),
       findsOneWidget,
     );
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),
+      360,
+      scrollable: dashboardScroll,
     );
-    await tester.pumpAndSettle();
     expect(
       find.textContaining('لا تُعرض على أنها أُرسلت إلى PostgreSQL'),
       findsOneWidget,
