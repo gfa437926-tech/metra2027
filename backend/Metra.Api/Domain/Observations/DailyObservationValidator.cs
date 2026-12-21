@@ -10,7 +10,9 @@ namespace Metra.Api.Domain.Observations;
 /// </summary>
 public static class DailyObservationValidator
 {
-    // Server-owned required-field set mirrors the currently shipped daily form.
+    // 24-hour reports require the full daily summary. The legacy 06/18 UTC
+    // bulletins require only date, min/max temperature, precipitation, snow
+    // thickness and the responsibility acknowledgement.
     public static IReadOnlySet<string> RequiredFields { get; } =
         new HashSet<string>(StringComparer.Ordinal)
         {
@@ -20,6 +22,51 @@ public static class DailyObservationValidator
             "maxGustTime", "maxHumidity", "maxHumidityTime", "minHumidity",
             "minHumidityTime", "responsibilityAgreement"
         };
+
+    public static IReadOnlySet<string> SynopticBulletinRequiredFields { get; } =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "currentDate", "minTemp", "maxTemp", "precipitation",
+            "snowThickness", "responsibilityAgreement"
+        };
+
+    /// <summary>
+    /// Resolves required fields from the selected report. If the explicit
+    /// reportType key is present, it is authoritative: unknown/empty values
+    /// fail closed and cannot be overridden by stale legacy radio keys.
+    /// Legacy radio keys are considered only when reportType is absent.
+    /// </summary>
+    public static IReadOnlySet<string> GetRequiredFields(
+        IReadOnlyDictionary<string, string?> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+
+        if (values.TryGetValue("reportType", out var explicitReportType))
+        {
+            var reportType = explicitReportType?.Trim().ToLowerInvariant();
+            return reportType is "06utc" or "18utc"
+                ? SynopticBulletinRequiredFields
+                : RequiredFields;
+        }
+
+        var selectedLegacyFields = new[]
+        {
+            ("report24h", "24h"),
+            ("report06UTC", "06utc"),
+            ("report18UTC", "18utc")
+        }
+        .Where(selection => !string.IsNullOrWhiteSpace(GetValue(values, selection.Item1)))
+        .Select(selection => selection.Item2)
+        .ToArray();
+
+        // A single legacy selection is unambiguous. Multiple selections or no
+        // selection use the strict 24-hour rule until the client is corrected.
+        return selectedLegacyFields.Length == 1 &&
+               (selectedLegacyFields[0] is "06utc" or "18utc")
+            ? SynopticBulletinRequiredFields
+            : RequiredFields;
+    }
+
     private static readonly IReadOnlyDictionary<string, FieldRule> Rules =
         new Dictionary<string, FieldRule>(StringComparer.Ordinal)
         {

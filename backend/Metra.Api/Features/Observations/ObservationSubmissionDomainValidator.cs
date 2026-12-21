@@ -34,7 +34,7 @@ public static class ObservationSubmissionDomainValidator
         {
             "hourly" => HourlyObservationValidator.Validate(values).ToList(),
             "daily" => DailyObservationValidator.Validate(
-                values, DailyObservationValidator.RequiredFields).ToList(),
+                values, DailyObservationValidator.GetRequiredFields(values)).ToList(),
             "phenomenon" => ValidatePhenomenon(values),
             _ => [new ValidationIssue("observationType", "نوع الرصد غير مدعوم.")]
         };
