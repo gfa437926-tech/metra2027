@@ -129,6 +129,58 @@ class ObservationQueueItem {
 }
 
 
+
+class ReturnedObservationItem {
+  const ReturnedObservationItem({
+    required this.id,
+    required this.stationId,
+    required this.observationType,
+    required this.observedAt,
+    required this.updatedAt,
+    required this.reviewNote,
+    required this.payload,
+  });
+
+  final String id;
+  final String stationId;
+  final String observationType;
+  final DateTime observedAt;
+  final DateTime updatedAt;
+  final String? reviewNote;
+  final Map<String, dynamic> payload;
+
+  factory ReturnedObservationItem.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final stationId = json['station_id'];
+    final type = json['observation_type'];
+    final observedAt = DateTime.tryParse('${json['observed_at'] ?? ''}');
+    final updatedAt = DateTime.tryParse('${json['updated_at'] ?? ''}');
+    final rawPayload = json['payload'];
+    final reviewNote = json['review_note'];
+    if (id is! String ||
+        stationId is! String ||
+        type is! String ||
+        observedAt == null ||
+        updatedAt == null ||
+        rawPayload is! Map ||
+        rawPayload.keys.any((key) => key is! String) ||
+        (reviewNote != null && reviewNote is! String)) {
+      throw const FormatException('invalid_returned_observation');
+    }
+
+    return ReturnedObservationItem(
+      id: id,
+      stationId: stationId,
+      observationType: type,
+      observedAt: observedAt.toUtc(),
+      updatedAt: updatedAt.toUtc(),
+      reviewNote: reviewNote as String?,
+      payload: Map<String, dynamic>.from(rawPayload),
+    );
+  }
+}
+
+
 class ObservationArchiveItem {
   const ObservationArchiveItem({
     required this.id,
@@ -413,6 +465,56 @@ class MetraApiClient {
     if (decoded is! List) throw const FormatException('invalid_observation_queue');
     return decoded.map((item) => ObservationQueueItem.fromJson(
       Map<String, dynamic>.from(item as Map))).toList(growable: false);
+  }
+
+  Future<List<ReturnedObservationItem>> getReturnedObservations(
+    String stationId, {int limit = 50}) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    if (limit < 1 || limit > 100) {
+      throw const MetraApiException(400, 'invalid_limit');
+    }
+    final response = await _send('GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/returned?limit=$limit');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) {
+      throw const FormatException('invalid_returned_observations');
+    }
+    return decoded.map((item) => ReturnedObservationItem.fromJson(
+      Map<String, dynamic>.from(item as Map))).toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> resubmitReturnedObservation({
+    required String stationId,
+    required String observationId,
+    required String observationType,
+    required DateTime observedAt,
+    required Map<String, dynamic> payload,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(observationId, 'invalid_observation_id');
+    if (!const {'hourly', 'daily', 'phenomenon'}.contains(observationType)) {
+      throw const MetraApiException(400, 'unsupported_observation_type');
+    }
+    final encodedPayload = jsonEncode(payload);
+    if (utf8.encode(encodedPayload).length > 65536) {
+      throw const MetraApiException(413, 'observation_payload_too_large');
+    }
+    final frozenPayload = jsonDecode(encodedPayload) as Map<String, dynamic>;
+    final response = await _send(
+      'POST',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observations/'
+          '${Uri.encodeComponent(observationId)}/resubmit',
+      body: {
+        'observationType': observationType,
+        'observedAt': observedAt.toUtc().toIso8601String(),
+        'payload': frozenPayload,
+      },
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_resubmission_response');
+    }
+    return Map<String, dynamic>.from(decoded);
   }
 
   Future<void> decideObservation({
