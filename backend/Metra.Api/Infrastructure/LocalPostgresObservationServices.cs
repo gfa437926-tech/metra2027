@@ -350,9 +350,9 @@ public sealed class LocalPostgresObservationQueueService : IObservationQueueServ
     public bool IsConfigured => _connectionString is not null;
 
     public async Task<JsonElement?> GetSubmittedAsync(
-        Guid stationId, int limit, CancellationToken cancellationToken)
+        Guid actorUserId, Guid stationId, int limit, CancellationToken cancellationToken)
     {
-        if (!IsConfigured || stationId == Guid.Empty || limit is < 1 or > 100)
+        if (!IsConfigured || actorUserId == Guid.Empty || stationId == Guid.Empty || limit is < 1 or > 100)
             return null;
 
         try
@@ -368,11 +368,21 @@ public sealed class LocalPostgresObservationQueueService : IObservationQueueServ
                     SELECT id, station_id, created_by, observation_type, observed_at,
                            payload, status, submitted_at, created_at
                     FROM public.metra_observations
-                    WHERE station_id = @station_id AND status = 'submitted'
+                    WHERE station_id = @station_id
+                      AND status = 'submitted'
+                      AND (
+                        public.metra_user_has_station_permission(
+                            @actor_user_id, @station_id, 'observation.review') IS TRUE
+                        OR public.metra_user_has_station_permission(
+                            @actor_user_id, @station_id, 'observation.approve') IS TRUE
+                        OR public.metra_user_has_station_permission(
+                            @actor_user_id, @station_id, 'observation.return_for_correction') IS TRUE
+                      )
                     ORDER BY observed_at DESC, id DESC
                     LIMIT @limit
                 ) AS queue_row
                 """, connection);
+            command.Parameters.AddWithValue("actor_user_id", actorUserId);
             command.Parameters.AddWithValue("station_id", stationId);
             command.Parameters.AddWithValue("limit", limit);
             var json = await command.ExecuteScalarAsync(cancellationToken) as string;
