@@ -194,7 +194,7 @@ class _ReturnedObservationsScreenState
             : value is String
                 ? value
                 : (value is Map || value is List)
-                    ? const JsonEncoder.withIndent('  ').convert(value)
+                    ? JsonEncoder.withIndent('  ').convert(value)
                     : value.toString();
         controllers[entry.key] = TextEditingController(text: text);
       }
