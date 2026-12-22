@@ -267,6 +267,198 @@ class _ReturnedObservationsScreenState
       };
 }
 
+class _ReturnedObservationCorrection {
+  const _ReturnedObservationCorrection({
+    required this.payload,
+    required this.observedAt,
+  });
+
+  final Map<String, dynamic> payload;
+  final DateTime observedAt;
+}
+
+class _ReturnedObservationCorrectionDialog extends StatefulWidget {
+  const _ReturnedObservationCorrectionDialog({
+    required this.item,
+  });
+
+  final ReturnedObservationItem item;
+
+  @override
+  State<_ReturnedObservationCorrectionDialog> createState() =>
+      _ReturnedObservationCorrectionDialogState();
+}
+
+class _ReturnedObservationCorrectionDialogState
+    extends State<_ReturnedObservationCorrectionDialog> {
+  final Map<String, TextEditingController> _controllers = {};
+  final Map<String, bool> _boolValues = {};
+  late final TextEditingController _observedAtController;
+  String? _validationMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final entry in widget.item.payload.entries) {
+      if (entry.value is bool) {
+        _boolValues[entry.key] = entry.value as bool;
+      } else {
+        final value = entry.value;
+        final text = value == null
+            ? ''
+            : value is String
+                ? value
+                : (value is Map || value is List)
+                    ? JsonEncoder.withIndent('  ').convert(value)
+                    : value.toString();
+        _controllers[entry.key] = TextEditingController(text: text);
+      }
+    }
+    _observedAtController = TextEditingController(
+      text: widget.item.observedAt.toUtc().toIso8601String(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _observedAtController.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _submitCorrection() {
+    final parsedTime = DateTime.tryParse(_observedAtController.text.trim());
+    if (parsedTime == null) {
+      setState(() => _validationMessage = 'وقت الرصد غير صالح؛ أدخل قيمة ISO 8601.');
+      return;
+    }
+
+    final nextPayload = <String, dynamic>{};
+    for (final entry in widget.item.payload.entries) {
+      if (entry.value is bool) {
+        nextPayload[entry.key] = _boolValues[entry.key] ?? false;
+        continue;
+      }
+
+      final input = _controllers[entry.key]!.text;
+      final original = entry.value;
+      if (original is num) {
+        final parsed = num.tryParse(input.trim());
+        if (parsed == null) {
+          setState(() => _validationMessage =
+              'القيمة الرقمية للحقل ${entry.key} غير صالحة.');
+          return;
+        }
+        nextPayload[entry.key] = parsed;
+      } else if (original is Map || original is List) {
+        try {
+          nextPayload[entry.key] = jsonDecode(input);
+        } on FormatException {
+          setState(() => _validationMessage =
+              'قيمة JSON للحقل ${entry.key} غير صالحة.');
+          return;
+        }
+      } else if (original == null) {
+        nextPayload[entry.key] = input.isEmpty ? null : input;
+      } else {
+        nextPayload[entry.key] = input;
+      }
+    }
+
+    Navigator.of(context).pop(
+      _ReturnedObservationCorrection(
+        payload: nextPayload,
+        observedAt: parsedTime.toUtc(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('تصحيح النشرة المعادة'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'عدّل القيم المطلوبة وفق ملاحظة المراجع. سيُعاد إرسال السجل نفسه للمراجعة.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _observedAtController,
+                  decoration: const InputDecoration(
+                    labelText: 'وقت الرصد UTC (ISO 8601)',
+                    helperText: 'مثال: 2026-12-23T12:00:00Z',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final entry in widget.item.payload.entries)
+                  if (entry.value is bool)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(entry.key),
+                      value: _boolValues[entry.key] ?? false,
+                      onChanged: (value) => setState(
+                        () => _boolValues[entry.key] = value,
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextField(
+                        controller: _controllers[entry.key],
+                        minLines: entry.value is Map || entry.value is List ? 2 : 1,
+                        maxLines: entry.value is Map || entry.value is List ? 5 : 1,
+                        keyboardType: entry.value is num
+                            ? const TextInputType.numberWithOptions(
+                                decimal: true,
+                                signed: true,
+                              )
+                            : TextInputType.text,
+                        decoration: InputDecoration(
+                          labelText: entry.key,
+                          helperText: entry.value is Map || entry.value is List
+                              ? 'أدخل قيمة JSON صالحة'
+                              : entry.value is num
+                                  ? 'حقل رقمي'
+                                  : null,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                if (_validationMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _validationMessage!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton.icon(
+            onPressed: _submitCorrection,
+            icon: const Icon(Icons.send),
+            label: const Text('إعادة الإرسال'),
+          ),
+        ],
+      );
+}
+
 class _MessageState extends StatelessWidget {
   const _MessageState({
     required this.message,
