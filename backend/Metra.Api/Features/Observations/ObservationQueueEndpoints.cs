@@ -8,7 +8,7 @@ namespace Metra.Api.Features.Observations;
 public interface IObservationQueueService
 {
     bool IsConfigured { get; }
-    Task<JsonElement?> GetSubmittedAsync(Guid stationId, int limit, CancellationToken cancellationToken);
+    Task<JsonElement?> GetSubmittedAsync(Guid actorUserId, Guid stationId, int limit, CancellationToken cancellationToken);
 }
 
 
@@ -57,7 +57,7 @@ public static class ObservationQueueEndpoints
                 if (!allowed)
                     return Results.Forbid();
 
-                var data = await queue.GetSubmittedAsync(stationId, take, cancellationToken);
+                var data = await queue.GetSubmittedAsync(userId, stationId, take, cancellationToken);
                 if (data is null)
                     return Results.Problem(title: "Observation queue read failed",
                         statusCode: StatusCodes.Status503ServiceUnavailable);
