@@ -57,6 +57,7 @@ builder.Services.AddScoped<IStationAuthorizationService, LocalPostgresStationAut
 builder.Services.AddScoped<IObservationSubmissionService, LocalPostgresObservationSubmissionService>();
 builder.Services.AddScoped<IObservationDecisionService, LocalPostgresObservationDecisionService>();
 builder.Services.AddScoped<IObservationQueueService, LocalPostgresObservationQueueService>();
+builder.Services.AddScoped<IObservationResubmissionService, LocalPostgresObservationResubmissionService>();
 builder.Services.AddScoped<IObservationArchiveService, LocalPostgresObservationArchiveService>();
 builder.Services.AddScoped<IStationDirectoryService, LocalPostgresStationDirectoryService>();
 builder.Services.AddScoped<IStationCatalogueReviewService, LocalPostgresStationCatalogueReviewService>();
@@ -177,6 +178,7 @@ app.MapObservationValidationEndpoints();
 app.MapObservationSubmissionEndpoints();
 app.MapObservationDecisionEndpoints();
 app.MapObservationQueueEndpoints();
+app.MapObservationResubmissionEndpoints();
 app.MapObservationArchiveEndpoints();
 app.MapStationDirectoryEndpoints();
 app.MapStationCatalogueReviewEndpoints();

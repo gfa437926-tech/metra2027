@@ -18,6 +18,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.True(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+        Assert.True(new LocalPostgresObservationResubmissionService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationUserDirectoryService(configuration).IsConfigured);
         Assert.True(new LocalPostgresStationAuditService(configuration).IsConfigured);
@@ -38,6 +39,7 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.False(new LocalPostgresObservationSubmissionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresObservationDecisionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresObservationQueueService(configuration).IsConfigured);
+        Assert.False(new LocalPostgresObservationResubmissionService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationDirectoryService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationUserDirectoryService(configuration).IsConfigured);
         Assert.False(new LocalPostgresStationAuditService(configuration).IsConfigured);
@@ -62,6 +64,36 @@ public sealed class LocalPostgresObservationServicesTests
             Guid.NewGuid(), Guid.Empty, 50, cancelled.Token));
         Assert.Null(await queue.GetSubmittedAsync(
             Guid.NewGuid(), Guid.NewGuid(), 0, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task Returned_observation_service_rejects_invalid_scope_before_opening_database()
+    {
+        var configuration = BuildConfiguration(
+            "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-secret");
+        var service = new LocalPostgresObservationResubmissionService(configuration);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        var emptyActor = await service.GetReturnedAsync(
+            Guid.Empty, Guid.NewGuid(), 50, cancelled.Token);
+        Assert.False(emptyActor.Succeeded);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, emptyActor.StatusCode);
+
+        var emptyStation = await service.GetReturnedAsync(
+            Guid.NewGuid(), Guid.Empty, 50, cancelled.Token);
+        Assert.False(emptyStation.Succeeded);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, emptyStation.StatusCode);
+
+        var invalidLimit = await service.GetReturnedAsync(
+            Guid.NewGuid(), Guid.NewGuid(), 101, cancelled.Token);
+        Assert.False(invalidLimit.Succeeded);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalidLimit.StatusCode);
+
+        var invalidObservation = await service.ResubmitAsync(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, null!, cancelled.Token);
+        Assert.False(invalidObservation.Succeeded);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalidObservation.StatusCode);
     }
 
     private static IConfiguration BuildConfiguration(string connectionString) =>

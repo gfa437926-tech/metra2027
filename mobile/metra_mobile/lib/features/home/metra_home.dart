@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api/metra_api_client.dart';
 import '../observations/observation_review_screen.dart';
+import '../observations/returned_observations_screen.dart';
 import '../observations/hourly_observation_screen.dart';
 import '../observations/daily_observation_screen.dart';
 import '../observations/phenomenon_observation_screen.dart';
@@ -328,7 +329,7 @@ class _ObservationWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 5,
+        length: 6,
         initialIndex: initialTabIndex.clamp(0, 3).toInt(),
         child: Column(
           children: [
@@ -340,6 +341,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   Tab(icon: Icon(Icons.edit_note), text: 'نماذج محلية'),
                   Tab(icon: Icon(Icons.cloud_upload_outlined), text: 'نماذج الإرسال'),
                   Tab(icon: Icon(Icons.fact_check_outlined), text: 'مراجعة الخادم'),
+                  Tab(icon: Icon(Icons.assignment_return_outlined), text: 'المعادة للتصحيح'),
                   Tab(icon: Icon(Icons.science_outlined), text: 'CLIMATOL'),
                   Tab(icon: Icon(Icons.archive_outlined), text: 'الأرشيف'),
                 ],
@@ -351,6 +353,7 @@ class _ObservationWorkspace extends StatelessWidget {
                   _LocalCatalogWorkspace(stationId: stationId, accountKey: accountKey),
                   _ServerObservationWorkspace(api: api, stationId: stationId, accountKey: accountKey),
                   ObservationReviewScreen(api: api, stationId: stationId),
+                  ReturnedObservationsScreen(api: api, stationId: stationId),
                   ClimatolWorkspaceScreen(stationId: stationId),
                   ObservationArchiveScreen(api: api, stationId: stationId),
                 ],
