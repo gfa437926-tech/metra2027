@@ -45,6 +45,53 @@ public sealed class ObservationResubmissionRequestGuardTests
         => Assert.Null(ObservationResubmissionRequestGuard.GetError(Request()));
 
     [Fact]
+    public void Accepts_a_complete_corrected_hourly_observation()
+    {
+        using var document = JsonDocument.Parse("""
+            {
+              "currentDate":"2026-12-06",
+              "responsibilityAgreement":true,
+              "utcTime":"01",
+              "dryTemp":"+25.0",
+              "wetTemp":"+20.0",
+              "stationPressure":"1013.2",
+              "seaLevelPressure":"1013.2",
+              "windDirection":"18",
+              "windSpeed":"12",
+              "visibility":"050",
+              "totalCloudCover":"4",
+              "relativeHumidity":"065",
+              "dewPoint":"+18.5",
+              "cover12":"4",
+              "cover123":"5"
+            }
+            """);
+        var request = new ObservationResubmissionRequest(
+            "hourly", ObservedAt, document.RootElement.Clone());
+
+        Assert.Null(ObservationResubmissionRequestGuard.GetError(request));
+    }
+
+    [Fact]
+    public void Accepts_a_complete_corrected_phenomenon_observation()
+    {
+        using var document = JsonDocument.Parse("""
+            {
+              "phenomenonType":"مطر خفيف",
+              "phenomenonDate":"2026-12-06",
+              "startTime":"06:15:00",
+              "endTime":"07:45:30",
+              "generalNotes":"بلاغ مصحح",
+              "responsibilityAgreement":true
+            }
+            """);
+        var request = new ObservationResubmissionRequest(
+            "phenomenon", ObservedAt, document.RootElement.Clone());
+
+        Assert.Null(ObservationResubmissionRequestGuard.GetError(request));
+    }
+
+    [Fact]
     public void Rejects_a_missing_request()
         => Assert.Equal(
             "invalid_observation_payload",
