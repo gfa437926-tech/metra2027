@@ -656,18 +656,22 @@ void main() {
       accessTokenProvider: () async => 'returned-observations-token',
       client: MockClient((request) async {
         captured = request;
-        return http.Response(jsonEncode([
-          {
-            'id': '22222222-2222-4222-8222-222222222222',
-            'station_id': stationId,
-            'observation_type': 'daily',
-            'observed_at': '2026-11-03T12:00:00Z',
-            'updated_at': '2026-11-03T14:00:00Z',
-            'status': 'returned',
-            'review_note': 'أكمل قيمة درجة الحرارة العظمى',
-            'payload': {'tmax': 31.2}
-          }
-        ]), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode([
+            {
+              'id': '22222222-2222-4222-8222-222222222222',
+              'station_id': stationId,
+              'observation_type': 'daily',
+              'observed_at': '2026-11-03T12:00:00Z',
+              'updated_at': '2026-11-03T14:00:00Z',
+              'status': 'returned',
+              'review_note': 'أكمل قيمة درجة الحرارة العظمى',
+              'payload': {'tmax': 31.2}
+            }
+          ])),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }),
     );
 
