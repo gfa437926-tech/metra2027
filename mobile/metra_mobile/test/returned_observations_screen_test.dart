@@ -26,8 +26,21 @@ void main() {
         'status': 'returned',
         'review_note': 'أكمل قيمة درجة الحرارة العظمى',
         'payload': {
-          'maxTemp': '25.7',
+          'currentDate': '2026-11-03',
           'minTemp': '-05.3',
+          'maxTemp': '25.7',
+          'precipitation': '012.5',
+          'snowThickness': '015',
+          'evaporation': '12.5',
+          'sunshineDuration': '08.5',
+          'sunshinePercentage': '075',
+          'maxGustSpeed': '36',
+          'maxGustDirection': '36',
+          'maxGustTime': '08.5',
+          'maxHumidity': '100',
+          'maxHumidityTime': '12.5',
+          'minHumidity': '99',
+          'minHumidityTime': '06.5',
           'responsibilityAgreement': true,
         },
       };
@@ -90,11 +103,16 @@ void main() {
 
     await tester.tap(find.text('تصحيح وإعادة الإرسال'));
     await tester.pumpAndSettle();
-    expect(find.text('تصحيح النشرة المعادة'), findsOneWidget);
+    expect(find.text('تصحيح النشرة اليومية'), findsOneWidget);
 
-    // The first field is the UTC timestamp; the second is maxTemp.
-    await tester.enterText(find.byType(TextField).at(1), '28.5');
-    await tester.tap(find.text('إعادة الإرسال'));
+    final maxTemperatureField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'درجة الحرارة العظمى',
+    );
+    expect(maxTemperatureField, findsOneWidget);
+    await tester.enterText(maxTemperatureField, '28.5');
+    await tester.tap(find.text('إعادة إرسال السجل نفسه للمراجعة'));
     await tester.pumpAndSettle();
 
     expect(resubmitRequest.method, 'POST');
@@ -104,7 +122,7 @@ void main() {
     );
     final body = jsonDecode(resubmitRequest.body) as Map<String, dynamic>;
     expect(body['observationType'], 'daily');
-    expect((body['payload'] as Map)['maxTemp'], '28.5');
+    expect((body['payload'] as Map)['maxTemp'], 28.5);
     expect((body['payload'] as Map)['responsibilityAgreement'], isTrue);
     expect(returnedQueueCalls, 2);
     expect(find.text('لا توجد نشرات معادة للتصحيح'), findsOneWidget);
