@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../core/api/metra_api_client.dart';
+import '../../core/catalog/observation_field_catalogs.dart';
+import '../../core/catalog/phenomenon_field_catalog.dart';
+import '../../core/widgets/metra_observation_form.dart';
 
 /// Owner-only workspace for observations returned by a reviewer.
 /// The API remains authoritative for ownership, station scope and permissions.
@@ -277,186 +280,90 @@ class _ReturnedObservationCorrection {
   final DateTime observedAt;
 }
 
-class _ReturnedObservationCorrectionDialog extends StatefulWidget {
+class _ReturnedObservationCorrectionDialog extends StatelessWidget {
   const _ReturnedObservationCorrectionDialog({
     required this.item,
   });
 
   final ReturnedObservationItem item;
 
-  @override
-  State<_ReturnedObservationCorrectionDialog> createState() =>
-      _ReturnedObservationCorrectionDialogState();
-}
-
-class _ReturnedObservationCorrectionDialogState
-    extends State<_ReturnedObservationCorrectionDialog> {
-  final Map<String, TextEditingController> _controllers = {};
-  final Map<String, bool> _boolValues = {};
-  late final TextEditingController _observedAtController;
-  String? _validationMessage;
+  List<MetraObservationField> get _fields => switch (item.observationType) {
+        'hourly' => ObservationFieldCatalogs.hourly,
+        'daily' => ObservationFieldCatalogs.daily,
+        'phenomenon' => PhenomenonFieldCatalog.fields,
+        _ => const <MetraObservationField>[],
+      };
 
   @override
-  void initState() {
-    super.initState();
-    for (final entry in widget.item.payload.entries) {
-      if (entry.value is bool) {
-        _boolValues[entry.key] = entry.value as bool;
-      } else {
-        final value = entry.value;
-        final text = value == null
-            ? ''
-            : value is String
-                ? value
-                : (value is Map || value is List)
-                    ? JsonEncoder.withIndent('  ').convert(value)
-                    : value.toString();
-        _controllers[entry.key] = TextEditingController(text: text);
-      }
-    }
-    _observedAtController = TextEditingController(
-      text: widget.item.observedAt.toUtc().toIso8601String(),
-    );
-  }
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final width = size.width > 792 ? 760.0 : size.width - 32;
+    final height = size.height > 752 ? 720.0 : size.height - 32;
 
-  @override
-  void dispose() {
-    _observedAtController.dispose();
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _submitCorrection() {
-    final parsedTime = DateTime.tryParse(_observedAtController.text.trim());
-    if (parsedTime == null) {
-      setState(() => _validationMessage = 'وقت الرصد غير صالح؛ أدخل قيمة ISO 8601.');
-      return;
-    }
-
-    final nextPayload = <String, dynamic>{};
-    for (final entry in widget.item.payload.entries) {
-      if (entry.value is bool) {
-        nextPayload[entry.key] = _boolValues[entry.key] ?? false;
-        continue;
-      }
-
-      final input = _controllers[entry.key]!.text;
-      final original = entry.value;
-      if (original is num) {
-        final parsed = num.tryParse(input.trim());
-        if (parsed == null) {
-          setState(() => _validationMessage =
-              'القيمة الرقمية للحقل ${entry.key} غير صالحة.');
-          return;
-        }
-        nextPayload[entry.key] = parsed;
-      } else if (original is Map || original is List) {
-        try {
-          nextPayload[entry.key] = jsonDecode(input);
-        } on FormatException {
-          setState(() => _validationMessage =
-              'قيمة JSON للحقل ${entry.key} غير صالحة.');
-          return;
-        }
-      } else if (original == null) {
-        nextPayload[entry.key] = input.isEmpty ? null : input;
-      } else {
-        nextPayload[entry.key] = input;
-      }
-    }
-
-    Navigator.of(context).pop(
-      _ReturnedObservationCorrection(
-        payload: nextPayload,
-        observedAt: parsedTime.toUtc(),
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: MetraObservationForm(
+          title: 'تصحيح ${_typeLabel(item.observationType)}',
+          fields: _fields,
+          initialValues: Map<String, Object?>.from(item.payload),
+          draftBanner: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7E8),
+                border: Border.all(color: const Color(0xFFF1D39A)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'ملاحظة المراجع',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.reviewNote?.trim().isNotEmpty == true
+                          ? item.reviewNote!
+                          : 'لم يرفق المراجع ملاحظة تفصيلية.',
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'وقت الرصد الأصلي: ${item.observedAt.toLocal()}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          onSubmit: (values) async {
+            Navigator.of(context).pop(
+              _ReturnedObservationCorrection(
+                payload: values,
+                observedAt: item.observedAt,
+              ),
+            );
+          },
+          submitLabel: 'إعادة إرسال السجل نفسه للمراجعة',
+          embedded: true,
+        ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('تصحيح النشرة المعادة'),
-        content: SizedBox(
-          width: 560,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'عدّل القيم المطلوبة وفق ملاحظة المراجع. سيُعاد إرسال السجل نفسه للمراجعة.',
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _observedAtController,
-                  decoration: const InputDecoration(
-                    labelText: 'وقت الرصد UTC (ISO 8601)',
-                    helperText: 'مثال: 2026-12-23T12:00:00Z',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (final entry in widget.item.payload.entries)
-                  if (entry.value is bool)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(entry.key),
-                      value: _boolValues[entry.key] ?? false,
-                      onChanged: (value) => setState(
-                        () => _boolValues[entry.key] = value,
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: TextField(
-                        controller: _controllers[entry.key],
-                        minLines: entry.value is Map || entry.value is List ? 2 : 1,
-                        maxLines: entry.value is Map || entry.value is List ? 5 : 1,
-                        keyboardType: entry.value is num
-                            ? const TextInputType.numberWithOptions(
-                                decimal: true,
-                                signed: true,
-                              )
-                            : TextInputType.text,
-                        decoration: InputDecoration(
-                          labelText: entry.key,
-                          helperText: entry.value is Map || entry.value is List
-                              ? 'أدخل قيمة JSON صالحة'
-                              : entry.value is num
-                                  ? 'حقل رقمي'
-                                  : null,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                if (_validationMessage != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _validationMessage!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton.icon(
-            onPressed: _submitCorrection,
-            icon: const Icon(Icons.send),
-            label: const Text('إعادة الإرسال'),
-          ),
-        ],
-      );
+  String _typeLabel(String type) => switch (type) {
+        'daily' => 'النشرة اليومية',
+        'hourly' => 'النشرة الساعية',
+        'phenomenon' => 'بلاغ الظاهرة الجوية',
+        _ => 'الرصد',
+      };
 }
 
 class _MessageState extends StatelessWidget {
