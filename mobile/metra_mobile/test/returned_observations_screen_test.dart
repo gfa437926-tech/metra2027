@@ -11,6 +11,12 @@ void main() {
   const stationId = '11111111-1111-4111-8111-111111111111';
   const observationId = '22222222-2222-4222-8222-222222222222';
 
+  http.Response jsonResponse(Object? value) => http.Response.bytes(
+        utf8.encode(jsonEncode(value)),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+
   Map<String, dynamic> returnedRecord() => {
         'id': observationId,
         'station_id': stationId,
@@ -33,7 +39,7 @@ void main() {
       client: MockClient((request) async {
         expect(request.url.path,
             '/api/v1/stations/$stationId/observations/returned');
-        return http.Response(jsonEncode([returnedRecord()]), 200);
+        return jsonResponse([returnedRecord()]);
       }),
     );
 
@@ -60,9 +66,8 @@ void main() {
         if (request.method == 'GET' &&
             request.url.path.endsWith('/observations/returned')) {
           returnedQueueCalls++;
-          return http.Response(
-            jsonEncode(returnedQueueCalls == 1 ? [returnedRecord()] : []),
-            200,
+          return jsonResponse(
+            returnedQueueCalls == 1 ? [returnedRecord()] : [],
           );
         }
         if (request.method == 'POST' &&
