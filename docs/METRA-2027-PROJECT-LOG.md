@@ -372,3 +372,41 @@ No SQL, schema, migration, RLS, RPC, role mapping, permission grant, identity pr
 Added `docs/deployment/FIRST-ADMIN-BOOTSTRAP-DESIGN-PROPOSAL.md` as a proposal-only design record. It describes an authority-scoped first `system_admin`, local-installer actor audit, versioned password-hash storage, a one-time nonce/setup-state, an atomic single-use transaction, least-privilege SQL execution boundary, and required concurrency/replay/scope tests. It is not implemented and does not authorize schema/RPC/role/grant changes.
 
 Recommended boundary: the first `system_admin` belongs to exactly one operator-confirmed meteorological authority; no global superuser or automatic default authority. Keep setup and sign-in blocked until the complete database/authentication contract is approved.
+
+
+## 2026-12-23 — delivered trial artifact verification and branch reconciliation
+
+Reviewed source checkpoint: `085f7dc28537fdb22184ae34d6c3b920d0762dbe` (PR #99, Draft, unmerged).
+
+### Exact-head verification
+
+- Client CI: [run 50919746318](https://github.com/gfa437926-tech/metra2027/actions/runs/50919746318) completed successfully. Flutter analyze passed and the test log records **440 Flutter tests passed**.
+- Android API 21 job in Client CI built the METRA Release APK and local USB Debug APK, verified `minSdk=21` and legacy ABIs, completed the secure-storage round-trip probe, and installed/launched the Release APK on an Android 5.0 / API 21 emulator. This is emulator evidence only, not physical-phone acceptance.
+- Flutter Web and Android API 24+ smoke builds passed; the Windows desktop Release build and trial bundle packaging passed; the iOS validation build passed without production signing.
+- Backend build/tests: [run 50919746305](https://github.com/gfa437926-tech/metra2027/actions/runs/50919746305) completed successfully.
+- CLIMATOL Linux/Windows fixture worker: [run 50919746232](https://github.com/gfa437926-tech/metra2027/actions/runs/50919746232) completed successfully. This validates the isolated fixture worker, not a METRA API/PostgreSQL/Flutter job lifecycle or scientific acceptance.
+- Windows trial installer validation: [run 50919746312](https://github.com/gfa437926-tech/metra2027/actions/runs/50919746312) completed successfully. Script/security validation, self-contained Windows API publish, and clean Windows PostgreSQL trial installation all passed.
+
+### Delivered artifact verification
+
+- Unified Windows desktop + .NET API + PostgreSQL + Android USB trial artifact: [artifact 17490980238](https://github.com/gfa437926-tech/metra2027/actions/runs/50919746318/artifacts/17490980238), 155,973,290 bytes. Downloaded ZIP integrity check passed; the archive contains 41 files, including the Flutter Windows executable, self-contained API executable, PostgreSQL initialization scripts, deployment manager, Android APK, and APK manifest.
+- Downloaded bundle SHA-256: `6a9ba1dfad97eb9a1f99b9ec53d1272c9ffd2fe11bf23d1ea904c201ca3cd1c1`.
+- Extracted Android 5+ USB Debug APK: `org.metra2027.mobile`, `minSdk=21`; the actual SHA-256 is `f6b37e3d534068b7bf444f05a375f588e0606793e968c066f9e3dcd379187a75`, matching the bundled manifest. The APK is a local-trial Debug build, not a production release.
+- The Windows trial initializer explicitly refuses to proceed if `metra_local` already exists; it does not reset or migrate an existing database on retry. PostgreSQL administrator/API secrets are protected with Windows DPAPI and the runtime role is checked for least privilege.
+- Android USB deployment requires Android SDK Platform-Tools (`adb.exe`), Build-Tools (`aapt.exe`), an authorized physical USB connection, and the phone's approval of the debugging RSA prompt. Those SDK tools are not bundled in the trial ZIP.
+
+### Release blockers reaffirmed
+
+- The local setup endpoint remains diagnostic/read-only. It reports `canCreateAdministrator=false`, `firstAdministratorProvisioningAvailable=false`, and `multiUserCredentialStoreAvailable=false` until the separately reviewed bootstrap contract is implemented and approved.
+- No physical Android phone acceptance has been recorded. A successful API health check and APK installation do not unlock authenticated operations.
+- CLIMATOL worker, recorder-image processing, AI inference, archive imports, full central reports/exports, and catalogue synchronization remain incomplete as already detailed above.
+- iOS and Windows production signing, public Web deployment, production hosting cutover, and a production GitHub Release remain outstanding.
+
+### Stacked pull-request reconciliation
+
+- PR #99 is based on the first-run trial branch from PR #94; PR #94 is stacked on the connection/hosting work in PR #93, which is stacked on PR #92, #91 and #90. These prerequisite PRs remain Draft/unmerged.
+- PR #100 proposes a second Windows USB-install GUI using `Install-MetraAndroidPhone.ps1`; PR #99 already contains a deployment manager and USB installer path using `Start-METRA-Deployment-Manager.ps1` and `Deploy-MetraAndroidUsb.ps1`. Treat these as alternative implementations of the same phone-deployment capability until reviewed; do not combine them blindly.
+- PR #100 currently reports `mergeable=false` and its base SHA is the earlier `871318c6a9c389e24d3ef44c6edad4fda5e5b4b8` checkpoint, not PR #99's reviewed head `085f7dc28537fdb22184ae34d6c3b920d0762dbe`. Reconcile/rebase the branch relationship before considering integration.
+- The reviewed PR #99 head is 1,492 commits ahead of the current `main` comparison point and 6 commits behind it; the branch history is diverged. No merge or ref update is authorized by this checkpoint.
+
+No merge, force-push, database/schema/migration/RLS/RPC change, role mapping, permission grant, identity provisioning, secret change, or production-data change was performed.
