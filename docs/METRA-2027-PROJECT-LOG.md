@@ -410,3 +410,29 @@ Reviewed source checkpoint: `085f7dc28537fdb22184ae34d6c3b920d0762dbe` (PR #99, 
 - The reviewed PR #99 head is 1,492 commits ahead of the current `main` comparison point and 6 commits behind it; the branch history is diverged. No merge or ref update is authorized by this checkpoint.
 
 No merge, force-push, database/schema/migration/RLS/RPC change, role mapping, permission grant, identity provisioning, secret change, or production-data change was performed.
+
+
+## 2026-12-23 — observation review queue authorization hardening
+
+Reviewed branch: `feature/restore-scientific-workspaces-2026-12-21`.
+
+### Code-only hardening applied
+
+- The station observation review queue now receives the authenticated actor UUID in the queue-service call.
+- The direct PostgreSQL queue SELECT repeats the station-scoped authorization predicate for the current actor, accepting the existing `observation.review`, `observation.approve`, or `observation.return_for_correction` permission codes.
+- This keeps the permission decision in the same SQL statement that reads submitted observations, reducing the gap between a separate permission check and the protected data read.
+- Invalid/empty actor UUID, station UUID, or page limit is rejected before opening a PostgreSQL connection.
+- Added a focused test for those early rejection guards.
+- Commits: [queue authorization hardening](https://github.com/gfa437926-tech/metra2027/commit/ec6050b7016698c642db2b9fc9bd2000a2a5b297) and [queue guard test](https://github.com/gfa437926-tech/metra2027/commit/f7b45d31281cda942d2c11d0712f3562fe6ba34b).
+
+### Observation workflow gap confirmed
+
+- The current API and Flutter client expose initial submission, a submitted-only reviewer queue, and approve/return decisions.
+- The current Flutter API client has no returned-observation listing or resubmission method; the server has no resubmission endpoint/service.
+- The PostgreSQL baseline already constrains observation status to `draft/submitted/returned/approved` and the audit event catalogue includes `resubmitted`. That existing schema suggests the missing path can be implemented without introducing new tables, but the required API/client workflow and tests are not yet present.
+- The local role-permission seed explicitly omits all observation permission mappings. On a fresh trial database, observation submit/review remains fail-closed until a reviewed role mapping and individual approved grants exist. No mappings or grants were added.
+
+### Validation status
+
+- The above two code commits are on PR #99's head branch. GitHub currently reports no new workflow runs or combined status for the latest commit `f7b45d31281cda942d2c11d0712f3562fe6ba34b`; do not treat the change as CI-validated yet.
+- PR #99 remains Draft and unmerged. No database schema, SQL migration, role catalogue, role-to-permission mapping, grant, RLS, RPC, identity, secret, or production data was changed.
