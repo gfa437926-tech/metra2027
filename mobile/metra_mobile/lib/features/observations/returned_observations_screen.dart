@@ -182,161 +182,12 @@ class _ReturnedObservationsScreenState
   Future<void> _openCorrection(ReturnedObservationItem item) async {
     final requestApi = widget.api;
     final requestStationId = widget.stationId;
-    final controllers = <String, TextEditingController>{};
-    final boolValues = <String, bool>{};
-    for (final entry in item.payload.entries) {
-      if (entry.value is bool) {
-        boolValues[entry.key] = entry.value as bool;
-      } else {
-        final value = entry.value;
-        final text = value == null
-            ? ''
-            : value is String
-                ? value
-                : (value is Map || value is List)
-                    ? JsonEncoder.withIndent('  ').convert(value)
-                    : value.toString();
-        controllers[entry.key] = TextEditingController(text: text);
-      }
-    }
-    final observedAtController = TextEditingController(
-      text: item.observedAt.toUtc().toIso8601String(),
-    );
-    Map<String, dynamic>? editedPayload;
-    DateTime? editedObservedAt;
-    String? validationMessage;
-
-    final confirmed = await showDialog<bool>(
+    final correction = await showDialog<_ReturnedObservationCorrection>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('تصحيح النشرة المعادة'),
-          content: SizedBox(
-            width: 560,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'عدّل القيم المطلوبة وفق ملاحظة المراجع. سيُعاد إرسال السجل نفسه للمراجعة.',
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: observedAtController,
-                    decoration: const InputDecoration(
-                      labelText: 'وقت الرصد UTC (ISO 8601)',
-                      helperText: 'مثال: 2026-12-23T12:00:00Z',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final entry in item.payload.entries)
-                    if (entry.value is bool)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(entry.key),
-                        value: boolValues[entry.key] ?? false,
-                        onChanged: (value) => setDialogState(
-                          () => boolValues[entry.key] = value,
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: TextField(
-                          controller: controllers[entry.key],
-                          minLines: entry.value is Map || entry.value is List ? 2 : 1,
-                          maxLines: entry.value is Map || entry.value is List ? 5 : 1,
-                          keyboardType: entry.value is num
-                              ? const TextInputType.numberWithOptions(decimal: true, signed: true)
-                              : TextInputType.text,
-                          decoration: InputDecoration(
-                            labelText: entry.key,
-                            helperText: entry.value is Map || entry.value is List
-                                ? 'أدخل قيمة JSON صالحة'
-                                : entry.value is num
-                                    ? 'حقل رقمي'
-                                    : null,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                  if (validationMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      validationMessage!,
-                      style: TextStyle(color: Theme.of(dialogContext).colorScheme.error),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton.icon(
-              onPressed: () {
-                final parsedTime = DateTime.tryParse(
-                  observedAtController.text.trim(),
-                );
-                if (parsedTime == null) {
-                  setDialogState(() => validationMessage = 'وقت الرصد غير صالح؛ أدخل قيمة ISO 8601.');
-                  return;
-                }
-
-                final nextPayload = <String, dynamic>{};
-                for (final entry in item.payload.entries) {
-                  if (entry.value is bool) {
-                    nextPayload[entry.key] = boolValues[entry.key] ?? false;
-                    continue;
-                  }
-                  final input = controllers[entry.key]!.text;
-                  final original = entry.value;
-                  if (original is num) {
-                    final parsed = num.tryParse(input.trim());
-                    if (parsed == null) {
-                      setDialogState(() => validationMessage = 'القيمة الرقمية للحقل ${entry.key} غير صالحة.');
-                      return;
-                    }
-                    nextPayload[entry.key] = parsed;
-                  } else if (original is Map || original is List) {
-                    try {
-                      nextPayload[entry.key] = jsonDecode(input);
-                    } on FormatException {
-                      setDialogState(() => validationMessage = 'قيمة JSON للحقل ${entry.key} غير صالحة.');
-                      return;
-                    }
-                  } else if (original == null) {
-                    nextPayload[entry.key] = input.isEmpty ? null : input;
-                  } else {
-                    nextPayload[entry.key] = input;
-                  }
-                }
-
-                editedPayload = nextPayload;
-                editedObservedAt = parsedTime.toUtc();
-                Navigator.pop(dialogContext, true);
-              },
-              icon: const Icon(Icons.send),
-              label: const Text('إعادة الإرسال'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _ReturnedObservationCorrectionDialog(item: item),
     );
 
-    observedAtController.dispose();
-    for (final controller in controllers.values) {
-      controller.dispose();
-    }
-
-    if (confirmed != true ||
-        editedPayload == null ||
-        editedObservedAt == null ||
+    if (correction == null ||
         !mounted ||
         widget.api != requestApi ||
         widget.stationId != requestStationId ||
@@ -350,24 +201,28 @@ class _ReturnedObservationsScreenState
         stationId: requestStationId,
         observationId: item.id,
         observationType: item.observationType,
-        observedAt: editedObservedAt!,
-        payload: editedPayload!,
+        observedAt: correction.observedAt,
+        payload: correction.payload,
       );
-      if (!mounted || widget.api != requestApi ||
+      if (!mounted ||
+          widget.api != requestApi ||
           widget.stationId != requestStationId) {
         return;
       }
       final replayed = result['replayed'] == true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(replayed
-              ? 'تم تأكيد إعادة الإرسال السابقة'
-              : 'تمت إعادة إرسال النشرة للمراجعة'),
+          content: Text(
+            replayed
+                ? 'تم تأكيد إعادة الإرسال السابقة'
+                : 'تمت إعادة إرسال النشرة للمراجعة',
+          ),
         ),
       );
       await _refresh();
     } on MetraApiException catch (error) {
-      if (!mounted || widget.api != requestApi ||
+      if (!mounted ||
+          widget.api != requestApi ||
           widget.stationId != requestStationId) {
         return;
       }
@@ -382,14 +237,16 @@ class _ReturnedObservationsScreenState
         SnackBar(content: Text(message)),
       );
     } catch (_) {
-      if (mounted && widget.api == requestApi &&
+      if (mounted &&
+          widget.api == requestApi &&
           widget.stationId == requestStationId) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('حدث خطأ أثناء إعادة إرسال النشرة')),
         );
       }
     } finally {
-      if (mounted && widget.api == requestApi &&
+      if (mounted &&
+          widget.api == requestApi &&
           widget.stationId == requestStationId) {
         setState(() => _pendingIds.remove(item.id));
       }
