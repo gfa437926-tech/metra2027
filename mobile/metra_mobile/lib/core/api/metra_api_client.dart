@@ -137,6 +137,7 @@ class ReturnedObservationItem {
     required this.observationType,
     required this.observedAt,
     required this.updatedAt,
+    required this.status,
     required this.reviewNote,
     required this.payload,
   });
@@ -146,6 +147,7 @@ class ReturnedObservationItem {
   final String observationType;
   final DateTime observedAt;
   final DateTime updatedAt;
+  final String status;
   final String? reviewNote;
   final Map<String, dynamic> payload;
 
@@ -155,6 +157,7 @@ class ReturnedObservationItem {
     final type = json['observation_type'];
     final observedAt = DateTime.tryParse('${json['observed_at'] ?? ''}');
     final updatedAt = DateTime.tryParse('${json['updated_at'] ?? ''}');
+    final status = json['status'];
     final rawPayload = json['payload'];
     final reviewNote = json['review_note'];
     if (id is! String ||
@@ -162,6 +165,7 @@ class ReturnedObservationItem {
         type is! String ||
         observedAt == null ||
         updatedAt == null ||
+        status != 'returned' ||
         rawPayload is! Map ||
         rawPayload.keys.any((key) => key is! String) ||
         (reviewNote != null && reviewNote is! String)) {
@@ -174,6 +178,7 @@ class ReturnedObservationItem {
       observationType: type,
       observedAt: observedAt.toUtc(),
       updatedAt: updatedAt.toUtc(),
+      status: status as String,
       reviewNote: reviewNote as String?,
       payload: Map<String, dynamic>.from(rawPayload),
     );
