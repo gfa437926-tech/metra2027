@@ -56,7 +56,7 @@ public sealed class ObservationResubmissionRequestGuardTests
     [InlineData("")]
     public void Rejects_unsupported_observation_type(string type)
         => Assert.Equal(
-            "invalid_observation_payload",
+            "invalid_observation_type",
             ObservationResubmissionRequestGuard.GetError(Request(type: type)));
 
     [Fact]
