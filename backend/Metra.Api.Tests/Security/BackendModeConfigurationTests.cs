@@ -1,60 +1,56 @@
-using Metra.Api.Security;
 using Microsoft.Extensions.Configuration;
+using Metra.Api.Security;
 using Xunit;
 
 namespace Metra.Api.Tests.Security;
 
 public sealed class BackendModeConfigurationTests
 {
-    [Fact]
-    public void Missing_backend_mode_selects_local_PostgreSQL_and_discards_stale_Supabase_secrets()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("local")]
+    [InlineData("LOCAL")]
+    public void Defaults_to_local_postgresql_and_clears_legacy_provider_credentials(string? requestedMode)
     {
-        var configuration = new ConfigurationManager
-        {
-            ["Supabase:Url"] = "https://stale-project.example",
-            ["Supabase:ServiceRoleKey"] = "stale-secret",
-            ["Authentication:Authority"] = "https://stale-project.example/auth/v1"
-        };
+        var configuration = CreateConfiguration(requestedMode);
 
-        var mode = BackendModeConfiguration.Apply(configuration);
+        var appliedMode = BackendModeConfiguration.Apply(configuration);
 
-        Assert.Equal("local", mode);
+        Assert.Equal("local", appliedMode);
+        Assert.Equal("local", configuration["METRA_BACKEND_MODE"]);
         Assert.Equal(string.Empty, configuration["Supabase:Url"]);
         Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
         Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
-    [Fact]
-    public void Explicit_local_mode_discards_supabase_credentials()
+    [Theory]
+    [InlineData("supabase")]
+    [InlineData("postgres")]
+    [InlineData("sqlite")]
+    [InlineData("unknown")]
+    public void Rejects_non_local_backend_modes_and_clears_legacy_credentials(string requestedMode)
     {
-        var configuration = new ConfigurationManager
-        {
-            ["METRA_BACKEND_MODE"] = "local",
-            ["Supabase:Url"] = "https://stale-project.example",
-            ["Supabase:ServiceRoleKey"] = "stale-secret"
-        };
+        var configuration = CreateConfiguration(requestedMode);
 
-        var mode = BackendModeConfiguration.Apply(configuration);
+        Assert.Throws<InvalidOperationException>(() => BackendModeConfiguration.Apply(configuration));
 
-        Assert.Equal("local", mode);
+        Assert.Equal("local", configuration["METRA_BACKEND_MODE"]);
         Assert.Equal(string.Empty, configuration["Supabase:Url"]);
         Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+        Assert.Equal(string.Empty, configuration["Authentication:Authority"]);
     }
 
-    [Fact]
-    public void Explicit_unknown_mode_does_not_enable_Supabase()
+    private static ConfigurationManager CreateConfiguration(string? requestedMode)
     {
-        var configuration = new ConfigurationManager
+        var configuration = new ConfigurationManager();
+        configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["METRA_BACKEND_MODE"] = "unsupported",
-            ["Supabase:Url"] = "https://stale-project.example",
-            ["Supabase:ServiceRoleKey"] = "stale-secret"
-        };
-
-        var mode = BackendModeConfiguration.Apply(configuration);
-
-        Assert.Equal("unsupported", mode);
-        Assert.Equal(string.Empty, configuration["Supabase:Url"]);
-        Assert.Equal(string.Empty, configuration["Supabase:ServiceRoleKey"]);
+            ["METRA_BACKEND_MODE"] = requestedMode,
+            ["Supabase:Url"] = "https://legacy.example.invalid",
+            ["Supabase:ServiceRoleKey"] = "must-not-be-used",
+            ["Authentication:Authority"] = "https://legacy.example.invalid/auth/v1"
+        });
+        return configuration;
     }
 }

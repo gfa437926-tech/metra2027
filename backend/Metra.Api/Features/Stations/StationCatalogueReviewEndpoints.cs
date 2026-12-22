@@ -15,59 +15,6 @@ public interface IStationCatalogueReviewService
     Task<StationCatalogueReviewOutcome> DecideAsync(Guid stationId, Guid actorUserId, StationCatalogueReviewRequest request, CancellationToken cancellationToken);
 }
 
-public sealed class SupabaseStationCatalogueReviewService(IHttpClientFactory clients, IConfiguration configuration) : IStationCatalogueReviewService
-{
-    private readonly string? _url = configuration["Supabase:Url"];
-    private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
-
-    public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
-        !string.IsNullOrWhiteSpace(_key);
-
-    public async Task<StationCatalogueReviewOutcome> DecideAsync(
-        Guid stationId, Guid actorUserId, StationCatalogueReviewRequest request, CancellationToken cancellationToken)
-    {
-        if (!IsConfigured) return new(false, false, null, null);
-
-        using var message = new HttpRequestMessage(
-            HttpMethod.Post, $"{_url!.TrimEnd('/')}/rest/v1/rpc/decide_station_catalogue_review");
-        message.Headers.TryAddWithoutValidation("apikey", _key);
-        message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _key);
-        message.Content = JsonContent.Create(new
-        {
-            p_station_id = stationId,
-            p_expected_status = request.ExpectedStatus,
-            p_actor_user_id = actorUserId,
-            p_decision = request.Decision,
-            p_reason = request.Reason,
-            p_occurred_at = DateTimeOffset.UtcNow
-        });
-
-        try
-        {
-            using var response = await clients.CreateClient(nameof(SupabaseStationCatalogueReviewService))
-                .SendAsync(message, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return new(true, false, response.StatusCode, null);
-
-            var data = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-            return new(true, true, response.StatusCode, data);
-        }
-        catch (JsonException)
-        {
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-        catch (HttpRequestException)
-        {
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-    }
-}
 
 public static class StationCatalogueReviewRequestGuard
 {

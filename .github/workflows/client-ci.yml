@@ -25,9 +25,9 @@ permissions:
   contents: read
 
 concurrency:
-  # v5 retires older client jobs waiting on unavailable platform runners; latest validation remains serialized within this group.
-  group: client-ci-v5-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  # A newer pull-request revision supersedes stale queued or in-progress client validation runs.
+  group: client-ci-v6-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   flutter:
@@ -277,6 +277,13 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "sdkVersion:'21'"
+      - name: Upload Android 5+ local USB deployment APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-android-api21-usb-debug-apk
+          path: mobile/metra_mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Enable KVM for Android 5 emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -292,7 +299,16 @@ jobs:
           script: bash -x "$GITHUB_WORKSPACE/mobile/metra_mobile/tool/ci_android_api21_emulator.sh"
       - name: Restore the application APK after the secure-storage probe
         if: always()
-        run: cp build/api21-artifacts/metra-android-api21-release.apk build/app/outputs/flutter-apk/app-release.apk
+        shell: bash
+        run: |
+          original="build/api21-artifacts/metra-android-api21-release.apk"
+          target="build/app/outputs/flutter-apk/app-release.apk"
+          if [[ -f "$original" ]]; then
+            mkdir -p "$(dirname "$target")"
+            cp "$original" "$target"
+          else
+            echo "::notice::No preserved API 21 release APK exists; the earlier build/staging step did not complete, so there is nothing to restore."
+          fi
       - name: Upload Android 5.0+ APKs and resolved legacy dependency lock
         if: always()
         uses: actions/upload-artifact@v4
@@ -361,6 +377,7 @@ jobs:
 
   windows-desktop:
     name: Flutter Windows desktop build (unsigned validation)
+    needs: [flutter-builds, android-api21]
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -415,6 +432,11 @@ jobs:
           -p:DebugType=None
           -p:DebugSymbols=false
           --output scripts/windows-trial/payload/api
+      - name: Download Android 5+ local USB trial APK
+        uses: actions/download-artifact@v4
+        with:
+          name: metra-android-api21-usb-debug-apk
+          path: ${{ runner.temp }}/METRA-Android-USB
       - name: Stage a unified Windows desktop, .NET API, and PostgreSQL trial bundle
         shell: pwsh
         working-directory: ${{ github.workspace }}
@@ -440,9 +462,29 @@ jobs:
           Copy-Item -Path (Join-Path $flutterRelease '*') -Destination (Join-Path $stage 'app') -Recurse -Force
           Copy-Item -LiteralPath 'Install-METRA-2027.cmd' -Destination $stage
           Copy-Item -LiteralPath 'Launch-METRA-Installer.ps1' -Destination $stage
+          Copy-Item -LiteralPath 'Start-METRA-Deployment-Manager.ps1' -Destination $stage
+          Copy-Item -LiteralPath 'Start-METRA-Deployment-Manager.cmd' -Destination $stage
           New-Item -ItemType Directory -Path (Join-Path $stage 'scripts') -Force | Out-Null
           New-Item -ItemType Directory -Path (Join-Path $stage 'database') -Force | Out-Null
           Copy-Item -LiteralPath 'scripts\windows-trial' -Destination (Join-Path $stage 'scripts\windows-trial') -Recurse
+          $androidPayload = Join-Path $stage 'scripts\windows-trial\payload\android'
+          New-Item -ItemType Directory -Path $androidPayload -Force | Out-Null
+          $androidArtifactDirectory = Join-Path $env:RUNNER_TEMP 'METRA-Android-USB'
+          $androidTrialApks = @(Get-ChildItem -LiteralPath $androidArtifactDirectory -Filter 'app-debug.apk' -File -Recurse)
+          if ($androidTrialApks.Count -ne 1) {
+            throw "Expected exactly one Android 5+ local USB debug APK in the downloaded artifact; found $($androidTrialApks.Count)."
+          }
+          Copy-Item -LiteralPath $androidTrialApks[0].FullName -Destination (Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk') -Force
+          $packagedApk = Join-Path $androidPayload 'METRA-Android-5plus-USB-Debug.apk'
+          $apkManifest = [ordered]@{
+            schemaVersion = 1
+            fileName = 'METRA-Android-5plus-USB-Debug.apk'
+            applicationId = 'org.metra2027.mobile'
+            minSdk = 21
+            sha256 = (Get-FileHash -LiteralPath $packagedApk -Algorithm SHA256).Hash
+          }
+          $apkManifestPath = $packagedApk + '.manifest.json'
+          [IO.File]::WriteAllText($apkManifestPath, ($apkManifest | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
           Copy-Item -LiteralPath 'database\local' -Destination (Join-Path $stage 'database\local') -Recurse
           New-Item -ItemType Directory -Path (Join-Path $stage 'database\seeds') -Force | Out-Null
           Copy-Item -LiteralPath 'database\seeds\001_role_catalogue.sql' -Destination (Join-Path $stage 'database\seeds')
@@ -455,13 +497,14 @@ jobs:
             '1. Extract this entire package into a new folder.',
             '2. Double-click Install-METRA-2027.cmd.',
             '3. Approve the Windows administrator prompt.',
-            '4. The installer provisions the isolated PostgreSQL trial, installs the .NET API service,',
-            '   and starts the Flutter desktop application after successful setup.',
+            '4. The installer provisions isolated PostgreSQL and the local .NET API service, then starts the Flutter desktop app.',
+            '5. The METRA Deployment Manager opens. Connect an Android phone by USB, enable USB debugging, and accept the RSA prompt.',
+            '6. Choose Install METRA on phone. The manager installs the Android 5+ debug APK and creates an ADB reverse tunnel to the PC API.',
             '',
-            'Keep the app, scripts, and database folders together. Do not move individual files.',
-            'The first METRA administrator is not provisioned by this trial package. The sign-in',
-            'screen remains locked until an approved administrator identity and authority are set up.',
-            'This package is unsigned and intended for controlled trial testing, not production release.'
+            'PostgreSQL remains on the computer. The phone uses the USB tunnel to reach the PC API at 127.0.0.1:5000.',
+            'No PostgreSQL or API LAN port is opened. Keep the app, scripts, APK, and database folders together.',
+            'The first METRA administrator is not provisioned by this trial package; account setup remains gated.',
+            'This package is unsigned and intended for controlled evaluation, not production release.'
           ) -join [Environment]::NewLine
           [IO.File]::WriteAllText((Join-Path $stage 'README-INSTALL.txt'), $readme, [Text.UTF8Encoding]::new($false))
 
@@ -473,7 +516,12 @@ jobs:
             'database\seeds\001_role_catalogue.sql',
             'scripts\local-postgres\setup-runtime-role.ps1',
             'Install-METRA-2027.cmd',
-            'Launch-METRA-Installer.ps1'
+            'Launch-METRA-Installer.ps1',
+            'Start-METRA-Deployment-Manager.ps1',
+            'Start-METRA-Deployment-Manager.cmd',
+            'scripts\windows-trial\Deploy-MetraAndroidUsb.ps1',
+            'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk',
+            'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk.manifest.json'
           )
           foreach ($relative in $required) {
             if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {

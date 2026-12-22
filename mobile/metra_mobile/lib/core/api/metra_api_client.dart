@@ -25,6 +25,82 @@ class MetraObservationValidation {
   final List<MetraValidationIssue> issues;
 }
 
+/// Immutable projection returned by the existing station audit read endpoint.
+class StationAuditEvent {
+  const StationAuditEvent({
+    required this.id,
+    required this.entityType,
+    required this.entityId,
+    required this.action,
+    required this.occurredAt,
+    this.actorId,
+    this.reason,
+    this.targetUserId,
+    this.roleCode,
+    this.previousStatus,
+    this.resultingStatus,
+    this.validFrom,
+    this.validTo,
+  });
+
+  final int id;
+  final String entityType;
+  final String entityId;
+  final String action;
+  final String? actorId;
+  final String? reason;
+  final DateTime occurredAt;
+  final String? targetUserId;
+  final String? roleCode;
+  final String? previousStatus;
+  final String? resultingStatus;
+  final String? validFrom;
+  final String? validTo;
+
+  factory StationAuditEvent.fromJson(Map<String, dynamic> json) {
+    String requiredText(String key) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw const FormatException('invalid_station_audit_event');
+      }
+      return value;
+    }
+
+    String? optionalText(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! String) {
+        throw const FormatException('invalid_station_audit_event');
+      }
+      final normalized = value.trim();
+      return normalized.isEmpty ? null : normalized;
+    }
+
+    final rawId = json['id'];
+    final id = rawId is int ? rawId : rawId is num ? rawId.toInt() : null;
+    final occurredAt = DateTime.tryParse('${json['occurred_at'] ?? ''}');
+    if (id == null || id < 1 || occurredAt == null) {
+      throw const FormatException('invalid_station_audit_event');
+    }
+
+    return StationAuditEvent(
+      id: id,
+      entityType: requiredText('entity_type'),
+      entityId: requiredText('entity_id'),
+      action: requiredText('action'),
+      actorId: optionalText('actor_id'),
+      reason: optionalText('reason'),
+      occurredAt: occurredAt.toUtc(),
+      targetUserId: optionalText('target_user_id'),
+      roleCode: optionalText('role_code'),
+      previousStatus: optionalText('previous_status'),
+      resultingStatus: optionalText('resulting_status'),
+      validFrom: optionalText('valid_from'),
+      validTo: optionalText('valid_to'),
+    );
+  }
+}
+
 class ObservationQueueItem {
   const ObservationQueueItem({required this.id, required this.stationId,
     required this.observationType, required this.observedAt,
@@ -49,6 +125,95 @@ class ObservationQueueItem {
       observationType: type, observedAt: observedAt,
       status: json['status'] is String ? json['status'] as String : 'submitted',
       payload: rawPayload is Map<String, dynamic> ? rawPayload : const {});
+  }
+}
+
+
+class ObservationArchiveItem {
+  const ObservationArchiveItem({
+    required this.id,
+    required this.stationId,
+    required this.observationType,
+    required this.observedAtUtc,
+    required this.createdAtUtc,
+    required this.sourceSystem,
+    required this.sourceTable,
+    required this.sourceRecordId,
+    required this.payload,
+  });
+
+  final String id;
+  final String stationId;
+  final String observationType;
+  final DateTime observedAtUtc;
+  final DateTime createdAtUtc;
+  final String sourceSystem;
+  final String sourceTable;
+  final String sourceRecordId;
+  final Map<String, dynamic> payload;
+
+  factory ObservationArchiveItem.fromJson(Map<String, dynamic> json) {
+    String requiredString(String key) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw const FormatException('invalid_observation_archive_item');
+      }
+      return value;
+    }
+
+    final observedAt = DateTime.tryParse('${json['observedAtUtc'] ?? ''}');
+    final createdAt = DateTime.tryParse('${json['createdAtUtc'] ?? ''}');
+    final rawPayload = json['payload'];
+    if (observedAt == null || createdAt == null ||
+        rawPayload is! Map || rawPayload.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_archive_item');
+    }
+
+    return ObservationArchiveItem(
+      id: requiredString('id'),
+      stationId: requiredString('stationId'),
+      observationType: requiredString('observationType'),
+      observedAtUtc: observedAt.toUtc(),
+      createdAtUtc: createdAt.toUtc(),
+      sourceSystem: requiredString('sourceSystem'),
+      sourceTable: requiredString('sourceTable'),
+      sourceRecordId: requiredString('sourceRecordId'),
+      payload: Map<String, dynamic>.from(rawPayload),
+    );
+  }
+}
+
+class ObservationArchivePage {
+  const ObservationArchivePage({
+    required this.items,
+    required this.hasMore,
+    this.nextCursor,
+  });
+
+  final List<ObservationArchiveItem> items;
+  final bool hasMore;
+  final String? nextCursor;
+
+  factory ObservationArchivePage.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    final hasMore = json['hasMore'];
+    final nextCursor = json['nextCursor'];
+    if (rawItems is! List || hasMore is! bool ||
+        (nextCursor != null && nextCursor is! String)) {
+      throw const FormatException('invalid_observation_archive_page');
+    }
+    return ObservationArchivePage(
+      items: rawItems.map((item) {
+        if (item is! Map || item.keys.any((key) => key is! String)) {
+          throw const FormatException('invalid_observation_archive_item');
+        }
+        return ObservationArchiveItem.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+      }).toList(growable: false),
+      hasMore: hasMore,
+      nextCursor: nextCursor as String?,
+    );
   }
 }
 
@@ -306,7 +471,7 @@ class MetraApiClient {
     }
     final role = roleCode.trim();
     if (role.isEmpty || role.length > 128 ||
-        role.contains(RegExp(r'[\x00-\x1F\x7F]'))) {
+        role.runes.any((value) => value < 0x20 || value == 0x7f)) {
       throw const MetraApiException(400, 'invalid_registration_role');
     }
     final key = idempotencyKey.trim();
@@ -339,15 +504,18 @@ class MetraApiClient {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getStationAuditLog(
+  Future<List<StationAuditEvent>> getStationAuditLog(
     String stationId, {int limit = 100}
-  ) {
+  ) async {
     _requireUuid(stationId, 'invalid_station_id');
     if (limit < 1 || limit > 250) throw const MetraApiException(400, 'invalid_limit');
-    return _getJsonRecords(
+    final rows = await _getJsonRecords(
       '/api/v1/stations/${Uri.encodeComponent(stationId)}/audit-log?limit=$limit',
       'invalid_station_audit_log',
     );
+    return rows
+        .map(StationAuditEvent.fromJson)
+        .toList(growable: false);
   }
 
   Future<List<Map<String, dynamic>>> getStationAssignableRoles(String stationId) {
@@ -486,6 +654,92 @@ class MetraApiClient {
     );
   }
 
+  Future<void> requestAuthorityMembership({
+    required String authorityId,
+    required String roleCode,
+    required String reason,
+    String? userId,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    final role = roleCode.trim();
+    if (role.isEmpty || role.length > 128 ||
+        role.runes.any((value) => value < 0x20 || value == 0x7f)) {
+      throw const MetraApiException(400, 'invalid_authority_role');
+    }
+    if (userId != null) _requireUuid(userId, 'invalid_user_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/memberships',
+      body: {
+        'userId': userId,
+        'roleCode': role,
+        'reason': normalizedReason,
+      },
+    );
+  }
+
+  Future<void> requestAuthorityPermissionGrant({
+    required String authorityId,
+    required String permissionCode,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    final code = permissionCode.trim();
+    if (code.isEmpty || code.length > 128 ||
+        code.runes.any((value) => value < 0x20 || value == 0x7f)) {
+      throw const MetraApiException(400, 'invalid_authority_permission');
+    }
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-grants',
+      body: {
+        'permissionCode': code,
+        'reason': normalizedReason,
+      },
+    );
+  }
+
+  Future<void> revokeAuthorityMembership({
+    required String authorityId,
+    required String membershipId,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(membershipId, 'invalid_membership_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/memberships/${Uri.encodeComponent(membershipId)}/revocation',
+      body: {'reason': normalizedReason},
+    );
+  }
+
+  Future<void> revokeAuthorityPermissionGrant({
+    required String authorityId,
+    required String grantId,
+    required String reason,
+  }) async {
+    _requireUuid(authorityId, 'invalid_authority_id');
+    _requireUuid(grantId, 'invalid_grant_id');
+    final normalizedReason = _normalizeAuthorityReason(reason);
+    await _send(
+      'POST',
+      '/api/v1/authorities/${Uri.encodeComponent(authorityId)}/permission-grants/${Uri.encodeComponent(grantId)}/revocation',
+      body: {'reason': normalizedReason},
+    );
+  }
+
+  String _normalizeAuthorityReason(String reason) {
+    final normalized = reason.trim();
+    if (normalized.length < 5 || normalized.length > 2000 ||
+        normalized.runes.any((value) => value < 0x20 || value == 0x7f)) {
+      throw const MetraApiException(400, 'authority_reason_required');
+    }
+    return normalized;
+
+  }
   Future<void> decideAuthorityMembership({
     required String authorityId,
     required String membershipId,
@@ -534,6 +788,71 @@ class MetraApiClient {
       'decision': normalizedDecision,
       'reason': normalizedReason,
     });
+  }
+
+  Future<ObservationArchivePage> getObservationArchive(
+    String stationId, {
+    String? observationType,
+    DateTime? fromUtc,
+    DateTime? toUtc,
+    int limit = 50,
+    String? cursor,
+  }) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    if (limit < 1 || limit > 100 ||
+        (cursor != null && (cursor.isEmpty || cursor.length > 256))) {
+      throw const MetraApiException(400, 'invalid_archive_pagination');
+    }
+    if (observationType != null &&
+        !const {'hourly', 'daily', 'phenomenon'}.contains(observationType)) {
+      throw const MetraApiException(400, 'invalid_observation_type');
+    }
+    if ((fromUtc != null && !fromUtc.isUtc) ||
+        (toUtc != null && !toUtc.isUtc)) {
+      throw const MetraApiException(400, 'archive_bounds_must_be_utc');
+    }
+    if (fromUtc != null && toUtc != null && !fromUtc.isBefore(toUtc)) {
+      throw const MetraApiException(400, 'invalid_archive_date_range');
+    }
+
+    final query = <String, String>{
+      'limit': '$limit',
+      if (cursor != null) 'cursor': cursor,
+      if (observationType != null) 'observationType': observationType,
+      if (fromUtc != null) 'fromUtc': fromUtc.toIso8601String(),
+      if (toUtc != null) 'toUtc': toUtc.toIso8601String(),
+    };
+    final path = Uri(
+      path: '/api/v1/stations/${Uri.encodeComponent(stationId)}/observation-archive',
+      queryParameters: query,
+    ).toString();
+    final response = await _send('GET', path);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_archive_response');
+    }
+    return ObservationArchivePage.fromJson(
+      Map<String, dynamic>.from(decoded),
+    );
+  }
+
+  Future<ObservationArchiveItem> getObservationArchiveDetail(
+    String stationId,
+    String observationId,
+  ) async {
+    _requireUuid(stationId, 'invalid_station_id');
+    _requireUuid(observationId, 'invalid_observation_id');
+    final response = await _send(
+      'GET',
+      '/api/v1/stations/${Uri.encodeComponent(stationId)}/observation-archive/${Uri.encodeComponent(observationId)}',
+    );
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded.keys.any((key) => key is! String)) {
+      throw const FormatException('invalid_observation_archive_detail');
+    }
+    return ObservationArchiveItem.fromJson(
+      Map<String, dynamic>.from(decoded),
+    );
   }
 
   Future<void> submitObservation({
@@ -661,6 +980,7 @@ class MetraApiClient {
       throw const MetraApiException(401, 'authentication_required');
     }
     return normalized;
+
   }
 
   Future<List<Map<String, dynamic>>> _getJsonRecords(

@@ -302,6 +302,51 @@ class _MetraLoginScreenState extends State<MetraLoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
+                        if (!_canSignIn &&
+                            widget.localSetupStatus?.isFirstAdministratorBlocked == true) ...[
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'ما الذي يمنع تهيئة الحساب الأول؟',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (widget.localSetupStatus!.authenticationBlockerMessages.isNotEmpty)
+                            ...widget.localSetupStatus!.authenticationBlockerMessages.map(
+                              (message) => Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.info_outline, size: 16),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: Text(message, style: const TextStyle(fontSize: 12))),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (widget.localSetupStatus!.administratorProvisioningBlockerMessages.isNotEmpty)
+                            ...widget.localSetupStatus!.administratorProvisioningBlockerMessages.map(
+                              (message) => Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.lock_outline, size: 16),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: Text(message, style: const TextStyle(fontSize: 12))),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          Text(
+                            widget.localSetupStatus!.recommendedActionMessage,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         if (_canSignIn)
                           TextFormField(
                             controller: _password,

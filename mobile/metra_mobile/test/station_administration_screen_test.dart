@@ -151,8 +151,24 @@ void main() {
       if (request.url.path.contains('/observations')) {
         return jsonOk([]);
       }
-      if (request.url.path.contains('/audit')) {
-        return jsonOk([{'id': 'audit-1'}]);
+      if (request.url.path.endsWith('/audit-log')) {
+        return jsonOk([
+          {
+            'id': 1,
+            'entity_type': 'station',
+            'entity_id': stationId,
+            'action': 'update',
+            'actor_id': null,
+            'reason': null,
+            'occurred_at': '2026-11-11T12:00:00Z',
+            'target_user_id': null,
+            'role_code': null,
+            'previous_status': null,
+            'resulting_status': null,
+            'valid_from': null,
+            'valid_to': null,
+          },
+        ]);
       }
       return emptyList();
     });

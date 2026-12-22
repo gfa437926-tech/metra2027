@@ -10,66 +10,6 @@ public interface IStationDirectoryService
         int limit, int offset, string? stationType, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Read-only authenticated directory projection. Only non-demo catalogue records
-/// are returned; operational membership and write permissions remain server-side.
-/// </summary>
-public sealed class SupabaseStationDirectoryService(
-    IHttpClientFactory clients,
-    IConfiguration configuration) : IStationDirectoryService
-{
-    private readonly string? _url = configuration["Supabase:Url"];
-    private readonly string? _key = configuration["Supabase:ServiceRoleKey"];
-
-    public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
-        !string.IsNullOrWhiteSpace(_key);
-
-    public async Task<JsonElement?> GetStationsAsync(
-        int limit, int offset, string? stationType, CancellationToken cancellationToken)
-    {
-        if (!IsConfigured || limit is < 1 or > 500 || offset < 0)
-            return null;
-
-        var query =
-            "select=id,local_station_code,wmo_station_id,name_ar,name_en,station_type," +
-            "operational_status,approval_status,is_demo,elevation_m,station_coordinates(latitude,longitude,coordinate_source,accuracy_m)" +
-            "&is_demo=eq.false&station_coordinates.valid_to=is.null" +
-            "&order=name_ar.asc&limit=" + limit + "&offset=" + offset;
-        if (!string.IsNullOrWhiteSpace(stationType))
-            query += "&station_type=eq." + Uri.EscapeDataString(stationType);
-
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"{_url!.TrimEnd('/')}/rest/v1/station_catalogue?{query}");
-        request.Headers.TryAddWithoutValidation("apikey", _key);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
-        request.Headers.TryAddWithoutValidation("Prefer", "count=exact");
-
-        try
-        {
-            using var response = await clients.CreateClient(nameof(SupabaseStationDirectoryService))
-                .SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            return await response.Content.ReadFromJsonAsync<JsonElement>(
-                cancellationToken: cancellationToken);
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
-}
 
 public static class StationDirectoryEndpoints
 {

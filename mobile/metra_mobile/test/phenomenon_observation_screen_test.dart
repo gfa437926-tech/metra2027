@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -313,5 +314,91 @@ void main() {
       api.close();
     },
   );
+
+  testWidgets(
+    'UTC start and end capture are saved as a station/account-scoped local draft',
+    (tester) async {
+      final api = apiWith((_) async => http.Response('{}', 200));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PhenomenonObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('phenomenon-record-start')));
+      await tester.pumpAndSettle();
+
+      var draft = ObservationDraftStore.instance.get(stationId, 'phenomenon');
+      expect(draft, isNotNull);
+      expect(
+        draft!.values['phenomenonDate'],
+        matches(RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')),
+      );
+      final startTime = draft.values['startTime'] as String;
+      expect(startTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}$')));
+      expect(draft.values.containsKey('endTime'), isFalse);
+      expect(ObservationDraftStore.instance.isPersistenceHealthy, isTrue);
+
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('phenomenon-record-end')));
+      await tester.pumpAndSettle();
+
+      draft = ObservationDraftStore.instance.get(stationId, 'phenomenon');
+      expect(draft, isNotNull);
+      final endTime = draft!.values['endTime'] as String;
+      expect(endTime, matches(RegExp(r'^[0-9]{2}:[0-9]{2}:[0-9]{2}$')));
+      expect(endTime.compareTo(startTime), greaterThan(0));
+      expect(ObservationDraftStore.instance.isPersistenceHealthy, isTrue);
+      expect(_observedApiPaths, isEmpty);
+
+      api.close();
+    },
+  );
+
+  testWidgets(
+    'phenomenon archive button reads only the approved phenomenon archive type',
+    (tester) async {
+      final api = apiWith((request) async {
+        if (request.url.path.endsWith('/observation-archive')) {
+          expect(request.url.queryParameters['observationType'], 'phenomenon');
+          return http.Response(
+            jsonEncode({
+              'items': [],
+              'hasMore': false,
+              'nextCursor': null,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PhenomenonObservationScreen(api: api, stationId: stationId),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('phenomenon-open-archive')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('سجل الظواهر الجوية المعتمدة'), findsOneWidget);
+      expect(find.text('أرشيف الرصدات المعتمدة'), findsOneWidget);
+      expect(find.text('ظواهر جوية'), findsWidgets);
+      expect(find.text('لا توجد سجلات مطابقة'), findsOneWidget);
+      api.close();
+    },
+  );
+
 
 }

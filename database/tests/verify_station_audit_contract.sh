@@ -1,23 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-migration="database/migrations/014_station_audit_read_model.sql"
+baseline="database/local/002_core_baseline.sql"
+verification="database/local/003_verify_operational_baseline.sql"
 endpoint="backend/Metra.Api/Features/Users/StationAuditEndpoints.cs"
+service="backend/Metra.Api/Infrastructure/LocalPostgresUserDirectoryServices.cs"
 program="backend/Metra.Api/Program.cs"
 
-grep -Fq "get_station_audit_log" "$migration"
-grep -Fq "entity_type = 'station_assignment'" "$migration"
-grep -Fq "entity_type = 'station'" "$migration"
-grep -Fq "p_limit > 250" "$migration"
-grep -Fq "REVOKE ALL" "$migration"
-grep -Fq "FROM anon, authenticated" "$migration"
-grep -Fq "TO service_role" "$migration"
-grep -Fq "get_station_audit_log" "$endpoint"
+grep -Fq "CREATE OR REPLACE FUNCTION public.get_station_audit_log(" "$baseline"
+grep -Fq "entity_type = 'station_assignment'" "$baseline"
+grep -Fq "entity_type = 'station'" "$baseline"
+grep -Fq "p_limit > 250" "$baseline"
+grep -Fq "REVOKE ALL ON FUNCTION public.get_station_audit_log" "$baseline"
+grep -Fq "public.get_station_audit_log(uuid,integer)" "$verification"
+grep -Fq "FROM public.get_station_audit_log(@station_id, @limit)" "$service"
+grep -Fq "GetAuditAsync" "$endpoint"
 grep -Fq '.RequireStationPermission("users.station.view")' "$endpoint"
-grep -Fq "app.MapStationAuditEndpoints();" "$program"
-# Keep the Supabase read model and select the protected local projection only
-# when METRA_BACKEND_MODE=local.
-grep -Fq 'ActivatorUtilities.CreateInstance<SupabaseStationAuditService>' "$program"
-grep -Fq 'ActivatorUtilities.CreateInstance<LocalPostgresStationAuditService>' "$program"
+grep -Fq 'AddScoped<IStationAuditService, LocalPostgresStationAuditService>' "$program"
 
-echo "Station audit read-model authorization contract verified."
+echo "Local PostgreSQL station audit read-model authorization contract verified."

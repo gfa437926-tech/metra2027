@@ -47,6 +47,23 @@ public sealed class LocalPostgresObservationServicesTests
         Assert.False(new LocalPostgresAuthorityAccessService(configuration).IsConfigured);
     }
 
+    [Fact]
+    public async Task Observation_queue_rejects_empty_actor_or_station_and_invalid_limit_before_opening_database()
+    {
+        var configuration = BuildConfiguration(
+            "Host=127.0.0.1;Port=5432;Database=metra_local;Username=metra_local_api;Password=local-test-secret");
+        var queue = new LocalPostgresObservationQueueService(configuration);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        Assert.Null(await queue.GetSubmittedAsync(
+            Guid.Empty, Guid.NewGuid(), 50, cancelled.Token));
+        Assert.Null(await queue.GetSubmittedAsync(
+            Guid.NewGuid(), Guid.Empty, 50, cancelled.Token));
+        Assert.Null(await queue.GetSubmittedAsync(
+            Guid.NewGuid(), Guid.NewGuid(), 0, cancelled.Token));
+    }
+
     private static IConfiguration BuildConfiguration(string connectionString) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

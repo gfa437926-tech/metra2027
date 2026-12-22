@@ -10,7 +10,7 @@ This is the first executable Windows setup slice. It installs a new, isolated Po
 - The Windows trial artifact preserves the repository-relative `scripts/windows-trial/`, `database/local/`, `database/seeds/`, and `scripts/local-postgres/` layout. Extract the full artifact without moving individual scripts; the initializer resolves SQL and the reviewed runtime-role grant script from the common package root.
 - If API registration or its health checks fail, the script best-effort removes only the API service and payload created by that attempt, and restores the original vault/directory ACLs. It never removes or changes the PostgreSQL service, database, data directory, or DPAPI vault.
 - Requires 64-bit Windows and administrator approval (UAC).
-- Refuses to proceed if it detects an existing PostgreSQL service or installation registration, an occupied trial port, an existing METRA target directory, or an existing metra_pg_svc local account.
+- Refuses only collisions with METRA-reserved services, install/data paths, the METRA service account, or the occupied trial port. Unrelated PostgreSQL installations are detected and left untouched while METRA uses its own service, data directory, service account, and loopback port.
 - Downloads the pinned EDB PostgreSQL 17.12 installer and its publisher-hosted .sha256 file over HTTPS.
 - Pins the reviewed installer SHA-256 to 23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC and requires the live EDB checksum endpoint to match that pin.
 - Verifies the downloaded file against the EDB SHA-256 value and requires a valid Authenticode signature whose signer is EnterpriseDB Corporation.
@@ -62,3 +62,23 @@ The complete `metra-windows-trial-package` artifact preserves the repository-rel
 ## Unified Windows desktop bundle
 
 The Client CI workflow also assembles `metra-windows-desktop-postgresql-trial-unsigned`, which contains the Flutter Desktop Release output, the self-contained .NET 10 API service payload, PostgreSQL installer/bootstrap scripts, and the complete relative SQL/runtime-role dependencies. Extract the artifact as a whole and double-click `Install-METRA-2027.cmd`. Following successful PostgreSQL and API service setup, the launcher starts `app/mobile.exe`. First-administrator provisioning is still deliberately gated and is not included in this trial bundle.
+
+
+## Phone deployment over USB
+
+The unified Windows trial package now includes Start-METRA-Deployment-Manager.cmd and the Android 5+ local-trial debug APK.
+
+1. Double-click Install-METRA-2027.cmd and approve the Windows UAC prompt. PostgreSQL and the .NET API stay on this computer.
+2. The Deployment Manager opens after the desktop app starts. Connect one Android phone by USB.
+3. On Android, enable Developer options and USB debugging, unlock the phone, and accept the ADB RSA authorization prompt.
+4. In the manager, choose اكتشاف الهاتف, then تثبيت التطبيق وربطه بالكمبيوتر.
+5. The helper checks http://127.0.0.1:5000/api/v1/health and the read-only /api/v1/setup/local/status endpoint. It requires PostgreSQL and the local schema to be ready, but accepts administrator_setup_required without creating an account or granting permissions. It verifies the APK against its CI-generated SHA-256 manifest, installs the API-21-compatible debug APK and runs adb reverse tcp:5000 tcp:5000. The Android app then reaches the PC API through the phone's own loopback address.
+
+Security boundary:
+- PostgreSQL remains bound to the computer's loopback interface; it is never exposed to the LAN.
+- The .NET API remains bound to 127.0.0.1:5000; ADB reverse carries the USB connection to that loopback listener. No Windows firewall rule or public listener is created.
+- The USB package is a local Debug APK with cleartext HTTP permitted only for this loopback trial. It is not a production-signed release APK.
+- Disconnect the phone to end the USB tunnel. To remove the reverse mapping manually, run Deploy-MetraAndroidUsb.ps1 -RemoveReverse -Serial <device-serial>.
+- The current first-administrator setup remains gated. Installing and launching the app does not create an account or grant permissions.
+
+If ADB is not detected, install Android SDK Platform-Tools through Android Studio or add its platform-tools folder to the Windows PATH. The APK package identity, Android 5/API 21 minimum and SHA-256 are checked by the CI-generated sidecar manifest, so Android Build-Tools/aapt are not required on the user PC. The deployment manager does not silently download SDK tools or install OEM USB drivers.

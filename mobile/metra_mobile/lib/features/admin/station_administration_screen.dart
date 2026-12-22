@@ -56,26 +56,22 @@ bool stationAdminRecordMatchesQuery(
 }
 
 bool stationAdminAuditMatchesQuery(
-  Map<String, dynamic> record,
+  StationAuditEvent record,
   String rawQuery,
 ) {
   final q = rawQuery.trim().toLowerCase();
   if (q.isEmpty) return true;
-  String first(List<String> keys) {
-    for (final key in keys) {
-      final value = record[key];
-      if (value != null && value.toString().trim().isNotEmpty) {
-        return value.toString();
-      }
-    }
-    return '';
-  }
-
   final haystack = [
-    first(['event_type', 'action', 'event', 'id']),
-    first(['created_at', 'occurred_at']),
-    first(['actor_user_id', 'actor_name', 'actor']),
-    first(['target_user_id', 'target', 'details', 'message']),
+    record.action,
+    record.entityType,
+    record.entityId,
+    record.occurredAt.toUtc().toIso8601String(),
+    record.actorId ?? '',
+    record.targetUserId ?? '',
+    record.roleCode ?? '',
+    record.reason ?? '',
+    record.previousStatus ?? '',
+    record.resultingStatus ?? '',
   ].join(' ').toLowerCase();
   return haystack.contains(q);
 }
@@ -99,7 +95,7 @@ class _StationAdministrationScreenState
     extends State<StationAdministrationScreen> {
   late Future<List<Map<String, dynamic>>> _users;
   late Future<List<Map<String, dynamic>>> _requests;
-  late Future<List<Map<String, dynamic>>> _audit;
+  late Future<List<StationAuditEvent>> _audit;
   late Future<List<ObservationQueueItem>> _observations;
   final Set<String> _processingRequestIds = <String>{};
   final TextEditingController _userFilterController = TextEditingController();
@@ -666,7 +662,7 @@ class _StationAdministrationScreenState
   }
 
   Widget _auditTab() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
+    return FutureBuilder<List<StationAuditEvent>>(
       future: _audit,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -681,7 +677,7 @@ class _StationAdministrationScreenState
             onRetry: () => setState(_refresh),
           );
         }
-        final all = snapshot.data ?? const <Map<String, dynamic>>[];
+        final all = snapshot.data ?? const <StationAuditEvent>[];
         final records = all
             .where((record) =>
                 stationAdminAuditMatchesQuery(record, _userFilterQuery))
@@ -710,13 +706,13 @@ class _StationAdministrationScreenState
             final record = records[index];
             return Card(
               child: ListTile(
-                title: Text(
-                  _firstValue(record, ['event_type', 'action', 'event', 'id']),
-                ),
+                title: Text(record.action),
                 subtitle: Text(
                   [
-                    _firstValue(record, ['created_at', 'occurred_at']),
-                    _firstValue(record, ['actor_name', 'actor_user_id', 'actor']),
+                    record.occurredAt.toUtc().toIso8601String(),
+                    record.actorId ?? '—',
+                    record.entityType,
+                    record.entityId,
                   ].where((v) => v != '—').join(' • '),
                 ),
               ),

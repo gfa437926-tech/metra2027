@@ -104,4 +104,113 @@ void main() {
     expect(requests, 0);
     client.close();
   });
+  test('authority membership/grant requests and revocations use existing routes', () async {
+    final requests = <http.Request>[];
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'authority-token',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await client.requestAuthorityMembership(
+      authorityId: authorityId,
+      roleCode: 'member_observer',
+      reason: 'طلب عضوية للمشاركة العلمية',
+    );
+    await client.requestAuthorityPermissionGrant(
+      authorityId: authorityId,
+      permissionCode: 'observations.review',
+      reason: 'الحاجة إلى مراجعة النشرات',
+    );
+    await client.revokeAuthorityMembership(
+      authorityId: authorityId,
+      membershipId: accessId,
+      reason: 'انتهت صفة العضوية',
+    );
+    await client.revokeAuthorityPermissionGrant(
+      authorityId: authorityId,
+      grantId: accessId,
+      reason: 'انتهت الحاجة للصلاحية',
+    );
+
+    expect(requests.map((request) => request.method).toList(),
+        ['POST', 'POST', 'POST', 'POST']);
+    expect(requests.map((request) => request.url.path).toList(), [
+      '/api/v1/authorities/$authorityId/memberships',
+      '/api/v1/authorities/$authorityId/permission-grants',
+      '/api/v1/authorities/$authorityId/memberships/$accessId/revocation',
+      '/api/v1/authorities/$authorityId/permission-grants/$accessId/revocation',
+    ]);
+    final membershipBody = jsonDecode(requests[0].body) as Map<String, dynamic>;
+    expect(membershipBody['userId'], isNull);
+    expect(membershipBody['roleCode'], 'member_observer');
+    expect(membershipBody['reason'], 'طلب عضوية للمشاركة العلمية');
+
+    final grantBody = jsonDecode(requests[1].body) as Map<String, dynamic>;
+    expect(grantBody['permissionCode'], 'observations.review');
+    expect(grantBody['reason'], 'الحاجة إلى مراجعة النشرات');
+
+    expect(
+      (jsonDecode(requests[2].body) as Map<String, dynamic>)['reason'],
+      'انتهت صفة العضوية',
+    );
+    expect(
+      (jsonDecode(requests[3].body) as Map<String, dynamic>)['reason'],
+      'انتهت الحاجة للصلاحية',
+    );
+    expect(requests.every((request) =>
+        request.headers['authorization'] == 'Bearer authority-token'), isTrue);
+    client.close();
+  });
+
+  test('authority request and revocation reasons are validated before network access', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'authority-token',
+      client: MockClient((request) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      client.requestAuthorityMembership(
+        authorityId: authorityId,
+        roleCode: 'member_observer',
+        reason: '   ',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    await expectLater(
+      client.requestAuthorityPermissionGrant(
+        authorityId: authorityId,
+        permissionCode: 'observations.review',
+        reason: 'قصير',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    await expectLater(
+      client.revokeAuthorityMembership(
+        authorityId: authorityId,
+        membershipId: accessId,
+        reason: '   ',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    await expectLater(
+      client.revokeAuthorityPermissionGrant(
+        authorityId: authorityId,
+        grantId: accessId,
+        reason: 'سبب',
+      ),
+      throwsA(isA<MetraApiException>()),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
 }

@@ -28,71 +28,6 @@ public interface IObservationSubmissionService
         CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Calls the database's atomic, idempotent observation submission RPC.
-/// The service-role credential remains exclusively on the server.
-/// </summary>
-public sealed class SupabaseObservationSubmissionService(
-    IHttpClientFactory clients,
-    IConfiguration configuration) : IObservationSubmissionService
-{
-    private readonly string? _url = configuration["Supabase:Url"];
-    private readonly string? _serviceKey = configuration["Supabase:ServiceRoleKey"];
-
-    public bool IsConfigured =>
-        Uri.TryCreate(_url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
-        !string.IsNullOrWhiteSpace(_serviceKey);
-
-    public async Task<ObservationSubmissionOutcome> SubmitAsync(
-        Guid userId, Guid stationId, ObservationSubmissionRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!IsConfigured)
-            return new(false, false, null, null);
-
-        var client = clients.CreateClient(nameof(SupabaseObservationSubmissionService));
-        using var message = new HttpRequestMessage(
-            HttpMethod.Post, $"{_url!.TrimEnd('/')}/rest/v1/rpc/metra_submit_observation");
-        message.Headers.TryAddWithoutValidation("apikey", _serviceKey);
-        message.Headers.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _serviceKey);
-        message.Content = JsonContent.Create(new
-        {
-            p_user_id = userId,
-            p_station_id = stationId,
-            p_idempotency_key = request.IdempotencyKey,
-            p_observation_type = request.ObservationType,
-            p_observed_at = request.ObservedAt,
-            p_payload = request.Payload,
-            p_submit = request.Submit
-        });
-
-        try
-        {
-            using var response = await client.SendAsync(message, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return new(true, false, response.StatusCode, null);
-
-            var data = await response.Content.ReadFromJsonAsync<JsonElement>(
-                cancellationToken: cancellationToken);
-            return new(true, true, response.StatusCode, data);
-        }
-        catch (JsonException)
-        {
-            // A malformed success body is not a successful persistence result.
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-        catch (HttpRequestException)
-        {
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return new(true, false, HttpStatusCode.ServiceUnavailable, null);
-        }
-    }
-}
 
 public static class ObservationSubmissionEndpoints
 {
@@ -213,30 +148,7 @@ public interface IObservationDecisionService
     bool IsConfigured { get; }
     Task<ObservationDecisionOutcome> DecideAsync(Guid userId, Guid stationId, Guid observationId, ObservationDecisionRequest request, CancellationToken cancellationToken);
 }
-public sealed class SupabaseObservationDecisionService(IHttpClientFactory clients, IConfiguration configuration) : IObservationDecisionService
-{
-    private readonly string? _url=configuration["Supabase:Url"];
-    private readonly string? _key=configuration["Supabase:ServiceRoleKey"];
-    public bool IsConfigured => Uri.TryCreate(_url,UriKind.Absolute,out var uri) && uri.Scheme==Uri.UriSchemeHttps && !string.IsNullOrWhiteSpace(_key);
-    public async Task<ObservationDecisionOutcome> DecideAsync(Guid userId,Guid stationId,Guid observationId,ObservationDecisionRequest request,CancellationToken cancellationToken)
-    {
-        if(!IsConfigured) return new(false,false,null,null);
-        using var message=new HttpRequestMessage(HttpMethod.Post,$"{_url!.TrimEnd('/')}/rest/v1/rpc/metra_decide_observation");
-        message.Headers.TryAddWithoutValidation("apikey",_key);
-        message.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",_key);
-        message.Content=JsonContent.Create(new { p_user_id=userId,p_station_id=stationId,p_observation_id=observationId,p_decision=request.Decision,p_note=request.Note });
-        try {
-          using var response=await clients.CreateClient(nameof(SupabaseObservationDecisionService)).SendAsync(message,cancellationToken);
-          if(!response.IsSuccessStatusCode) return new(true,false,response.StatusCode,null);
-          var data=await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:cancellationToken);
-          return new(true,true,response.StatusCode,data);
-        } catch(JsonException) {
-            // Do not report success when the database response cannot be parsed.
-            return new(true,false,HttpStatusCode.ServiceUnavailable,null);
-          } catch(HttpRequestException) { return new(true,false,HttpStatusCode.ServiceUnavailable,null); }
-          catch(TaskCanceledException) when(!cancellationToken.IsCancellationRequested) { return new(true,false,HttpStatusCode.ServiceUnavailable,null); }
-    }
-}
+
 public static class ObservationDecisionEndpoints
 {
  public static IEndpointRouteBuilder MapObservationDecisionEndpoints(this IEndpointRouteBuilder endpoints)
