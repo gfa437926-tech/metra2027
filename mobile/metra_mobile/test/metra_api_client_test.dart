@@ -649,4 +649,121 @@ void main() {
     client.close();
   });
 
+  test('returned observations use an owner-scoped station route and parse review notes', () async {
+    late http.Request captured;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'returned-observations-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode([
+          {
+            'id': '22222222-2222-4222-8222-222222222222',
+            'station_id': stationId,
+            'observation_type': 'daily',
+            'observed_at': '2026-11-03T12:00:00Z',
+            'updated_at': '2026-11-03T14:00:00Z',
+            'status': 'returned',
+            'review_note': 'أكمل قيمة درجة الحرارة العظمى',
+            'payload': {'tmax': 31.2}
+          }
+        ]), 200);
+      }),
+    );
+
+    final returned = await client.getReturnedObservations(stationId, limit: 25);
+    expect(captured.method, 'GET');
+    expect(captured.url.path, '/api/v1/stations/$stationId/observations/returned');
+    expect(captured.url.queryParameters['limit'], '25');
+    expect(captured.headers['authorization'], 'Bearer returned-observations-token');
+    expect(returned, hasLength(1));
+    expect(returned.single.status, 'returned');
+    expect(returned.single.reviewNote, 'أكمل قيمة درجة الحرارة العظمى');
+    expect(returned.single.payload['tmax'], 31.2);
+    client.close();
+  });
+
+  test('resubmission preserves the same observation ID and sends a frozen corrected payload', () async {
+    late http.Request captured;
+    final payload = <String, dynamic>{'tmax': 31.2, 'notes': 'corrected'};
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'resubmit-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'id': '22222222-2222-4222-8222-222222222222',
+          'status': 'submitted',
+          'replayed': false,
+        }), 200);
+      }),
+    );
+
+    final pending = client.resubmitReturnedObservation(
+      stationId: stationId,
+      observationId: '22222222-2222-4222-8222-222222222222',
+      observationType: 'daily',
+      observedAt: DateTime.utc(2026, 11, 3, 12),
+      payload: payload,
+    );
+    payload['tmax'] = 99;
+    final result = await pending;
+
+    expect(captured.method, 'POST');
+    expect(
+      captured.url.path,
+      '/api/v1/stations/$stationId/observations/22222222-2222-4222-8222-222222222222/resubmit',
+    );
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['observationType'], 'daily');
+    expect(body['observedAt'], '2026-11-03T12:00:00.000Z');
+    expect((body['payload'] as Map)['tmax'], 31.2);
+    expect(result['status'], 'submitted');
+    expect(result['replayed'], isFalse);
+    client.close();
+  });
+
+  test('returned queue and resubmission reject malformed scope before network access', () async {
+    var requests = 0;
+    final client = MetraApiClient(
+      baseUrl: 'https://api.example.test',
+      accessTokenProvider: () async => 'token',
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('[]', 200);
+      }),
+    );
+
+    await expectLater(
+      client.getReturnedObservations('not-a-uuid'),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_station_id')),
+    );
+    await expectLater(
+      client.resubmitReturnedObservation(
+        stationId: stationId,
+        observationId: 'not-a-uuid',
+        observationType: 'daily',
+        observedAt: DateTime.utc(2026, 11, 3),
+        payload: const {'tmax': 31},
+      ),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_observation_id')),
+    );
+    await expectLater(
+      client.resubmitReturnedObservation(
+        stationId: stationId,
+        observationId: '22222222-2222-4222-8222-222222222222',
+        observationType: 'forecast',
+        observedAt: DateTime.utc(2026, 11, 3),
+        payload: const {'tmax': 31},
+      ),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'unsupported_observation_type')),
+    );
+    await expectLater(
+      client.getReturnedObservations(stationId, limit: 101),
+      throwsA(isA<MetraApiException>().having((e) => e.code, 'code', 'invalid_limit')),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
 }
