@@ -30,11 +30,22 @@ try {
     $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedInstallerCommand"
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw "Windows PowerShell executable not found: $powershell" }
-    $process = Start-Process -FilePath $powershell -ArgumentList $childArguments `
-        -WorkingDirectory (Split-Path -Parent $InstallerPath) `
-        -PassThru -NoNewWindow `
-        -RedirectStandardOutput $childOutputPath `
-        -RedirectStandardError $childErrorPath
+    # Use System.Diagnostics.Process directly. The Windows PowerShell 5.1
+    # Start-Process wrapper did not reliably expose ExitCode for fast children.
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $powershell
+    $startInfo.Arguments = $childArguments
+    $startInfo.WorkingDirectory = Split-Path -Parent $InstallerPath
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+    if (-not $process.Start()) { throw 'تعذر تشغيل عملية تثبيت METRA الفرعية.' }
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+
     while (-not $process.HasExited) {
         $status.message = 'التثبيت جارٍ. نراقب إعداد PostgreSQL وخدمة METRA دون إغلاق النافذة.'
         $status.lastHeartbeat = (Get-Date).ToString('o')
@@ -44,13 +55,12 @@ try {
         $process.Refresh()
     }
     $process.WaitForExit()
-    # WaitForExit can complete before the Process object's cached properties are refreshed
-    # when a very short-lived child exits before the first polling interval.
     $process.Refresh()
-    $childExitCode = $process.ExitCode
-    if ($null -eq $childExitCode) {
-        throw 'تعذر قراءة رمز خروج عملية التثبيت الفرعية بعد انتهاء العملية.'
-    }
+    $childExitCode = [int]$process.ExitCode
+    $childStdout = $stdoutTask.GetAwaiter().GetResult()
+    $childStderr = $stderrTask.GetAwaiter().GetResult()
+    [IO.File]::WriteAllText($childOutputPath,[string]$childStdout,[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($childErrorPath,[string]$childStderr,[Text.UTF8Encoding]::new($false))
 
     foreach ($diagnosticPath in @($childOutputPath,$childErrorPath)) {
         if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
