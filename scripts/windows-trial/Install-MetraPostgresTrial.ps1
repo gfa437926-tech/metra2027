@@ -582,6 +582,13 @@ function Install-IsolatedPostgres {
         # this service an ACL identity unique to METRA, separate from other
         # services that also run as NetworkService.
         Invoke-MetraServiceControl @('sidtype',$ServiceName,'unrestricted')
+        $scPath = Join-Path $env:WINDIR 'System32\sc.exe'
+        $serviceSidQuery = @(& $scPath 'qsidtype' $ServiceName 2>&1)
+        $serviceSidQueryExitCode = $LASTEXITCODE
+        if ($serviceSidQueryExitCode -ne 0 -or
+            (($serviceSidQuery -join ' ') -notmatch '(?i)UNRESTRICTED')) {
+            throw 'Windows did not confirm the METRA PostgreSQL service SID as UNRESTRICTED; the service will not be started.'
+        }
         $serviceSid = [Security.Principal.NTAccount]::new("NT SERVICE\$ServiceName").Translate(
             [Security.Principal.SecurityIdentifier]
         )
