@@ -130,14 +130,29 @@ $log.ReadOnly = $true
 $log.ScrollBars = 'Vertical'
 $log.RightToLeft = 'Yes'
 $log.Location = New-Object System.Drawing.Point(18, 25)
-$log.Size = New-Object System.Drawing.Size(840, 164)
+$log.Size = New-Object System.Drawing.Size(640, 164)
 $log.Text = ('المرحلة 1 — تثبيت PostgreSQL و.NET API: اضغط زر التثبيت وانتظر ظهور نافذة PowerShell السوداء بعنوان METRA Installer، ثم وافق على رسالة Windows إن ظهرت.' + [Environment]::NewLine + 'المرحلة 2 — فحص الجاهزية: اضغط فحص خدمات الكمبيوتر. لا تنتقل للهاتف قبل ظهور PostgreSQL: Running و.NET API: Running وAPI: يعمل.' + [Environment]::NewLine + 'المرحلة 3 — الهاتف: فعّل تصحيح USB، وافق على بصمة RSA، ثم اكتشف الهاتف وثبّت التطبيق.' + [Environment]::NewLine + 'لن تُحذف قاعدة بيانات أو تثبيت سابق تلقائياً. سجل التثبيت محفوظ في ProgramData\\METRA\\Logs.')
 $logGroup.Controls.Add($log)
+
+$btnOpenLogs = New-Object System.Windows.Forms.Button
+$btnOpenLogs.Text = 'فتح مجلد السجلات'
+$btnOpenLogs.Location = New-Object System.Drawing.Point(680, 28)
+$btnOpenLogs.Size = New-Object System.Drawing.Size(165, 40)
+$logGroup.Controls.Add($btnOpenLogs)
 
 function Add-Log {
     param([string]$Message)
     $log.AppendText([Environment]::NewLine + $Message)
 }
+
+$btnOpenLogs.Add_Click({
+    $logDirectory = Join-Path $env:ProgramData 'METRA\Logs'
+    if (-not (Test-Path -LiteralPath $logDirectory -PathType Container)) {
+        [System.Windows.Forms.MessageBox]::Show('لا يوجد سجل تثبيت بعد. اضغط تثبيت الكمبيوتر أولاً.', 'METRA', 'OK', 'Information') | Out-Null
+        return
+    }
+    Start-Process -FilePath explorer.exe -ArgumentList ('"' + $logDirectory + '"') | Out-Null
+})
 
 $btnBrowse.Add_Click({
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
