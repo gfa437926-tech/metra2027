@@ -31,8 +31,8 @@ function Find-Adb {
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'METRA 2027 — مدير التثبيت والربط'
 $form.StartPosition = 'CenterScreen'
-$form.Size = New-Object System.Drawing.Size(940, 760)
-$form.MinimumSize = New-Object System.Drawing.Size(900, 700)
+$form.Size = New-Object System.Drawing.Size(930, 700)
+$form.MinimumSize = New-Object System.Drawing.Size(900, 670)
 $form.RightToLeft = 'Yes'
 $form.RightToLeftLayout = $true
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
@@ -53,8 +53,8 @@ $form.Controls.Add($intro)
 
 $pcGroup = New-Object System.Windows.Forms.GroupBox
 $pcGroup.Text = 'أولاً — الكمبيوتر وقاعدة البيانات'
-$pcGroup.Location = New-Object System.Drawing.Point(24, 126)
-$pcGroup.Size = New-Object System.Drawing.Size(880, 154)
+$pcGroup.Location = New-Object System.Drawing.Point(24, 120)
+$pcGroup.Size = New-Object System.Drawing.Size(880, 145)
 $form.Controls.Add($pcGroup)
 
 $btnInstall = New-Object System.Windows.Forms.Button
@@ -83,8 +83,8 @@ $pcGroup.Controls.Add($pcStatus)
 
 $phoneGroup = New-Object System.Windows.Forms.GroupBox
 $phoneGroup.Text = 'ثانياً — الهاتف المتصل عبر USB'
-$phoneGroup.Location = New-Object System.Drawing.Point(24, 292)
-$phoneGroup.Size = New-Object System.Drawing.Size(880, 190)
+$phoneGroup.Location = New-Object System.Drawing.Point(24, 278)
+$phoneGroup.Size = New-Object System.Drawing.Size(880, 180)
 $form.Controls.Add($phoneGroup)
 
 $apkLabel = New-Object System.Windows.Forms.Label
@@ -120,8 +120,8 @@ $phoneGroup.Controls.Add($btnDeploy)
 
 $logGroup = New-Object System.Windows.Forms.GroupBox
 $logGroup.Text = 'الحالة والتعليمات'
-$logGroup.Location = New-Object System.Drawing.Point(24, 494)
-$logGroup.Size = New-Object System.Drawing.Size(880, 210)
+$logGroup.Location = New-Object System.Drawing.Point(24, 470)
+$logGroup.Size = New-Object System.Drawing.Size(880, 190)
 $form.Controls.Add($logGroup)
 
 $log = New-Object System.Windows.Forms.TextBox
@@ -130,7 +130,7 @@ $log.ReadOnly = $true
 $log.ScrollBars = 'Vertical'
 $log.RightToLeft = 'Yes'
 $log.Location = New-Object System.Drawing.Point(18, 25)
-$log.Size = New-Object System.Drawing.Size(640, 164)
+$log.Size = New-Object System.Drawing.Size(640, 144)
 $log.Text = ('المرحلة 1 — تثبيت PostgreSQL و.NET API: اضغط زر التثبيت وانتظر ظهور نافذة PowerShell السوداء بعنوان METRA Installer، ثم وافق على رسالة Windows إن ظهرت.' + [Environment]::NewLine + 'المرحلة 2 — فحص الجاهزية: اضغط فحص خدمات الكمبيوتر. لا تنتقل للهاتف قبل ظهور PostgreSQL: Running و.NET API: Running وAPI: يعمل.' + [Environment]::NewLine + 'المرحلة 3 — الهاتف: فعّل تصحيح USB، وافق على بصمة RSA، ثم اكتشف الهاتف وثبّت التطبيق.' + [Environment]::NewLine + 'لن تُحذف قاعدة بيانات أو تثبيت سابق تلقائياً. سجل التثبيت محفوظ في ProgramData\\METRA\\Logs.')
 $logGroup.Controls.Add($log)
 
