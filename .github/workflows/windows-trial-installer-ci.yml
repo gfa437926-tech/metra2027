@@ -107,6 +107,7 @@ jobs:
           $androidDeployment = Get-Content "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1" -Raw
           $deploymentManager = Get-Content "Start-METRA-Deployment-Manager.ps1" -Raw
           $visibleInstallerRunner = Get-Content "Run-METRA-InstallVisible.ps1" -Raw
+          $visibleInstallerRunnerTest = Get-Content "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1" -Raw
           $clientWorkflow = Get-Content ".github/workflows/client-ci.yml" -Raw
           if ($androidDeployment -notmatch "'reverse'" -or
               $androidDeployment -notmatch 'tcp:\$ApiPort' -or
@@ -149,8 +150,10 @@ jobs:
               $visibleInstallerRunner -notmatch '\$process\.Refresh\(\)' -or
               $visibleInstallerRunner -notmatch '\$childExitCode = \[int\]\$process\.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
-              $visibleInstallerRunner -notmatch '\$status\.status = ''failed''') {
-            throw "The guided installer must create elevated diagnostics before loading the runner, record early exceptions, persist final status, and expose logs."
+              $visibleInstallerRunner -notmatch '\$status\.status = ''failed''' -or
+              $visibleInstallerRunnerTest -notmatch '\[System\.Management\.Automation\.Language\.Parser\]::ParseFile' -or
+              $visibleInstallerRunnerTest -notmatch 'METRA_PS51_SCRIPT_PARSE_OK') {
+            throw "The guided installer must create elevated diagnostics before loading the runner, record early exceptions, persist final status, expose logs, and parse under Windows PowerShell 5.1."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
