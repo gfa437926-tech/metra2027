@@ -405,66 +405,161 @@ function Write-RedactedInstallerDiagnostics {
 function Install-IsolatedPostgres {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Windows administrator approval is required.' }
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Windows administrator approval is required.'
+    }
     if (-not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows is required.' }
     Assert-FreshTarget
 
-    $temp = Join-Path ([IO.Path]::GetTempPath()) ('metra-pg-'+[Guid]::NewGuid().ToString('N'))
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('metra-pg-' + [Guid]::NewGuid().ToString('N'))
+    $stageDirectory = Join-Path $temp 'extracted'
+    $archive = Join-Path $temp $ArchiveFile
+    $passwordFile = Join-Path $temp 'postgres-superuser-password.txt'
     New-Item -ItemType Directory -Path $temp | Out-Null
     Set-PrivateDirectoryAcl -Path $temp
-    $installer = Join-Path $temp 'postgresql-17.12-1-windows-x64.exe'
-    $optionFile = Join-Path $temp 'postgresql.options'
-    $debugTrace = Join-Path $temp 'edb-installer-debug.txt'
+
     $superPassword = New-Secret
-    $servicePassword = New-Secret
     $runtimeRolePassword = New-Secret
     $localApiSigningKey = New-Secret
     $localApiBootstrapPassword = New-Secret
     try {
-        Get-VerifiedInstaller -Destination $installer
-        $options = @('mode=unattended','unattendedmodeui=minimal',"prefix=$InstallDirectory","datadir=$DataDirectory","serverport=$Port","servicename=$ServiceName","serviceaccount=$ServiceAccount","servicepassword=$servicePassword",'superaccount=postgres',"superpassword=$superPassword",'disable-components=pgAdmin,stackbuilder','enable_acledit=1','locale=C') -join [Environment]::NewLine
-        [IO.File]::WriteAllText($optionFile,$options,[Text.UTF8Encoding]::new($false))
-        Set-PrivateFileAcl -Path $optionFile
+        Write-Host 'Downloading and verifying the official EnterpriseDB PostgreSQL binary archive...' -ForegroundColor Cyan
+        Get-VerifiedPostgresArchive -Destination $archive
 
-        $start = [Diagnostics.ProcessStartInfo]::new()
-        $start.FileName = $installer
-        $start.UseShellExecute = $false
-        $start.Arguments = '--mode unattended --debuglevel 4 --debugtrace "' + $debugTrace + '" --optionfile "' + $optionFile + '"'
-        # Persist the DPAPI-protected recovery secret before installation starts;
-        # a failed or interrupted installer must not strand a cluster with an unknown password.
-        Save-ProtectedSecrets -SuperPassword $superPassword -ServicePassword $servicePassword -RuntimeRolePassword $runtimeRolePassword -LocalApiSigningKey $localApiSigningKey -LocalApiBootstrapPassword $localApiBootstrapPassword
-        $process = [Diagnostics.Process]::Start($start)
-        if ($null -eq $process) { throw 'Could not start the EDB PostgreSQL installer process.' }
-        if (-not $process.WaitForExit(1800000)) {
-            try { $process.Kill() } catch {}
-            try { $null = $process.WaitForExit(30000) } catch {}
-            Write-RedactedInstallerDiagnostics -Paths @($debugTrace) -SecretValues @($superPassword,$servicePassword,$runtimeRolePassword,$localApiSigningKey,$localApiBootstrapPassword)
-            throw 'EDB PostgreSQL installer exceeded the 30-minute execution limit. No database or existing user data was removed; inspect any partial installation before retrying.'
+        Write-Host 'Safely extracting PostgreSQL binaries into a private staging directory...' -ForegroundColor Cyan
+        Expand-PostgresArchiveSafely -ArchivePath $archive -DestinationDirectory $stageDirectory
+
+        $initdbCandidates = @(Get-ChildItem -LiteralPath $stageDirectory -Filter 'initdb.exe' -File -Recurse)
+        if ($initdbCandidates.Count -ne 1) {
+            throw 'The verified PostgreSQL archive must contain exactly one bin\initdb.exe.'
         }
-        if ($process.ExitCode -ne 0) {
-            Write-RedactedInstallerDiagnostics -Paths @($debugTrace) -SecretValues @($superPassword,$servicePassword,$runtimeRolePassword,$localApiSigningKey,$localApiBootstrapPassword)
-            throw "EDB installer failed with exit code $($process.ExitCode)."
+        $binaryDirectory = Split-Path -Parent $initdbCandidates[0].FullName
+        if ((Split-Path -Leaf $binaryDirectory) -ne 'bin') {
+            throw 'The PostgreSQL archive has an unexpected binary directory layout.'
+        }
+        $binaryRoot = Split-Path -Parent $binaryDirectory
+        Assert-EnterpriseDbPostgresBinaries -BinaryRoot $binaryRoot
+
+        if (-not (Test-Path -LiteralPath $InstallDirectory)) {
+            New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
+        }
+        foreach ($directoryName in @('bin','lib','share','include','doc')) {
+            $sourceDirectory = Join-Path $binaryRoot $directoryName
+            if (Test-Path -LiteralPath $sourceDirectory -PathType Container) {
+                Copy-Item -LiteralPath $sourceDirectory -Destination $InstallDirectory -Recurse -ErrorAction Stop
+            }
+        }
+        $initdb = Join-Path $InstallDirectory 'bin\initdb.exe'
+        $pgCtl = Join-Path $InstallDirectory 'bin\pg_ctl.exe'
+        $psql = Join-Path $InstallDirectory 'bin\psql.exe'
+        if (-not (Test-Path -LiteralPath $initdb -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $pgCtl -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $psql -PathType Leaf)) {
+            throw 'The verified PostgreSQL runtime files were not completely copied into the METRA installation directory.'
+        }
+
+        Save-ProtectedSecrets -SuperPassword $superPassword -RuntimeRolePassword $runtimeRolePassword -LocalApiSigningKey $localApiSigningKey -LocalApiBootstrapPassword $localApiBootstrapPassword
+
+        Write-Host 'Initializing a new PostgreSQL cluster in the METRA-owned data directory...' -ForegroundColor Cyan
+        [IO.Directory]::CreateDirectory($DataDirectory) | Out-Null
+        [IO.File]::WriteAllText($passwordFile,($superPassword + [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+        Set-PrivateFileAcl -Path $passwordFile
+        $null = Invoke-PostgresTool -Executable $initdb -Arguments @(
+            "--pgdata=$DataDirectory",
+            '--username=postgres',
+            '--encoding=UTF8',
+            '--locale=C',
+            '--auth-local=scram-sha-256',
+            '--auth-host=scram-sha-256',
+            "--pwfile=$passwordFile"
+        ) -Description 'PostgreSQL cluster initialization' -TimeoutSeconds 1800
+        Remove-Item -LiteralPath $passwordFile -Force -ErrorAction Stop
+
+        $postgresConfig = Join-Path $DataDirectory 'postgresql.conf'
+        if (-not (Test-Path -LiteralPath $postgresConfig -PathType Leaf)) {
+            throw 'PostgreSQL initdb did not create postgresql.conf in the METRA data directory.'
+        }
+        $networkSettings = [Environment]::NewLine +
+            "listen_addresses = '127.0.0.1'" + [Environment]::NewLine +
+            "port = $Port" + [Environment]::NewLine +
+            "password_encryption = 'scram-sha-256'" + [Environment]::NewLine
+        [IO.File]::AppendAllText($postgresConfig,$networkSettings,[Text.UTF8Encoding]::new($false))
+
+        Write-Host 'Registering the isolated METRA PostgreSQL Windows service...' -ForegroundColor Cyan
+        $null = Invoke-PostgresTool -Executable $pgCtl -Arguments @(
+            'register','-N',$ServiceName,'-D',$DataDirectory,
+            '-S','auto','-U',$ServiceAccount,'-w'
+        ) -Description 'METRA PostgreSQL service registration' -TimeoutSeconds 120
+
+        # NetworkService has no password. An unrestricted per-service SID gives
+        # this service an ACL identity unique to METRA, separate from other
+        # services that also run as NetworkService.
+        Invoke-MetraServiceControl @('sidtype',$ServiceName,'unrestricted')
+        $serviceSid = [Security.Principal.NTAccount]::new("NT SERVICE\$ServiceName").Translate(
+            [Security.Principal.SecurityIdentifier]
+        )
+        Set-PostgresDirectoryAcl -Path $InstallDirectory -ServiceSid $serviceSid -ServiceRights 'ReadAndExecute'
+        Set-PostgresDirectoryAcl -Path $DataDirectory -ServiceSid $serviceSid -ServiceRights 'FullControl'
+
+        $serviceDetails = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction Stop
+        if ($null -eq $serviceDetails -or
+            $serviceDetails.StartName -notlike 'NT AUTHORITY\NetworkService' -or
+            $serviceDetails.PathName.IndexOf($pgCtl,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+            $serviceDetails.PathName.IndexOf($DataDirectory,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+            $serviceDetails.PathName.IndexOf($ServiceName,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            throw 'The registered METRA PostgreSQL service does not point to the verified METRA binaries/data directory and NetworkService identity.'
         }
 
         $service = Get-Service -Name $ServiceName -ErrorAction Stop
-        if ($service.Status -ne 'Running') { Start-Service -Name $ServiceName; $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(30)) }
-        $clientPath = Join-Path $InstallDirectory 'bin\psql.exe'
-        if (-not (Test-Path -LiteralPath $clientPath -PathType Leaf)) { throw 'PostgreSQL service started, but psql.exe was not found.' }
-        $tcp = [Net.Sockets.TcpClient]::new()
-        try {
-            $connect = $tcp.BeginConnect('127.0.0.1',$Port,$null,$null)
-            if (-not $connect.AsyncWaitHandle.WaitOne(5000)) { throw 'PostgreSQL did not accept a loopback connection on the trial port.' }
-            $tcp.EndConnect($connect)
-        } finally { $tcp.Dispose() }
+        if ($service.Status -ne 'Running') {
+            Start-Service -Name $ServiceName
+            $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(60))
+        }
+        $service = Get-Service -Name $ServiceName -ErrorAction Stop
+        if ($service.Status -ne 'Running') {
+            throw 'The isolated METRA PostgreSQL service did not reach Running state.'
+        }
+
+        $null = Invoke-PostgresTool -Executable $pgCtl -Arguments @('status','-D',$DataDirectory) -Description 'METRA PostgreSQL service/data-directory status check' -TimeoutSeconds 30
+
+        $env:PGPASSWORD = $superPassword
+        $env:PGHOST = '127.0.0.1'
+        $env:PGPORT = [string]$Port
+        $env:PGUSER = 'postgres'
+        $env:PGCONNECT_TIMEOUT = '5'
+        $env:PGSSLMODE = 'disable'
+        $probeSql = "SELECT current_setting('data_directory') || '|' || current_setting('port') || '|' || current_setting('listen_addresses');"
+        $probe = Invoke-PostgresTool -Executable $psql -Arguments @(
+            '-X','-A','-t','-v','ON_ERROR_STOP=1','-d','postgres','-c',$probeSql
+        ) -Description 'METRA PostgreSQL identity and loopback verification' -TimeoutSeconds 30
+        $probeParts = ([string]$probe.StandardOutput).Trim().Split('|')
+        if ($probeParts.Count -ne 3) {
+            throw 'PostgreSQL returned an invalid identity verification response.'
+        }
+        $actualDataDirectory = [IO.Path]::GetFullPath($probeParts[0].Trim()).TrimEnd([char[]]@([char]92))
+        $expectedDataDirectory = [IO.Path]::GetFullPath($DataDirectory).TrimEnd([char[]]@([char]92))
+        if (-not $actualDataDirectory.Equals($expectedDataDirectory,[StringComparison]::OrdinalIgnoreCase) -or
+            $probeParts[1].Trim() -ne [string]$Port -or
+            $probeParts[2].Trim() -ne '127.0.0.1') {
+            throw 'The PostgreSQL server responding on the trial port is not the METRA-owned cluster configured for loopback.'
+        }
+
         $metadataPath = Join-Path $StateDirectory 'postgres-installation.json'
         $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
         $metadata | Add-Member -NotePropertyName postgresServiceVerified -NotePropertyValue $true -Force
-        [IO.File]::WriteAllText($metadataPath,($metadata | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+        $metadata | Add-Member -NotePropertyName postgresServiceAccount -NotePropertyValue $ServiceAccount -Force
+        [IO.File]::WriteAllText($metadataPath,($metadata | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
         Set-PrivateFileAcl -Path $metadataPath
+
         $databaseInitializer = Join-Path $PSScriptRoot 'Initialize-MetraTrialDatabase.ps1'
-        if (-not (Test-Path -LiteralPath $databaseInitializer -PathType Leaf)) { throw 'METRA database initializer is missing from the installer payload.' }
+        if (-not (Test-Path -LiteralPath $databaseInitializer -PathType Leaf)) {
+            throw 'METRA database initializer is missing from the installer payload.'
+        }
+        Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
         & $databaseInitializer
-        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'METRA database initialization failed.' }
+        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+            throw 'METRA database initialization failed.'
+        }
 
         # When the signed/package build includes the self-contained API payload,
         # continue automatically to service registration. Source-only runs stop
@@ -478,27 +573,16 @@ function Install-IsolatedPostgres {
             & $apiServiceInstaller
         }
     } finally {
-        if ($process) {
-            try {
-                if (-not $process.HasExited) {
-                    try { $process.Kill() } catch {}
-                    try { $null = $process.WaitForExit(30000) } catch {}
-                }
-            } catch {
-                Write-Warning 'The EDB installer process could not be confirmed stopped; inspect Windows process state before retrying.'
-            }
-            try { $process.Dispose() } catch {}
-            $process = $null
+        Remove-Item Env:PGPASSWORD,Env:PGHOST,Env:PGPORT,Env:PGUSER,Env:PGCONNECT_TIMEOUT,Env:PGSSLMODE -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $temp) {
+            Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         }
-        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
         $superPassword = $null
-        $servicePassword = $null
         $runtimeRolePassword = $null
         $localApiSigningKey = $null
         $localApiBootstrapPassword = $null
     }
 }
-
 if ($CheckOnly) { exit 0 }
 try {
     Install-IsolatedPostgres
