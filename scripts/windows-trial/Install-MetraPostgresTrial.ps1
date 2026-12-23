@@ -82,6 +82,59 @@ function Set-PrivateFileAcl([string]$Path) {
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
+function Get-EnterpriseDbHttpResponse {
+    param(
+        [Parameter(Mandatory=$true)][System.Net.Http.HttpClient]$Client,
+        [Parameter(Mandatory=$true)][string]$Uri,
+        [Parameter(Mandatory=$true)][string]$Description,
+        [ValidateRange(1,8)][int]$MaxAttempts = 5
+    )
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        $response = $null
+        try {
+            $response = $Client.GetAsync(
+                $Uri,
+                [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead
+            ).GetAwaiter().GetResult()
+        } catch {
+            if ($attempt -ge $MaxAttempts) {
+                throw "$Description failed after $MaxAttempts HTTP attempts: $($_.Exception.Message)"
+            }
+            $delaySeconds = [Math]::Min(30,5 * $attempt)
+            Write-Warning "$Description network request failed (attempt $attempt/$MaxAttempts); retrying in $delaySeconds seconds."
+            Start-Sleep -Seconds $delaySeconds
+            continue
+        }
+
+        if ($response.IsSuccessStatusCode) {
+            return $response
+        }
+
+        $statusCode = [int]$response.StatusCode
+        $reasonPhrase = [string]$response.ReasonPhrase
+        $retryAfterSeconds = 0
+        if ($response.Headers.RetryAfter) {
+            if ($response.Headers.RetryAfter.Delta) {
+                $retryAfterSeconds = [int][Math]::Ceiling($response.Headers.RetryAfter.Delta.TotalSeconds)
+            } elseif ($response.Headers.RetryAfter.Date) {
+                $retryAfterSeconds = [int][Math]::Ceiling(($response.Headers.RetryAfter.Date.UtcDateTime - [DateTime]::UtcNow).TotalSeconds)
+            }
+        }
+        $response.Dispose()
+        $response = $null
+
+        $isTransient = ($statusCode -eq 408 -or $statusCode -eq 429 -or $statusCode -ge 500)
+        if (-not $isTransient -or $attempt -ge $MaxAttempts) {
+            throw "$Description failed with HTTP $statusCode ($reasonPhrase) after $attempt attempt(s)."
+        }
+
+        $delaySeconds = [Math]::Max(5,[Math]::Min(60,[Math]::Max((5 * $attempt),$retryAfterSeconds)))
+        Write-Warning "$Description returned HTTP $statusCode ($reasonPhrase) on attempt $attempt/$MaxAttempts; retrying in $delaySeconds seconds."
+        Start-Sleep -Seconds $delaySeconds
+    }
+    throw "$Description failed after the bounded retry policy."
+}
+
 function Get-VerifiedPostgresArchive([string]$Destination) {
     $uri = [Uri]$ArchiveUrl
     if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.Host -ne 'get.enterprisedb.com') {
@@ -97,10 +150,7 @@ function Get-VerifiedPostgresArchive([string]$Destination) {
     $inputStream = $null
     $outputStream = $null
     try {
-        $checksumResponse = $client.GetAsync(($ArchiveUrl + '.sha256')).GetAwaiter().GetResult()
-        if (-not $checksumResponse.IsSuccessStatusCode) {
-            throw 'The official EnterpriseDB PostgreSQL binary archive checksum could not be downloaded.'
-        }
+        $checksumResponse = Get-EnterpriseDbHttpResponse -Client $client -Uri ($ArchiveUrl + '.sha256') -Description 'Official EnterpriseDB PostgreSQL archive checksum request'
         $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $checksumMatches = [regex]::Matches($checksumText,'(?i)\b[a-f0-9]{64}\b')
         if ($checksumMatches.Count -ne 1) {
@@ -113,14 +163,7 @@ function Get-VerifiedPostgresArchive([string]$Destination) {
 
         # Stream the large archive to disk rather than buffering hundreds of MB in memory.
         $downloadCancellation = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(10))
-        $archiveResponse = $client.GetAsync(
-            $ArchiveUrl,
-            [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead,
-            $downloadCancellation.Token
-        ).GetAwaiter().GetResult()
-        if (-not $archiveResponse.IsSuccessStatusCode) {
-            throw 'The official EnterpriseDB PostgreSQL binary archive download failed.'
-        }
+        $archiveResponse = Get-EnterpriseDbHttpResponse -Client $client -Uri $ArchiveUrl -Description 'Official EnterpriseDB PostgreSQL binary archive request'
         if ($archiveResponse.Content.Headers.ContentLength -and
             $archiveResponse.Content.Headers.ContentLength -gt 2GB) {
             throw 'The EnterpriseDB PostgreSQL binary archive exceeds the 2 GB download safety limit.'
