@@ -181,7 +181,7 @@ jobs:
               $installer -notmatch 'reserved METRA PostgreSQL service or data paths' -or
               $installer -notmatch '\$otherPostgresServices' -or
               $installer -notmatch 'will be left untouched' -or
-              -not $installer.Contains("Invoke-MetraServiceControl @('sidtype',$ServiceName,'unrestricted')") -or
+              -not $installer.Contains('Invoke-MetraServiceControl @(''sidtype'',$ServiceName,''unrestricted'')') -or
               -not $installer.Contains('NT SERVICE\$ServiceName') -or
               -not $installer.Contains("current_setting('data_directory')") -or
               -not $installer.Contains("listen_addresses = '127.0.0.1'")) {
