@@ -142,10 +142,12 @@ jobs:
               $deploymentManager -notmatch 'New-Item -ItemType Directory -Path \$logDirectory -Force' -or
               $deploymentManager -notmatch 'AppendAllText' -or
               $deploymentManager -notmatch '\$status\.status' -or
-              $visibleInstallerRunner -notmatch 'Start-Process' -or
+              $visibleInstallerRunner -notmatch 'System\.Diagnostics\.ProcessStartInfo' -or
+              $visibleInstallerRunner -notmatch 'System\.Diagnostics\.Process' -or
+              $visibleInstallerRunner -notmatch 'ReadToEndAsync' -or
               $visibleInstallerRunner -notmatch 'EncodedCommand' -or
               $visibleInstallerRunner -notmatch '\$process\.Refresh\(\)' -or
-              $visibleInstallerRunner -notmatch '\$childExitCode = \$process\.ExitCode' -or
+              $visibleInstallerRunner -notmatch '\$childExitCode = \[int\]\$process\.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
               $visibleInstallerRunner -notmatch '\$status\.status = ''failed''') {
             throw "The guided installer must create elevated diagnostics before loading the runner, record early exceptions, persist final status, and expose logs."
