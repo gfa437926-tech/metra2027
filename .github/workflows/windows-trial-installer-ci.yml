@@ -1,4 +1,4 @@
-name: Windows PostgreSQL trial bootstrap validation
+﻿name: Windows PostgreSQL trial bootstrap validation
 
 on:
   push:
@@ -180,26 +180,38 @@ jobs:
           if ($installer -notmatch '\$targetServices' -or
               $installer -notmatch 'reserved METRA PostgreSQL service or data paths' -or
               $installer -notmatch '\$otherPostgresServices' -or
-              $installer -notmatch 'will be left untouched') {
-            throw "The installer must isolate its own PostgreSQL instance while preserving unrelated local PostgreSQL services."
+              $installer -notmatch 'will be left untouched' -or
+              $installer -notmatch "'sidtype',\$ServiceName,'unrestricted'" -or
+              $installer -notmatch 'Set-PostgresDirectoryAcl' -or
+              $installer -notmatch 'NT SERVICE\\\$ServiceName' -or
+              $installer -notmatch 'current_setting\(''data_directory''\)' -or
+              $installer -notmatch "listen_addresses = '127\.0\.0\.1'") {
+            throw "The installer must use a unique PostgreSQL service SID, separate NTFS ACLs, verify the active data directory, and preserve unrelated services."
           }
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
-          if ($installer -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $installer -notmatch 'Get-AuthenticodeSignature') {
-            throw "Pinned installer checksum or Authenticode verification is missing."
+          if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-1-windows-x64-binaries.zip''' -or
+              $installer -notmatch 'Get-VerifiedPostgresArchive' -or
+              $installer -notmatch 'Expand-PostgresArchiveSafely' -or
+              $installer -notmatch 'Get-AuthenticodeSignature' -or
+              $installer -notmatch 'EnterpriseDB Corporation' -or
+              $installer -match 'postgresql-17\.12-1-windows-x64\.exe|Get-VerifiedInstaller') {
+            throw "The portable PostgreSQL archive must use vendor SHA-256 verification, safe extraction, and EnterpriseDB-signed server binaries."
           }
-          if ($installer -notmatch '\$process\.WaitForExit\(1800000\)' -or
+          if ($installer -notmatch '\$process\.WaitForExit\(\$TimeoutSeconds \* 1000\)' -or
               $installer -notmatch '\$process\.Kill\(\)' -or
-              $installer -notmatch '\$process\.Dispose\(\)') {
-            throw "The PostgreSQL installer process must have a bounded runtime and deterministic process-handle cleanup."
+              $installer -notmatch '\$process\.Dispose\(\)' -or
+              $installer -notmatch 'TimeoutSeconds = 1800') {
+            throw "PostgreSQL setup tools must have a bounded runtime and deterministic process-handle cleanup."
           }
           if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or
               $installer -notmatch 'postgres-admin-secrets\.dpapi' -or
               $installer -notmatch 'metra-api-secrets\.dpapi' -or
               $installer -notmatch 'databaseSuperuserPassword=\$SuperPassword' -or
-              $installer -notmatch 'serviceAccountPassword=\$ServicePassword') {
-            throw "PostgreSQL administrator secrets must be stored in a separate installer-only DPAPI vault."
+              $installer -notmatch 'serviceAccount=\$ServiceAccount' -or
+              $installer -match 'serviceAccountPassword|servicepassword|metra_pg_svc') {
+            throw "PostgreSQL admin credentials must stay in the admin-only DPAPI vault; no service-account password may be generated or stored."
           }
           if ($installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword' -or
               $installer -notmatch 'localApiSigningKey=\$LocalApiSigningKey' -or
