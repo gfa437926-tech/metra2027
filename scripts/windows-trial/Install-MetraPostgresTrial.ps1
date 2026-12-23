@@ -10,6 +10,7 @@ Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
 Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
 $Version = '17.12'
 $ArchiveFile = 'postgresql-17.12-3-windows-x64-binaries.zip'
+$ExpectedArchiveSha256 = '6AE2465747D38647B156AD2465B16A3E463E88E4B22BD8E154333144C7B04EF4'
 $ArchiveUrl = "https://get.enterprisedb.com/postgresql/$ArchiveFile"
 $ServiceName = 'METRA_PostgreSQL_Trial'
 $ServiceAccount = 'NT AUTHORITY\NetworkService'
@@ -106,6 +107,9 @@ function Get-VerifiedPostgresArchive([string]$Destination) {
             throw 'The official EnterpriseDB PostgreSQL binary archive checksum response must contain exactly one SHA-256 digest.'
         }
         $expected = $checksumMatches[0].Value.ToUpperInvariant()
+        if ($expected -ne $ExpectedArchiveSha256) {
+            throw 'The vendor SHA-256 sidecar does not match the reviewed PostgreSQL 17.12-3 archive pin.'
+        }
 
         # Stream the large archive to disk rather than buffering hundreds of MB in memory.
         $downloadCancellation = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(10))
