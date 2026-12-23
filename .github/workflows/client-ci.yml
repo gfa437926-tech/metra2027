@@ -156,27 +156,47 @@ jobs:
       - name: Audit Android and Web sources for runtime code loading
         run: dart run tool/check_no_runtime_code_loading.dart
       - name: Build modern Android API 24+ release smoke APK (temporary CI signing only)
+        timeout-minutes: 30
+        run: |
+          set -e
+          run_gradle_with_retry() {
+            local attempt=1
+            while [ "$attempt" -le 5 ]; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Android Gradle build failed after five attempts."
+                return 1
+              fi
+              delay=$((attempt * 30))
+              echo "Android Gradle build attempt $attempt failed; retrying after ${delay}s for transient repository throttling."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry flutter build apk --release
+      - name: Build modern Android API 24+ debug APK for local PostgreSQL trial
         timeout-minutes: 25
         run: |
           set -e
-          for attempt in 1 2 3; do
-            if flutter build apk --release; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Android release build failed after three attempts."
-              exit 1
-            fi
-            delay=$((attempt * 20))
-            echo "Android release build attempt $attempt failed; retrying after ${delay}s for transient repository throttling."
-            sleep "$delay"
-          done
-      - name: Build modern Android API 24+ debug APK for local PostgreSQL trial
-        timeout-minutes: 20
-        run: >-
-          flutter build apk --debug
-          --dart-define=METRA_BACKEND_MODE=local
-          --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+          run_gradle_with_retry() {
+            local attempt=1
+            while [ "$attempt" -le 5 ]; do
+              if "$@"; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Android debug Gradle build failed after five attempts."
+                return 1
+              fi
+              delay=$((attempt * 30))
+              echo "Android debug build attempt $attempt failed; retrying after ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry flutter build apk --debug \
+            --dart-define=METRA_BACKEND_MODE=local \
+            --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
       - name: Upload Android native runner source
         if: always()
         uses: actions/upload-artifact@v4
@@ -252,15 +272,47 @@ jobs:
       - name: Analyze Dart source using API 21-compatible Flutter toolchain
         run: flutter analyze --no-fatal-infos
       - name: Build Android 5.0+ release APK
-        timeout-minutes: 20
-        run: flutter build apk --release
+        timeout-minutes: 30
+        run: |
+          set -e
+          run_gradle_with_retry() {
+            local attempt=1
+            while [ "$attempt" -le 5 ]; do
+              if "$@"; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Android 5 release Gradle build failed after five attempts."
+                return 1
+              fi
+              delay=$((attempt * 30))
+              echo "Android 5 release build attempt $attempt failed; retrying after ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry flutter build apk --release
       - name: Preserve Android 5 application APK before secure-storage probe build
         run: |
           mkdir -p build/api21-artifacts
           cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-android-api21-release.apk
       - name: Build Android 5 secure-storage round-trip smoke APK
-        timeout-minutes: 15
-        run: flutter build apk --release --target tool/android_api21_secure_storage_smoke.dart
+        timeout-minutes: 25
+        run: |
+          set -e
+          run_gradle_with_retry() {
+            local attempt=1
+            while [ "$attempt" -le 5 ]; do
+              if "$@"; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Android 5 secure-storage Gradle build failed after five attempts."
+                return 1
+              fi
+              delay=$((attempt * 30))
+              echo "Android 5 secure-storage build attempt $attempt failed; retrying after ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry flutter build apk --release --target tool/android_api21_secure_storage_smoke.dart
       - name: Preserve secure-storage probe APK separately
         run: cp build/app/outputs/flutter-apk/app-release.apk build/api21-artifacts/metra-api21-secure-storage-smoke.apk
       - name: Verify application and secure-storage APKs declare minSdk 21 and legacy ABIs
@@ -276,11 +328,26 @@ jobs:
             grep -E "native-code:.*'x86_64'" /tmp/metra-api21-badging.txt
           done
       - name: Build Android 5.0+ local trial debug APK
-        timeout-minutes: 20
-        run: >-
-          flutter build apk --debug
-          --dart-define=METRA_BACKEND_MODE=local
-          --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
+        timeout-minutes: 25
+        run: |
+          set -e
+          run_gradle_with_retry() {
+            local attempt=1
+            while [ "$attempt" -le 5 ]; do
+              if "$@"; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Android 5 debug Gradle build failed after five attempts."
+                return 1
+              fi
+              delay=$((attempt * 30))
+              echo "Android 5 debug build attempt $attempt failed; retrying after ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry flutter build apk --debug \
+            --dart-define=METRA_BACKEND_MODE=local \
+            --dart-define=METRA_API_BASE_URL=http://127.0.0.1:5000
       - name: Verify debug APK declares minSdk 21
         shell: bash
         run: |
