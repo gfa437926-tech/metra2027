@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -21,6 +21,17 @@ if (-not $installerSource.Contains('Add-Type -AssemblyName System.Net.Http -Erro
     throw 'PostgreSQL installer must explicitly load System.Net.Http and use fully qualified HttpClient types.'
 }
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$databaseInitializer = Join-Path $repoRoot 'scripts\windows-trial\Initialize-MetraTrialDatabase.ps1'
+$apiServiceInstaller = Join-Path $repoRoot 'scripts\windows-trial\Register-MetraApiTrialService.ps1'
+$parseFiles = @($postgresInstaller,$databaseInitializer,$apiServiceInstaller)
+$parseFileLiterals = @($parseFiles | ForEach-Object { "'" + $_.Replace("'","''") + "'" }) -join ','
+$parseCommand = '$files = @(' + $parseFileLiterals + '); foreach ($file in $files) { $tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors) | Out-Null; if ($errors.Count -gt 0) { throw ("Windows PowerShell 5.1 parse failed for " + $file + ": " + ($errors -join "; ")) } }; Write-Output "METRA_PS51_SCRIPT_PARSE_OK"'
+$parseEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($parseCommand))
+$parseOutput = @(& $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $parseEncoded 2>&1)
+$parseExitCode = $LASTEXITCODE
+if ($parseExitCode -ne 0 -or ($parseOutput -join [Environment]::NewLine) -notmatch 'METRA_PS51_SCRIPT_PARSE_OK') {
+    throw ("Windows PowerShell 5.1 parser validation failed: " + ($parseOutput -join [Environment]::NewLine))
+}
 $httpTypeCheck = 'Add-Type -AssemblyName System.Net.Http -ErrorAction Stop; $handlerType = [System.Net.Http.HttpClientHandler]; $clientType = [System.Net.Http.HttpClient]'
 $httpTypeCheckEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($httpTypeCheck))
 $httpTypeCheckStart = [Diagnostics.ProcessStartInfo]::new()
