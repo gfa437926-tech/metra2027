@@ -8,6 +8,11 @@ on:
       - "database/seeds/**"
       - "backend/Metra.Api/Features/Auth/**"
       - "scripts/windows-trial/**"
+      - "Install-METRA-2027.cmd"
+      - "Launch-METRA-Installer.ps1"
+      - "Start-METRA-Deployment-Manager.ps1"
+      - "Start-METRA-Deployment-Manager.cmd"
+      - "Run-METRA-InstallVisible.ps1"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
       - "backend/Metra.Api/Metra.Api.csproj"
@@ -49,7 +54,8 @@ jobs:
             "scripts/local-postgres/create-database.ps1",
             "Launch-METRA-Installer.ps1",
             "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
-            "Start-METRA-Deployment-Manager.ps1"
+            "Start-METRA-Deployment-Manager.ps1",
+            "Run-METRA-InstallVisible.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -94,6 +100,7 @@ jobs:
           $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
           $androidDeployment = Get-Content "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1" -Raw
           $deploymentManager = Get-Content "Start-METRA-Deployment-Manager.ps1" -Raw
+          $visibleInstallerRunner = Get-Content "Run-METRA-InstallVisible.ps1" -Raw
           $clientWorkflow = Get-Content ".github/workflows/client-ci.yml" -Raw
           if ($androidDeployment -notmatch "'reverse'" -or
               $androidDeployment -notmatch 'tcp:\$ApiPort' -or
@@ -120,6 +127,16 @@ jobs:
               $deploymentManager -notmatch 'Start-Process' -or
               $clickLauncher -notmatch 'Start-METRA-Deployment-Manager\.ps1') {
             throw "The Windows Deployment Manager must expose the USB APK installer after the PC trial installer completes."
+          }
+          if ($deploymentManager -match '&\s*\$btnCheck\.PerformClick\(' -or
+              $deploymentManager -notmatch '\$btnCheck\.PerformClick\(' -or
+              $deploymentManager -notmatch 'btnOpenLogs' -or
+              $deploymentManager -notmatch 'installStatusFile' -or
+              $visibleInstallerRunner -notmatch 'Start-Process' -or
+              $visibleInstallerRunner -notmatch 'process.ExitCode' -or
+              $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
+              $visibleInstallerRunner -notmatch "status='failed'") {
+            throw "The guided installer must avoid the invalid WinForms call operator, persist final status, and expose diagnostic logs."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
