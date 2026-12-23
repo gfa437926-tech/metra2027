@@ -7,12 +7,12 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 # Windows PowerShell 5.1 does not reliably auto-load System.Net.Http.
 Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
 $Version = '17.12'
-$File = 'postgresql-17.12-1-windows-x64.exe'
-$ExpectedSha256 = '23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC'
-$Url = "https://get.enterprisedb.com/postgresql/$File"
+$ArchiveFile = 'postgresql-17.12-1-windows-x64-binaries.zip'
+$ArchiveUrl = "https://get.enterprisedb.com/postgresql/$ArchiveFile"
 $ServiceName = 'METRA_PostgreSQL_Trial'
-$ServiceAccount = 'metra_pg_svc'
+$ServiceAccount = 'NT AUTHORITY\NetworkService'
 $Port = 55432
 $InstallDirectory = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12'
 $DataDirectory = Join-Path $env:ProgramData 'METRA\PostgreSQL\17.12\data'
@@ -39,8 +39,7 @@ function Assert-FreshTarget {
     if ($otherPostgresServices.Count -gt 0) {
         Write-Host 'An unrelated PostgreSQL installation was detected. It will be left untouched; METRA will use its own service, paths, and port.' -ForegroundColor Yellow
     }
-    $existingAccount = Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True AND Name='$ServiceAccount'"
-    if ($existingAccount) { throw 'METRA service account already exists; refusing to change it.' }
+    if ($ServiceAccount -ne 'NT AUTHORITY\NetworkService') { throw 'The PostgreSQL trial service account must remain the built-in NetworkService identity.' }
     foreach ($path in @($InstallDirectory,$DataDirectory,$StateDirectory)) {
         if (Test-Path -LiteralPath $path) {
             if (@(Get-ChildItem -LiteralPath $path -Force).Count -gt 0) { throw "METRA target path is not empty: $path" }
@@ -105,18 +104,17 @@ function Get-VerifiedInstaller([string]$Destination) {
     } finally { $client.Dispose(); $handler.Dispose() }
 }
 
-function Save-ProtectedSecrets([string]$SuperPassword,[string]$ServicePassword,[string]$RuntimeRolePassword,[string]$LocalApiSigningKey,[string]$LocalApiBootstrapPassword) {
+function Save-ProtectedSecrets([string]$SuperPassword,[string]$RuntimeRolePassword,[string]$LocalApiSigningKey,[string]$LocalApiBootstrapPassword) {
     New-Item -ItemType Directory -Path $StateDirectory -Force | Out-Null
     Set-PrivateDirectoryAcl -Path $StateDirectory
 
     # Administrative installer secrets are protected separately and are never
     # readable by the METRA API Windows service identity.
     $adminPayload = [ordered]@{
-        version=1
+        version=2
         databaseSuperuser='postgres'
         databaseSuperuserPassword=$SuperPassword
         serviceAccount=$ServiceAccount
-        serviceAccountPassword=$ServicePassword
         port=$Port
         databaseName='metra_local'
     } | ConvertTo-Json -Compress
