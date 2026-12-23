@@ -77,7 +77,7 @@ function Invoke-RunnerCase {
     } else {
         $combined = (Get-Content -LiteralPath "$logPath.stdout.txt" -Raw) + (Get-Content -LiteralPath "$logPath.stderr.txt" -Raw)
         if ($combined -notmatch 'METRA_FAKE_INSTALLER_FAILURE_MARKER') { throw ("Failure case did not preserve installer diagnostic output." + (Get-DiagnosticText @($runnerStdoutPath,$runnerStderrPath,$statusPath,$logPath,"$logPath.stdout.txt","$logPath.stderr.txt"))) }
-        if ($status.message -notmatch 'exit code 17') { throw ("Failure case did not preserve child exit code: $($status.message)." + (Get-DiagnosticText @($runnerStdoutPath,$runnerStderrPath,$statusPath,$logPath,"$logPath.stdout.txt","$logPath.stderr.txt"))) }
+        if ($status.message -notmatch 'برمز خروج 17') { throw ("Failure case did not preserve child exit code: $($status.message)." + (Get-DiagnosticText @($runnerStdoutPath,$runnerStderrPath,$statusPath,$logPath,"$logPath.stdout.txt","$logPath.stderr.txt"))) }
     }
     Write-Output "METRA_VISIBLE_INSTALLER_RUNNER_CASE_OK=$Name"
 }
