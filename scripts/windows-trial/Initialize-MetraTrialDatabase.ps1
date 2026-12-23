@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -49,11 +49,11 @@ try {
     $apiPlain = [Security.Cryptography.ProtectedData]::Unprotect($encryptedApi,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
     $adminSecret = [Text.Encoding]::UTF8.GetString($adminPlain) | ConvertFrom-Json
     $apiSecret = [Text.Encoding]::UTF8.GetString($apiPlain) | ConvertFrom-Json
-    if ($adminSecret.version -ne 1 -or $adminSecret.databaseName -ne $Database -or
+    if ($adminSecret.version -ne 2 -or $adminSecret.databaseName -ne $Database -or
         $adminSecret.port -ne $Port -or $adminSecret.databaseSuperuser -ne $Superuser -or
-        [string]::IsNullOrWhiteSpace([string]$adminSecret.databaseSuperuserPassword) -or
-        [string]::IsNullOrWhiteSpace([string]$adminSecret.serviceAccountPassword)) {
-        throw 'Protected PostgreSQL administrator metadata is incomplete or does not match the isolated trial target.'
+        $adminSecret.serviceAccount -ne 'NT AUTHORITY\NetworkService' -or
+        [string]::IsNullOrWhiteSpace([string]$adminSecret.databaseSuperuserPassword)) {
+        throw 'Protected PostgreSQL administrator metadata is incomplete or does not match the isolated portable trial target.'
     }
     if ($apiSecret.version -ne 2 -or $apiSecret.databaseName -ne $Database -or
         $apiSecret.port -ne $Port -or $apiSecret.databaseSuperuser -ne $Superuser -or
