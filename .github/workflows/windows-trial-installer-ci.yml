@@ -196,6 +196,10 @@ jobs:
           }
           if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-3-windows-x64-binaries.zip''' -or
               $installer -notmatch 'ExpectedArchiveSha256 = ''6AE2465747D38647B156AD2465B16A3E463E88E4B22BD8E154333144C7B04EF4''' -or
+              $installer -notmatch 'Get-EnterpriseDbHttpResponse' -or
+              $installer -notmatch 'MaxAttempts = 5' -or
+              $installer -notmatch 'statusCode -eq 429' -or
+              $installer -notmatch 'failed with HTTP' -or
               $installer -notmatch 'Get-VerifiedPostgresArchive' -or
               $installer -notmatch 'Expand-PostgresArchiveSafely' -or
               $installer -notmatch 'Get-AuthenticodeSignature' -or
