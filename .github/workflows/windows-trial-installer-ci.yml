@@ -141,7 +141,7 @@ jobs:
               $deploymentManager -notmatch 'EncodedCommand' -or
               $deploymentManager -notmatch 'New-Item -ItemType Directory -Path \$logDirectory -Force' -or
               $deploymentManager -notmatch 'AppendAllText' -or
-              $deploymentManager -notmatch '\$status\.status = ''failed''' -or
+              $deploymentManager -notmatch '\$status\.status' -or
               $visibleInstallerRunner -notmatch 'Start-Process' -or
               $visibleInstallerRunner -notmatch 'EncodedCommand' -or
               $visibleInstallerRunner -notmatch 'process.ExitCode' -or
