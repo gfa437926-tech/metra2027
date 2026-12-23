@@ -231,12 +231,16 @@ $btnInstall.Add_Click({
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
         $script:installStatusFile = Join-Path $logDirectory "install-$stamp-status.json"
         $script:installLogFile = Join-Path $logDirectory "install-$stamp.log"
-        $quotedRunner = '"' + $installRunner.Replace('"', '""') + '"'
-        $quotedInstaller = '"' + $installer.Replace('"', '""') + '"'
-        $quotedStatus = '"' + $script:installStatusFile.Replace('"', '""') + '"'
-        $quotedLog = '"' + $script:installLogFile.Replace('"', '""') + '"'
-        $args = "-NoProfile -ExecutionPolicy Bypass -File $quotedRunner -InstallerPath $quotedInstaller -StatusPath $quotedStatus -LogPath $quotedLog"
-        $script:installProcess = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -ArgumentList $args -WorkingDirectory $root -WindowStyle Normal -PassThru
+        # Avoid Windows command-line quote re-parsing for package paths containing spaces.
+        # -EncodedCommand carries a UTF-16LE PowerShell invocation as one safe ASCII token.
+        $runnerCommand = "& '" + $installRunner.Replace("'", "''") + "' -InstallerPath '" +
+            $installer.Replace("'", "''") + "' -StatusPath '" +
+            $script:installStatusFile.Replace("'", "''") + "' -LogPath '" +
+            $script:installLogFile.Replace("'", "''") + "'"
+        $encodedRunnerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runnerCommand))
+        $args = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedRunnerCommand"
+        $powershellPath = Join-Path $PSHOME 'powershell.exe'
+        $script:installProcess = Start-Process -FilePath $powershellPath -Verb RunAs -ArgumentList $args -WorkingDirectory $root -WindowStyle Normal -PassThru
         $btnInstall.Enabled = $false
         $btnInstall.Text = 'التثبيت قيد التنفيذ...'
         Add-Log 'تم تشغيل نافذة التثبيت بصلاحيات المسؤول. ابحث عن نافذة PowerShell بعنوان METRA Installer ووافق على طلب Windows إن ظهر.'
@@ -268,7 +272,19 @@ $btnInstall.Add_Click({
                         }
                     } catch { Add-Log "انتهت عملية التثبيت برمز $($script:installProcess.ExitCode). سجل التشخيص: $script:installLogFile" }
                 } else {
-                    Add-Log "انتهت عملية التثبيت برمز $($script:installProcess.ExitCode) دون ملف حالة. سجل التشخيص: $script:installLogFile"
+                    Add-Log "انتهت عملية التثبيت برمز $($script:installProcess.ExitCode) قبل إنشاء ملف الحالة."
+                    foreach ($diagnosticPath in @("$script:installLogFile.stdout.txt", "$script:installLogFile.stderr.txt", $script:installLogFile)) {
+                        if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
+                            Add-Log ("ملف تشخيص متاح: " + $diagnosticPath)
+                            try {
+                                $diagnosticText = Get-Content -LiteralPath $diagnosticPath -Tail 30 -ErrorAction Stop
+                                foreach ($line in $diagnosticText) { Add-Log ([string]$line) }
+                            } catch { Add-Log ("تعذر قراءة التشخيص: " + $_.Exception.Message) }
+                        } else {
+                            Add-Log ("لم يُنشأ الملف: " + $diagnosticPath)
+                        }
+                    }
+                    Add-Log "افتح مجلد السجلات لمعرفة أول خطأ قبل إعادة المحاولة."
                 }
                 $script:installProcess.Dispose()
                 $script:installProcess = $null
