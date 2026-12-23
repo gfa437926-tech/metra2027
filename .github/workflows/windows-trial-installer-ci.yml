@@ -24,6 +24,11 @@ on:
       - "backend/Metra.Api/Features/Auth/**"
       - ".github/workflows/**"
       - "scripts/windows-trial/**"
+      - "Install-METRA-2027.cmd"
+      - "Launch-METRA-Installer.ps1"
+      - "Start-METRA-Deployment-Manager.ps1"
+      - "Start-METRA-Deployment-Manager.cmd"
+      - "Run-METRA-InstallVisible.ps1"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
       - "backend/Metra.Api/Metra.Api.csproj"
@@ -135,7 +140,7 @@ jobs:
               $visibleInstallerRunner -notmatch 'Start-Process' -or
               $visibleInstallerRunner -notmatch 'process.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
-              $visibleInstallerRunner -notmatch "status='failed'") {
+              $visibleInstallerRunner -notmatch "\$status\.status = 'failed'") {
             throw "The guided installer must avoid the invalid WinForms call operator, persist final status, and expose diagnostic logs."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
