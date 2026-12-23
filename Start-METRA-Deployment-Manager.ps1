@@ -231,12 +231,34 @@ $btnInstall.Add_Click({
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
         $script:installStatusFile = Join-Path $logDirectory "install-$stamp-status.json"
         $script:installLogFile = Join-Path $logDirectory "install-$stamp.log"
-        # Avoid Windows command-line quote re-parsing for package paths containing spaces.
-        # -EncodedCommand carries a UTF-16LE PowerShell invocation as one safe ASCII token.
-        $runnerCommand = "& '" + $installRunner.Replace("'", "''") + "' -InstallerPath '" +
-            $installer.Replace("'", "''") + "' -StatusPath '" +
-            $script:installStatusFile.Replace("'", "''") + "' -LogPath '" +
-            $script:installLogFile.Replace("'", "''") + "'"
+        # Prepare diagnostics before loading the runner so a runner parse/load
+        # error can never prevent the elevated process from creating its log folder.
+        # All executable paths are single-quoted with embedded apostrophes doubled.
+        $quotedLogDirectory = "'" + $logDirectory.Replace("'", "''") + "'"
+        $quotedRunner = "'" + $installRunner.Replace("'", "''") + "'"
+        $quotedInstaller = "'" + $installer.Replace("'", "''") + "'"
+        $quotedStatus = "'" + $script:installStatusFile.Replace("'", "''") + "'"
+        $quotedLog = "'" + $script:installLogFile.Replace("'", "''") + "'"
+        $runnerCommand = @(
+            '$ErrorActionPreference = ''Stop'''
+            '$logDirectory = ' + $quotedLogDirectory
+            'New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null'
+            '$status = [ordered]@{ status=''starting''; startedAt=(Get-Date).ToString(''o''); finishedAt=$null; exitCode=$null; message=''Preparing diagnostic logging.'' }'
+            '[IO.File]::WriteAllText(' + $quotedStatus + ', ($status | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))'
+            'try {'
+            '    & ' + $quotedRunner + ' -InstallerPath ' + $quotedInstaller + ' -StatusPath ' + $quotedStatus + ' -LogPath ' + $quotedLog
+            '} catch {'
+            '    $details = $_.Exception.ToString()'
+            '    [IO.File]::AppendAllText(' + $quotedLog + ', $details + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))'
+            '    $status.status = ''failed'''
+            '    $status.finishedAt = (Get-Date).ToString(''o'')'
+            '    $status.exitCode = 1'
+            '    $status.message = $_.Exception.Message'
+            '    [IO.File]::WriteAllText(' + $quotedStatus + ', ($status | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))'
+            '    Write-Host $details -ForegroundColor Red'
+            '    exit 1'
+            '}'
+        ) -join [Environment]::NewLine
         $encodedRunnerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runnerCommand))
         $args = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedRunnerCommand"
         $powershellPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
