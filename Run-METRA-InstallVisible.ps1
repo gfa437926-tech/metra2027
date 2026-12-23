@@ -28,9 +28,18 @@ try {
     $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File $quotedInstaller"
     $process = Start-Process -FilePath $powershell -ArgumentList $childArguments `
         -WorkingDirectory (Split-Path -Parent $InstallerPath) `
-        -Wait -PassThru -NoNewWindow `
+        -PassThru -NoNewWindow `
         -RedirectStandardOutput $childOutputPath `
         -RedirectStandardError $childErrorPath
+    while (-not $process.HasExited) {
+        $status.message = 'التثبيت جارٍ. نراقب إعداد PostgreSQL وخدمة METRA دون إغلاق النافذة.'
+        $status.lastHeartbeat = (Get-Date).ToString('o')
+        [IO.File]::WriteAllText($StatusPath,($status | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+        Write-Host ('ما زال التثبيت جارياً — ' + (Get-Date -Format 'HH:mm:ss')) -ForegroundColor Yellow
+        Start-Sleep -Seconds 10
+        $process.Refresh()
+    }
+    $process.WaitForExit()
 
     foreach ($diagnosticPath in @($childOutputPath,$childErrorPath)) {
         if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
