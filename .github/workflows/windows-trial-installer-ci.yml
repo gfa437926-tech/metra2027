@@ -78,6 +78,7 @@ jobs:
         run: |
           $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
+          $bootstrapReadme = Get-Content "scripts/windows-trial/README.md" -Raw
           $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
           if ($initializer -notmatch '\$existing -eq ''1''' -or
               $initializer -notmatch '\$check -ne ''t''' -or
@@ -102,6 +103,12 @@ jobs:
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
+          if ($bootstrapReadme -notmatch 'metra-windows-trial-package' -or
+              $bootstrapReadme -notmatch 'metra-windows-desktop-postgresql-trial-unsigned' -or
+              $bootstrapReadme -notmatch 'This artifact is the Windows \*\*database/API bootstrap stage\*\*' -or
+              $bootstrapReadme -notmatch 'does not contain an iOS build') {
+            throw "The Windows trial README must distinguish the narrow database/API bootstrap from the separate unified desktop/Android artifact and iOS output."
+          }
           $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
           $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
           $androidDeployment = Get-Content "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1" -Raw
