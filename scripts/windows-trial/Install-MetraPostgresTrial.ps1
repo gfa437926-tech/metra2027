@@ -81,27 +81,215 @@ function Set-PrivateFileAcl([string]$Path) {
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
-function Get-VerifiedInstaller([string]$Destination) {
+function Get-VerifiedPostgresArchive([string]$Destination) {
+    $uri = [Uri]$ArchiveUrl
+    if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.Host -ne 'get.enterprisedb.com') {
+        throw 'The PostgreSQL binary archive URL is not the fixed HTTPS EnterpriseDB download endpoint.'
+    }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $handler = [System.Net.Http.HttpClientHandler]::new()
-    # Redirects are acceptable here because the installer is pinned by SHA-256 and Authenticode.
     $client = [System.Net.Http.HttpClient]::new($handler)
-    $client.Timeout = [TimeSpan]::FromMinutes(5)
+    $client.Timeout = [TimeSpan]::FromMinutes(10)
+    $checksumResponse = $null
+    $archiveResponse = $null
     try {
-        $checksumResponse = $client.GetAsync("$Url.sha256").GetAwaiter().GetResult()
-        if (-not $checksumResponse.IsSuccessStatusCode) { throw 'Official EDB checksum could not be downloaded.' }
-        $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        if ($checksumText -notmatch '(?i)\b([a-f0-9]{64})\b') { throw 'Invalid EDB SHA-256 response.' }
-        $expected = $Matches[1].ToUpperInvariant()
-        if ($expected -ne $ExpectedSha256) { throw 'The publisher checksum changed from the reviewed PostgreSQL 17.12 release pin. Update and review the installer release manifest before proceeding.' }
-        $fileResponse = $client.GetAsync($Url).GetAwaiter().GetResult()
-        if (-not $fileResponse.IsSuccessStatusCode) { throw 'EDB installer download failed.' }
-        [IO.File]::WriteAllBytes($Destination,$fileResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
-        if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ne $expected) { throw 'EDB installer SHA-256 mismatch.' }
-        $signature = Get-AuthenticodeSignature -LiteralPath $Destination
-        if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or $signature.SignerCertificate.Subject -notmatch 'EnterpriseDB Corporation') {
-            throw 'EDB Authenticode signature validation failed.'
+        $checksumResponse = $client.GetAsync(($ArchiveUrl + '.sha256')).GetAwaiter().GetResult()
+        if (-not $checksumResponse.IsSuccessStatusCode) {
+            throw 'The official EnterpriseDB PostgreSQL binary archive checksum could not be downloaded.'
         }
-    } finally { $client.Dispose(); $handler.Dispose() }
+        $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        if ($checksumText -notmatch '(?i)\b([a-f0-9]{64})\b') {
+            throw 'The official EnterpriseDB binary archive checksum response is invalid.'
+        }
+        $expected = $Matches[1].ToUpperInvariant()
+        $archiveResponse = $client.GetAsync($ArchiveUrl).GetAwaiter().GetResult()
+        if (-not $archiveResponse.IsSuccessStatusCode) {
+            throw 'The official EnterpriseDB PostgreSQL binary archive download failed.'
+        }
+        [IO.File]::WriteAllBytes($Destination,$archiveResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
+        $actual = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToUpperInvariant()
+        if ($actual -ne $expected) {
+            throw 'EnterpriseDB PostgreSQL binary archive SHA-256 verification failed.'
+        }
+        Write-Host "Verified official PostgreSQL $Version binary archive SHA-256: $actual" -ForegroundColor Green
+    } finally {
+        if ($archiveResponse) { $archiveResponse.Dispose() }
+        if ($checksumResponse) { $checksumResponse.Dispose() }
+        $client.Dispose()
+        $handler.Dispose()
+    }
+}
+
+function Expand-PostgresArchiveSafely([string]$ArchivePath,[string]$DestinationDirectory) {
+    [void][IO.Directory]::CreateDirectory($DestinationDirectory)
+    $destinationRoot = [IO.Path]::GetFullPath($DestinationDirectory).TrimEnd([char[]]@([char]92))
+    $destinationPrefix = $destinationRoot + [IO.Path]::DirectorySeparatorChar
+    $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    $totalUncompressedBytes = [int64]0
+    try {
+        foreach ($entry in $archive.Entries) {
+            $relativePath = ([string]$entry.FullName).Replace('/',[string][char]92)
+            $trimmedRelativePath = $relativePath.TrimEnd([char[]]@([char]92))
+            if ([string]::IsNullOrWhiteSpace($trimmedRelativePath) -or [IO.Path]::IsPathRooted($relativePath)) {
+                throw 'The PostgreSQL binary archive contains an empty or rooted path.'
+            }
+            $segments = @($trimmedRelativePath.Split([char]92))
+            foreach ($segment in $segments) {
+                if ([string]::IsNullOrWhiteSpace($segment) -or
+                    $segment -eq '.' -or $segment -eq '..' -or
+                    $segment -match '[:<>|?*]' -or $segment.EndsWith(' ') -or $segment.EndsWith('.')) {
+                    throw 'The PostgreSQL binary archive contains an unsafe Windows path.'
+                }
+            }
+            $unixFileType = ([uint32]$entry.ExternalAttributes -shr 16) -band 0xF000
+            if ($unixFileType -eq 0xA000) {
+                throw 'The PostgreSQL binary archive contains a symbolic link; extraction stopped.'
+            }
+            $destinationPath = [IO.Path]::GetFullPath((Join-Path $destinationRoot $relativePath))
+            if (-not $destinationPath.StartsWith($destinationPrefix,[StringComparison]::OrdinalIgnoreCase)) {
+                throw 'The PostgreSQL binary archive contains a path outside its staging directory.'
+            }
+            if ($entry.Name -eq '') {
+                [void][IO.Directory]::CreateDirectory($destinationPath)
+                continue
+            }
+            $totalUncompressedBytes += [int64]$entry.Length
+            if ($totalUncompressedBytes -gt 4GB) {
+                throw 'The PostgreSQL binary archive exceeds the 4 GB extraction safety limit.'
+            }
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destinationPath))
+            $inputStream = $entry.Open()
+            $outputStream = $null
+            try {
+                $outputStream = [IO.File]::Open($destinationPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+                $inputStream.CopyTo($outputStream)
+            } finally {
+                if ($outputStream) { $outputStream.Dispose() }
+                $inputStream.Dispose()
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
+function Assert-EnterpriseDbPostgresBinaries([string]$BinaryRoot) {
+    $required = @(
+        (Join-Path $BinaryRoot 'bin\postgres.exe'),
+        (Join-Path $BinaryRoot 'bin\initdb.exe'),
+        (Join-Path $BinaryRoot 'bin\pg_ctl.exe'),
+        (Join-Path $BinaryRoot 'bin\psql.exe')
+    )
+    foreach ($binary in $required) {
+        if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
+            throw "A required PostgreSQL server binary is missing: $([IO.Path]::GetFileName($binary))"
+        }
+        $signature = Get-AuthenticodeSignature -LiteralPath $binary
+        if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or
+            $signature.SignerCertificate.Subject -notmatch '(?i)EnterpriseDB Corporation') {
+            throw "EnterpriseDB Authenticode verification failed for $([IO.Path]::GetFileName($binary))."
+        }
+    }
+}
+
+function Invoke-PostgresTool {
+    param(
+        [Parameter(Mandatory=$true)][string]$Executable,
+        [Parameter(Mandatory=$true)][string[]]$Arguments,
+        [Parameter(Mandatory=$true)][string]$Description,
+        [ValidateRange(1,1800)][int]$TimeoutSeconds = 300
+    )
+    if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
+        throw "$Description executable is missing."
+    }
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Executable
+    $start.Arguments = [string]::Join(' ',@($Arguments | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }))
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw "Could not start $Description." }
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            try { $process.Kill() } catch {}
+            try { $null = $process.WaitForExit(30000) } catch {}
+            throw "$Description exceeded its $TimeoutSeconds-second execution limit."
+        }
+        $process.WaitForExit()
+        $standardOutput = $stdoutTask.GetAwaiter().GetResult()
+        $standardError = $stderrTask.GetAwaiter().GetResult()
+        if (-not [string]::IsNullOrWhiteSpace($standardOutput)) { Write-Host $standardOutput.TrimEnd() }
+        if (-not [string]::IsNullOrWhiteSpace($standardError)) { Write-Host $standardError.TrimEnd() -ForegroundColor DarkYellow }
+        if ($process.ExitCode -ne 0) { throw "$Description failed with exit code $($process.ExitCode)." }
+        return [pscustomobject]@{
+            ExitCode = [int]$process.ExitCode
+            StandardOutput = [string]$standardOutput
+            StandardError = [string]$standardError
+        }
+    } finally {
+        if ($process) {
+            try {
+                if (-not $process.HasExited) {
+                    try { $process.Kill() } catch {}
+                    try { $null = $process.WaitForExit(30000) } catch {}
+                }
+            } catch {}
+            try { $process.Dispose() } catch {}
+        }
+    }
+}
+
+function Invoke-MetraServiceControl([string[]]$Arguments) {
+    $sc = Join-Path $env:WINDIR 'System32\sc.exe'
+    if (-not (Test-Path -LiteralPath $sc -PathType Leaf)) {
+        throw 'Windows Service Control Manager utility is missing.'
+    }
+    $output = @(& $sc @Arguments 2>&1)
+    $exitCode = $LASTEXITCODE
+    if ($output.Count -gt 0) {
+        Write-Host (($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine)
+    }
+    if ($exitCode -ne 0) {
+        throw "Windows Service Control Manager rejected operation '$($Arguments[0])' with exit code $exitCode."
+    }
+}
+
+function Set-PostgresDirectoryAcl {
+    param(
+        [string]$Path,
+        [Security.Principal.SecurityIdentifier]$ServiceSid,
+        [ValidateSet('ReadAndExecute','FullControl')][string]$ServiceRights
+    )
+    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true,$false)
+    $inheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor
+        [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+    foreach ($sid in @(
+        [Security.Principal.SecurityIdentifier]::new('S-1-5-18'),
+        [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'),
+        [Security.Principal.WindowsIdentity]::GetCurrent().User
+    )) {
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+            $sid,[System.Security.AccessControl.FileSystemRights]::FullControl,
+            $inheritance,[Security.AccessControl.PropagationFlags]::None,
+            [Security.AccessControl.AccessControlType]::Allow
+        )
+        [void]$acl.AddAccessRule($rule)
+    }
+    $rights = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute
+    if ($ServiceRights -eq 'FullControl') { $rights = [System.Security.AccessControl.FileSystemRights]::FullControl }
+    $serviceRule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+        $ServiceSid,$rights,$inheritance,
+        [Security.AccessControl.PropagationFlags]::None,
+        [Security.AccessControl.AccessControlType]::Allow
+    )
+    [void]$acl.AddAccessRule($serviceRule)
+    Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
 function Save-ProtectedSecrets([string]$SuperPassword,[string]$RuntimeRolePassword,[string]$LocalApiSigningKey,[string]$LocalApiBootstrapPassword) {
