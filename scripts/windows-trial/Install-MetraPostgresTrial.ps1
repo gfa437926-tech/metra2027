@@ -127,7 +127,7 @@ function Get-VerifiedPostgresArchive([string]$Destination) {
         }
         $inputStream = $archiveResponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
         $outputStream = [IO.File]::Open($Destination,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-        $inputStream.CopyToAsync($outputStream,131072,$downloadCancellation.Token).GetAwaiter().GetResult()
+        $null = $inputStream.CopyToAsync($outputStream,131072,$downloadCancellation.Token).GetAwaiter().GetResult()
         $outputStream.Flush()
         $outputStream.Dispose()
         $outputStream = $null
