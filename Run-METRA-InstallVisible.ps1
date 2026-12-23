@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$InstallerPath,
     [Parameter(Mandatory=$true)][string]$StatusPath,
@@ -24,7 +24,8 @@ try {
 
     # Use an encoded invocation instead of putting a quoted path after -File.
     # This avoids Start-Process/Windows argument re-parsing for paths with spaces or apostrophes.
-    $installerCommand = "& '" + $InstallerPath.Replace("'", "''") + "'"
+    $invokeOperator = [string][char]38
+    $installerCommand = $invokeOperator + " '" + $InstallerPath.Replace("'", "''") + "'"
     $encodedInstallerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($installerCommand))
     $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedInstallerCommand"
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
