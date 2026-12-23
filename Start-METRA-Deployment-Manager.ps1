@@ -239,7 +239,8 @@ $btnInstall.Add_Click({
             $script:installLogFile.Replace("'", "''") + "'"
         $encodedRunnerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runnerCommand))
         $args = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedRunnerCommand"
-        $powershellPath = Join-Path $PSHOME 'powershell.exe'
+        $powershellPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        if (-not (Test-Path -LiteralPath $powershellPath -PathType Leaf)) { throw "Windows PowerShell executable not found: $powershellPath" }
         $script:installProcess = Start-Process -FilePath $powershellPath -Verb RunAs -ArgumentList $args -WorkingDirectory $root -WindowStyle Normal -PassThru
         $btnInstall.Enabled = $false
         $btnInstall.Text = 'التثبيت قيد التنفيذ...'
