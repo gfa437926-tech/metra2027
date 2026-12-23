@@ -25,6 +25,6 @@ if ($LASTEXITCODE -is [int] -and $LASTEXITCODE -ne 0) {
 }
 
 # This script performs only the elevated PostgreSQL/API bootstrap.
-# The non-elevated double-click launcher opens the desktop/deployment manager
-# after this process returns, avoiding a second elevated GUI instance.
+# A separate higher-level desktop/mobile package may launch its own UI after
+# this process returns; this stage-1 database/API package does not include it.
 exit 0
