@@ -132,7 +132,7 @@ $log.ScrollBars = 'Vertical'
 $log.RightToLeft = 'Yes'
 $log.Location = New-Object System.Drawing.Point(18, 25)
 $log.Size = New-Object System.Drawing.Size(640, 144)
-$log.Text = ('المرحلة 1 — تثبيت PostgreSQL و.NET API: اضغط زر التثبيت وانتظر ظهور نافذة PowerShell السوداء بعنوان METRA Installer، ثم وافق على رسالة Windows إن ظهرت.' + [Environment]::NewLine + 'المرحلة 2 — فحص الجاهزية: اضغط فحص خدمات الكمبيوتر. لا تنتقل للهاتف قبل ظهور PostgreSQL: Running و.NET API: Running وAPI: يعمل.' + [Environment]::NewLine + 'المرحلة 3 — الهاتف: فعّل تصحيح USB، وافق على بصمة RSA، ثم اكتشف الهاتف وثبّت التطبيق.' + [Environment]::NewLine + 'لن تُحذف قاعدة بيانات أو تثبيت سابق تلقائياً. سجل التثبيت محفوظ في ProgramData\\METRA\\Logs.')
+$log.Text = ('المرحلة 1 — تثبيت PostgreSQL و.NET API: اضغط زر التثبيت وانتظر ظهور نافذة PowerShell السوداء بعنوان METRA Installer، ثم وافق على رسالة Windows إن ظهرت.' + [Environment]::NewLine + 'المرحلة 2 — فحص الجاهزية: اضغط فحص خدمات الكمبيوتر. لا تنتقل للهاتف قبل ظهور PostgreSQL: Running و.NET API: Running وAPI: يعمل.' + [Environment]::NewLine + 'المرحلة 3 — الهاتف: فعّل تصحيح USB، وافق على بصمة RSA، ثم اكتشف الهاتف وثبّت التطبيق.' + [Environment]::NewLine + 'لن تُحذف قاعدة بيانات أو تثبيت سابق تلقائياً. سجل التثبيت محفوظ في ProgramData\METRA\Logs.')
 $logGroup.Controls.Add($log)
 
 $btnOpenLogs = New-Object System.Windows.Forms.Button
@@ -228,7 +228,6 @@ $btnInstall.Add_Click({
     }
     try {
         $logDirectory = Join-Path $env:ProgramData 'METRA\Logs'
-        New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
         $script:installStatusFile = Join-Path $logDirectory "install-$stamp-status.json"
         $script:installLogFile = Join-Path $logDirectory "install-$stamp.log"
