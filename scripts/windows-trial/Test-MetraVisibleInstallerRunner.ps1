@@ -14,13 +14,29 @@ if ($installerBytes.Length -lt 3 -or $installerBytes[0] -ne 0xEF -or $installerB
     throw 'PostgreSQL installer must use UTF-8 with BOM for Windows PowerShell 5.1.'
 }
 $installerSource = [Text.Encoding]::UTF8.GetString($installerBytes,3,$installerBytes.Length - 3)
-if ($installerSource -notmatch '(?m)^Add-Type -AssemblyName System\.Net\.Http -ErrorAction Stop$' -or
-    $installerSource -notmatch '\[System\.Net\.Http\.HttpClientHandler\]::new\(\)' -or
-    $installerSource -notmatch '\[System\.Net\.Http\.HttpClient\]::new\(\$handler\)' -or
-    $installerSource -match '\[Net\.Http\.HttpClient') {
+if (-not $installerSource.Contains('Add-Type -AssemblyName System.Net.Http -ErrorAction Stop') -or
+    -not $installerSource.Contains('[System.Net.Http.HttpClientHandler]::new()') -or
+    -not $installerSource.Contains('[System.Net.Http.HttpClient]::new($handler)') -or
+    $installerSource.Contains('[Net.Http.HttpClient')) {
     throw 'PostgreSQL installer must explicitly load System.Net.Http and use fully qualified HttpClient types.'
 }
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$httpTypeCheck = 'Add-Type -AssemblyName System.Net.Http -ErrorAction Stop; $handlerType = [System.Net.Http.HttpClientHandler]; $clientType = [System.Net.Http.HttpClient]'
+$httpTypeCheckEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($httpTypeCheck))
+$httpTypeCheckStart = [Diagnostics.ProcessStartInfo]::new()
+$httpTypeCheckStart.FileName = $powershell
+$httpTypeCheckStart.Arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $httpTypeCheckEncoded
+$httpTypeCheckStart.UseShellExecute = $false
+$httpTypeCheckProcess = [Diagnostics.Process]::Start($httpTypeCheckStart)
+if ($null -eq $httpTypeCheckProcess) { throw 'Could not start Windows PowerShell 5.1 HttpClient type smoke test.' }
+try {
+    if (-not $httpTypeCheckProcess.WaitForExit(30000)) {
+        try { $httpTypeCheckProcess.Kill() } catch {}
+        throw 'Windows PowerShell 5.1 HttpClient type smoke test timed out.'
+    }
+    if ($httpTypeCheckProcess.ExitCode -ne 0) { throw 'Windows PowerShell 5.1 could not load System.Net.Http.HttpClient types.' }
+} finally { $httpTypeCheckProcess.Dispose() }
+
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('metra-visible-runner-test-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 $testSucceeded = $false
