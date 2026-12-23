@@ -103,10 +103,10 @@ jobs:
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
-          if ($bootstrapReadme -notmatch 'metra-windows-trial-package' -or
-              $bootstrapReadme -notmatch 'metra-windows-desktop-postgresql-trial-unsigned' -or
-              $bootstrapReadme -notmatch 'This artifact is the Windows \*\*database/API bootstrap stage\*\*' -or
-              $bootstrapReadme -notmatch 'does not contain an iOS build') {
+          if (-not $bootstrapReadme.Contains('metra-windows-trial-package') -or
+              -not $bootstrapReadme.Contains('metra-windows-desktop-postgresql-trial-unsigned') -or
+              -not $bootstrapReadme.Contains('This artifact is the Windows **database/API bootstrap stage**') -or
+              -not $bootstrapReadme.Contains('does not include an iOS build')) {
             throw "The Windows trial README must distinguish the narrow database/API bootstrap from the separate unified desktop/Android artifact and iOS output."
           }
           $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
