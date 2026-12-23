@@ -302,10 +302,13 @@ jobs:
           if ($initializer -notmatch 'postgres-admin-secrets\.dpapi' -or
               $initializer -notmatch 'metra-api-secrets\.dpapi' -or
               $initializer -notmatch 'adminSecret\.databaseSuperuserPassword' -or
+              -not $initializer.Contains('adminSecret.version -ne 2') -or
+              -not $initializer.Contains("adminSecret.serviceAccount -ne 'NT AUTHORITY\NetworkService'") -or
+              $initializer -match 'serviceAccountPassword' -or
               $initializer -notmatch 'apiSecret\.runtimeRolePassword' -or
               $initializer -notmatch 'RedirectStandardInput = \$true' -or
               $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
-            throw "Runtime-role password must be streamed through stdin, not persisted or passed as an argument."
+            throw "The initializer must accept the passwordless scoped service identity and stream the runtime-role password through stdin."
           }
           if ($initializer -notmatch 'WaitForExit\(120000\)' -or
               $initializer -notmatch '\$process\.Dispose\(\)' -or
@@ -430,6 +433,15 @@ jobs:
           if ($postgres.Status -ne 'Running' -or $apiService.Status -ne 'Running') {
             throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
           }
+          $postgresServiceDetails = Get-CimInstance Win32_Service -Filter "Name='METRA_PostgreSQL_Trial'"
+          $expectedPgCtl = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12\bin\pg_ctl.exe'
+          $expectedPgData = Join-Path $env:ProgramData 'METRA\PostgreSQL\17.12\data'
+          if ($null -eq $postgresServiceDetails -or
+              $postgresServiceDetails.StartName -notlike 'NT AUTHORITY\NetworkService' -or
+              $postgresServiceDetails.PathName.IndexOf($expectedPgCtl,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+              $postgresServiceDetails.PathName.IndexOf($expectedPgData,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            throw 'The METRA PostgreSQL service is not isolated to its portable binaries, data directory, and NetworkService identity.'
+          }
           $servicesAfterInstall = @(Get-CimInstance Win32_Service)
           foreach ($previousService in $existingPostgresServices) {
             $currentService = $servicesAfterInstall | Where-Object { $_.Name -eq $previousService.Name } | Select-Object -First 1
@@ -442,7 +454,9 @@ jobs:
 
           $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
           $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
-          if ($metadata.databaseCreated -ne $true -or
+          if ($metadata.postgresServiceVerified -ne $true -or
+              $metadata.postgresServiceAccount -ne 'NT AUTHORITY\NetworkService' -or
+              $metadata.databaseCreated -ne $true -or
               $metadata.schemaVerified -ne $true -or
               $metadata.runtimeRoleProvisioned -ne $true -or
               $metadata.apiServiceVerified -ne $true -or
@@ -470,6 +484,16 @@ jobs:
             $env:PGDATABASE = 'metra_local'
             $env:PGCONNECT_TIMEOUT = '5'
             $env:PGSSLMODE = 'disable'
+            $postgresIdentitySql = "SELECT current_setting('data_directory') || '|' || current_setting('port') || '|' || current_setting('listen_addresses');"
+            $postgresIdentity = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $postgresIdentitySql
+            if ($LASTEXITCODE -ne 0) { throw 'Could not verify the active PostgreSQL cluster identity.' }
+            $identityParts = ([string]$postgresIdentity).Trim().Split('|')
+            if ($identityParts.Count -ne 3 -or
+                -not ([IO.Path]::GetFullPath($identityParts[0].Trim()).Equals([IO.Path]::GetFullPath($expectedPgData),[StringComparison]::OrdinalIgnoreCase)) -or
+                $identityParts[1].Trim() -ne '55432' -or
+                $identityParts[2].Trim() -ne '127.0.0.1') {
+              throw 'The PostgreSQL server responding to METRA does not match the isolated data directory, port, and loopback-only binding.'
+            }
             $readinessDiagnosticsSql = @'
           WITH checks(name, ok) AS (
               VALUES
