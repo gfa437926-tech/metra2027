@@ -139,12 +139,15 @@ jobs:
               $deploymentManager -notmatch 'btnOpenLogs' -or
               $deploymentManager -notmatch 'installStatusFile' -or
               $deploymentManager -notmatch 'EncodedCommand' -or
+              $deploymentManager -notmatch 'New-Item -ItemType Directory -Path \$logDirectory -Force' -or
+              $deploymentManager -notmatch 'AppendAllText' -or
+              $deploymentManager -notmatch '\$status\.status = ''failed''' -or
               $visibleInstallerRunner -notmatch 'Start-Process' -or
               $visibleInstallerRunner -notmatch 'EncodedCommand' -or
               $visibleInstallerRunner -notmatch 'process.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
               $visibleInstallerRunner -notmatch '\$status\.status = ''failed''') {
-            throw "The guided installer must avoid the invalid WinForms call operator, persist final status, and expose diagnostic logs."
+            throw "The guided installer must create elevated diagnostics before loading the runner, record early exceptions, persist final status, and expose logs."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
