@@ -6,6 +6,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $exitCode = 1
+$process = $null
+$childOutputPath = "$LogPath.stdout.txt"
+$childErrorPath = "$LogPath.stderr.txt"
 $status = [ordered]@{ status='running'; startedAt=(Get-Date).ToString('o'); finishedAt=$null; exitCode=$null; message='بدأ تثبيت مكونات METRA.' }
 try {
     $logDirectory = Split-Path -Parent $LogPath
@@ -14,10 +17,30 @@ try {
     $Host.UI.RawUI.WindowTitle = 'METRA Installer — PostgreSQL + .NET API'
     Start-Transcript -LiteralPath $LogPath -Force | Out-Null
     Write-Host 'METRA 2027 — معالج تثبيت الكمبيوتر' -ForegroundColor Cyan
-    Write-Host 'اترك هذه النافذة مفتوحة حتى تظهر رسالة اكتمال التثبيت أو الخطأ.' -ForegroundColor Yellow
+    Write-Host 'تعمل الآن عملية التثبيت بصلاحيات المسؤول. لا تغلق هذه النافذة.' -ForegroundColor Yellow
     if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) { throw "ملف التثبيت غير موجود: $InstallerPath" }
-    & $InstallerPath
-    if ($LASTEXITCODE -is [int] -and $LASTEXITCODE -ne 0) { throw "انتهى المثبت برمز خروج $LASTEXITCODE." }
+
+    # Run the legacy launcher in a child PowerShell process. The bootstrap script
+    # may call exit on failure; the child process keeps this monitor alive so it
+    # can save the final status and diagnostics for the deployment manager.
+    $powershell = Join-Path $PSHOME 'powershell.exe'
+    $quotedInstaller = '"' + $InstallerPath.Replace('"','""') + '"'
+    $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File $quotedInstaller"
+    $process = Start-Process -FilePath $powershell -ArgumentList $childArguments `
+        -WorkingDirectory (Split-Path -Parent $InstallerPath) `
+        -Wait -PassThru -NoNewWindow `
+        -RedirectStandardOutput $childOutputPath `
+        -RedirectStandardError $childErrorPath
+
+    foreach ($diagnosticPath in @($childOutputPath,$childErrorPath)) {
+        if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
+            $diagnostic = Get-Content -LiteralPath $diagnosticPath -Raw -ErrorAction SilentlyContinue
+            if (-not [string]::IsNullOrWhiteSpace($diagnostic)) { Write-Host $diagnostic }
+        }
+    }
+    if ($process.ExitCode -ne 0) {
+        throw "انتهت عملية إعداد PostgreSQL و.NET برمز خروج $($process.ExitCode). راجع تفاصيل stdout وstderr في مجلد السجلات."
+    }
     $exitCode = 0
     $status.status = 'success'
     $status.message = 'اكتمل معالج التثبيت. يجب الآن فحص الخدمات والاتصال.'
@@ -28,6 +51,7 @@ try {
     if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) { Write-Host $_.InvocationInfo.PositionMessage -ForegroundColor DarkYellow }
     $exitCode = 1
 } finally {
+    if ($process) { try { $process.Dispose() } catch {} }
     $status.finishedAt = (Get-Date).ToString('o')
     $status.exitCode = $exitCode
     try { Stop-Transcript | Out-Null } catch {}
