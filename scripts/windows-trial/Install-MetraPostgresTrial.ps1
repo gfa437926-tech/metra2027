@@ -5,6 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
+# Windows PowerShell 5.1 does not reliably auto-load System.Net.Http.
+Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
 $Version = '17.12'
 $File = 'postgresql-17.12-1-windows-x64.exe'
 $ExpectedSha256 = '23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC'
@@ -81,9 +83,9 @@ function Set-PrivateFileAcl([string]$Path) {
 }
 
 function Get-VerifiedInstaller([string]$Destination) {
-    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler = [System.Net.Http.HttpClientHandler]::new()
     # Redirects are acceptable here because the installer is pinned by SHA-256 and Authenticode.
-    $client = [Net.Http.HttpClient]::new($handler)
+    $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromMinutes(5)
     try {
         $checksumResponse = $client.GetAsync("$Url.sha256").GetAwaiter().GetResult()
