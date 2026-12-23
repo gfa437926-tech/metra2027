@@ -140,7 +140,7 @@ jobs:
               $visibleInstallerRunner -notmatch 'Start-Process' -or
               $visibleInstallerRunner -notmatch 'process.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
-              $visibleInstallerRunner -notmatch "\$status\.status = 'failed'") {
+              $visibleInstallerRunner -notmatch '\$status\.status = ''failed''') {
             throw "The guided installer must avoid the invalid WinForms call operator, persist final status, and expose diagnostic logs."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
