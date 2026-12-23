@@ -4,6 +4,15 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $runner = Join-Path $repoRoot 'Run-METRA-InstallVisible.ps1'
 if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw 'Visible installer runner is missing.' }
+$runnerBytes = [IO.File]::ReadAllBytes($runner)
+if ($runnerBytes.Length -lt 3 -or $runnerBytes[0] -ne 0xEF -or $runnerBytes[1] -ne 0xBB -or $runnerBytes[2] -ne 0xBF) {
+    throw 'Visible installer runner must use UTF-8 with BOM for Windows PowerShell 5.1.'
+}
+$postgresInstaller = Join-Path $repoRoot 'scripts\windows-trial\Install-MetraPostgresTrial.ps1'
+$installerBytes = [IO.File]::ReadAllBytes($postgresInstaller)
+if ($installerBytes.Length -lt 3 -or $installerBytes[0] -ne 0xEF -or $installerBytes[1] -ne 0xBB -or $installerBytes[2] -ne 0xBF) {
+    throw 'PostgreSQL installer must use UTF-8 with BOM for Windows PowerShell 5.1.'
+}
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('metra-visible-runner-test-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
