@@ -13,6 +13,14 @@ The GitHub Actions artifact `metra-windows-trial-package` preserves the reposito
 
 **Not included in this artifact:** Flutter Windows desktop binaries, an Android APK, an iOS app, or the graphical Deployment Manager. The presence of `Deploy-MetraAndroidUsb.ps1` is only a helper script; it is not a complete phone-install package. Do not treat this ZIP as the combined desktop/mobile release.
 
+### Separate unified Windows desktop/mobile trial artifact
+
+The repository's separate Client CI workflow can produce an artifact named `metra-windows-desktop-postgresql-trial-unsigned`. It is a different ZIP, built by the `Flutter Windows desktop build (unsigned validation)` job after its Flutter Web/Android and Android 5+ dependencies succeed. When that job succeeds, its package includes the Flutter Windows desktop Release output under `app/`, the self-contained .NET API, the PostgreSQL/bootstrap files, the graphical Deployment Manager scripts, and the Android 5+ local USB Debug APK plus its SHA-256 manifest under `scripts/windows-trial/payload/android/`.
+
+Download that separately named artifact when the goal is the combined Windows desktop and USB-phone trial. It is still unsigned and technical-trial software. It does not include an iOS build; iOS validation is published as a separate artifact. The unified package also retains the first-administrator gate described below.
+
+This README travels with both artifact variants because the Client CI stages the repository's `scripts/windows-trial/` directory. Therefore, the distinction above is intentional: the bootstrap ZIP described in the main sections is narrow, while the separate Client CI artifact is the combined package.
+
 ## Installation
 
 1. Download the complete `metra-windows-trial-package` ZIP artifact and extract the entire archive to a new folder. Do not move the `scripts` or `database` directories separately.
@@ -80,4 +88,4 @@ It then initialized `metra_local`, verified the local SQL baseline and restricte
 
 ## Important release limitations
 
-This artifact is an unsigned technical trial bootstrap package. It does not contain the Flutter desktop/mobile deliverables, does not configure iOS signing, and does not provision the first administrator. A successful CI run does not establish production readiness or certify installation on every Windows edition.
+The `metra-windows-trial-package` artifact is an unsigned technical database/API bootstrap package and does not contain the Flutter desktop/mobile deliverables. The separately named `metra-windows-desktop-postgresql-trial-unsigned` artifact may contain the Flutter Windows desktop app and Android 5+ USB Debug APK when its Client CI job succeeds; it is also unsigned. Neither artifact configures iOS signing or provisions the first administrator. A successful CI run does not establish production readiness or certify installation on every Windows edition.
