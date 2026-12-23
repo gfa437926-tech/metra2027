@@ -190,7 +190,7 @@ jobs:
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
-          if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-1-windows-x64-binaries.zip''' -or
+          if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-3-windows-x64-binaries.zip''' -or
               $installer -notmatch 'Get-VerifiedPostgresArchive' -or
               $installer -notmatch 'Expand-PostgresArchiveSafely' -or
               $installer -notmatch 'Get-AuthenticodeSignature' -or
@@ -462,7 +462,8 @@ jobs:
 
           $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
           $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
-          if ($metadata.postgresServiceVerified -ne $true -or
+          if ($metadata.postgresBuild -ne 'postgresql-17.12-3-windows-x64-binaries.zip' -or
+              $metadata.postgresServiceVerified -ne $true -or
               $metadata.postgresServiceAccount -ne 'NT AUTHORITY\NetworkService' -or
               $metadata.databaseCreated -ne $true -or
               $metadata.schemaVerified -ne $true -or
