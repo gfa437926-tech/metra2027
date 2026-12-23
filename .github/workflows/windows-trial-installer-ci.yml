@@ -195,6 +195,7 @@ jobs:
             throw "Generated secrets must never be placed in process arguments."
           }
           if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-3-windows-x64-binaries.zip''' -or
+              $installer -notmatch 'ExpectedArchiveSha256 = ''6AE2465747D38647B156AD2465B16A3E463E88E4B22BD8E154333144C7B04EF4''' -or
               $installer -notmatch 'Get-VerifiedPostgresArchive' -or
               $installer -notmatch 'Expand-PostgresArchiveSafely' -or
               $installer -notmatch 'Get-AuthenticodeSignature' -or
