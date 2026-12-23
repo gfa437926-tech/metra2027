@@ -44,6 +44,13 @@ try {
         $process.Refresh()
     }
     $process.WaitForExit()
+    # WaitForExit can complete before the Process object's cached properties are refreshed
+    # when a very short-lived child exits before the first polling interval.
+    $process.Refresh()
+    $childExitCode = $process.ExitCode
+    if ($null -eq $childExitCode) {
+        throw 'تعذر قراءة رمز خروج عملية التثبيت الفرعية بعد انتهاء العملية.'
+    }
 
     foreach ($diagnosticPath in @($childOutputPath,$childErrorPath)) {
         if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
@@ -51,8 +58,8 @@ try {
             if (-not [string]::IsNullOrWhiteSpace($diagnostic)) { Write-Host $diagnostic }
         }
     }
-    if ($process.ExitCode -ne 0) {
-        throw "انتهت عملية إعداد PostgreSQL و.NET برمز خروج $($process.ExitCode). راجع تفاصيل stdout وstderr في مجلد السجلات."
+    if ([int]$childExitCode -ne 0) {
+        throw "انتهت عملية إعداد PostgreSQL و.NET برمز خروج $childExitCode. راجع تفاصيل stdout وstderr في مجلد السجلات."
     }
     $exitCode = 0
     $status.status = 'success'
