@@ -1,4 +1,4 @@
-name: Windows PostgreSQL trial bootstrap validation
+﻿name: Windows PostgreSQL trial bootstrap validation
 
 on:
   push:
@@ -8,6 +8,11 @@ on:
       - "database/seeds/**"
       - "backend/Metra.Api/Features/Auth/**"
       - "scripts/windows-trial/**"
+      - "Install-METRA-2027.cmd"
+      - "Launch-METRA-Installer.ps1"
+      - "Start-METRA-Deployment-Manager.ps1"
+      - "Start-METRA-Deployment-Manager.cmd"
+      - "Run-METRA-InstallVisible.ps1"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
       - "backend/Metra.Api/Metra.Api.csproj"
@@ -19,6 +24,11 @@ on:
       - "backend/Metra.Api/Features/Auth/**"
       - ".github/workflows/**"
       - "scripts/windows-trial/**"
+      - "Install-METRA-2027.cmd"
+      - "Launch-METRA-Installer.ps1"
+      - "Start-METRA-Deployment-Manager.ps1"
+      - "Start-METRA-Deployment-Manager.cmd"
+      - "Run-METRA-InstallVisible.ps1"
       - "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs"
       - "backend/Metra.Api/Program.cs"
       - "backend/Metra.Api/Metra.Api.csproj"
@@ -29,7 +39,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-trial-ci-${{ github.event.pull_request.number || github.ref }}
+  group: windows-trial-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -49,7 +59,9 @@ jobs:
             "scripts/local-postgres/create-database.ps1",
             "Launch-METRA-Installer.ps1",
             "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
-            "Start-METRA-Deployment-Manager.ps1"
+            "Start-METRA-Deployment-Manager.ps1",
+            "Run-METRA-InstallVisible.ps1",
+            "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -66,6 +78,7 @@ jobs:
         run: |
           $installer = Get-Content "scripts/windows-trial/Install-MetraPostgresTrial.ps1" -Raw
           $initializer = Get-Content "scripts/windows-trial/Initialize-MetraTrialDatabase.ps1" -Raw
+          $bootstrapReadme = Get-Content "scripts/windows-trial/README.md" -Raw
           $databaseCreator = Get-Content "scripts/local-postgres/create-database.ps1" -Raw
           if ($initializer -notmatch '\$existing -eq ''1''' -or
               $initializer -notmatch '\$check -ne ''t''' -or
@@ -90,10 +103,18 @@ jobs:
           $serviceInstaller = Get-Content "scripts/windows-trial/Register-MetraApiTrialService.ps1" -Raw
           $apiSecrets = Get-Content "backend/Metra.Api/Security/WindowsTrialSecretConfiguration.cs" -Raw
           $apiProgram = Get-Content "backend/Metra.Api/Program.cs" -Raw
+          if (-not $bootstrapReadme.Contains('metra-windows-trial-package') -or
+              -not $bootstrapReadme.Contains('metra-windows-desktop-postgresql-trial-unsigned') -or
+              -not $bootstrapReadme.Contains('This artifact is the Windows **database/API bootstrap stage**') -or
+              -not $bootstrapReadme.Contains('does not include an iOS build')) {
+            throw "The Windows trial README must distinguish the narrow database/API bootstrap from the separate unified desktop/Android artifact and iOS output."
+          }
           $launcher = Get-Content "Launch-METRA-Installer.ps1" -Raw
           $clickLauncher = Get-Content "Install-METRA-2027.cmd" -Raw
           $androidDeployment = Get-Content "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1" -Raw
           $deploymentManager = Get-Content "Start-METRA-Deployment-Manager.ps1" -Raw
+          $visibleInstallerRunner = Get-Content "Run-METRA-InstallVisible.ps1" -Raw
+          $visibleInstallerRunnerTest = Get-Content "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1" -Raw
           $clientWorkflow = Get-Content ".github/workflows/client-ci.yml" -Raw
           if ($androidDeployment -notmatch "'reverse'" -or
               $androidDeployment -notmatch 'tcp:\$ApiPort' -or
@@ -120,6 +141,26 @@ jobs:
               $deploymentManager -notmatch 'Start-Process' -or
               $clickLauncher -notmatch 'Start-METRA-Deployment-Manager\.ps1') {
             throw "The Windows Deployment Manager must expose the USB APK installer after the PC trial installer completes."
+          }
+          if ($deploymentManager -match '&\s*\$btnCheck\.PerformClick\(' -or
+              $deploymentManager -notmatch '\$btnCheck\.PerformClick\(' -or
+              $deploymentManager -notmatch 'btnOpenLogs' -or
+              $deploymentManager -notmatch 'installStatusFile' -or
+              $deploymentManager -notmatch 'EncodedCommand' -or
+              $deploymentManager -notmatch 'New-Item -ItemType Directory -Path \$logDirectory -Force' -or
+              $deploymentManager -notmatch 'AppendAllText' -or
+              $deploymentManager -notmatch '\$status\.status' -or
+              $visibleInstallerRunner -notmatch 'System\.Diagnostics\.ProcessStartInfo' -or
+              $visibleInstallerRunner -notmatch 'System\.Diagnostics\.Process' -or
+              $visibleInstallerRunner -notmatch 'ReadToEndAsync' -or
+              $visibleInstallerRunner -notmatch 'EncodedCommand' -or
+              $visibleInstallerRunner -notmatch '\$process\.Refresh\(\)' -or
+              $visibleInstallerRunner -notmatch '\$childExitCode = \[int\]\$process\.ExitCode' -or
+              $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
+              $visibleInstallerRunner -notmatch '\$status\.status = ''failed''' -or
+              $visibleInstallerRunnerTest -notmatch '\[System\.Management\.Automation\.Language\.Parser\]::ParseFile' -or
+              $visibleInstallerRunnerTest -notmatch 'METRA_PS51_SCRIPT_PARSE_OK') {
+            throw "The guided installer must create elevated diagnostics before loading the runner, record early exceptions, persist final status, expose logs, and parse under Windows PowerShell 5.1."
           }
           if ($clientWorkflow -notmatch 'needs: \[flutter-builds, android-api21\]' -or
               $clientWorkflow -notmatch 'metra-android-api21-usb-debug-apk' -or
@@ -149,26 +190,52 @@ jobs:
           if ($installer -notmatch '\$targetServices' -or
               $installer -notmatch 'reserved METRA PostgreSQL service or data paths' -or
               $installer -notmatch '\$otherPostgresServices' -or
-              $installer -notmatch 'will be left untouched') {
-            throw "The installer must isolate its own PostgreSQL instance while preserving unrelated local PostgreSQL services."
+              $installer -notmatch 'will be left untouched' -or
+              -not $installer.Contains('Invoke-MetraServiceControl @(''sidtype'',$ServiceName,''unrestricted'')') -or
+              $installer -notmatch 'qsidtype' -or
+              -not $installer.Contains('NT SERVICE\$ServiceName') -or
+              -not $installer.Contains("current_setting('data_directory')") -or
+              -not $installer.Contains("listen_addresses = '127.0.0.1'")) {
+            throw "The installer must use a unique PostgreSQL service SID, separate NTFS ACLs, verify the active data directory, and preserve unrelated services."
           }
           if ($installer -match '(?im)^\s*\$start\.Arguments\s*=.*(superpassword|servicepassword|runtimeRolePassword)') {
             throw "Generated secrets must never be placed in process arguments."
           }
-          if ($installer -notmatch 'ExpectedSha256 = ''23BC416A9FEE380F0D9BA1969647E374B43C4F37CE8AE5762F2EA59350F49FBC''' -or $installer -notmatch 'Get-AuthenticodeSignature') {
-            throw "Pinned installer checksum or Authenticode verification is missing."
+          if ($installer -notmatch 'ArchiveFile = ''postgresql-17.12-3-windows-x64-binaries.zip''' -or
+              $installer -notmatch 'ExpectedArchiveSha256 = ''6AE2465747D38647B156AD2465B16A3E463E88E4B22BD8E154333144C7B04EF4''' -or
+              $installer -notmatch 'Get-EnterpriseDbHttpResponse' -or
+              $installer -notmatch 'MaxAttempts = 5' -or
+              $installer -notmatch 'statusCode -eq 429' -or
+              $installer -notmatch 'failed with HTTP' -or
+              $installer -notmatch 'Get-VerifiedPostgresArchive' -or
+              $installer -notmatch 'Expand-PostgresArchiveSafely' -or
+              $installer -notmatch 'Get-AuthenticodeSignature' -or
+              $installer -notmatch 'EnterpriseDB Corporation' -or
+              $installer -notmatch 'Ensure-MicrosoftVCRuntime' -or
+              $installer -notmatch 'Get-MicrosoftVCRuntimeVersion' -or
+              $installer -notmatch 'vc_redist\.x64\.exe' -or
+              $installer -notmatch '/install /quiet /norestart' -or
+              $installer -notmatch '14\.30\.0\.0' -or
+              $installer -match 'postgresql-17\.12-1-windows-x64\.exe|Get-VerifiedInstaller|Write-RedactedInstallerDiagnostics') {
+            throw "The portable PostgreSQL archive must be signature-verified, safely extracted, and have a verified Microsoft VC++ x64 runtime prerequisite."
           }
-          if ($installer -notmatch '\$process\.WaitForExit\(1800000\)' -or
+          if ($installer -notmatch 'Get-ChildItem -LiteralPath \(Join-Path \$BinaryRoot ''bin''\),\(Join-Path \$BinaryRoot ''lib''\)' -or
+              $installer -notmatch '\$binary\.FullName') {
+            throw "Every PostgreSQL executable and DLL under bin/lib must pass EnterpriseDB Authenticode verification."
+          }
+          if ($installer -notmatch '\$process\.WaitForExit\(\$TimeoutSeconds \* 1000\)' -or
               $installer -notmatch '\$process\.Kill\(\)' -or
-              $installer -notmatch '\$process\.Dispose\(\)') {
-            throw "The PostgreSQL installer process must have a bounded runtime and deterministic process-handle cleanup."
+              $installer -notmatch '\$process\.Dispose\(\)' -or
+              $installer -notmatch '-TimeoutSeconds 1800') {
+            throw "PostgreSQL setup tools must have a bounded runtime and deterministic process-handle cleanup."
           }
           if ($installer -notmatch 'DataProtectionScope\]::LocalMachine' -or
               $installer -notmatch 'postgres-admin-secrets\.dpapi' -or
               $installer -notmatch 'metra-api-secrets\.dpapi' -or
               $installer -notmatch 'databaseSuperuserPassword=\$SuperPassword' -or
-              $installer -notmatch 'serviceAccountPassword=\$ServicePassword') {
-            throw "PostgreSQL administrator secrets must be stored in a separate installer-only DPAPI vault."
+              $installer -notmatch 'serviceAccount=\$ServiceAccount' -or
+              $installer -match 'serviceAccountPassword=|servicepassword=|metra_pg_svc') {
+            throw "PostgreSQL admin credentials must stay in the admin-only DPAPI vault; no service-account password may be generated or stored."
           }
           if ($installer -notmatch 'runtimeRolePassword=\$RuntimeRolePassword' -or
               $installer -notmatch 'localApiSigningKey=\$LocalApiSigningKey' -or
@@ -259,10 +326,13 @@ jobs:
           if ($initializer -notmatch 'postgres-admin-secrets\.dpapi' -or
               $initializer -notmatch 'metra-api-secrets\.dpapi' -or
               $initializer -notmatch 'adminSecret\.databaseSuperuserPassword' -or
+              -not $initializer.Contains('adminSecret.version -ne 2') -or
+              -not $initializer.Contains("adminSecret.serviceAccount -ne 'NT AUTHORITY\NetworkService'") -or
+              $initializer -match 'serviceAccountPassword' -or
               $initializer -notmatch 'apiSecret\.runtimeRolePassword' -or
               $initializer -notmatch 'RedirectStandardInput = \$true' -or
               $initializer -match 'runtime-role\.sql|Arguments.*runtimePassword') {
-            throw "Runtime-role password must be streamed through stdin, not persisted or passed as an argument."
+            throw "The initializer must accept the passwordless scoped service identity and stream the runtime-role password through stdin."
           }
           if ($initializer -notmatch 'WaitForExit\(120000\)' -or
               $initializer -notmatch '\$process\.Dispose\(\)' -or
@@ -276,6 +346,11 @@ jobs:
           if (($installer + $initializer) -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|Remove-Item.*DataDirectory|New-NetFirewallRule') {
             throw "Existing service/database deletion or network exposure is forbidden in this stage."
           }
+
+      - name: Exercise visible installer runner success and failure paths
+        shell: pwsh
+        run: |
+          & "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1"
 
   publish-api:
     runs-on: windows-latest
@@ -382,6 +457,20 @@ jobs:
           if ($postgres.Status -ne 'Running' -or $apiService.Status -ne 'Running') {
             throw 'The PostgreSQL and METRA API Windows services must both be running after installation.'
           }
+          $postgresServiceDetails = Get-CimInstance Win32_Service -Filter "Name='METRA_PostgreSQL_Trial'"
+          $expectedPgCtl = Join-Path $env:ProgramFiles 'METRA\PostgreSQL\17.12\bin\pg_ctl.exe'
+          $expectedPgData = Join-Path $env:ProgramData 'METRA\PostgreSQL\17.12\data'
+          if ($null -eq $postgresServiceDetails -or
+              $postgresServiceDetails.StartName -notlike 'NT AUTHORITY\NetworkService' -or
+              $postgresServiceDetails.PathName.IndexOf($expectedPgCtl,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+              $postgresServiceDetails.PathName.IndexOf($expectedPgData,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            throw 'The METRA PostgreSQL service is not isolated to its portable binaries, data directory, and NetworkService identity.'
+          }
+          $scPath = Join-Path $env:WINDIR 'System32\sc.exe'
+          $sidTypeOutput = @(& $scPath 'qsidtype' 'METRA_PostgreSQL_Trial' 2>&1)
+          if ($LASTEXITCODE -ne 0 -or (($sidTypeOutput -join ' ') -notmatch '(?i)UNRESTRICTED')) {
+            throw 'The METRA PostgreSQL service SID is not confirmed as UNRESTRICTED by Windows Service Control Manager.'
+          }
           $servicesAfterInstall = @(Get-CimInstance Win32_Service)
           foreach ($previousService in $existingPostgresServices) {
             $currentService = $servicesAfterInstall | Where-Object { $_.Name -eq $previousService.Name } | Select-Object -First 1
@@ -394,7 +483,10 @@ jobs:
 
           $stateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
           $metadata = Get-Content -LiteralPath (Join-Path $stateDirectory 'postgres-installation.json') -Raw | ConvertFrom-Json
-          if ($metadata.databaseCreated -ne $true -or
+          if ($metadata.postgresBuild -ne 'postgresql-17.12-3-windows-x64-binaries.zip' -or
+              $metadata.postgresServiceVerified -ne $true -or
+              $metadata.postgresServiceAccount -ne 'NT AUTHORITY\NetworkService' -or
+              $metadata.databaseCreated -ne $true -or
               $metadata.schemaVerified -ne $true -or
               $metadata.runtimeRoleProvisioned -ne $true -or
               $metadata.apiServiceVerified -ne $true -or
@@ -422,6 +514,16 @@ jobs:
             $env:PGDATABASE = 'metra_local'
             $env:PGCONNECT_TIMEOUT = '5'
             $env:PGSSLMODE = 'disable'
+            $postgresIdentitySql = "SELECT current_setting('data_directory') || '|' || current_setting('port') || '|' || current_setting('listen_addresses');"
+            $postgresIdentity = & $psql -X -A -t -v ON_ERROR_STOP=1 -c $postgresIdentitySql
+            if ($LASTEXITCODE -ne 0) { throw 'Could not verify the active PostgreSQL cluster identity.' }
+            $identityParts = ([string]$postgresIdentity).Trim().Split('|')
+            if ($identityParts.Count -ne 3 -or
+                -not ([IO.Path]::GetFullPath($identityParts[0].Trim()).Equals([IO.Path]::GetFullPath($expectedPgData),[StringComparison]::OrdinalIgnoreCase)) -or
+                $identityParts[1].Trim() -ne '55432' -or
+                $identityParts[2].Trim() -ne '127.0.0.1') {
+              throw 'The PostgreSQL server responding to METRA does not match the isolated data directory, port, and loopback-only binding.'
+            }
             $readinessDiagnosticsSql = @'
           WITH checks(name, ok) AS (
               VALUES
