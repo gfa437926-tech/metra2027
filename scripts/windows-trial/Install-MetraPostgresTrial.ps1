@@ -184,10 +184,19 @@ function Assert-EnterpriseDbPostgresBinaries([string]$BinaryRoot) {
         if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
             throw "A required PostgreSQL server binary is missing: $([IO.Path]::GetFileName($binary))"
         }
-        $signature = Get-AuthenticodeSignature -LiteralPath $binary
+    }
+    $signedFiles = @(
+        Get-ChildItem -LiteralPath (Join-Path $BinaryRoot 'bin'),(Join-Path $BinaryRoot 'lib') -File -Recurse |
+            Where-Object { $_.Extension -in @('.exe','.dll') }
+    )
+    if ($signedFiles.Count -lt 4) {
+        throw 'The PostgreSQL archive did not contain the expected executable and library files.'
+    }
+    foreach ($binary in $signedFiles) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $binary.FullName
         if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or
             $signature.SignerCertificate.Subject -notmatch '(?i)EnterpriseDB Corporation') {
-            throw "EnterpriseDB Authenticode verification failed for $([IO.Path]::GetFileName($binary))."
+            throw "EnterpriseDB Authenticode verification failed for $($binary.FullName)."
         }
     }
 }
@@ -242,6 +251,85 @@ function Invoke-PostgresTool {
             try { $process.Dispose() } catch {}
         }
     }
+}
+
+function Get-MicrosoftVCRuntimeVersion {
+    $runtimeKey = 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+    try {
+        $runtime = Get-ItemProperty -LiteralPath $runtimeKey -ErrorAction Stop
+        if ($runtime.Installed -ne 1 -or [string]::IsNullOrWhiteSpace([string]$runtime.Version)) { return $null }
+        $versionText = ([string]$runtime.Version).Trim().TrimStart('v','V')
+        return [Version]::Parse($versionText)
+    } catch { return $null }
+}
+
+function Ensure-MicrosoftVCRuntime {
+    param([Parameter(Mandatory=$true)][string]$Destination)
+    # EDB confirms its MSVC v143 PostgreSQL builds require the x64
+    # Visual C++ 2015-2022 runtime (14.30+ ABI).
+    $minimumVersion = [Version]'14.30.0.0'
+    $installedVersion = Get-MicrosoftVCRuntimeVersion
+    if ($installedVersion -and $installedVersion -ge $minimumVersion) {
+        Write-Host "Microsoft Visual C++ x64 runtime is already present ($installedVersion); leaving it unchanged." -ForegroundColor Green
+        return
+    }
+
+    Write-Host 'Installing the missing/outdated Microsoft Visual C++ x64 runtime prerequisite before creating the METRA cluster...' -ForegroundColor Cyan
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $client = [System.Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromMinutes(5)
+    $response = $null
+    try {
+        $response = $client.GetAsync('https://aka.ms/vs/17/release/vc_redist.x64.exe').GetAwaiter().GetResult()
+        if (-not $response.IsSuccessStatusCode) { throw 'The official Microsoft Visual C++ x64 runtime download failed.' }
+        [IO.File]::WriteAllBytes($Destination,$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
+    } finally {
+        if ($response) { $response.Dispose() }
+        $client.Dispose()
+        $handler.Dispose()
+    }
+
+    $signature = Get-AuthenticodeSignature -LiteralPath $Destination
+    if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or
+        $signature.SignerCertificate.Subject -notmatch '(?i)Microsoft Corporation') {
+        throw 'Microsoft Visual C++ Redistributable Authenticode verification failed.'
+    }
+
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Destination
+    $start.Arguments = '/install /quiet /norestart'
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw 'Could not start the Microsoft Visual C++ runtime installer.' }
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(600000)) {
+            try { $process.Kill() } catch {}
+            try { $null = $process.WaitForExit(30000) } catch {}
+            throw 'Microsoft Visual C++ runtime installation exceeded the 10-minute limit.'
+        }
+        $process.WaitForExit()
+        $null = $stdoutTask.GetAwaiter().GetResult()
+        $null = $stderrTask.GetAwaiter().GetResult()
+        if ($process.ExitCode -eq 3010) {
+            throw 'Microsoft Visual C++ runtime installation requires a Windows restart. Restart Windows, then run the METRA installer again; no METRA PostgreSQL cluster was initialized.'
+        }
+        if ($process.ExitCode -notin @(0,1638)) {
+            throw "Microsoft Visual C++ runtime installation failed with exit code $($process.ExitCode)."
+        }
+    } finally { try { $process.Dispose() } catch {} }
+
+    $installedVersion = Get-MicrosoftVCRuntimeVersion
+    if (-not $installedVersion -or $installedVersion -lt $minimumVersion) {
+        throw 'Microsoft Visual C++ x64 runtime is still below the required 14.30+ ABI after the installer completed.'
+    }
+    Write-Host "Microsoft Visual C++ x64 runtime prerequisite verified ($installedVersion)." -ForegroundColor Green
 }
 
 function Invoke-MetraServiceControl([string[]]$Arguments) {
@@ -362,46 +450,6 @@ function Save-ProtectedSecrets([string]$SuperPassword,[string]$RuntimeRolePasswo
     Set-PrivateFileAcl -Path $metadataPath
 }
 
-function Write-RedactedInstallerDiagnostics {
-    param(
-        [string[]]$Paths,
-        [string[]]$SecretValues
-    )
-    $candidatePaths = @($Paths | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-    try {
-        $candidatePaths += @(Get-ChildItem -LiteralPath $env:TEMP -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match '(?i)install-postgresql|installbuilder_installer|postgresql-installer' } |
-            Select-Object -ExpandProperty FullName)
-    } catch {}
-    $candidatePaths = @($candidatePaths | Sort-Object -Unique)
-    foreach ($candidate in $candidatePaths) {
-        try {
-            $content = Get-Content -LiteralPath $candidate -Tail 500 -ErrorAction Stop
-            $relevant = @($content | Where-Object {
-                $_ -match '(?i)initdb|cluster|error|failed|failure|icacls|access|permission|denied|comspec|postgres\.exe|service account|locale|script exit code'
-            })
-            if ($relevant.Count -eq 0) { continue }
-            Write-Output ("EDB_INSTALLER_DIAGNOSTIC_FILE=" + [IO.Path]::GetFileName($candidate))
-            foreach ($line in ($relevant | Select-Object -Last 100)) {
-                $safeLine = [string]$line
-                foreach ($secret in $SecretValues) {
-                    if (-not [string]::IsNullOrEmpty($secret)) {
-                        $safeLine = $safeLine.Replace([string]$secret,'<redacted>')
-                    }
-                }
-                $safeLine = [regex]::Replace(
-                    $safeLine,
-                    '(?i)\b(superpassword|servicepassword|password|secret|token)\s*[:=]\s*[^,;\s]+',
-                    '$1=<redacted>'
-                )
-                Write-Output ("EDB_INSTALLER_DIAGNOSTIC " + $safeLine)
-            }
-        } catch {
-            Write-Output ("EDB_INSTALLER_DIAGNOSTIC unable to read " + [IO.Path]::GetFileName($candidate))
-        }
-    }
-}
-
 function Install-IsolatedPostgres {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -439,6 +487,13 @@ function Install-IsolatedPostgres {
         }
         $binaryRoot = Split-Path -Parent $binaryDirectory
         Assert-EnterpriseDbPostgresBinaries -BinaryRoot $binaryRoot
+        Ensure-MicrosoftVCRuntime -Destination (Join-Path $temp 'vc_redist.x64.exe')
+
+        # Exercise all PostgreSQL entry-point binaries before creating a cluster or service.
+        foreach ($toolName in @('postgres.exe','initdb.exe','pg_ctl.exe','psql.exe')) {
+            $toolPath = Join-Path $binaryDirectory $toolName
+            $null = Invoke-PostgresTool -Executable $toolPath -Arguments @('--version') -Description "PostgreSQL $toolName runtime preflight" -TimeoutSeconds 30
+        }
 
         if (-not (Test-Path -LiteralPath $InstallDirectory)) {
             New-Item -ItemType Directory -Path $InstallDirectory -Force | Out-Null
