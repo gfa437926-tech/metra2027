@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$InstallerPath,
     [Parameter(Mandatory=$true)][string]$StatusPath,
-    [Parameter(Mandatory=$true)][string]$LogPath
+    [Parameter(Mandatory=$true)][string]$LogPath,
+    [switch]$NonInteractive
 )
 $ErrorActionPreference = 'Stop'
 $exitCode = 1
@@ -11,6 +12,7 @@ $childOutputPath = "$LogPath.stdout.txt"
 $childErrorPath = "$LogPath.stderr.txt"
 $status = [ordered]@{ status='running'; startedAt=(Get-Date).ToString('o'); finishedAt=$null; exitCode=$null; message='بدأ تثبيت مكونات METRA.' }
 try {
+    Write-Host 'بدء معالج METRA المرتفع؛ تجهيز مجلد التشخيص...' -ForegroundColor Cyan
     $logDirectory = Split-Path -Parent $LogPath
     New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
     [IO.File]::WriteAllText($StatusPath,($status | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
@@ -20,12 +22,13 @@ try {
     Write-Host 'تعمل الآن عملية التثبيت بصلاحيات المسؤول. لا تغلق هذه النافذة.' -ForegroundColor Yellow
     if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) { throw "ملف التثبيت غير موجود: $InstallerPath" }
 
-    # Run the legacy launcher in a child PowerShell process. The bootstrap script
-    # may call exit on failure; the child process keeps this monitor alive so it
-    # can save the final status and diagnostics for the deployment manager.
-    $powershell = Join-Path $PSHOME 'powershell.exe'
-    $quotedInstaller = '"' + $InstallerPath.Replace('"','""') + '"'
-    $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File $quotedInstaller"
+    # Use an encoded invocation instead of putting a quoted path after -File.
+    # This avoids Start-Process/Windows argument re-parsing for paths with spaces or apostrophes.
+    $installerCommand = "& '" + $InstallerPath.Replace("'", "''") + "'"
+    $encodedInstallerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($installerCommand))
+    $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedInstallerCommand"
+    $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw "Windows PowerShell executable not found: $powershell" }
     $process = Start-Process -FilePath $powershell -ArgumentList $childArguments `
         -WorkingDirectory (Split-Path -Parent $InstallerPath) `
         -PassThru -NoNewWindow `
@@ -68,8 +71,8 @@ try {
     if ($exitCode -ne 0) {
         Write-Host 'لم يتم حذف قاعدة بيانات أو مجلد بيانات تلقائياً. راجع سجل التشخيص قبل أي إعادة محاولة.' -ForegroundColor Yellow
         Write-Host "السجل: $LogPath"
-        Read-Host 'اضغط Enter لإغلاق نافذة التشخيص'
-    } else {
+        if (-not $NonInteractive) { Read-Host 'اضغط Enter لإغلاق نافذة التشخيص' }
+    } elseif (-not $NonInteractive) {
         Write-Host 'انتهى معالج التثبيت. يمكنك إغلاق هذه النافذة والعودة إلى مدير METRA.'
         Start-Sleep -Seconds 3
     }
