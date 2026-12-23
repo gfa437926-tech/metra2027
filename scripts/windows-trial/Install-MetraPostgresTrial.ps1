@@ -20,7 +20,7 @@ $StateDirectory = Join-Path $env:ProgramData 'METRA\Trial'
 
 function Assert-FreshTarget {
     # An unrelated PostgreSQL installation is not a conflict: METRA owns a separate
-    # service name, install/data directories, service account, and loopback port.
+    # service name, per-service SID, install/data directories, and loopback port.
     # Refuse only collisions with resources reserved by this isolated METRA instance.
     $targetServices = @(Get-CimInstance Win32_Service | Where-Object {
         $pathName = [string]$_.PathName
@@ -92,27 +92,57 @@ function Get-VerifiedPostgresArchive([string]$Destination) {
     $client.Timeout = [TimeSpan]::FromMinutes(10)
     $checksumResponse = $null
     $archiveResponse = $null
+    $downloadCancellation = $null
+    $inputStream = $null
+    $outputStream = $null
     try {
         $checksumResponse = $client.GetAsync(($ArchiveUrl + '.sha256')).GetAwaiter().GetResult()
         if (-not $checksumResponse.IsSuccessStatusCode) {
             throw 'The official EnterpriseDB PostgreSQL binary archive checksum could not be downloaded.'
         }
         $checksumText = $checksumResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-        if ($checksumText -notmatch '(?i)\b([a-f0-9]{64})\b') {
-            throw 'The official EnterpriseDB binary archive checksum response is invalid.'
+        $checksumMatches = [regex]::Matches($checksumText,'(?i)\b[a-f0-9]{64}\b')
+        if ($checksumMatches.Count -ne 1) {
+            throw 'The official EnterpriseDB PostgreSQL binary archive checksum response must contain exactly one SHA-256 digest.'
         }
-        $expected = $Matches[1].ToUpperInvariant()
-        $archiveResponse = $client.GetAsync($ArchiveUrl).GetAwaiter().GetResult()
+        $expected = $checksumMatches[0].Value.ToUpperInvariant()
+
+        # Stream the large archive to disk rather than buffering hundreds of MB in memory.
+        $downloadCancellation = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(10))
+        $archiveResponse = $client.GetAsync(
+            $ArchiveUrl,
+            [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead,
+            $downloadCancellation.Token
+        ).GetAwaiter().GetResult()
         if (-not $archiveResponse.IsSuccessStatusCode) {
             throw 'The official EnterpriseDB PostgreSQL binary archive download failed.'
         }
-        [IO.File]::WriteAllBytes($Destination,$archiveResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult())
+        if ($archiveResponse.Content.Headers.ContentLength -and
+            $archiveResponse.Content.Headers.ContentLength -gt 2GB) {
+            throw 'The EnterpriseDB PostgreSQL binary archive exceeds the 2 GB download safety limit.'
+        }
+        $inputStream = $archiveResponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+        $outputStream = [IO.File]::Open($Destination,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        $inputStream.CopyToAsync($outputStream,131072,$downloadCancellation.Token).GetAwaiter().GetResult()
+        $outputStream.Flush()
+        $outputStream.Dispose()
+        $outputStream = $null
+        $inputStream.Dispose()
+        $inputStream = $null
+
+        $archiveLength = (Get-Item -LiteralPath $Destination).Length
+        if ($archiveLength -lt 10MB -or $archiveLength -gt 2GB) {
+            throw 'The downloaded EnterpriseDB PostgreSQL binary archive has an invalid size.'
+        }
         $actual = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToUpperInvariant()
         if ($actual -ne $expected) {
             throw 'EnterpriseDB PostgreSQL binary archive SHA-256 verification failed.'
         }
         Write-Host "Verified official PostgreSQL $Version binary archive SHA-256: $actual" -ForegroundColor Green
     } finally {
+        if ($inputStream) { $inputStream.Dispose() }
+        if ($outputStream) { $outputStream.Dispose() }
+        if ($downloadCancellation) { $downloadCancellation.Dispose() }
         if ($archiveResponse) { $archiveResponse.Dispose() }
         if ($checksumResponse) { $checksumResponse.Dispose() }
         $client.Dispose()
