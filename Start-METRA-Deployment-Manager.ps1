@@ -12,6 +12,7 @@ $script:installProcess = $null
 $script:installTimer = $null
 $script:installStatusFile = $null
 $script:installLogFile = $null
+$script:lastInstallProgress = $null
 $desktopApp = Join-Path $root 'app\mobile.exe'
 $deployScript = Join-Path $root 'scripts\windows-trial\Deploy-MetraAndroidUsb.ps1'
 $defaultApk = Join-Path $root 'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk'
@@ -228,7 +229,7 @@ $btnInstall.Add_Click({
     try {
         $logDirectory = Join-Path $env:ProgramData 'METRA\Logs'
         New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
-        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
         $script:installStatusFile = Join-Path $logDirectory "install-$stamp-status.json"
         $script:installLogFile = Join-Path $logDirectory "install-$stamp.log"
         $quotedRunner = '"' + $installRunner.Replace('"', '""') + '"'
@@ -244,6 +245,15 @@ $btnInstall.Add_Click({
         $script:installTimer = New-Object System.Windows.Forms.Timer
         $script:installTimer.Interval = 1500
         $script:installTimer.Add_Tick({
+            if ($script:installStatusFile -and (Test-Path -LiteralPath $script:installStatusFile)) {
+                try {
+                    $progress = Get-Content -LiteralPath $script:installStatusFile -Raw | ConvertFrom-Json
+                    if ($progress.message -and $progress.message -ne $script:lastInstallProgress) {
+                        Add-Log ("حالة التثبيت: " + $progress.message)
+                        $script:lastInstallProgress = $progress.message
+                    }
+                } catch {}
+            }
             if ($script:installProcess -and $script:installProcess.HasExited) {
                 $script:installTimer.Stop()
                 $btnInstall.Enabled = $true
@@ -328,9 +338,10 @@ $form.Add_Shown({
     $btnCheck.PerformClick()
 })
 $form.Add_FormClosing({
+    param($sender, $eventArgs)
     if ($script:installProcess -and -not $script:installProcess.HasExited) {
         $choice = [System.Windows.Forms.MessageBox]::Show('عملية تثبيت METRA ما زالت تعمل. هل تريد إغلاق المدير فقط وترك التثبيت مستمراً؟', 'METRA', 'YesNo', 'Warning')
-        if ($choice -ne [System.Windows.Forms.DialogResult]::Yes) { $_.Cancel = $true }
+        if ($choice -ne [System.Windows.Forms.DialogResult]::Yes) { $eventArgs.Cancel = $true }
     }
 })
 
