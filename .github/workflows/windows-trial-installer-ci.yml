@@ -60,7 +60,8 @@ jobs:
             "Launch-METRA-Installer.ps1",
             "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
             "Start-METRA-Deployment-Manager.ps1",
-            "Run-METRA-InstallVisible.ps1"
+            "Run-METRA-InstallVisible.ps1",
+            "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -137,7 +138,9 @@ jobs:
               $deploymentManager -notmatch '\$btnCheck\.PerformClick\(' -or
               $deploymentManager -notmatch 'btnOpenLogs' -or
               $deploymentManager -notmatch 'installStatusFile' -or
+              $deploymentManager -notmatch 'EncodedCommand' -or
               $visibleInstallerRunner -notmatch 'Start-Process' -or
+              $visibleInstallerRunner -notmatch 'EncodedCommand' -or
               $visibleInstallerRunner -notmatch 'process.ExitCode' -or
               $visibleInstallerRunner -notmatch 'Stop-Transcript' -or
               $visibleInstallerRunner -notmatch '\$status\.status = ''failed''') {
@@ -298,6 +301,11 @@ jobs:
           if (($installer + $initializer) -match '(?im)Stop-Service|Remove-Service|DROP DATABASE|Remove-Item.*DataDirectory|New-NetFirewallRule') {
             throw "Existing service/database deletion or network exposure is forbidden in this stage."
           }
+
+      - name: Exercise visible installer runner success and failure paths
+        shell: pwsh
+        run: |
+          & "scripts/windows-trial/Test-MetraVisibleInstallerRunner.ps1"
 
   publish-api:
     runs-on: windows-latest
