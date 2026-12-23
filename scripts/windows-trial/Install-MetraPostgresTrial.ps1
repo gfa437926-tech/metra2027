@@ -9,7 +9,7 @@ Add-Type -AssemblyName System.Security
 Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
 Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
 $Version = '17.12'
-$ArchiveFile = 'postgresql-17.12-1-windows-x64-binaries.zip'
+$ArchiveFile = 'postgresql-17.12-3-windows-x64-binaries.zip'
 $ArchiveUrl = "https://get.enterprisedb.com/postgresql/$ArchiveFile"
 $ServiceName = 'METRA_PostgreSQL_Trial'
 $ServiceAccount = 'NT AUTHORITY\NetworkService'
@@ -258,7 +258,8 @@ function Get-MicrosoftVCRuntimeVersion {
     try {
         $runtime = Get-ItemProperty -LiteralPath $runtimeKey -ErrorAction Stop
         if ($runtime.Installed -ne 1 -or [string]::IsNullOrWhiteSpace([string]$runtime.Version)) { return $null }
-        $versionText = ([string]$runtime.Version).Trim().TrimStart('v','V')
+        $versionText = ([string]$runtime.Version).Trim()
+        if ($versionText.StartsWith('v',[StringComparison]::OrdinalIgnoreCase)) { $versionText = $versionText.Substring(1) }
         return [Version]::Parse($versionText)
     } catch { return $null }
 }
@@ -434,6 +435,7 @@ function Save-ProtectedSecrets([string]$SuperPassword,[string]$RuntimeRolePasswo
     $metadata = [ordered]@{
         product='METRA PostgreSQL trial'
         postgresVersion=$Version
+        postgresBuild=$ArchiveFile
         windowsService=$ServiceName
         port=$Port
         installDirectory=$InstallDirectory
