@@ -2,6 +2,8 @@
 param()
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$launcher = Join-Path $repoRoot 'Launch-METRA-Installer.ps1'
+$launcherSource = Get-Content -LiteralPath $launcher -Raw
 $runner = Join-Path $repoRoot 'Run-METRA-InstallVisible.ps1'
 if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw 'Visible installer runner is missing.' }
 $runnerBytes = [IO.File]::ReadAllBytes($runner)
@@ -23,7 +25,7 @@ if (-not $installerSource.Contains('Add-Type -AssemblyName System.Net.Http -Erro
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $databaseInitializer = Join-Path $repoRoot 'scripts\windows-trial\Initialize-MetraTrialDatabase.ps1'
 $apiServiceInstaller = Join-Path $repoRoot 'scripts\windows-trial\Register-MetraApiTrialService.ps1'
-$parseFiles = @($postgresInstaller,$databaseInitializer,$apiServiceInstaller)
+$parseFiles = @($launcher,$postgresInstaller,$databaseInitializer,$apiServiceInstaller)
 $parseFileLiterals = @($parseFiles | ForEach-Object { "'" + $_.Replace("'","''") + "'" }) -join ','
 $parseCommand = '$files = @(' + $parseFileLiterals + '); foreach ($file in $files) { $tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors) | Out-Null; if ($errors.Count -gt 0) { throw ("Windows PowerShell 5.1 parse failed for " + $file + ": " + ($errors -join "; ")) } }; Write-Output "METRA_PS51_SCRIPT_PARSE_OK"'
 $parseEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($parseCommand))
@@ -31,6 +33,18 @@ $parseOutput = @(& $powershell -NoLogo -NoProfile -NonInteractive -ExecutionPoli
 $parseExitCode = $LASTEXITCODE
 if ($parseExitCode -ne 0 -or ($parseOutput -join [Environment]::NewLine) -notmatch 'METRA_PS51_SCRIPT_PARSE_OK') {
     throw ("Windows PowerShell 5.1 parser validation failed: " + ($parseOutput -join [Environment]::NewLine))
+}
+if (-not $launcherSource.Contains('Run-METRA-InstallVisible.ps1') -or
+    -not $launcherSource.Contains('EncodedCommand') -or
+    -not $launcherSource.Contains('Verb RunAs') -or
+    -not $launcherSource.Contains('status=''starting''') -or
+    -not $launcherSource.Contains('New-Item -ItemType Directory -Path $logDirectory -Force')) {
+    throw 'The double-click launcher must elevate the visible runner and create diagnostics before loading it.'
+}
+$initialStatusWrite = $launcherSource.IndexOf('[IO.File]::WriteAllText(')
+$runnerCall = $launcherSource.IndexOf("'    & ' + $quotedRunner")
+if ($initialStatusWrite -lt 0 -or $runnerCall -lt 0 -or $initialStatusWrite -gt $runnerCall) {
+    throw 'The launcher must persist its initial status before invoking the visible installer runner.'
 }
 $httpTypeCheck = 'Add-Type -AssemblyName System.Net.Http -ErrorAction Stop; $handlerType = [System.Net.Http.HttpClientHandler]; $clientType = [System.Net.Http.HttpClient]'
 $httpTypeCheckEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($httpTypeCheck))
