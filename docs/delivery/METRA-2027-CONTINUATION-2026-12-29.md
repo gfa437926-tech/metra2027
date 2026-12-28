@@ -83,6 +83,16 @@ At the last poll:
 - ZIP integrity: passed.
 - Contains a framework-dependent .NET 10.0 Linux ARM64 API publish; it is not a PostgreSQL server and not a standalone mobile package. Android/Termux use would require a compatible .NET 10 runtime and a suitable Linux ARM64 userspace such as the documented PRoot Debian environment.
 
+### Packaging dependency correction discovered after the first artifact download
+
+The Windows bootstrap ZIP from run 52388186112 omitted root-level `Run-METRA-InstallVisible.ps1`, although `Launch-METRA-Installer.ps1` requires it. The clean-install E2E invoked the inner installer script directly, bypassing the launcher and therefore did not detect the missing package dependency.
+
+A correction was pushed to the PR #102 branch:
+- `bdf518ae409ddd16cd4919e1052eb29e7c7e902a`: require and upload `Run-METRA-InstallVisible.ps1` in the Windows bootstrap ZIP.
+- `675d16280c8db418dd9b1cef2d8a956bd0472fc1`: update the package README inventory.
+
+Exact-head Windows validation run `52389511021`, Backend build `52389511101`, and Client CI `52389510930` were queued/in progress at checkpoint update time. The corrected ZIP is not verified until run 52389511021 succeeds and its output archive is checked for the runner file.
+
 ## 5. Canonical Flutter branch mismatch — newly recorded release blocker
 
 The canonical branch specified for the final Flutter app is:
