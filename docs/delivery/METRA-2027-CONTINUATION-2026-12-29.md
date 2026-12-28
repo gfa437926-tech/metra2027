@@ -124,6 +124,18 @@ A successful Windows bootstrap currently does not create the first METRA adminis
 
 Operational permissions remain fail-closed. Do not seed or invent role grants, authority scope or station assignments while integrating. The earlier identity integration issue #84 and documentation-only PR #85 remain separate evidence; PR #85 is open/Draft/unmerged.
 
+### Authentication contract cross-check
+
+The local PostgreSQL API in the stacked feature branch maps only `POST /api/v1/auth/local/token`. It accepts a configured bootstrap password and issues a short-lived access token; the implementation states that it does not create accounts or grant METRA permissions. The local setup endpoint reports `CanCreateAdministrator: false`.
+
+The canonical client `flutter-app/lib/core/auth/metra_local_auth_service.dart` instead requires email/password `POST /api/v1/auth/login`, refresh-token `POST /api/v1/auth/refresh`, authenticated `POST /api/v1/auth/logout`, and the login response fields `access_token`, `refresh_token`, and `user_id`.
+
+This is a material client/API contract mismatch in addition to the repository-tree and branch-history divergence. Do not treat the bootstrap-token endpoint as a substitute for multi-user authentication. Account provisioning, first-admin ownership, password lifecycle, refresh rotation/replay protection, logout/revocation, JWT validation and account-state enforcement still require coordinated implementation and tests. The canonical Flutter authentication service and the local token-only endpoint are not interchangeable.
+
+### Branch comparison
+
+GitHub compare of the canonical integration branch against PR #102 head `7983fa68a4ec4664df861bfdc5d77f3e57042583` returned `diverged`, with 1,630 commits ahead on the PR #102 side, 910 commits ahead on the canonical side, and 300 changed files returned (compare response cap). A base retarget/rebase would therefore be a high-risk stacked integration, not a narrow installer fix.
+
 ## 7. Required next work in safe order
 
 1. Reconcile PR #99 → #101 → #102 dependencies and the canonical `flutter-app/` source. Preserve existing source branches; no destructive rebase or merge without approval.
