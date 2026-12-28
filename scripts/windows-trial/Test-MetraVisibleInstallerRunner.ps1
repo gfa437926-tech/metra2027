@@ -37,12 +37,12 @@ if ($parseExitCode -ne 0 -or ($parseOutput -join [Environment]::NewLine) -notmat
 if (-not $launcherSource.Contains('Run-METRA-InstallVisible.ps1') -or
     -not $launcherSource.Contains('EncodedCommand') -or
     -not $launcherSource.Contains('Verb RunAs') -or
-    -not $launcherSource.Contains('status=''starting''') -or
+    -not $launcherSource.Contains("status=''starting''") -or
     -not $launcherSource.Contains('New-Item -ItemType Directory -Path $logDirectory -Force')) {
     throw 'The double-click launcher must elevate the visible runner and create diagnostics before loading it.'
 }
 $initialStatusWrite = $launcherSource.IndexOf('[IO.File]::WriteAllText(')
-$runnerCall = $launcherSource.IndexOf("'    & ' + $quotedRunner")
+$runnerCall = $launcherSource.IndexOf("'    & ' + `$quotedRunner")
 if ($initialStatusWrite -lt 0 -or $runnerCall -lt 0 -or $initialStatusWrite -gt $runnerCall) {
     throw 'The launcher must persist its initial status before invoking the visible installer runner.'
 }
