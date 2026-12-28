@@ -7,6 +7,12 @@ Add-Type -AssemblyName System.Drawing
 
 $root = $PSScriptRoot
 $installer = Join-Path $root 'Launch-METRA-Installer.ps1'
+$installRunner = Join-Path $root 'Run-METRA-InstallVisible.ps1'
+$script:installProcess = $null
+$script:installTimer = $null
+$script:installStatusFile = $null
+$script:installLogFile = $null
+$script:lastInstallProgress = $null
 $desktopApp = Join-Path $root 'app\mobile.exe'
 $deployScript = Join-Path $root 'scripts\windows-trial\Deploy-MetraAndroidUsb.ps1'
 $defaultApk = Join-Path $root 'scripts\windows-trial\payload\android\METRA-Android-5plus-USB-Debug.apk'
@@ -26,8 +32,8 @@ function Find-Adb {
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'METRA 2027 — مدير التثبيت والربط'
 $form.StartPosition = 'CenterScreen'
-$form.Size = New-Object System.Drawing.Size(820, 650)
-$form.MinimumSize = New-Object System.Drawing.Size(760, 600)
+$form.Size = New-Object System.Drawing.Size(930, 700)
+$form.MinimumSize = New-Object System.Drawing.Size(900, 670)
 $form.RightToLeft = 'Yes'
 $form.RightToLeftLayout = $true
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
@@ -37,49 +43,49 @@ $title = New-Object System.Windows.Forms.Label
 $title.Text = 'مدير تثبيت وربط METRA 2027'
 $title.Font = New-Object System.Drawing.Font('Segoe UI', 17, [System.Drawing.FontStyle]::Bold)
 $title.Location = New-Object System.Drawing.Point(24, 18)
-$title.Size = New-Object System.Drawing.Size(750, 38)
+$title.Size = New-Object System.Drawing.Size(880, 42)
 $form.Controls.Add($title)
 
 $intro = New-Object System.Windows.Forms.Label
-$intro.Text = 'تثبيت PostgreSQL و.NET API على الكمبيوتر، ثم توصيل هاتف Android وتثبيت تطبيق Flutter عبر USB.'
+$intro.Text = 'معالج من ثلاث مراحل: تجهيز الكمبيوتر وقاعدة البيانات، التأكد من جاهزية الخادم، ثم ربط هاتف Android عبر USB. ستظهر نافذة التثبيت بوضوح مع سجل تفصيلي.'
 $intro.Location = New-Object System.Drawing.Point(26, 60)
-$intro.Size = New-Object System.Drawing.Size(750, 42)
+$intro.Size = New-Object System.Drawing.Size(880, 48)
 $form.Controls.Add($intro)
 
 $pcGroup = New-Object System.Windows.Forms.GroupBox
 $pcGroup.Text = 'أولاً — الكمبيوتر وقاعدة البيانات'
-$pcGroup.Location = New-Object System.Drawing.Point(24, 112)
-$pcGroup.Size = New-Object System.Drawing.Size(752, 142)
+$pcGroup.Location = New-Object System.Drawing.Point(24, 120)
+$pcGroup.Size = New-Object System.Drawing.Size(880, 145)
 $form.Controls.Add($pcGroup)
 
 $btnInstall = New-Object System.Windows.Forms.Button
 $btnInstall.Text = 'تثبيت PostgreSQL وخدمة .NET'
-$btnInstall.Location = New-Object System.Drawing.Point(500, 34)
-$btnInstall.Size = New-Object System.Drawing.Size(225, 42)
+$btnInstall.Location = New-Object System.Drawing.Point(620, 34)
+$btnInstall.Size = New-Object System.Drawing.Size(240, 42)
 $pcGroup.Controls.Add($btnInstall)
 
 $btnOpenDesktop = New-Object System.Windows.Forms.Button
 $btnOpenDesktop.Text = 'فتح تطبيق الكمبيوتر'
-$btnOpenDesktop.Location = New-Object System.Drawing.Point(260, 34)
-$btnOpenDesktop.Size = New-Object System.Drawing.Size(225, 42)
+$btnOpenDesktop.Location = New-Object System.Drawing.Point(365, 34)
+$btnOpenDesktop.Size = New-Object System.Drawing.Size(235, 42)
 $pcGroup.Controls.Add($btnOpenDesktop)
 
 $btnCheck = New-Object System.Windows.Forms.Button
 $btnCheck.Text = 'فحص خدمات الكمبيوتر'
 $btnCheck.Location = New-Object System.Drawing.Point(20, 34)
-$btnCheck.Size = New-Object System.Drawing.Size(225, 42)
+$btnCheck.Size = New-Object System.Drawing.Size(325, 42)
 $pcGroup.Controls.Add($btnCheck)
 
 $pcStatus = New-Object System.Windows.Forms.Label
 $pcStatus.Text = 'حالة PostgreSQL و.NET API: لم يتم الفحص بعد.'
 $pcStatus.Location = New-Object System.Drawing.Point(22, 91)
-$pcStatus.Size = New-Object System.Drawing.Size(700, 30)
+$pcStatus.Size = New-Object System.Drawing.Size(830, 42)
 $pcGroup.Controls.Add($pcStatus)
 
 $phoneGroup = New-Object System.Windows.Forms.GroupBox
 $phoneGroup.Text = 'ثانياً — الهاتف المتصل عبر USB'
-$phoneGroup.Location = New-Object System.Drawing.Point(24, 266)
-$phoneGroup.Size = New-Object System.Drawing.Size(752, 185)
+$phoneGroup.Location = New-Object System.Drawing.Point(24, 278)
+$phoneGroup.Size = New-Object System.Drawing.Size(880, 180)
 $form.Controls.Add($phoneGroup)
 
 $apkLabel = New-Object System.Windows.Forms.Label
@@ -90,33 +96,33 @@ $phoneGroup.Controls.Add($apkLabel)
 
 $apkBox = New-Object System.Windows.Forms.TextBox
 $apkBox.Location = New-Object System.Drawing.Point(22, 60)
-$apkBox.Size = New-Object System.Drawing.Size(555, 30)
+$apkBox.Size = New-Object System.Drawing.Size(675, 30)
 $apkBox.RightToLeft = 'No'
 $apkBox.Text = $defaultApk
 $phoneGroup.Controls.Add($apkBox)
 
 $btnBrowse = New-Object System.Windows.Forms.Button
 $btnBrowse.Text = 'اختيار APK'
-$btnBrowse.Location = New-Object System.Drawing.Point(590, 57)
+$btnBrowse.Location = New-Object System.Drawing.Point(705, 57)
 $btnBrowse.Size = New-Object System.Drawing.Size(135, 34)
 $phoneGroup.Controls.Add($btnBrowse)
 
 $btnDetect = New-Object System.Windows.Forms.Button
 $btnDetect.Text = 'اكتشاف الهاتف'
-$btnDetect.Location = New-Object System.Drawing.Point(500, 108)
-$btnDetect.Size = New-Object System.Drawing.Size(225, 42)
+$btnDetect.Location = New-Object System.Drawing.Point(620, 108)
+$btnDetect.Size = New-Object System.Drawing.Size(240, 42)
 $phoneGroup.Controls.Add($btnDetect)
 
 $btnDeploy = New-Object System.Windows.Forms.Button
 $btnDeploy.Text = 'تثبيت التطبيق وربطه بالكمبيوتر'
 $btnDeploy.Location = New-Object System.Drawing.Point(22, 108)
-$btnDeploy.Size = New-Object System.Drawing.Size(455, 42)
+$btnDeploy.Size = New-Object System.Drawing.Size(575, 42)
 $phoneGroup.Controls.Add($btnDeploy)
 
 $logGroup = New-Object System.Windows.Forms.GroupBox
 $logGroup.Text = 'الحالة والتعليمات'
-$logGroup.Location = New-Object System.Drawing.Point(24, 463)
-$logGroup.Size = New-Object System.Drawing.Size(752, 135)
+$logGroup.Location = New-Object System.Drawing.Point(24, 470)
+$logGroup.Size = New-Object System.Drawing.Size(880, 190)
 $form.Controls.Add($logGroup)
 
 $log = New-Object System.Windows.Forms.TextBox
@@ -125,14 +131,29 @@ $log.ReadOnly = $true
 $log.ScrollBars = 'Vertical'
 $log.RightToLeft = 'Yes'
 $log.Location = New-Object System.Drawing.Point(18, 25)
-$log.Size = New-Object System.Drawing.Size(710, 92)
-$log.Text = ('1. ثبّت PostgreSQL و.NET API على الكمبيوتر أولاً.' + [Environment]::NewLine + '2. فعّل تصحيح USB على الهاتف ووافق على بصمة RSA.' + [Environment]::NewLine + '3. اضغط اكتشاف الهاتف ثم تثبيت التطبيق.')
+$log.Size = New-Object System.Drawing.Size(640, 144)
+$log.Text = ('المرحلة 1 — تثبيت PostgreSQL و.NET API: اضغط زر التثبيت وانتظر ظهور نافذة PowerShell السوداء بعنوان METRA Installer، ثم وافق على رسالة Windows إن ظهرت.' + [Environment]::NewLine + 'المرحلة 2 — فحص الجاهزية: اضغط فحص خدمات الكمبيوتر. لا تنتقل للهاتف قبل ظهور PostgreSQL: Running و.NET API: Running وAPI: يعمل.' + [Environment]::NewLine + 'المرحلة 3 — الهاتف: فعّل تصحيح USB، وافق على بصمة RSA، ثم اكتشف الهاتف وثبّت التطبيق.' + [Environment]::NewLine + 'لن تُحذف قاعدة بيانات أو تثبيت سابق تلقائياً. سجل التثبيت محفوظ في ProgramData\METRA\Logs.')
 $logGroup.Controls.Add($log)
+
+$btnOpenLogs = New-Object System.Windows.Forms.Button
+$btnOpenLogs.Text = 'فتح مجلد السجلات'
+$btnOpenLogs.Location = New-Object System.Drawing.Point(680, 28)
+$btnOpenLogs.Size = New-Object System.Drawing.Size(165, 40)
+$logGroup.Controls.Add($btnOpenLogs)
 
 function Add-Log {
     param([string]$Message)
     $log.AppendText([Environment]::NewLine + $Message)
 }
+
+$btnOpenLogs.Add_Click({
+    $logDirectory = Join-Path $env:ProgramData 'METRA\Logs'
+    if (-not (Test-Path -LiteralPath $logDirectory -PathType Container)) {
+        [System.Windows.Forms.MessageBox]::Show('لا يوجد سجل تثبيت بعد. اضغط تثبيت الكمبيوتر أولاً.', 'METRA', 'OK', 'Information') | Out-Null
+        return
+    }
+    Start-Process -FilePath explorer.exe -ArgumentList ('"' + $logDirectory + '"') | Out-Null
+})
 
 $btnBrowse.Add_Click({
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
@@ -189,29 +210,115 @@ $btnCheck.Add_Click({
 })
 
 $btnInstall.Add_Click({
+    if ($script:installProcess -and -not $script:installProcess.HasExited) {
+        Add-Log 'عملية التثبيت تعمل بالفعل. لا حاجة إلى الضغط مرة أخرى.'
+        return
+    }
+    if (-not (Test-Path -LiteralPath $installer -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $installRunner -PathType Leaf)) {
+        [System.Windows.Forms.MessageBox]::Show('ملفات التثبيت غير مكتملة. أعد فك ضغط الحزمة كاملة دون نقل مجلد scripts.', 'METRA', 'OK', 'Error') | Out-Null
+        return
+    }
     $existingPostgres = Get-Service -Name 'METRA_PostgreSQL_Trial' -ErrorAction SilentlyContinue
     $existingApi = Get-Service -Name 'METRA_API_TRIAL' -ErrorAction SilentlyContinue
     if ($existingPostgres -or $existingApi) {
-        [System.Windows.Forms.MessageBox]::Show(
-            'تم العثور على خدمات تثبيت سابقة أو جزئية. لن يعاد تهيئة قاعدة البيانات تلقائياً. راجع حالة الخدمات وسجل التثبيت قبل أي إجراء إصلاح.',
-            'METRA — حماية قاعدة البيانات',
-            'OK',
-            'Warning'
-        ) | Out-Null
-        Add-Log 'تم منع إعادة تشغيل Bootstrap فوق تثبيت PostgreSQL/API موجود.'
-        return
-    }
-    if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
-        [System.Windows.Forms.MessageBox]::Show('ملفات تثبيت METRA غير مكتملة.', 'METRA', 'OK', 'Error') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show('عُثر على تثبيت METRA سابق أو جزئي. أوقفنا التثبيت الآلي حمايةً للبيانات. استخدم فحص الخدمات وافتح سجل التشخيص قبل الإصلاح.', 'METRA — حماية قاعدة البيانات', 'OK', 'Warning') | Out-Null
+        Add-Log 'تم منع إعادة التثبيت فوق خدمات سابقة. لم يتم حذف أو تعديل قاعدة البيانات.'
         return
     }
     try {
-        $quoted = '"' + $installer.Replace('"', '""') + '"'
-        $args = "-NoProfile -ExecutionPolicy Bypass -File $quoted"
-        Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -ArgumentList $args -WorkingDirectory $root | Out-Null
-        Add-Log 'بدأ معالج تثبيت PostgreSQL و.NET بصلاحيات مسؤول Windows. تابع نافذة التثبيت.'
+        $logDirectory = Join-Path $env:ProgramData 'METRA\Logs'
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+        $script:installStatusFile = Join-Path $logDirectory "install-$stamp-status.json"
+        $script:installLogFile = Join-Path $logDirectory "install-$stamp.log"
+        # Prepare diagnostics before loading the runner so a runner parse/load
+        # error can never prevent the elevated process from creating its log folder.
+        # All executable paths are single-quoted with embedded apostrophes doubled.
+        $quotedLogDirectory = "'" + $logDirectory.Replace("'", "''") + "'"
+        $quotedRunner = "'" + $installRunner.Replace("'", "''") + "'"
+        $quotedInstaller = "'" + $installer.Replace("'", "''") + "'"
+        $quotedStatus = "'" + $script:installStatusFile.Replace("'", "''") + "'"
+        $quotedLog = "'" + $script:installLogFile.Replace("'", "''") + "'"
+        $runnerCommand = @(
+            '$ErrorActionPreference = ''Stop'''
+            '$logDirectory = ' + $quotedLogDirectory
+            'New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null'
+            '$status = [ordered]@{ status=''starting''; startedAt=(Get-Date).ToString(''o''); finishedAt=$null; exitCode=$null; message=''Preparing diagnostic logging.'' }'
+            '[IO.File]::WriteAllText(' + $quotedStatus + ', ($status | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))'
+            'try {'
+            '    & ' + $quotedRunner + ' -InstallerPath ' + $quotedInstaller + ' -StatusPath ' + $quotedStatus + ' -LogPath ' + $quotedLog
+            '} catch {'
+            '    $details = $_.Exception.ToString()'
+            '    [IO.File]::AppendAllText(' + $quotedLog + ', $details + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))'
+            '    $status.status = ''failed'''
+            '    $status.finishedAt = (Get-Date).ToString(''o'')'
+            '    $status.exitCode = 1'
+            '    $status.message = $_.Exception.Message'
+            '    [IO.File]::WriteAllText(' + $quotedStatus + ', ($status | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))'
+            '    Write-Host $details -ForegroundColor Red'
+            '    exit 1'
+            '}'
+        ) -join [Environment]::NewLine
+        $encodedRunnerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runnerCommand))
+        $args = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedRunnerCommand"
+        $powershellPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        if (-not (Test-Path -LiteralPath $powershellPath -PathType Leaf)) { throw "Windows PowerShell executable not found: $powershellPath" }
+        $script:installProcess = Start-Process -FilePath $powershellPath -Verb RunAs -ArgumentList $args -WorkingDirectory $root -WindowStyle Normal -PassThru
+        $btnInstall.Enabled = $false
+        $btnInstall.Text = 'التثبيت قيد التنفيذ...'
+        Add-Log 'تم تشغيل نافذة التثبيت بصلاحيات المسؤول. ابحث عن نافذة PowerShell بعنوان METRA Installer ووافق على طلب Windows إن ظهر.'
+        Add-Log "سجل التثبيت: $script:installLogFile"
+        $script:installTimer = New-Object System.Windows.Forms.Timer
+        $script:installTimer.Interval = 1500
+        $script:installTimer.Add_Tick({
+            if ($script:installStatusFile -and (Test-Path -LiteralPath $script:installStatusFile)) {
+                try {
+                    $progress = Get-Content -LiteralPath $script:installStatusFile -Raw | ConvertFrom-Json
+                    if ($progress.message -and $progress.message -ne $script:lastInstallProgress) {
+                        Add-Log ("حالة التثبيت: " + $progress.message)
+                        $script:lastInstallProgress = $progress.message
+                    }
+                } catch {}
+            }
+            if ($script:installProcess -and $script:installProcess.HasExited) {
+                $script:installTimer.Stop()
+                $btnInstall.Enabled = $true
+                $btnInstall.Text = 'إعادة محاولة التثبيت'
+                if (Test-Path -LiteralPath $script:installStatusFile) {
+                    try {
+                        $result = Get-Content -LiteralPath $script:installStatusFile -Raw | ConvertFrom-Json
+                        if ($result.status -eq 'success') {
+                            Add-Log 'اكتمل معالج تثبيت PostgreSQL و.NET. اضغط «فحص خدمات الكمبيوتر» للتحقق من الخدمات والاتصال.'
+                        } else {
+                            Add-Log "فشل التثبيت: $($result.message)"
+                            Add-Log "افتح سجل التشخيص: $script:installLogFile"
+                        }
+                    } catch { Add-Log "انتهت عملية التثبيت برمز $($script:installProcess.ExitCode). سجل التشخيص: $script:installLogFile" }
+                } else {
+                    Add-Log "انتهت عملية التثبيت برمز $($script:installProcess.ExitCode) قبل إنشاء ملف الحالة."
+                    foreach ($diagnosticPath in @("$script:installLogFile.stdout.txt", "$script:installLogFile.stderr.txt", $script:installLogFile)) {
+                        if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
+                            Add-Log ("ملف تشخيص متاح: " + $diagnosticPath)
+                            try {
+                                $diagnosticText = Get-Content -LiteralPath $diagnosticPath -Tail 30 -ErrorAction Stop
+                                foreach ($line in $diagnosticText) { Add-Log ([string]$line) }
+                            } catch { Add-Log ("تعذر قراءة التشخيص: " + $_.Exception.Message) }
+                        } else {
+                            Add-Log ("لم يُنشأ الملف: " + $diagnosticPath)
+                        }
+                    }
+                    Add-Log "افتح مجلد السجلات لمعرفة أول خطأ قبل إعادة المحاولة."
+                }
+                $script:installProcess.Dispose()
+                $script:installProcess = $null
+            }
+        })
+        $script:installTimer.Start()
     } catch {
-        Add-Log "تعذر بدء المثبت: $($_.Exception.Message)"
+        $btnInstall.Enabled = $true
+        $btnInstall.Text = 'تثبيت PostgreSQL و.NET API'
+        Add-Log "تعذر تشغيل نافذة التثبيت: $($_.Exception.Message)"
+        [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'METRA — تعذر بدء التثبيت', 'OK', 'Error') | Out-Null
     }
 })
 
@@ -265,7 +372,15 @@ $btnDeploy.Add_Click({
 })
 
 $form.Add_Shown({
-    & $btnCheck.PerformClick()
+    Add-Log 'المدير جاهز. ابدأ بالمرحلة الأولى: تثبيت PostgreSQL و.NET API.'
+    $btnCheck.PerformClick()
+})
+$form.Add_FormClosing({
+    param($sender, $eventArgs)
+    if ($script:installProcess -and -not $script:installProcess.HasExited) {
+        $choice = [System.Windows.Forms.MessageBox]::Show('عملية تثبيت METRA ما زالت تعمل. هل تريد إغلاق المدير فقط وترك التثبيت مستمراً؟', 'METRA', 'YesNo', 'Warning')
+        if ($choice -ne [System.Windows.Forms.DialogResult]::Yes) { $eventArgs.Cancel = $true }
+    }
 })
 
 [void]$form.ShowDialog()
