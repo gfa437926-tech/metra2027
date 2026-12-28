@@ -124,6 +124,16 @@ A successful Windows bootstrap currently does not create the first METRA adminis
 
 Operational permissions remain fail-closed. Do not seed or invent role grants, authority scope or station assignments while integrating. The earlier identity integration issue #84 and documentation-only PR #85 remain separate evidence; PR #85 is open/Draft/unmerged.
 
+### Corrected Windows bootstrap artifact verified
+
+The Windows package workflow was corrected to include root-level `Run-METRA-InstallVisible.ps1`, which is required by `Launch-METRA-Installer.ps1`. The updated package was built from exact PR #102 head `675d16280c8db418dd9b1cef2d8a956bd0472fc1`:
+- Artifact ZIP: `METRA-PR102-Windows-Trial-Corrected-run-52389511021.zip`.
+- SHA-256: `cdcd209f6ec07534abbd8c141b04b7b872c391c507bbf0da6b4ad22b05a1ddde`.
+- Archive integrity: passed; 23 entries; the extracted content includes the required visible runner.
+- Windows workflow run `52389511021`: all jobs passed, including validation, API tests/publish, package layout, and clean Windows installation E2E.
+
+A subsequent additional regression test was added to the Windows workflow at head `382b67b3f18a4d7595793356e926a5154e79aec1`: download/extract the actual bootstrap artifact and invoke the packaged visible runner against a harmless fake installer. Run `52390186276` was in progress at the time of this log update. The older corrected artifact above is the one with completed clean-install E2E evidence; the new package-extraction smoke test remains pending.
+
 ### Authentication contract cross-check
 
 The local PostgreSQL API in the stacked feature branch maps only `POST /api/v1/auth/local/token`. It accepts a configured bootstrap password and issues a short-lived access token; the implementation states that it does not create accounts or grant METRA permissions. The local setup endpoint reports `CanCreateAdministrator: false`.
