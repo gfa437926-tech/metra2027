@@ -178,7 +178,7 @@ jobs:
               $launcher -notmatch 'Install-MetraPostgresTrial.ps1' -or
               $launcher -notmatch 'Run-METRA-InstallVisible\.ps1' -or
               $launcher -notmatch 'EncodedCommand' -or
-              $launcher -notmatch 'status=''starting''' -or
+              $launcher -notmatch "status=''starting''" -or
               $launcher -notmatch 'WriteAllText' -or
               $launcher -match 'Start-METRA-Deployment-Manager\.ps1|app\\mobile\.exe' -or
               $clickLauncher -notmatch 'Launch-METRA-Installer.ps1' -or
