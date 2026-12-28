@@ -445,6 +445,81 @@ jobs:
         with:
           name: metra-windows-api-payload
           path: scripts/windows-trial/payload/api
+      - name: Download the complete Windows trial bootstrap package
+        uses: actions/download-artifact@v4
+        with:
+          name: metra-windows-trial-package
+          path: ${{ runner.temp }}/METRA-Windows-Trial-Package
+      - name: Smoke test the visible runner from the extracted package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial-Package'
+          $required = @(
+            'Install-METRA-2027.cmd',
+            'Launch-METRA-Installer.ps1',
+            'Run-METRA-InstallVisible.ps1',
+            'scripts\windows-trial\Install-MetraPostgresTrial.ps1'
+          )
+          foreach ($relative in $required) {
+            $candidate = Join-Path $package $relative
+            if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+              throw "Extracted bootstrap package is missing required file: $relative"
+            }
+          }
+          $launcher = Get-Content -LiteralPath (Join-Path $package 'Launch-METRA-Installer.ps1') -Raw
+          if ($launcher -notmatch 'Run-METRA-InstallVisible\.ps1') {
+            throw 'The packaged launcher no longer references the visible runner.'
+          }
+
+          $testRoot = Join-Path $env:RUNNER_TEMP 'METRA-Packaged-Runner-Smoke'
+          New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+          $fakeInstaller = Join-Path $testRoot 'fake-installer.ps1'
+          $statusPath = Join-Path $testRoot 'status.json'
+          $logPath = Join-Path $testRoot 'runner.log'
+          [IO.File]::WriteAllText(
+            $fakeInstaller,
+            "Write-Output 'METRA_PACKAGED_RUNNER_SMOKE_OK'`nexit 0`n",
+            [Text.UTF8Encoding]::new($false)
+          )
+
+          $quote = { param([string]$Value) "'" + $Value.Replace("'","''") + "'" }
+          $command = '& ' + (& $quote (Join-Path $package 'Run-METRA-InstallVisible.ps1')) +
+            ' -InstallerPath ' + (& $quote $fakeInstaller) +
+            ' -StatusPath ' + (& $quote $statusPath) +
+            ' -LogPath ' + (& $quote $logPath) +
+            ' -NonInteractive'
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+          $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $start = [Diagnostics.ProcessStartInfo]::new()
+          $start.FileName = $powershell
+          $start.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + $encoded
+          $start.WorkingDirectory = $package
+          $start.UseShellExecute = $false
+          $start.CreateNoWindow = $true
+          $process = [Diagnostics.Process]::Start($start)
+          if ($null -eq $process) { throw 'Could not start the visible runner from the extracted ZIP.' }
+          try {
+            if (-not $process.WaitForExit(60000)) {
+              try { $process.Kill() } catch {}
+              throw 'Packaged visible-runner smoke test exceeded 60 seconds.'
+            }
+            if ($process.ExitCode -ne 0) {
+              throw "Packaged visible runner exited with code $($process.ExitCode)."
+            }
+          } finally {
+            $process.Dispose()
+          }
+
+          $status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
+          if ($status.status -ne 'success' -or $status.exitCode -ne 0) {
+            throw "Packaged visible runner returned an unexpected status: $($status | ConvertTo-Json -Compress)"
+          }
+          $captured = Get-Content -LiteralPath "$logPath.stdout.txt" -Raw
+          if ($captured -notmatch 'METRA_PACKAGED_RUNNER_SMOKE_OK') {
+            throw 'The packaged visible runner did not preserve the fake installer output.'
+          }
+          Write-Output 'METRA_EXTRACTED_BOOTSTRAP_PACKAGE_RUNNER_SMOKE_PASSED'
       - name: Install isolated PostgreSQL, initialize METRA, and register API service
         shell: pwsh
         run: |
