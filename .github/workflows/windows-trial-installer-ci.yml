@@ -58,6 +58,7 @@ jobs:
             "scripts/windows-trial/Register-MetraApiTrialService.ps1",
             "scripts/local-postgres/create-database.ps1",
             "Launch-METRA-Installer.ps1",
+            "Run-METRA-InstallVisible.ps1",
             "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
             "Start-METRA-Deployment-Manager.ps1",
             "Run-METRA-InstallVisible.ps1",
@@ -425,6 +426,7 @@ jobs:
           path: |
             Install-METRA-2027.cmd
             Launch-METRA-Installer.ps1
+            Run-METRA-InstallVisible.ps1
             scripts/windows-trial/
             database/local/
             database/seeds/001_role_catalogue.sql
