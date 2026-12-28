@@ -136,6 +136,17 @@ This is a material client/API contract mismatch in addition to the repository-tr
 
 GitHub compare of the canonical integration branch against PR #102 head `7983fa68a4ec4664df861bfdc5d77f3e57042583` returned `diverged`, with 1,630 commits ahead on the PR #102 side, 910 commits ahead on the canonical side, and 300 changed files returned (compare response cap). A base retarget/rebase would therefore be a high-risk stacked integration, not a narrow installer fix.
 
+### First-administrator, credentials and role seed audit
+
+The local setup-status source hardcodes these provisioning blockers:
+- `first_admin_provisioning_endpoint_not_implemented`;
+- `multi_user_password_credential_store_missing`;
+- `initial_system_admin_assignment_not_approved`.
+
+It reports `CanCreateAdministrator = false` and `FirstAdministratorProvisioningAvailable = false`. The current local baseline creates account state/profile, role catalogue, authority memberships, station assignments and permission grants, but not a multi-user password credential store. The bootstrap-token implementation remains a single configured secret, not a password account lifecycle.
+
+The current local role seed includes eight codes: `observer`, `station_head`, `station_auditor`, `chief_auditor`, `network_director`, `statistics_director`, `aftn_operator`, and `system_admin`. The local role-permission seed deliberately contains no observation permission mappings and does not issue per-user grants. Do not bypass these explicit gates with a hard-coded initial admin or broad global privileges; role mapping, individual grants and scope must be reviewed together.
+
 ## 7. Required next work in safe order
 
 1. Reconcile PR #99 → #101 → #102 dependencies and the canonical `flutter-app/` source. Preserve existing source branches; no destructive rebase or merge without approval.
