@@ -6,7 +6,7 @@ This artifact is the Windows **database/API bootstrap stage** for METRA. It inst
 
 The GitHub Actions artifact `metra-windows-trial-package` preserves the repository-relative layout required by the scripts. It includes:
 
-- `Install-METRA-2027.cmd` and `Launch-METRA-Installer.ps1` (double-click/UAC launcher).
+- `Install-METRA-2027.cmd`, `Launch-METRA-Installer.ps1`, and the required `Run-METRA-InstallVisible.ps1` elevated diagnostics runner (double-click/UAC launcher).
 - PostgreSQL bootstrap, database initializer, API service registration, visible-installer test, and USB deployment helper scripts.
 - Self-contained `.NET 10` API payload under `scripts/windows-trial/payload/api/`.
 - Reviewed local database SQL under `database/local/`, the role catalogue seed, and the runtime-role grant helper.
