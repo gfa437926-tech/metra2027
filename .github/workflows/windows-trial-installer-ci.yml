@@ -176,11 +176,15 @@ jobs:
               $launcher -notmatch 'Verb RunAs' -or
               $launcher -notmatch 'Wait' -or
               $launcher -notmatch 'Install-MetraPostgresTrial.ps1' -or
+              $launcher -notmatch 'Run-METRA-InstallVisible\.ps1' -or
+              $launcher -notmatch 'EncodedCommand' -or
+              $launcher -notmatch 'status=''starting''' -or
+              $launcher -notmatch 'WriteAllText' -or
               $launcher -match 'Start-METRA-Deployment-Manager\.ps1|app\\mobile\.exe' -or
               $clickLauncher -notmatch 'Launch-METRA-Installer.ps1' -or
               $clickLauncher -notmatch 'Start-METRA-Deployment-Manager\.ps1' -or
               $clickLauncher -notmatch 'start "" powershell.exe') {
-            throw "The launcher must elevate only the PC bootstrap; the double-click command must open exactly one non-elevated deployment manager after the installer returns."
+            throw "The double-click launcher must create elevated diagnostics before invoking the visible runner, then open exactly one non-elevated deployment manager after the installer returns."
           }
           if ($installer -notmatch '\[switch\]\$NonInteractive' -or
               $installer -notmatch 'if \(\$NonInteractive\)' -or
