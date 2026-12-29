@@ -20,6 +20,8 @@ $defaultApk = Join-Path $root 'scripts\windows-trial\payload\android\METRA-Andro
 function Find-Adb {
     $command = Get-Command adb.exe -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
+    $metraAdb = Join-Path $env:LOCALAPPDATA 'METRA\Android\platform-tools-r37.0.3\platform-tools\adb.exe'
+    if (Test-Path -LiteralPath $metraAdb -PathType Leaf) { return $metraAdb }
     $roots = @($env:ANDROID_SDK_ROOT, $env:ANDROID_HOME, (Join-Path $env:LOCALAPPDATA 'Android\Sdk')) |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
     foreach ($sdk in $roots) {
