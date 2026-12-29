@@ -476,10 +476,10 @@ internal sealed class SetupForm : Form
             return;
         }
 
-        var lines = devices.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+        var lines = devices.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         var physical = lines.Where(line =>
             System.Text.RegularExpressions.Regex.IsMatch(
-                line, @"^\\S+\\s+(device|unauthorized|offline)(\\s+.*)?$") &&
+                line, @"^\S+\s+(device|unauthorized|offline)(\s+.*)?$") &&
             !line.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) &&
             !line.StartsWith("localhost:", StringComparison.OrdinalIgnoreCase) &&
             line.Contains("usb:", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -537,7 +537,7 @@ internal sealed class SetupForm : Form
             return;
         }
         var output = await stdout + await stderr;
-        foreach (var line in output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             Log("ADB: " + line);
         if (process.ExitCode == 0)
             Log("نجح تثبيت METRA على الهاتف والتحقق من حزمة التطبيق ونفق USB.");
