@@ -12,8 +12,18 @@ internal static class PlatformToolsInstaller
     private const long MaximumExpandedBytes = 64L * 1024 * 1024;
     private const string VersionFolder = "platform-tools-r37.0.3";
 
+    public static string VerifyBundledArchive()
+    {
+        using var resource = OpenResource();
+        var actualHash = Convert.ToHexString(SHA256.HashData(resource));
+        if (!string.Equals(actualHash, ExpectedSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Android Platform-Tools ZIP failed its pinned SHA-256 check.");
+        return actualHash;
+    }
+
     public static string EnsureInstalled(Action<string> progress)
     {
+        _ = VerifyBundledArchive();
         var alreadyAvailable = FindExistingAdb();
         if (alreadyAvailable is not null)
         {
@@ -23,9 +33,6 @@ internal static class PlatformToolsInstaller
         }
 
         using var resource = OpenResource();
-        var actualHash = Convert.ToHexString(SHA256.HashData(resource));
-        if (!string.Equals(actualHash, ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Android Platform-Tools ZIP failed its pinned SHA-256 check.");
         resource.Position = 0;
 
         var root = Path.Combine(
