@@ -16,6 +16,10 @@ if ($installerBytes.Length -lt 3 -or $installerBytes[0] -ne 0xEF -or $installerB
     throw 'PostgreSQL installer must use UTF-8 with BOM for Windows PowerShell 5.1.'
 }
 $installerSource = [Text.Encoding]::UTF8.GetString($installerBytes,3,$installerBytes.Length - 3)
+$runnerSource = Get-Content -LiteralPath $runner -Raw
+if (-not $runnerSource.Contains(" -NonInteractive")) {
+    throw 'The visible installer runner must pass NonInteractive to the PostgreSQL installer for one-click setup.'
+}
 if (-not $installerSource.Contains('Add-Type -AssemblyName System.Net.Http -ErrorAction Stop') -or
     -not $installerSource.Contains('[System.Net.Http.HttpClientHandler]::new()') -or
     -not $installerSource.Contains('[System.Net.Http.HttpClient]::new($handler)') -or
@@ -131,8 +135,8 @@ function Invoke-RunnerCase {
 }
 
 try {
-    $successContent = [string]::Join([Environment]::NewLine,@("Write-Output 'METRA_FAKE_INSTALLER_STDOUT_OK'","exit 0",""))
-    $failureContent = [string]::Join([Environment]::NewLine,@("Write-Output 'METRA_FAKE_INSTALLER_FAILURE_MARKER'","[Console]::Error.WriteLine('METRA_FAKE_INSTALLER_FAILURE_MARKER')","[Environment]::Exit(17)",""))
+    $successContent = [string]::Join([Environment]::NewLine,@("[CmdletBinding()]","param([switch]$NonInteractive)","if (-not $NonInteractive) { throw 'NonInteractive was not forwarded.' }","Write-Output 'METRA_FAKE_INSTALLER_STDOUT_OK'","exit 0",""))
+    $failureContent = [string]::Join([Environment]::NewLine,@("[CmdletBinding()]","param([switch]$NonInteractive)","if (-not $NonInteractive) { throw 'NonInteractive was not forwarded.' }","Write-Output 'METRA_FAKE_INSTALLER_FAILURE_MARKER'","[Console]::Error.WriteLine('METRA_FAKE_INSTALLER_FAILURE_MARKER')","[Environment]::Exit(17)",""))
     Invoke-RunnerCase -Name 'success' -FakeInstallerContent $successContent -ExpectedStatus 'success' -ExpectedProcessExit 0
     Invoke-RunnerCase -Name 'failure' -FakeInstallerContent $failureContent -ExpectedStatus 'failed' -ExpectedProcessExit 1
     Write-Output 'METRA_VISIBLE_INSTALLER_RUNNER_TESTS_PASSED'
