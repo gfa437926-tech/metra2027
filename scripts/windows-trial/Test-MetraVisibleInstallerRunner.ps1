@@ -135,8 +135,8 @@ function Invoke-RunnerCase {
 }
 
 try {
-    $successContent = [string]::Join([Environment]::NewLine,@("[CmdletBinding()]","param([switch]$NonInteractive)","if (-not $NonInteractive) { throw 'NonInteractive was not forwarded.' }","Write-Output 'METRA_FAKE_INSTALLER_STDOUT_OK'","exit 0",""))
-    $failureContent = [string]::Join([Environment]::NewLine,@("[CmdletBinding()]","param([switch]$NonInteractive)","if (-not $NonInteractive) { throw 'NonInteractive was not forwarded.' }","Write-Output 'METRA_FAKE_INSTALLER_FAILURE_MARKER'","[Console]::Error.WriteLine('METRA_FAKE_INSTALLER_FAILURE_MARKER')","[Environment]::Exit(17)",""))
+    $successContent = [string]::Join([Environment]::NewLine,@('[CmdletBinding()]','param([switch]$NonInteractive)','if (-not $NonInteractive) { throw ''NonInteractive was not forwarded.'' }',"Write-Output 'METRA_FAKE_INSTALLER_STDOUT_OK'","exit 0",""))
+    $failureContent = [string]::Join([Environment]::NewLine,@('[CmdletBinding()]','param([switch]$NonInteractive)','if (-not $NonInteractive) { throw ''NonInteractive was not forwarded.'' }',"Write-Output 'METRA_FAKE_INSTALLER_FAILURE_MARKER'","[Console]::Error.WriteLine('METRA_FAKE_INSTALLER_FAILURE_MARKER')","[Environment]::Exit(17)",""))
     Invoke-RunnerCase -Name 'success' -FakeInstallerContent $successContent -ExpectedStatus 'success' -ExpectedProcessExit 0
     Invoke-RunnerCase -Name 'failure' -FakeInstallerContent $failureContent -ExpectedStatus 'failed' -ExpectedProcessExit 1
     Write-Output 'METRA_VISIBLE_INSTALLER_RUNNER_TESTS_PASSED'
