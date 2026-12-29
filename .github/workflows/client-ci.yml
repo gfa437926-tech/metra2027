@@ -20,6 +20,7 @@ on:
       - "database/seeds/**"
       - "scripts/windows-trial/**"
       - "mobile/metra_mobile/**"
+      - "installer/windows/**"
       - "Install-METRA-2027.cmd"
       - "Launch-METRA-Installer.ps1"
       - "Start-METRA-Deployment-Manager.ps1"
