@@ -120,6 +120,9 @@ internal static class PlatformToolsInstaller
         var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         candidates.AddRange(path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(folder => Path.Combine(folder.Trim(), "adb.exe")));
+        candidates.Add(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "METRA", "Android", VersionFolder, "platform-tools", "adb.exe"));
 
         foreach (var root in new[]
         {
