@@ -24,6 +24,7 @@ internal sealed class SetupForm : Form
     private string? _packageRoot;
     private string? _logDirectory;
     private string? _bootstrapLog;
+    private string? _adbPath;
     private bool _busy;
 
     public SetupForm()
@@ -162,9 +163,11 @@ internal sealed class SetupForm : Form
             var package = PayloadArchive.ExtractVerifiedPayload(Log);
             _packageRoot = package;
             Log($"تم تجهيز ملفات البرنامج في: {package}");
+            _adbPath = PlatformToolsInstaller.EnsureInstalled(Log);
 
             await RunElevatedInstallerAsync(package);
             await VerifyFreshInstallationAsync(package);
+            await TryDeployPhoneAsync(package);
 
             SetStatus("اكتمل تثبيت مكونات METRA والتحقق منها.");
             Log("اكتملت مرحلة تثبيت الكمبيوتر والتحقق من PostgreSQL و.NET API.");
@@ -246,9 +249,35 @@ internal sealed class SetupForm : Form
         SetStatus("تم العثور على METRA سابقة؛ يجري التحقق دون إعادة تثبيت...");
         await VerifyServicesAndApiAsync();
         Log("التثبيت الموجود يجتاز فحوص الخدمة والاتصال. لم تتم إعادة تهيئة قاعدة البيانات أو تغيير أي خدمة.");
-        _openApp.Enabled = true;
-        _openManager.Enabled = true;
+        _packageRoot = FindExistingPackageRoot();
+        if (_packageRoot is not null)
+        {
+            _adbPath = PlatformToolsInstaller.EnsureInstalled(Log);
+            _openApp.Enabled = true;
+            _openManager.Enabled = true;
+            Log("تم العثور على ملفات نسخة METRA المحلية.");
+        }
+        else
+        {
+            Log("الخادم يعمل، لكن لم نعثر على ملفات واجهة الكمبيوتر في مجلد المثبت الحالي. لم ننفذ أي تحديث أو استبدال.");
+        }
         SetStatus("تثبيت METRA موجود ويعمل؛ لم يتم إجراء تثبيت جديد.");
+    }
+
+    private string? FindExistingPackageRoot()
+    {
+        var root = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "METRA", "Installations");
+        if (!Directory.Exists(root)) return null;
+        foreach (var directory in Directory.GetDirectories(root)
+                     .OrderByDescending(Directory.GetCreationTimeUtc))
+        {
+            if (File.Exists(Path.Combine(directory, "app", "mobile.exe")) &&
+                File.Exists(Path.Combine(directory, "Start-METRA-Deployment-Manager.ps1")))
+                return directory;
+        }
+        return null;
     }
 
     private void CheckReservedPathsAreFresh()
@@ -436,6 +465,86 @@ internal sealed class SetupForm : Form
         catch { return null; }
     }
 
+    private async Task TryDeployPhoneAsync(string packageRoot)
+    {
+        if (string.IsNullOrWhiteSpace(_adbPath) || !File.Exists(_adbPath)) return;
+
+        var devices = RunCapture(_adbPath, "devices -l");
+        if (devices.ExitCode != 0)
+        {
+            Log("تعذر فحص الهاتف عبر ADB: " + devices.Output.Trim());
+            return;
+        }
+
+        var lines = devices.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries);
+        var physical = lines.Where(line =>
+            System.Text.RegularExpressions.Regex.IsMatch(
+                line, @"^\\S+\\s+(device|unauthorized|offline)(\\s+.*)?$") &&
+            !line.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) &&
+            !line.StartsWith("localhost:", StringComparison.OrdinalIgnoreCase) &&
+            line.Contains("usb:", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        if (physical.Length == 0)
+        {
+            Log("لم يتم اكتشاف هاتف USB. يمكنك وصله لاحقاً، وتفعيل تصحيح USB، ثم استخدام «مدير الهاتف USB».");
+            return;
+        }
+        if (physical.Any(line => line.Contains("unauthorized", StringComparison.OrdinalIgnoreCase)))
+        {
+            Log("الهاتف ظاهر لكنه غير مصرح. افتح قفل الهاتف ووافق على نافذة USB debugging RSA؛ لن نتجاوز موافقة الهاتف.");
+            return;
+        }
+        if (physical.Length != 1 || !physical[0].Contains(" device", StringComparison.Ordinal))
+        {
+            Log("تم اكتشاف أكثر من هاتف أو حالة اتصال غير مستقرة. لم نختر جهازاً تلقائياً.");
+            return;
+        }
+
+        var script = Path.Combine(packageRoot, "scripts", "windows-trial", "Deploy-MetraAndroidUsb.ps1");
+        var apk = Path.Combine(packageRoot, "scripts", "windows-trial", "payload", "android", "METRA-Android-5plus-USB-Debug.apk");
+        if (!File.Exists(script) || !File.Exists(apk))
+        {
+            Log("ملفات تثبيت Android غير مكتملة؛ تخطينا التثبيت على الهاتف.");
+            return;
+        }
+
+        SetStatus("4/5 — تثبيت Android عبر USB...");
+        Log("تم العثور على هاتف USB واحد مصرح به. جارٍ إنشاء نفق ADB وتثبيت التطبيق والتحقق من تشغيله.");
+        var command = "& " + PsQuote(script) + " -ApkPath " + PsQuote(apk);
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = GetWindowsPowerShell(),
+                Arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encoded,
+                WorkingDirectory = packageRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            }
+        };
+        process.Start();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(true); } catch { }
+            Log("تجاوز تثبيت الهاتف ثماني دقائق. افحص الهاتف وكابل USB قبل إعادة المحاولة.");
+            return;
+        }
+        var output = await stdout + await stderr;
+        foreach (var line in output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+            Log("ADB: " + line);
+        if (process.ExitCode == 0)
+            Log("نجح تثبيت METRA على الهاتف والتحقق من حزمة التطبيق ونفق USB.");
+        else
+            Log($"لم يكتمل تثبيت الهاتف (رمز {process.ExitCode}). بقيت نسخة الكمبيوتر مثبتة ويمكن إعادة المحاولة من مدير الهاتف.");
+    }
+
     private void OpenDesktopApp()
     {
         if (string.IsNullOrWhiteSpace(_packageRoot)) return;
@@ -476,7 +585,7 @@ internal sealed class SetupForm : Form
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             "METRA", "Logs");
         if (Directory.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", PsQuote(path)) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path.Replace("\"", string.Empty) + "\"") { UseShellExecute = true });
         else
             MessageBox.Show("لم يتم إنشاء مجلد السجلات بعد.", "METRA", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
