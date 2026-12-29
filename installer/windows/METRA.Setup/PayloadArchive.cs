@@ -24,6 +24,7 @@ internal static class PayloadArchive
         "scripts/windows-trial/Deploy-MetraAndroidUsb.ps1",
         "scripts/windows-trial/payload/api/Metra.Api.exe",
         "scripts/windows-trial/payload/android/METRA-Android-5plus-USB-Debug.apk",
+        "scripts/windows-trial/payload/android/METRA-Android-5plus-USB-Debug.apk.manifest.json",
         "database/local/002_core_baseline.sql",
         "database/seeds/001_role_catalogue.sql"
     ];
