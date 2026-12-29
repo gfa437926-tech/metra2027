@@ -19,15 +19,12 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <InstallerPayloadZip Condition="'$(InstallerPayloadZip)' == ''">$(MSBuildProjectDirectory)\payload\windows-desktop-postgres-trial.zip</InstallerPayloadZip>
     <InstallerPayloadSha256 Condition="'$(InstallerPayloadSha256)' == ''">UNSET</InstallerPayloadSha256>
-    <InstallerPlatformToolsZip Condition="'$(InstallerPlatformToolsZip)' == ''">$(MSBuildProjectDirectory)\\payload\\platform-tools-r37.0.3-win.zip</InstallerPlatformToolsZip>
+    <InstallerPlatformToolsZip Condition="'$(InstallerPlatformToolsZip)' == ''">$(MSBuildProjectDirectory)\payload\platform-tools-r37.0.3-win.zip</InstallerPlatformToolsZip>
   </PropertyGroup>
 
-  <ItemGroup Condition="Exists('$(InstallerPayloadZip)')">
+  <ItemGroup>
     <EmbeddedResource Include="$(InstallerPayloadZip)" LogicalName="METRA.Setup.Payload.zip" />
     <EmbeddedResource Include="$(InstallerPlatformToolsZip)" LogicalName="METRA.Setup.PlatformTools.zip" />
-  </ItemGroup>
-
-  <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>METRA.Payload.SHA256</_Parameter1>
       <_Parameter2>$(InstallerPayloadSha256)</_Parameter2>
@@ -41,9 +38,6 @@
   <Target Name="ValidateInstallerPayload" BeforeTargets="CoreCompile">
     <Error Condition="!Exists('$(InstallerPayloadZip)')" Text="InstallerPayloadZip must point to the staged unified METRA Windows payload ZIP." />
     <Error Condition="'$(InstallerPayloadSha256)' == 'UNSET' or '$(InstallerPayloadSha256)' == ''" Text="InstallerPayloadSha256 must be supplied by CI." />
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(InstallerPayloadSha256)', '^[A-Fa-f0-9]{64}
-  </Target>
-</Project>))" Text="InstallerPayloadSha256 must be a 64-character SHA-256 digest." />
     <Error Condition="!Exists('$(InstallerPlatformToolsZip)')" Text="InstallerPlatformToolsZip must point to the verified Android Platform-Tools ZIP." />
   </Target>
 </Project>
