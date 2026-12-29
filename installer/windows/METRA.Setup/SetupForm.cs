@@ -252,6 +252,9 @@ internal sealed class SetupForm : Form
 
         SetStatus("تم العثور على METRA سابقة؛ يجري التحقق دون إعادة تثبيت...");
         await VerifyServicesAndApiAsync();
+        var setup = await ReadSetupStatusAsync();
+        var state = ValidateSetupState(setup);
+        Log($"حالة قاعدة METRA الحالية: {state}.");
         Log("التثبيت الموجود يجتاز فحوص الخدمة والاتصال. لم تتم إعادة تهيئة قاعدة البيانات أو تغيير أي خدمة.");
         _packageRoot = FindExistingPackageRoot();
         if (_packageRoot is not null)
@@ -398,7 +401,7 @@ internal sealed class SetupForm : Form
         await VerifyServicesAndApiAsync();
 
         var setup = await ReadSetupStatusAsync();
-        var state = setup.TryGetProperty("state", out var stateElement) ? stateElement.GetString() ?? "unknown" : "unknown";
+        var state = ValidateSetupState(setup);
         var canSignIn = setup.TryGetProperty("canSignIn", out var signInElement) && signInElement.ValueKind == JsonValueKind.True;
         Log($"حالة الإعداد الأولي للخادم: {state}.");
         if (state == "administrator_setup_required" || !canSignIn)
@@ -446,6 +449,22 @@ internal sealed class SetupForm : Form
             await Task.Delay(1500);
         }
         return false;
+    }
+
+    private static string ValidateSetupState(JsonElement setup)
+    {
+        var state = setup.TryGetProperty("state", out var value)
+            ? value.GetString() ?? "unknown"
+            : "unknown";
+        var supported = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "administrator_setup_required",
+            "legacy_auth_configured",
+            "bootstrap_account_unavailable"
+        };
+        if (!supported.Contains(state))
+            throw new InvalidOperationException($"قاعدة البيانات أو المخطط غير جاهزين: {state}.");
+        return state;
     }
 
     private static async Task<JsonElement> ReadSetupStatusAsync()
@@ -541,7 +560,9 @@ internal sealed class SetupForm : Form
             Log("تجاوز تثبيت الهاتف ثماني دقائق. افحص الهاتف وكابل USB قبل إعادة المحاولة.");
             return;
         }
-        var output = await stdout + await stderr;
+        var stdoutText = await stdout;
+        var stderrText = await stderr;
+        var output = stdoutText + stderrText;
         foreach (var line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             Log("ADB: " + line);
         if (process.ExitCode == 0)
@@ -691,9 +712,15 @@ internal sealed class SetupForm : Form
                 CreateNoWindow = true
             }
         };
-        process.Start();
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit(10000);
-        return (process.ExitCode, output);
+        if (!process.Start())
+            throw new InvalidOperationException($"تعذر تشغيل أداة Windows: {fileName}");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(10000))
+        {
+            try { process.Kill(true); } catch { }
+            return (-1, "انتهت مهلة انتظار أداة Windows.");
+        }
+        return (process.ExitCode, stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
     }
 }
