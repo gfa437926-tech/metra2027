@@ -51,8 +51,8 @@ internal static class PayloadArchive
         var version = GetMetadata("METRA.Payload.Version");
         var safeVersion = string.Concat(version.Select(c => char.IsLetterOrDigit(c) || c is '-' or '.' ? c : '-'));
         var baseDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "METRA", "InstallerCache");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "METRA", "Installations");
         Directory.CreateDirectory(baseDirectory);
 
         var destination = Path.Combine(baseDirectory, $"{safeVersion}-{DateTime.UtcNow:yyyyMMdd-HHmmss}");
