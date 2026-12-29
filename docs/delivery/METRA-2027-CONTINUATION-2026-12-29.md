@@ -242,3 +242,30 @@ The canceled iOS job from PR #99 was not rerun: the current canonical app mismat
 
 ### Integration priority confirmed
 The next implementation work should not be another standalone installer change. The high-priority engineering task is a controlled integration branch that keeps the canonical `flutter-app/` and reconciles it with the PostgreSQL-first API, operational providers, observation return/resubmission, CLIMATOL/image foundations, and the Windows/USB deployment package. Before any DB credential schema or first-admin provisioning is implemented, the exact multi-user account, token lifecycle, system-admin scope and initial authority setup contract must be approved. Existing fail-closed checks remain in force.
+
+
+## 11. Source-level authentication contract audit — 2026-12-30
+
+The source files were read directly to confirm the mismatch rather than relying only on older summary text.
+
+### Canonical Flutter client
+File: `flutter-app/lib/core/auth/metra_local_auth_service.dart` on `integration/flutter-local-postgresql-2026-12-16`.
+
+- Sign-in: `POST /api/v1/auth/login` with JSON fields `email` and `password`.
+- Expected sign-in response: `access_token`, `refresh_token`, and `user_id`.
+- Refresh: `POST /api/v1/auth/refresh` with `refreshToken`; the client stores the rotated access and refresh token pair.
+- Sign-out: authenticated `POST /api/v1/auth/logout` with the current `refreshToken`; local credentials are cleared even if the API is offline.
+- Session restore requires a stable JWT `sub`; it clears the stored credentials if that subject cannot be established. Authorization decisions are documented as server-side, not inferred from JWT client parsing.
+
+### Current local API token endpoint
+File: `backend/Metra.Api/Features/Auth/LocalAuthenticationEndpoints.cs` on `feature/local-postgres-auth-provider`.
+
+- Only route defined in that file: `POST /api/v1/auth/local/token`.
+- Request record contains only `Password`; there is no email or user password-account lookup in this endpoint.
+- Response record contains `AccessToken`, `TokenType`, and `ExpiresIn`; it does not issue a refresh token or return the canonical `user_id` response field.
+- The issuer is configured using a single `Authentication:Local:BootstrapPassword`, `BootstrapUserId`, and signing key. It creates a 30-minute access token for that configured identity only.
+- The route is restricted to local backend mode and loopback callers, rate-limited, and checks that the configured bootstrap account is active in PostgreSQL.
+- Its source comment explicitly says it does not create accounts or grant METRA permissions.
+
+### Engineering consequence
+The local bootstrap token is a narrow service/installation bootstrap mechanism, not the canonical multi-user login system. Do not alias it to `/auth/login`, fabricate refresh tokens, hard-code `user_id`, or grant system-admin privileges to make the Flutter login screen appear to work. The required next unit is a reviewed multi-user identity lifecycle (credential storage, password verification and reset policy, access-token issuance, refresh rotation/replay protection, logout/revocation, account status checks, audit events) integrated with the authority/station permission model. Its database objects and initial-admin/authority rules require an explicit user-approved contract before implementation.
