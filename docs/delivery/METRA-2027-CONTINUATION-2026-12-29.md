@@ -173,3 +173,56 @@ The current local role seed includes eight codes: `observer`, `station_head`, `s
 - The Windows bootstrap artifact is a verified partial technical trial package, not the unified app.
 - The Linux ARM64 artifact is a framework-dependent API payload, not a PostgreSQL package.
 - No production-ready or signed final APK/desktop/iOS package is verified.
+
+
+## 9. Follow-up checkpoint — 2026-12-30
+
+This follow-up was checked against the live PR and Actions records. It supersedes any older "pending" wording above where the exact run IDs below provide newer evidence.
+
+### Current PR #102 head and code-tree relationship
+- PR #102 remains **open / Draft / unmerged**.
+- Current PR head: `ba7e94515a5a474e5347c732b633c8de73531f74`.
+- The immediately preceding implementation head is `382b67b3f18a4d7595793356e926a5154e79aec1`.
+- The only file changed by the later `ba7e945...` commit is `docs/deployment/METRA-2027-RELEASE-READINESS-2026-12-29.md`; it does not change the Flutter, API, installer, SQL, or CI runtime source. The previously successful Client CI at `382b67b...` therefore validates the same runtime source tree now present at PR #102 head, but it is not a newly executed Client CI on the documentation-only head.
+
+### Exact current-head Windows and backend validation
+- Windows workflow run [52393400769](https://github.com/gfa437926-tech/metra2027/actions/runs/52393400769), on current PR #102 head `ba7e945...`: all three jobs passed — PowerShell/security validation, self-contained Windows API publication, and clean Windows PostgreSQL/API installation E2E.
+- The E2E job installed the isolated METRA PostgreSQL service, initialized `metra_local`, registered the local API service, and passed the run's setup/health checks. This remains disposable-runner CI evidence, not physical acceptance on the user's Windows PC.
+- Backend build [52393400795](https://github.com/gfa437926-tech/metra2027/actions/runs/52393400795), on the same head: passed, including API tests and PostgreSQL integration checks.
+- Windows artifacts from run 52393400769: `metra-windows-trial-package` (artifact ID `18090996515`, 47,433,516 bytes) and `metra-windows-api-payload` (artifact ID `18089104376`, 47,375,292 bytes). These are Windows bootstrap/API artifacts, not the unified Flutter desktop/mobile package.
+
+### Client validation and available trial artifacts
+- Client CI run [52390186278](https://github.com/gfa437926-tech/metra2027/actions/runs/52390186278), on implementation head `382b67b...`, completed successfully. Its six jobs passed:
+  - Flutter analyze and tests;
+  - Flutter Web and modern Android build;
+  - Android 5.0+ / API 21 release, secure-storage smoke and local USB debug builds, including emulator install/launch;
+  - Linux ARM64 API publication;
+  - Windows desktop build and unified unsigned package staging;
+  - unsigned iOS validation build.
+- A later Client CI run [52393400775](https://github.com/gfa437926-tech/metra2027/actions/runs/52393400775) associated with the documentation-only head was cancelled and returned no job records. Do not call it a passing run; the implementation source is unchanged from the successful `382b67b...` run.
+- Available artifacts from run 52390186278 (retention shown by GitHub as expiring 2027-01-11):
+  - unified unsigned Windows desktop + PostgreSQL + Android USB trial: artifact ID `18090841366`, 156,022,715 bytes; recorded ZIP SHA-256 `32e55db8d7a8b04ba399c6ef042c6a954968ed0a965e47a54b495e68ef4a949d`;
+  - Android 5+ / API 21 validation bundle: artifact ID `18091195094`, 155,302,395 bytes; recorded ZIP SHA-256 `61caf7f310dd8537ee60d41b90c43fe878d567015bf5d67e8209835d6a5aafb4`;
+  - Android USB debug APK: artifact ID `18089173121`, 95,701,037 bytes.
+- Artifact presence and CI success do not certify production signing or actual installation on the user's devices.
+
+### Release blockers remain unchanged
+1. **Canonical Flutter source mismatch:** Client CI still runs in `mobile/metra_mobile/`, while the canonical Flutter application is `flutter-app/` on `integration/flutter-local-postgresql-2026-12-16`. The legacy mobile tree still has Supabase-era dependencies. Its CI success does not validate the canonical app. Do not copy the legacy app into `flutter-app/` or make a blind branch retarget.
+2. **API/auth contract mismatch:** the local API exposes a bootstrap-token route, while the canonical Flutter auth service expects email/password login, refresh, and logout. These contracts are not interchangeable.
+3. **First administrator is not provisioned:** setup remains `administrator_setup_required`; `canCreateAdministrator=false` and `canSignIn=false`. Multi-user credential storage, first-admin provisioning, and approved authority scope are still missing.
+4. **Authorization is fail-closed:** no initial authority/system-admin assignment or observation permission grants may be invented.
+5. **Stacked PRs:** PR #99, #101, and #102 remain open drafts/unmerged in their dependency chain. No merge or destructive rebase was performed.
+6. **Physical acceptance:** the latest Windows E2E is on a clean CI runner. The user's Windows installation/log result and USB connection to the Android 15 phone still require on-device confirmation.
+7. **Release signing:** the unified Windows package is unsigned; Android CI signing is disposable/test signing; production Android signing and iOS signing/device acceptance are not complete.
+
+### Next safe engineering sequence
+1. Keep the existing canonical `flutter-app/` source as the only final Flutter client; keep legacy `mobile/metra_mobile/` isolated as reference until replacement is verified.
+2. On a new integration branch, map the canonical app's auth and operational provider contracts against the local PostgreSQL API, then implement the full authentication lifecycle and required tests as one reviewed unit. Do not add credential schema, migration, SQL function, role grants, or initial-admin assignment without the user's explicit approval of the contract.
+3. Integrate the reviewed SQL baseline, local API, canonical Flutter app, Windows bootstrap and USB deployment package in a staged, non-destructive branch; preserve source branches and do not merge PRs automatically.
+4. Retarget all CI packaging jobs to `flutter-app/` and validate Windows desktop, Web, Android/API 21, and iOS from the same canonical source commit.
+5. After the first-admin/authority contract is approved and implemented, run disposable PostgreSQL-to-API-to-Flutter integration tests, then perform physical acceptance on the user's Windows PC and Android 15 phone.
+6. Produce signed release packages only after all previous gates pass.
+
+### Actions taken in this follow-up
+- Read-only inspection of repository metadata, branches, PRs, current PR heads, changed files, workflow runs, job steps and artifact metadata.
+- Updated this continuation record only. No application/runtime source, database schema, migrations, RLS/RPC, role grants, credentials, secrets, or production data were modified. No PR was merged, rebased, or force-pushed.
