@@ -246,7 +246,7 @@ internal sealed class SetupForm : Form
         var hasPostgres = existing.Any(x => x.StartsWith(PostgresService + ":", StringComparison.Ordinal));
         var hasApi = existing.Any(x => x.StartsWith(ApiService + ":", StringComparison.Ordinal));
         if (!hasPostgres || !hasApi)
-            throw new InvalidOperationException("عُثر على تثبيت METRA سابق أو جزئي. أوقفنا التثبيت الجديد حمايةً للبيانات. افتح C:\ProgramData\METRA\Logs لمراجعة السجلات؛ لا تستخدم إعادة التثبيت فوقه.");
+            throw new InvalidOperationException("عُثر على تثبيت METRA سابق أو جزئي. أوقفنا التثبيت الجديد حمايةً للبيانات. افتح C:\\ProgramData\\METRA\\Logs لمراجعة السجلات؛ لا تستخدم إعادة التثبيت فوقه.");
 
         SetStatus("تم العثور على METRA سابقة؛ يجري التحقق دون إعادة تثبيت...");
         await VerifyServicesAndApiAsync();
