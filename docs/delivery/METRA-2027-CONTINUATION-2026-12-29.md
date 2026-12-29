@@ -226,3 +226,19 @@ This follow-up was checked against the live PR and Actions records. It supersede
 ### Actions taken in this follow-up
 - Read-only inspection of repository metadata, branches, PRs, current PR heads, changed files, workflow runs, job steps and artifact metadata.
 - Updated this continuation record only. No application/runtime source, database schema, migrations, RLS/RPC, role grants, credentials, secrets, or production data were modified. No PR was merged, rebased, or force-pushed.
+
+
+## 10. Stacked feature-branch CI review — 2026-12-30
+
+Current PR metadata and exact-head workflow records were also checked:
+
+- **PR #94** (first-run database trial plan) remains Draft/open. Its recorded schema, backend, Windows and Client CI workflows all succeeded, but the PR is a plan and is not proof that first-admin provisioning is implemented.
+- **PR #99** (scientific/archive/user/audit workspaces with CLIMATOL and image foundations) remains Draft/open. Backend build, CLIMATOL worker CI, and Windows validation passed. Its Client CI run `51185299151` ended as failure solely because the unsigned iOS job was cancelled; analyze/tests, Web/Android, Android API 21, Linux ARM64 API and Windows desktop jobs passed. CLIMATOL worker foundations and image/AI screens must not be described as completed production workflows.
+- **PR #101** (returned-observation correction/resubmission) remains Draft/open. Its latest recorded Backend, Windows, and all Client CI jobs passed, including iOS unsigned validation and Android API 21.
+- **PR #100** (USB deployment manager GUI) remains Draft/open. Its recorded Backend, Windows and all Client CI jobs passed. It is still a separate stacked feature branch and is not merged.
+- **PR #102** remains Draft/open and is stacked on PR #101. PR #101 is stacked on PR #99, and PR #99 is stacked on PR #94. PR #100 is also based on PR #99. Their checks do not make the chain integrated; source and dependency review is still required.
+
+The canceled iOS job from PR #99 was not rerun: the current canonical app mismatch means that passing this old legacy-tree iOS validation would not close the canonical Flutter release gate.
+
+### Integration priority confirmed
+The next implementation work should not be another standalone installer change. The high-priority engineering task is a controlled integration branch that keeps the canonical `flutter-app/` and reconciles it with the PostgreSQL-first API, operational providers, observation return/resubmission, CLIMATOL/image foundations, and the Windows/USB deployment package. Before any DB credential schema or first-admin provisioning is implemented, the exact multi-user account, token lifecycle, system-admin scope and initial authority setup contract must be approved. Existing fail-closed checks remain in force.
