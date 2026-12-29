@@ -146,6 +146,8 @@ internal sealed class SetupForm : Form
             var payload = PayloadArchive.VerifyBundledPayload();
             Log($"سلامة الحزمة المضمنة: ناجحة — SHA-256 {payload.Sha256}.");
             Log($"حجم الحزمة المضغوطة: {payload.Length:N0} بايت.");
+            var adbHash = PlatformToolsInstaller.VerifyBundledArchive();
+            Log($"أرشيف Android Platform-Tools: SHA-256 {adbHash} مطابق.");
 
             await CheckPrerequisitesAsync();
 
