@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Metra.Setup</RootNamespace>
+    <AssemblyName>METRA-2027-Setup</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <InstallerPayloadZip Condition="'$(InstallerPayloadZip)' == ''">$(MSBuildProjectDirectory)\payload\windows-desktop-postgres-trial.zip</InstallerPayloadZip>
+    <InstallerPayloadSha256 Condition="'$(InstallerPayloadSha256)' == ''">UNSET</InstallerPayloadSha256>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(InstallerPayloadZip)')">
+    <EmbeddedResource Include="$(InstallerPayloadZip)" LogicalName="METRA.Setup.Payload.zip" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>METRA.Payload.SHA256</_Parameter1>
+      <_Parameter2>$(InstallerPayloadSha256)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>METRA.Payload.Version</_Parameter1>
+      <_Parameter2>0.1.0-trial</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <Target Name="ValidateInstallerPayload" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(InstallerPayloadZip)')" Text="InstallerPayloadZip must point to the staged unified METRA Windows payload ZIP." />
+    <Error Condition="'$(InstallerPayloadSha256)' == 'UNSET' or '$(InstallerPayloadSha256)' == ''" Text="InstallerPayloadSha256 must be supplied by CI." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(InstallerPayloadSha256)', '^[A-Fa-f0-9]{64}$'))" Text="InstallerPayloadSha256 must be a 64-character SHA-256 digest." />
+  </Target>
+</Project>
