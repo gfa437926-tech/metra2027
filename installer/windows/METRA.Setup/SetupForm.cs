@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Metra.Setup;
@@ -29,7 +30,7 @@ internal sealed class SetupForm : Form
 
     public SetupForm()
     {
-        Text = "METRA 2027 — معالج التثبيت التلقائي";
+        Text = "METRA 2027 — مثبت تجريبي بنقرة واحدة";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new System.Drawing.Size(790, 570);
         Size = new System.Drawing.Size(900, 660);
@@ -40,7 +41,7 @@ internal sealed class SetupForm : Form
 
         var title = new Label
         {
-            Text = "تثبيت METRA 2027 والتحقق من المتطلبات",
+            Text = "تثبيت METRA 2027 التجريبية والتحقق من المتطلبات",
             AutoSize = false,
             Dock = DockStyle.Top,
             Height = 54,
@@ -51,7 +52,7 @@ internal sealed class SetupForm : Form
 
         var intro = new Label
         {
-            Text = "شغّل هذا الملف مرة واحدة. سيفحص Windows والاتصال والمساحة، ويتحقق من حزمة METRA المضمنة، ثم يثبت PostgreSQL و.NET API ويتأكد من الخدمات والاتصال. لا يغيّر أي تثبيت PostgreSQL مستقل.",
+            Text = "ملف واحد يضم حزمة METRA التجريبية. يفحص Windows والاتصال والمساحة، ويثبت PostgreSQL و.NET API وأدوات USB ويتحقق من سلامة الملفات والخدمات. لا يغيّر أي تثبيت PostgreSQL مستقل. هذه ليست نسخة إنتاج موقعة، وإنشاء المدير الأول ما زال محجوباً.",
             Dock = DockStyle.Top,
             Height = 66,
             Padding = new Padding(20, 5, 20, 5),
@@ -174,6 +175,7 @@ internal sealed class SetupForm : Form
             SetStatus("اكتمل تثبيت مكونات METRA والتحقق منها.");
             Log("اكتملت مرحلة تثبيت الكمبيوتر والتحقق من PostgreSQL و.NET API.");
             Log("تنبيه: حالة الخادم الحالية قد تتطلب إنشاء المدير الأول بعد اعتماد آلية الحسابات والصلاحيات. لن ينشئ المثبت مديراً افتراضياً ولن يمنح صلاحيات تلقائياً.");
+            CreateShortcuts(package);
             _openApp.Enabled = true;
             _openManager.Enabled = true;
         }
@@ -255,6 +257,7 @@ internal sealed class SetupForm : Form
         if (_packageRoot is not null)
         {
             _adbPath = PlatformToolsInstaller.EnsureInstalled(Log);
+            CreateShortcuts(_packageRoot);
             _openApp.Enabled = true;
             _openManager.Enabled = true;
             Log("تم العثور على ملفات نسخة METRA المحلية.");
@@ -547,6 +550,57 @@ internal sealed class SetupForm : Form
             Log($"لم يكتمل تثبيت الهاتف (رمز {process.ExitCode}). بقيت نسخة الكمبيوتر مثبتة ويمكن إعادة المحاولة من مدير الهاتف.");
     }
 
+    private void CreateShortcuts(string packageRoot)
+    {
+        try
+        {
+            var programs = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Microsoft", "Windows", "Start Menu", "Programs", "METRA 2027");
+            Directory.CreateDirectory(programs);
+            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var app = Path.Combine(packageRoot, "app", "mobile.exe");
+            var manager = Path.Combine(packageRoot, "Start-METRA-Deployment-Manager.ps1");
+            CreateShortcut(Path.Combine(programs, "METRA 2027.lnk"), app, "METRA 2027 desktop application");
+            CreateShortcut(Path.Combine(programs, "METRA USB Deployment Manager.lnk"),
+                GetWindowsPowerShell(), "METRA USB deployment manager",
+                "-NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + manager.Replace("\"", "\"\"") + "\"",
+                packageRoot);
+            CreateShortcut(Path.Combine(desktop, "METRA 2027.lnk"), app, "METRA 2027 desktop application");
+            Log("تم إنشاء اختصارات METRA في قائمة Start وعلى سطح المكتب.");
+        }
+        catch (Exception ex)
+        {
+            Log("تعذر إنشاء اختصار Windows تلقائياً: " + ex.Message);
+        }
+    }
+
+    private static void CreateShortcut(string shortcutPath, string target, string description,
+        string arguments = "", string? workingDirectory = null)
+    {
+        object? shell = null;
+        object? shortcut = null;
+        try
+        {
+            var shellType = Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!;
+            shell = Activator.CreateInstance(shellType)!;
+            dynamic shellObject = shell;
+            shortcut = shellObject.CreateShortcut(shortcutPath);
+            dynamic link = shortcut;
+            link.TargetPath = target;
+            link.WorkingDirectory = workingDirectory ?? Path.GetDirectoryName(target)!;
+            link.Description = description;
+            link.Arguments = arguments;
+            if (File.Exists(target)) link.IconLocation = target + ",0";
+            link.Save();
+        }
+        finally
+        {
+            if (shortcut is not null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut);
+            if (shell is not null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
     private void OpenDesktopApp()
     {
         if (string.IsNullOrWhiteSpace(_packageRoot)) return;
@@ -594,7 +648,7 @@ internal sealed class SetupForm : Form
 
     private void Log(string message)
     {
-        if (InvokeRequired) { BeginInvoke(() => Log(message)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => Log(message))); return; }
         var line = $"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}";
         _log.AppendText(line);
         TryAppendBootstrapLog(line);
@@ -613,7 +667,7 @@ internal sealed class SetupForm : Form
 
     private void SetStatus(string message)
     {
-        if (InvokeRequired) { BeginInvoke(() => SetStatus(message)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(message))); return; }
         _status.Text = message;
     }
 
