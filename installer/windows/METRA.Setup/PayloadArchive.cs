@@ -114,40 +114,19 @@ internal static class PayloadArchive
         return destination;
     }
 
-    private static FileStream OpenPayload()
+    private static Stream OpenPayload()
     {
         var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName);
         if (stream is null)
             throw new InvalidDataException("The METRA installation payload is missing from this executable.");
-        if (!stream.CanSeek)
-        {
-            var copy = new MemoryStream();
-            stream.CopyTo(copy);
-            stream.Dispose();
-            copy.Position = 0;
-            return new FileStreamCopy(copy);
-        }
-        return new StreamBackedFileStream(stream);
-    }
+        if (stream.CanSeek)
+            return stream;
 
-    // Resource streams are seekable for the single-file application bundle. These
-    // wrappers keep the call sites stream-only while retaining deterministic disposal.
-    private sealed class StreamBackedFileStream(Stream inner) : FileStream("NUL", FileMode.Open, FileAccess.Read, FileShare.Read)
-    {
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) inner.Dispose();
-            base.Dispose(disposing);
-        }
-    }
-
-    private sealed class FileStreamCopy(MemoryStream inner) : FileStream("NUL", FileMode.Open, FileAccess.Read, FileShare.Read)
-    {
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) inner.Dispose();
-            base.Dispose(disposing);
-        }
+        var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        stream.Dispose();
+        copy.Position = 0;
+        return copy;
     }
 
     private static string GetMetadata(string key)
@@ -198,7 +177,7 @@ internal static class PayloadArchive
     private static void EnsureSafeRelativePath(string relative)
     {
         if (Path.IsPathRooted(relative) ||
-            relative.Contains(':', StringComparison.Ordinal) ||
+            relative.Contains(':') ||
             relative.StartsWith(Path.DirectorySeparatorChar) ||
             relative.Split(Path.DirectorySeparatorChar).Any(part => part is "" or "." or ".."))
         {
