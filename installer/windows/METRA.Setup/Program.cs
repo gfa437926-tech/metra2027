@@ -13,7 +13,8 @@ internal static class Program
             try
             {
                 var info = PayloadArchive.VerifyBundledPayload();
-                Console.WriteLine($"METRA_SETUP_PAYLOAD_OK sha256={info.Sha256} bytes={info.Length}");
+                var platformToolsHash = PlatformToolsInstaller.VerifyBundledArchive();
+                Console.WriteLine($"METRA_SETUP_PAYLOAD_OK sha256={info.Sha256} bytes={info.Length} adb_sha256={platformToolsHash}");
                 return 0;
             }
             catch (Exception ex)
