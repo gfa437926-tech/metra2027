@@ -18,6 +18,13 @@ function Resolve-MetraAdb {
     }
 
     if (-not $script:AdbPath) {
+        $metraAdb = Join-Path $env:LOCALAPPDATA 'METRA\Android\platform-tools-r37.0.3\platform-tools\adb.exe'
+        if (Test-Path -LiteralPath $metraAdb -PathType Leaf) {
+            $script:AdbPath = $metraAdb
+        }
+    }
+
+    if (-not $script:AdbPath) {
         $sdkRoots = @(
             $env:ANDROID_SDK_ROOT,
             $env:ANDROID_HOME,

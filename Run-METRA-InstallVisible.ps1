@@ -25,7 +25,7 @@ try {
     # Use an encoded invocation instead of putting a quoted path after -File.
     # This avoids Start-Process/Windows argument re-parsing for paths with spaces or apostrophes.
     $invokeOperator = [string][char]38
-    $installerCommand = $invokeOperator + " '" + $InstallerPath.Replace("'", "''") + "'"
+    $installerCommand = $invokeOperator + " '" + $InstallerPath.Replace("'", "''") + "' -NonInteractive"
     $encodedInstallerCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($installerCommand))
     $childArguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encodedInstallerCommand"
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'

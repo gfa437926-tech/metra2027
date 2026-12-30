@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mobile/metra_mobile/**"
+      - "installer/windows/**"
       - "Install-METRA-2027.cmd"
       - "Launch-METRA-Installer.ps1"
       - "Start-METRA-Deployment-Manager.ps1"
@@ -19,6 +20,7 @@ on:
       - "database/seeds/**"
       - "scripts/windows-trial/**"
       - "mobile/metra_mobile/**"
+      - "installer/windows/**"
       - "Install-METRA-2027.cmd"
       - "Launch-METRA-Installer.ps1"
       - "Start-METRA-Deployment-Manager.ps1"
@@ -608,6 +610,56 @@ jobs:
               throw "Unified Windows package is missing: $relative"
             }
           }
+      - name: Build single-file METRA one-click Windows installer
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial'
+          if (-not (Test-Path -LiteralPath $stage -PathType Container)) {
+            throw 'The staged METRA Windows desktop and PostgreSQL package is missing.'
+          }
+
+          $payloadZip = Join-Path $env:RUNNER_TEMP 'METRA-Windows-Trial-Payload.zip'
+          if (Test-Path -LiteralPath $payloadZip) { Remove-Item -LiteralPath $payloadZip -Force }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $payloadZip -CompressionLevel Optimal
+          $payloadHash = (Get-FileHash -LiteralPath $payloadZip -Algorithm SHA256).Hash
+          Write-Host "METRA payload SHA-256: $payloadHash"
+
+          # Stable Android SDK Platform-Tools 37.0.3 from Google's official repository.
+          # Verify the downloaded vendor archive against the reviewed pinned SHA-256.
+          $platformToolsZip = Join-Path $env:RUNNER_TEMP 'platform-tools-r37.0.3-win.zip'
+          $platformToolsUrl = 'https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip'
+          $expectedPlatformToolsHash = '89D108360A3BF2924D3BEA837239EDACCC22FD6FF5BEFD3787C4348A9FE4F09D'
+          Invoke-WebRequest -Uri $platformToolsUrl -OutFile $platformToolsZip
+          $actualPlatformToolsHash = (Get-FileHash -LiteralPath $platformToolsZip -Algorithm SHA256).Hash
+          if (-not $actualPlatformToolsHash.Equals($expectedPlatformToolsHash,[StringComparison]::OrdinalIgnoreCase)) {
+            throw "Google Android Platform-Tools archive failed its pinned SHA-256 check: $actualPlatformToolsHash"
+          }
+
+          $setupOutput = Join-Path $env:RUNNER_TEMP 'METRA-OneClick-Setup'
+          New-Item -ItemType Directory -Path $setupOutput -Force | Out-Null
+          dotnet publish installer/windows/METRA.Setup/METRA.Setup.csproj --configuration Release --runtime win-x64 --self-contained true -p:InstallerPayloadZip="$payloadZip" -p:InstallerPayloadSha256="$payloadHash" -p:InstallerPlatformToolsZip="$platformToolsZip" -p:DebugType=None -p:DebugSymbols=false --output $setupOutput
+          if ($LASTEXITCODE -ne 0) { throw "METRA one-click setup publish failed with exit code $LASTEXITCODE." }
+
+          $setupExe = Join-Path $setupOutput 'METRA-2027-Setup.exe'
+          if (-not (Test-Path -LiteralPath $setupExe -PathType Leaf)) {
+            throw 'The one-click METRA setup executable was not produced.'
+          }
+          & $setupExe --verify-only
+          if ($LASTEXITCODE -ne 0) { throw "Embedded METRA payload verification failed with exit code $LASTEXITCODE." }
+          $setupHash = (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash
+          [IO.File]::WriteAllText($setupExe + '.sha256', "$setupHash  METRA-2027-Setup.exe", [Text.UTF8Encoding]::new($false))
+          Write-Host "METRA one-click setup SHA-256: $setupHash"
+      - name: Upload one-click METRA Windows installer executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: metra-one-click-windows-installer-exe
+          path: |
+            ${{ runner.temp }}/METRA-OneClick-Setup/METRA-2027-Setup.exe
+            ${{ runner.temp }}/METRA-OneClick-Setup/METRA-2027-Setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload unified Windows desktop and PostgreSQL trial bundle
         uses: actions/upload-artifact@v4
         with:
